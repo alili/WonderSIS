@@ -1,14 +1,14 @@
 :root {
   --ws-crimson: #C8102E;
-  --ws-crimson-dark: #9B0C23;
-  --ws-crimson-soft: #FDF2F4;
-  --ws-bg: #F6F7F9;
+  --ws-crimson-dark: #9E001F;
+  --ws-crimson-soft: #FFF5F6;
+  --ws-bg: #F7F6F4;
   --ws-card: #FFFFFF;
-  --ws-text: #111827;
-  --ws-muted: #6B7280;
-  --ws-border: #E5E7EB;
+  --ws-text: #141821;
+  --ws-muted: #525866;
+  --ws-border: #E6E4E0;
   --ws-emerald: #059669;
-  --ws-emerald-soft: #ECFDF5;
+  --ws-emerald-soft: #DCFCE7;
 }
 
 * {
@@ -18,8 +18,8 @@
 }
 
 body {
-  width: 340px;
-  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+  width: 344px;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
   background: var(--ws-bg);
   color: var(--ws-text);
   font-size: 13px;
@@ -33,9 +33,10 @@ body {
 }
 
 .popup-header {
-  background: linear-gradient(135deg, #161B26 0%, #232A3B 100%);
+  background: linear-gradient(135deg, #141821 0%, #1E2330 100%);
   color: #FFFFFF;
-  padding: 14px 16px 12px;
+  padding: 15px 16px 13px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .brand-row {
@@ -65,17 +66,17 @@ body {
 .brand-title {
   font-size: 15px;
   font-weight: 700;
-  letter-spacing: 0.2px;
+  letter-spacing: -0.01em;
 }
 
 .version-pill {
   font-size: 10px;
   font-weight: 600;
-  padding: 1px 6px;
-  border-radius: 999px;
+  padding: 1px 7px;
+  border-radius: 6px;
   background: rgba(200, 16, 46, 0.28);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  color: #FCA5A5;
+  border: 1px solid rgba(255, 218, 216, 0.28);
+  color: #FFDAD8;
 }
 
 .brand-subtitle {
@@ -85,7 +86,7 @@ body {
 }
 
 .status-banner {
-  margin-top: 10px;
+  margin-top: 11px;
   display: flex;
   align-items: center;
   gap: 7px;
@@ -98,7 +99,7 @@ body {
 }
 
 .status-banner.status-active {
-  background: rgba(16, 185, 129, 0.18);
+  background: rgba(5, 150, 105, 0.22);
   color: #A7F3D0;
 }
 
@@ -126,13 +127,13 @@ body {
   background: var(--ws-card);
   border: 1px solid var(--ws-border);
   border-radius: 12px;
-  padding: 10px 12px;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  padding: 10px 13px;
+  box-shadow: 0 1px 3px rgba(20, 24, 33, 0.04);
 }
 
 .master-card {
-  border-color: #F1D5DA;
-  background: linear-gradient(180deg, #FFFFFF 0%, #FFF9FA 100%);
+  border-color: #F3C4CC;
+  background: linear-gradient(180deg, #FFFFFF 0%, #FFF8F9 100%);
 }
 
 .options-card.disabled {

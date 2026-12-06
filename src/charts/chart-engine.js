@@ -21,10 +21,10 @@
     teal: '#0284C7',
     emerald: '#059669',
     roseDown: '#E11D48',
-    grid: '#E5E7EB',
+    grid: '#EEECE8',
     axis: '#9CA3AF',
-    text: '#111827',
-    muted: '#6B7280',
+    text: '#141821',
+    muted: '#525866',
     surface: '#FFFFFF'
   };
 
@@ -579,9 +579,9 @@
       ctx.fillText((tick * 100).toFixed(1) + '%', pad.left - 8, py);
     });
 
-    // Subtle benchmark reference lines (2.5% on right below line, 3.0% on left above line)
+    // Subtle benchmark reference lines (2.5% on right above line, 3.0% on left above line)
     [
-      { rate: 0.025, align: 'right', x: pad.left + plotW - 6, base: 'top', yOff: 3 },
+      { rate: 0.025, align: 'right', x: pad.left + plotW - 6, base: 'bottom', yOff: -3 },
       { rate: 0.03, align: 'left', x: pad.left + 6, base: 'bottom', yOff: -3 }
     ].forEach(function (bm) {
       if (bm.rate > bounds.min && bm.rate < bounds.max) {

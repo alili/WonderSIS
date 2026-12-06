@@ -154,21 +154,25 @@
     mount.innerHTML = buildSidebar(true) +
       '<div class="contain2 allContain"><div class="main_contain main_contain_big">' +
       '<div class="man_news marbot10"><h4>投保人信息</h4>' +
-      '<table style="width:100%;padding:14px;border-spacing:8px;"><tr>' +
+      '<table style="width:100%;padding:14px;border-spacing:8px;">' +
+      '<tr>' +
       '<td style="white-space:nowrap;">姓名 <input id="userNameId" type="text" placeholder="请输入姓名"></td>' +
       '<td style="white-space:nowrap;">生日 <input id="test1" type="text" placeholder="yyyy-mm-dd"></td>' +
       '<td style="white-space:nowrap;">年龄 <input id="userAgeId" type="tel" placeholder="年龄" style="width:72px;"></td>' +
-      '<td style="white-space:nowrap;"><label><input type="radio" name="tg" id="t_m">男</label> <label><input type="radio" name="tg" id="t_f">女</label></td>' +
-      '<td>职业 <input id="jobId1" type="text" placeholder="职业名称"> <input id="jobId" type="text" placeholder="代码" style="width:72px;"></td>' +
+      '</tr><tr>' +
+      '<td style="white-space:nowrap;">性别 <label><input type="radio" name="tg" id="t_m">男</label> <label><input type="radio" name="tg" id="t_f">女</label></td>' +
+      '<td colspan="2">职业 <input id="jobId1" type="text" placeholder="职业名称"> <input id="jobId" type="text" placeholder="代码" style="width:72px;"></td>' +
       '</tr></table></div>' +
       '<div class="man_news marbot10"><h4>被保人信息</h4>' +
-      '<table style="width:100%;padding:14px;border-spacing:8px;"><tr>' +
-      '<td style="white-space:nowrap;">关系 <label><input type="radio" name="rel" id="relatin_b_0" checked>本人</label> <label><input type="radio" name="rel" id="relatin_b_3">子女</label></td>' +
+      '<table style="width:100%;padding:14px;border-spacing:8px;">' +
+      '<tr><td colspan="3" style="white-space:nowrap;">被保险人与投保人关系 <label><input type="radio" name="rel" id="relatin_b_0" checked>本人</label> <label><input type="radio" name="rel" id="relatin_b_3">子女</label></td></tr>' +
+      '<tr>' +
       '<td style="white-space:nowrap;">姓名 <input id="bbrNameId" type="text" placeholder="被保人姓名"></td>' +
       '<td style="white-space:nowrap;">生日 <input id="test2" type="text" placeholder="yyyy-mm-dd"></td>' +
       '<td style="white-space:nowrap;">年龄 <input id="bbrAgeId" type="tel" placeholder="年龄" style="width:72px;"></td>' +
-      '<td style="white-space:nowrap;"><label><input type="radio" name="bg" id="b_m">男</label> <label><input type="radio" name="bg" id="b_f">女</label></td>' +
-      '<td><input id="bbrjobId1" type="text" placeholder="职业名称"> <input id="bbrjobId" type="text" placeholder="代码" style="width:72px;"></td>' +
+      '</tr><tr>' +
+      '<td style="white-space:nowrap;">性别 <label><input type="radio" name="bg" id="b_m">男</label> <label><input type="radio" name="bg" id="b_f">女</label></td>' +
+      '<td colspan="2">职业 <input id="bbrjobId1" type="text" placeholder="职业名称"> <input id="bbrjobId" type="text" placeholder="代码" style="width:72px;"></td>' +
       '</tr></table></div>' +
       '<div class="man_news marbot30"><h4>说明</h4><div style="padding:14px;">备注 <input id="bbrRemarkId" type="text" style="width:320px;" placeholder="填写备注说明"></div></div>' +
       '<div class="display_inline next_tap next_tap_bg" style="padding:10px 28px;display:inline-block;">下一步</div>' +

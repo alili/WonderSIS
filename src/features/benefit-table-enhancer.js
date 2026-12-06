@@ -491,6 +491,44 @@
       isMutatingDom = false;
     }
 
+    function makeSvgIcon(kind) {
+      var svgNS = 'http://www.w3.org/2000/svg';
+      var svg = document.createElementNS(svgNS, 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('fill', 'none');
+      svg.setAttribute('stroke', 'currentColor');
+      svg.setAttribute('stroke-width', '2');
+      svg.setAttribute('stroke-linecap', 'round');
+      svg.setAttribute('stroke-linejoin', 'round');
+      svg.setAttribute('class', 'ws-btn-icon');
+
+      var paths = [];
+      if (kind === 'excel') {
+        paths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z', 'M14 2v6h6', 'M8 13h8', 'M8 17h8', 'M10 9H8'];
+      } else if (kind === 'csv') {
+        paths = ['M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', 'M7 10l5 5 5-5', 'M12 15V3'];
+      } else if (kind === 'png') {
+        paths = ['M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z', 'M8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z', 'M21 15l-5-5L5 21'];
+      } else if (kind === 'copy') {
+        paths = ['M9 9h11a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V11a2 2 0 0 1 2-2z', 'M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'];
+      } else if (kind === 'settings') {
+        paths = ['M4 21v-7', 'M4 10V3', 'M12 21v-9', 'M12 8V3', 'M20 21v-5', 'M20 12V3', 'M1 14h6', 'M9 8h6', 'M17 16h6'];
+      }
+      paths.forEach(function (d) {
+        var p = document.createElementNS(svgNS, 'path');
+        p.setAttribute('d', d);
+        svg.appendChild(p);
+      });
+      return svg;
+    }
+
+    function makeIconBtn(cls, iconKind, label) {
+      var btn = createEl('button', { type: 'button', className: cls });
+      if (iconKind) btn.appendChild(makeSvgIcon(iconKind));
+      btn.appendChild(document.createTextNode(label));
+      return btn;
+    }
+
     var meta = loadCachedMetadata();
     var productTitle = meta.title || (totalTables > 1 ? '计划书利益演示表 #' + (tableIndex + 1) : '友邦保险计划书分析面板');
 
@@ -499,10 +537,14 @@
 
     // Header
     var header = createEl('div', { className: 'ws-suite-header' });
+    var modeBadge = createEl('span', {
+      className: 'ws-suite-badge',
+      textContent: state.analysis.hasDividend ? '演示口径：中档红利 (100%)' : '保证利益演示'
+    });
     var titleGroup = createEl('div', { className: 'ws-suite-title-group' }, [
       createEl('div', { className: 'ws-suite-title-row' }, [
-        createEl('span', { className: 'ws-suite-badge', textContent: 'WonderSIS 精算分析' }),
-        createEl('span', { className: 'ws-suite-title', textContent: productTitle })
+        createEl('span', { className: 'ws-suite-title', textContent: productTitle }),
+        modeBadge
       ]),
       createEl('div', {
         className: 'ws-suite-subtitle',
@@ -511,11 +553,11 @@
     ]);
 
     var actions = createEl('div', { className: 'ws-suite-actions' });
-    var btnXlsx = createEl('button', { type: 'button', className: 'ws-btn ws-btn-emerald', textContent: '下载 Excel (.xlsx)' });
-    var btnCsv = createEl('button', { type: 'button', className: 'ws-btn', textContent: '下载 CSV' });
-    var btnPng = createEl('button', { type: 'button', className: 'ws-btn', textContent: '导出图表 PNG' });
-    var btnCopy = createEl('button', { type: 'button', className: 'ws-btn', textContent: '复制客户摘要' });
-    var btnSettings = createEl('button', { type: 'button', className: 'ws-btn', textContent: '口径设置' });
+    var btnXlsx = makeIconBtn('ws-btn ws-btn-emerald', 'excel', '下载 Excel');
+    var btnCsv = makeIconBtn('ws-btn', 'csv', '下载 CSV');
+    var btnPng = makeIconBtn('ws-btn', 'png', '导出 PNG');
+    var btnCopy = makeIconBtn('ws-btn', 'copy', '复制摘要');
+    var btnSettings = makeIconBtn('ws-btn ws-btn-primary', 'settings', '口径设置');
     var btnToggle = createEl('button', { type: 'button', className: 'ws-btn', textContent: '收起' });
 
     actions.appendChild(btnXlsx);
@@ -560,7 +602,7 @@
 
     // Realization Slider Box (shown if hasDividend)
     var simBox = createEl('div', { className: 'ws-control-box' });
-    var simValSpan = createEl('span', { className: 'ws-control-val', textContent: '100%（按演示红利）' });
+    var simValSpan = createEl('span', { className: 'ws-control-val ws-val-amber', textContent: '100%（按演示红利）' });
     var simTop = createEl('div', { className: 'ws-control-top' }, [
       createEl('span', { textContent: '红利实现率模拟（非保证部分按比例参考）' }),
       simValSpan
@@ -593,6 +635,11 @@
     function updateSimulationPills() {
       var curPct = Math.round(state.calcOptions.realizationRate * 100);
       simValSpan.textContent = curPct + '%' + (curPct === 100 ? '（按演示红利）' : (curPct === 0 ? '（纯保证）' : '（模拟折算）'));
+      if (state.analysis.hasDividend) {
+        modeBadge.textContent = curPct === 100
+          ? '演示口径：中档红利 (100%)'
+          : (curPct === 0 ? '模拟口径：纯保证 (0%)' : '模拟实现率：' + curPct + '%');
+      }
       simQuickPills.querySelectorAll('.ws-chip-btn').forEach(function (b) {
         b.classList.toggle('ws-chip-active', b.textContent === curPct + '%');
       });
@@ -704,8 +751,10 @@
     var tableToolbar = createEl('div', { className: 'ws-table-toolbar' });
     state.toolbarEl = tableToolbar;
 
+    var colTray = createEl('div', { className: 'ws-toolbar-tray' });
     var colGroup = createEl('div', { className: 'ws-toolbar-group' }, [
-      createEl('span', { className: 'ws-toolbar-title', textContent: '列视图:' })
+      createEl('span', { className: 'ws-toolbar-title', textContent: '列预设:' }),
+      colTray
     ]);
     var colModes = [
       { id: 'all', label: '全部列' },
@@ -726,16 +775,18 @@
       btn.dataset.colmode = cm.id;
       btn.addEventListener('click', function () {
         state.colView = cm.id;
-        colGroup.querySelectorAll('.ws-chip-btn').forEach(function (b) {
+        colTray.querySelectorAll('.ws-chip-btn').forEach(function (b) {
           b.classList.toggle('ws-chip-active', b.dataset.colmode === cm.id);
         });
         applyTableColumnView(state.tableEl, state.parsed, state.colView);
       });
-      colGroup.appendChild(btn);
+      colTray.appendChild(btn);
     });
 
+    var rowTray = createEl('div', { className: 'ws-toolbar-tray' });
     var rowGroup = createEl('div', { className: 'ws-toolbar-group' }, [
-      createEl('span', { className: 'ws-toolbar-title', textContent: '行筛选:' })
+      createEl('span', { className: 'ws-toolbar-title', textContent: '年度筛选:' }),
+      rowTray
     ]);
     var rowModes = [
       { id: 'all', label: '全部年度' },
@@ -752,12 +803,12 @@
       btn.dataset.rowmode = rm.id;
       btn.addEventListener('click', function () {
         state.rowFilter.mode = rm.id;
-        rowGroup.querySelectorAll('[data-rowmode]').forEach(function (b) {
+        rowTray.querySelectorAll('[data-rowmode]').forEach(function (b) {
           b.classList.toggle('ws-chip-active', b.dataset.rowmode === rm.id);
         });
         applyTableRowFilter(state.analysis, state.rowFilter);
       });
-      rowGroup.appendChild(btn);
+      rowTray.appendChild(btn);
     });
 
     var ageMinInp = createEl('input', { type: 'number', className: 'ws-age-input', placeholder: '起始岁' });
@@ -887,16 +938,24 @@
       // Card 2: Breakeven
       var beG = analysis.breakeven.guaranteed;
       var beD = analysis.breakeven.dividend;
-      var beMainVal = analysis.hasDividend
-        ? (beD ? ('第 ' + beD.policyYear + ' 年（' + beD.age + '岁）') : '演示期未回本')
-        : (beG ? ('第 ' + beG.policyYear + ' 年（' + beG.age + '岁）') : '演示期未回本');
+      var activeBe = analysis.hasDividend ? beD : beG;
       var beSub = analysis.hasDividend
-        ? ('保证利益回本：' + (beG ? ('第 ' + beG.policyYear + ' 年/' + beG.age + '岁') : '未回本'))
+        ? ('保证利益回本：' + (beG ? ('第 ' + beG.policyYear + ' 年 / ' + beG.age + '岁') : '未回本'))
         : (beG ? ('届时总利益 ' + Settings.formatCurrency(beG.totalLiving, 0) + ' 元') : '累计总利益暂低于累计保费');
 
-      kpiGrid.appendChild(createEl('div', { className: 'ws-kpi-card' }, [
+      var beValueRow = createEl('div', { className: 'ws-kpi-value-row' }, [
+        createEl('span', {
+          className: 'ws-kpi-value',
+          textContent: activeBe ? ('第 ' + activeBe.policyYear + ' 年') : '演示期未回本'
+        })
+      ]);
+      if (activeBe && activeBe.age !== null) {
+        beValueRow.appendChild(createEl('span', { className: 'ws-kpi-pill', textContent: activeBe.age + '岁' }));
+      }
+
+      kpiGrid.appendChild(createEl('div', { className: 'ws-kpi-card ws-kpi-emerald' }, [
         createEl('div', { className: 'ws-kpi-label', textContent: analysis.hasDividend ? '红利演示回本节点' : '保单回本节点' }),
-        createEl('div', { className: 'ws-kpi-value', textContent: beMainVal }),
+        beValueRow,
         createEl('div', { className: 'ws-kpi-sub', textContent: beSub })
       ]));
 

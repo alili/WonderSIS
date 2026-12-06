@@ -1,5 +1,5 @@
 /* ==========================================================================
-   WonderSIS Injected UI Components Stylesheet
+   WonderSIS Injected UI Components (Aligned to Google Stitch Design System)
    All classes prefixed with .ws- to avoid colliding with AIA/Layui CSS.
    ========================================================================== */
 
@@ -11,20 +11,24 @@
 
 /* Login helper checkbox */
 .ws-login-remember {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   font-size: 12.5px;
-  color: #4B5563;
-  margin-top: 6px;
+  color: #525866;
+  margin-top: 4px;
   user-select: none;
   cursor: pointer;
 }
 
 .ws-login-remember input[type="checkbox"] {
-  width: 15px !important;
-  height: 15px !important;
+  width: 16px !important;
+  height: 16px !important;
+  min-width: 16px !important;
+  padding: 0 !important;
+  margin: 0 !important;
   accent-color: #C8102E;
+  border-radius: 4px !important;
   cursor: pointer;
 }
 
@@ -34,18 +38,19 @@
   top: 20px;
   right: 24px;
   z-index: 2147483640;
-  background: #111827;
+  background: #141821;
   color: #FFFFFF;
   font-size: 13px;
   font-weight: 500;
   padding: 10px 16px;
   border-radius: 10px;
-  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.24);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 12px 28px rgba(20, 24, 33, 0.24);
   opacity: 0;
   transform: translateY(-8px);
   transition: opacity 0.2s ease, transform 0.2s ease;
   pointer-events: none;
-  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
 }
 
 .ws-toast.ws-toast-show {
@@ -66,46 +71,48 @@
    ========================================================================== */
 .ws-helper-bar {
   background: #FFFFFF;
-  border: 1px solid #E5E7EB;
+  border: 1px solid #E6E4E0;
   border-radius: 12px;
   padding: 12px 16px;
-  margin-bottom: 14px;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+  margin-bottom: 16px;
+  box-shadow: 0 1px 3px rgba(20, 24, 33, 0.04);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
 }
 
 .ws-helper-label {
   font-size: 12px;
   font-weight: 700;
   color: #C8102E;
-  background: #FDF2F4;
+  background: #FFF5F6;
+  border: 1px solid #F3C4CC;
   padding: 4px 10px;
   border-radius: 999px;
   margin-right: 4px;
 }
 
 .ws-chip-btn {
-  border: 1px solid #E5E7EB;
-  background: #F9FAFB;
-  color: #1F2937;
+  border: 1px solid #E6E4E0;
+  background: #FFFFFF;
+  color: #525866;
   font-size: 12px;
   font-weight: 500;
   padding: 5px 11px;
-  border-radius: 999px;
+  border-radius: 6px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 5px;
   transition: all 0.14s ease;
+  font-variant-numeric: tabular-nums;
 }
 
 .ws-chip-btn:hover {
   border-color: #C8102E;
-  background: #FDF2F4;
+  background: #FFF5F6;
   color: #C8102E;
 }
 
@@ -113,16 +120,18 @@
   background: #C8102E;
   border-color: #C8102E;
   color: #FFFFFF;
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(200, 16, 46, 0.25);
 }
 
 .ws-chip-btn.ws-chip-action {
-  background: #1E293B;
-  border-color: #1E293B;
+  background: #141821;
+  border-color: #141821;
   color: #FFFFFF;
 }
 
 .ws-chip-btn.ws-chip-action:hover {
-  background: #0F172A;
+  background: #1E2330;
   color: #FFFFFF;
 }
 
@@ -140,8 +149,8 @@
 /* Occupation modal search strip */
 .ws-job-search-wrap {
   padding: 10px 14px;
-  background: #F8FAFC;
-  border-bottom: 1px solid #E5E7EB;
+  background: #FAF9F7;
+  border-bottom: 1px solid #E6E4E0;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -152,17 +161,17 @@
 .ws-job-search-input {
   flex: 1;
   min-width: 210px;
-  height: 34px;
+  height: 36px;
   padding: 0 12px;
-  border: 1.5px solid #D1D5DB;
-  border-radius: 8px;
+  border: 1px solid #E6E4E0;
+  border-radius: 6px;
   font-size: 13px;
   outline: none;
 }
 
 .ws-job-search-input:focus {
-  border-color: #C8102E;
-  box-shadow: 0 0 0 3px rgba(200, 16, 46, 0.10);
+  border-color: #141821;
+  box-shadow: 0 0 0 3px rgba(20, 24, 33, 0.08);
 }
 
 /* Product search toolbar */
@@ -171,29 +180,29 @@
   min-width: 220px;
   height: 36px;
   padding: 0 12px;
-  border: 1.5px solid #D1D5DB;
-  border-radius: 9px;
+  border: 1px solid #E6E4E0;
+  border-radius: 8px;
   font-size: 13px;
   outline: none;
 }
 
 .ws-product-search-input:focus {
-  border-color: #C8102E;
-  box-shadow: 0 0 0 3px rgba(200, 16, 46, 0.10);
+  border-color: #141821;
+  box-shadow: 0 0 0 3px rgba(20, 24, 33, 0.08);
 }
 
 .ws-fav-btn {
   position: absolute;
-  top: 10px;
-  right: 10px;
-  width: 26px;
-  height: 26px;
+  top: 16px;
+  right: 16px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
-  border: 1px solid #E5E7EB;
+  border: 1px solid #E6E4E0;
   background: #FFFFFF;
   color: #9CA3AF;
   font-size: 14px;
-  line-height: 24px;
+  line-height: 26px;
   text-align: center;
   cursor: pointer;
   z-index: 5;
@@ -202,14 +211,15 @@
 }
 
 .ws-fav-btn:hover {
-  border-color: #F59E0B;
-  color: #F59E0B;
+  border-color: #C8102E;
+  color: #C8102E;
+  transform: scale(1.06);
 }
 
 .ws-fav-btn.ws-fav-on {
-  background: #FEF3C7;
-  border-color: #F59E0B;
-  color: #D97706;
+  background: #FFF5F6;
+  border-color: #F3C4CC;
+  color: #C8102E;
 }
 
 .ws-coverage-chips {
@@ -222,7 +232,7 @@
 .ws-step-badge {
   display: inline-block;
   margin-left: 6px;
-  padding: 1px 6px;
+  padding: 1px 7px;
   border-radius: 999px;
   font-size: 10px;
   font-weight: 700;
@@ -232,16 +242,16 @@
 }
 
 /* ==========================================================================
-   Benefit Table Analytics Suite (.ws-analytics-suite)
+   Benefit Table Analytics Suite (.ws-analytics-suite) — Stitch Screen 1
    ========================================================================== */
 .ws-analytics-suite {
   background: #FFFFFF;
-  border: 1px solid #E5E7EB;
-  border-radius: 16px;
+  border: 1px solid #E6E4E0;
+  border-radius: 14px;
   margin: 0 0 18px 0;
-  box-shadow: 0 8px 24px -8px rgba(15, 23, 42, 0.08);
-  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
-  color: #111827;
+  box-shadow: 0 1px 3px rgba(20, 24, 33, 0.04), 0 6px 18px -8px rgba(20, 24, 33, 0.06);
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: #141821;
   overflow: hidden;
   text-align: left;
 }
@@ -251,42 +261,45 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 14px 18px;
-  background: linear-gradient(90deg, #161B26 0%, #232B3D 100%);
+  gap: 14px;
+  padding: 16px 22px;
+  background: linear-gradient(135deg, #1E2330 0%, #262C3C 100%);
   color: #FFFFFF;
 }
 
 .ws-suite-title-group {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
 }
 
 .ws-suite-title-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 9px;
 }
 
 .ws-suite-badge {
-  background: #C8102E;
-  color: #FFFFFF;
+  background: rgba(200, 16, 46, 0.28);
+  border: 1px solid rgba(255, 218, 216, 0.32);
+  color: #FFDAD8;
   font-size: 11px;
-  font-weight: 700;
-  padding: 2px 8px;
-  border-radius: 999px;
-  letter-spacing: 0.3px;
+  font-weight: 600;
+  padding: 2px 9px;
+  border-radius: 6px;
+  letter-spacing: 0.2px;
 }
 
 .ws-suite-title {
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 700;
   color: #FFFFFF;
+  letter-spacing: -0.01em;
 }
 
 .ws-suite-subtitle {
-  font-size: 12px;
+  font-size: 12.5px;
   color: #CBD5E1;
 }
 
@@ -299,95 +312,114 @@
 
 .ws-btn {
   border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(255, 255, 255, 0.10);
+  background: rgba(255, 255, 255, 0.08);
   color: #FFFFFF;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   padding: 7px 12px;
-  border-radius: 8px;
+  border-radius: 7px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  transition: background-color 0.15s ease, transform 0.1s ease;
+  gap: 6px;
+  transition: background-color 0.14s ease, transform 0.1s ease;
 }
 
 .ws-btn:hover {
-  background: rgba(255, 255, 255, 0.20);
+  background: rgba(255, 255, 255, 0.16);
 }
 
 .ws-btn:active {
   transform: translateY(1px);
 }
 
+.ws-btn-icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
 .ws-btn-primary {
   background: #C8102E;
   border-color: #C8102E;
   color: #FFFFFF;
+  font-weight: 600;
 }
 
 .ws-btn-primary:hover {
-  background: #A50D25;
+  background: #9E001F;
 }
 
 .ws-btn-emerald {
-  background: #059669;
-  border-color: #059669;
-  color: #FFFFFF;
+  background: rgba(5, 150, 105, 0.22);
+  border-color: rgba(133, 248, 196, 0.35);
+  color: #A7F3D0;
+  font-weight: 600;
 }
 
 .ws-btn-emerald:hover {
-  background: #047857;
+  background: rgba(5, 150, 105, 0.38);
+  color: #FFFFFF;
 }
 
 .ws-suite-body {
-  padding: 16px 18px 18px;
+  padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 16px;
 }
 
 .ws-suite-collapsed .ws-suite-body {
   display: none;
 }
 
-/* KPI Grid */
+/* Divided 5-Column KPI Strip (Stitch Screen 1) */
 .ws-kpi-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  background: #FFFFFF;
+  border-bottom: 1px solid #E6E4E0;
+}
+
+@media (max-width: 1180px) {
+  .ws-kpi-grid {
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  }
 }
 
 .ws-kpi-card {
-  background: #F9FAFB;
-  border: 1px solid #E5E7EB;
-  border-radius: 12px;
-  padding: 12px 14px;
+  padding: 18px 20px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
+  border-right: 1px solid #EEECE8;
+  border-bottom: 1px solid #EEECE8;
+  margin-bottom: -1px;
+  background: #FFFFFF;
 }
 
-.ws-kpi-card.ws-kpi-accent {
-  background: linear-gradient(180deg, #FFF7F8 0%, #FFFFFF 100%);
-  border-color: #F5C2CB;
-}
-
-.ws-kpi-card.ws-kpi-amber {
-  background: linear-gradient(180deg, #FFFBEB 0%, #FFFFFF 100%);
-  border-color: #FDE68A;
+.ws-kpi-card:last-child {
+  border-right: none;
+  background: #FAF9F7;
 }
 
 .ws-kpi-label {
-  font-size: 11.5px;
-  font-weight: 600;
-  color: #6B7280;
+  font-size: 12px;
+  font-weight: 500;
+  color: #525866;
+}
+
+.ws-kpi-value-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .ws-kpi-value {
-  font-size: 20px;
-  font-weight: 800;
-  color: #111827;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #141821;
   font-variant-numeric: tabular-nums;
   line-height: 1.25;
 }
@@ -400,48 +432,111 @@
   color: #B45309;
 }
 
+.ws-kpi-card.ws-kpi-emerald .ws-kpi-value {
+  color: #059669;
+}
+
+.ws-kpi-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  background: #DCFCE7;
+  color: #065F46;
+}
+
 .ws-kpi-sub {
-  font-size: 11.5px;
-  color: #4B5563;
+  font-size: 12px;
+  color: #525866;
   font-variant-numeric: tabular-nums;
 }
 
-/* Interactive Control Strip */
+/* Interactive Control Strip (Stitch Screen 1) */
 .ws-controls-strip {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-  gap: 12px;
-  background: #F8FAFC;
-  border: 1px solid #E5E7EB;
-  border-radius: 12px;
-  padding: 12px 14px;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 20px;
+  background: #FAF9F7;
+  border-bottom: 1px solid #E6E4E0;
+  padding: 16px 22px;
+  align-items: start;
+}
+
+@media (max-width: 980px) {
+  .ws-controls-strip {
+    grid-template-columns: 1fr;
+  }
 }
 
 .ws-control-box {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 9px;
+}
+
+.ws-control-box + .ws-control-box {
+  border-left: 1px solid #E6E4E0;
+  padding-left: 20px;
+}
+
+@media (max-width: 980px) {
+  .ws-control-box + .ws-control-box {
+    border-left: none;
+    border-top: 1px solid #E6E4E0;
+    padding-left: 0;
+    padding-top: 14px;
+  }
 }
 
 .ws-control-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 8px;
   font-size: 12.5px;
   font-weight: 600;
-  color: #1F2937;
+  color: #141821;
 }
 
 .ws-control-val {
-  color: #C8102E;
-  font-weight: 700;
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 6px;
+  background: #C8102E;
+  color: #FFFFFF;
+  font-size: 11.5px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
+.ws-control-val.ws-val-amber {
+  background: #FEF3C7;
+  color: #92400E;
+}
+
 .ws-range-slider {
+  -webkit-appearance: none;
+  appearance: none;
   width: 100%;
-  accent-color: #C8102E;
+  height: 6px;
+  border-radius: 999px;
+  background: #E2DFDA;
+  outline: none;
+  cursor: pointer;
+}
+
+.ws-range-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #C8102E;
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 1px 4px rgba(20, 24, 33, 0.28);
   cursor: pointer;
 }
 
@@ -453,10 +548,8 @@
 
 /* Chart Studio */
 .ws-chart-studio {
-  border: 1px solid #E5E7EB;
-  border-radius: 12px;
   background: #FFFFFF;
-  overflow: hidden;
+  padding: 18px 22px 20px;
 }
 
 .ws-chart-toolbar {
@@ -464,54 +557,54 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 10px 14px;
-  background: #F9FAFB;
-  border-bottom: 1px solid #E5E7EB;
+  gap: 12px;
+  margin-bottom: 14px;
 }
 
 .ws-chart-tabs {
-  display: flex;
+  display: inline-flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px;
+  background: #F2F1EE;
+  padding: 4px;
+  border-radius: 10px;
 }
 
 .ws-chart-tab {
-  border: 1px solid #E5E7EB;
-  background: #FFFFFF;
-  color: #374151;
+  border: none;
+  background: transparent;
+  color: #525866;
   font-size: 12px;
   font-weight: 600;
-  padding: 6px 12px;
-  border-radius: 8px;
+  padding: 6px 13px;
+  border-radius: 7px;
   cursor: pointer;
   transition: all 0.14s ease;
 }
 
 .ws-chart-tab:hover {
-  border-color: #C8102E;
-  color: #C8102E;
+  color: #141821;
 }
 
 .ws-chart-tab.ws-active {
-  background: #C8102E;
-  border-color: #C8102E;
-  color: #FFFFFF;
+  background: #FFFFFF;
+  color: #C8102E;
+  box-shadow: 0 1px 3px rgba(20, 24, 33, 0.08);
 }
 
 .ws-chart-toggles {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   font-size: 12px;
-  color: #4B5563;
+  color: #525866;
 }
 
 .ws-chart-toggles label {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   cursor: pointer;
   user-select: none;
 }
@@ -523,9 +616,12 @@
 .ws-chart-stage {
   position: relative;
   width: 100%;
-  height: 340px;
-  padding: 10px 10px 6px;
+  height: 344px;
+  padding: 12px 12px 8px;
   box-sizing: border-box;
+  border: 1px solid #EEECE8;
+  border-radius: 12px;
+  background: #FFFFFF;
 }
 
 .ws-chart-canvas {
@@ -538,13 +634,14 @@
   position: absolute;
   z-index: 30;
   pointer-events: none;
-  background: rgba(17, 24, 39, 0.94);
+  background: rgba(30, 35, 48, 0.96);
   color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.10);
   border-radius: 10px;
-  padding: 9px 12px;
+  padding: 10px 13px;
   font-size: 12px;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.25);
-  min-width: 195px;
+  box-shadow: 0 12px 26px rgba(20, 24, 33, 0.28);
+  min-width: 200px;
 }
 
 .ws-tt-title {
@@ -570,7 +667,7 @@
 }
 
 .ws-tt-label {
-  color: #D1D5DB;
+  color: #CBD5E1;
   flex: 1;
 }
 
@@ -583,8 +680,8 @@
 .ws-modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.45);
-  backdrop-filter: blur(2px);
+  background: rgba(20, 24, 33, 0.45);
+  backdrop-filter: blur(3px);
   z-index: 2147483600;
   display: flex;
   align-items: center;
@@ -594,15 +691,16 @@
 
 .ws-modal {
   background: #FFFFFF;
-  border-radius: 16px;
+  border: 1px solid #E6E4E0;
+  border-radius: 14px;
   width: 100%;
   max-width: 620px;
   max-height: 84vh;
   display: flex;
   flex-direction: column;
-  box-shadow: 0 24px 48px rgba(15, 23, 42, 0.24);
+  box-shadow: 0 24px 48px rgba(20, 24, 33, 0.22);
   overflow: hidden;
-  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
 }
 
 .ws-modal-header {
@@ -610,21 +708,21 @@
   align-items: center;
   justify-content: space-between;
   padding: 14px 18px;
-  border-bottom: 1px solid #E5E7EB;
-  background: #F9FAFB;
+  border-bottom: 1px solid #E6E4E0;
+  background: #FAF9F7;
 }
 
 .ws-modal-title {
   font-size: 15px;
   font-weight: 700;
-  color: #111827;
+  color: #141821;
 }
 
 .ws-modal-close {
   border: none;
   background: transparent;
   font-size: 20px;
-  color: #6B7280;
+  color: #525866;
   cursor: pointer;
   line-height: 1;
 }
@@ -652,54 +750,56 @@
 .ws-field label {
   font-size: 12px;
   font-weight: 600;
-  color: #374151;
+  color: #141821;
 }
 
 .ws-field select {
-  height: 34px;
-  border: 1px solid #D1D5DB;
-  border-radius: 8px;
+  height: 36px;
+  border: 1px solid #E6E4E0;
+  border-radius: 6px;
   padding: 0 8px;
   font-size: 12.5px;
+  background: #FFFFFF;
 }
 
 .ws-modal-footer {
   padding: 12px 18px;
-  border-top: 1px solid #E5E7EB;
+  border-top: 1px solid #E6E4E0;
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-  background: #F9FAFB;
+  background: #FAF9F7;
 }
 
 .ws-btn-light {
-  border: 1px solid #D1D5DB;
+  border: 1px solid #E6E4E0;
   background: #FFFFFF;
-  color: #374151;
+  color: #141821;
   font-size: 12.5px;
   font-weight: 600;
   padding: 7px 14px;
-  border-radius: 8px;
+  border-radius: 7px;
   cursor: pointer;
 }
 
 .ws-btn-light:hover {
-  background: #F3F4F6;
+  background: #FAF9F7;
 }
 
-/* Table in-place toolbar */
+/* Table in-place toolbar (Stitch Screen 1 segmented trays) */
 .ws-table-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 10px 16px;
   background: #FFFFFF;
-  border: 1px solid #E5E7EB;
+  border: 1px solid #E6E4E0;
   border-radius: 12px;
-  padding: 10px 14px;
-  margin-bottom: 10px;
-  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  padding: 11px 16px;
+  margin-bottom: 12px;
+  box-shadow: 0 1px 3px rgba(20, 24, 33, 0.04);
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
 }
 
 .ws-toolbar-group {
@@ -709,18 +809,46 @@
   gap: 6px;
 }
 
+.ws-toolbar-tray {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  background: #F2F1EE;
+  padding: 3px;
+  border-radius: 8px;
+}
+
+.ws-toolbar-tray .ws-chip-btn {
+  border: none;
+  background: transparent;
+  color: #525866;
+  padding: 4px 10px;
+  border-radius: 6px;
+}
+
+.ws-toolbar-tray .ws-chip-btn:hover {
+  background: rgba(255, 255, 255, 0.7);
+  color: #141821;
+}
+
+.ws-toolbar-tray .ws-chip-btn.ws-chip-active {
+  background: #FFFFFF;
+  color: #C8102E;
+  box-shadow: 0 1px 2px rgba(20, 24, 33, 0.08);
+}
+
 .ws-toolbar-title {
-  font-size: 12px;
-  font-weight: 700;
-  color: #4B5563;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #525866;
   margin-right: 2px;
 }
 
 .ws-age-input {
-  width: 60px;
+  width: 62px;
   height: 28px;
-  border: 1px solid #D1D5DB;
-  border-radius: 7px;
+  border: 1px solid #E6E4E0;
+  border-radius: 6px;
   padding: 0 6px;
   font-size: 12px;
   text-align: center;
@@ -728,14 +856,14 @@
 
 /* Injected IRR/Simple Rate columns inside native AIA table */
 th.ws-injected-col {
-  background: #FDF2F4 !important;
-  color: #9E0B22 !important;
+  background: #FFF1F3 !important;
+  color: #9E001F !important;
   font-weight: 700 !important;
 }
 
 td.ws-injected-col {
   background: #FFF9FA !important;
-  color: #9E0B22 !important;
+  color: #C8102E !important;
   font-weight: 600 !important;
   text-align: right !important;
   font-variant-numeric: tabular-nums;
@@ -745,7 +873,7 @@ td.ws-injected-col {
   display: inline-block;
   margin-left: 5px;
   padding: 1px 6px;
-  border-radius: 999px;
+  border-radius: 4px;
   background: #059669;
   color: #FFFFFF;
   font-size: 10px;
