@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN" class="ws-enabled ws-theme-on ws-table-on" data-ws-page="proposal-view">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WonderSIS 本地预览与回归测试工作台</title>
+  <link rel="stylesheet" href="../../src/styles/wondersis-theme.css">
+  <link rel="stylesheet" href="../../src/styles/wondersis-components.css">
+  <style>
+    /* Minimal AIA base reset for standalone local preview */
+    body { margin: 0; font-size: 13px; }
+    ul { list-style: none; margin: 0; padding: 0; }
+    .left_bar { position: fixed; top: 0; left: 0; bottom: 0; width: 8%; color: #fff; }
+    .left_bar ul.left-header li { text-align: center; cursor: pointer; font-size: 12px; }
+    .left_bar a#cancelAction { display: block; text-align: center; padding: 10px 0; text-decoration: none; margin-top: auto; }
+    .mytable table { border-collapse: collapse; text-align: right; }
+    .mytable table th, .mytable table td { text-align: center; }
+    .mytable table tbody tr td:nth-child(n+3) { text-align: right; }
+    .ws-preview-switcher {
+      position: fixed;
+      bottom: 14px;
+      right: 18px;
+      z-index: 2147483000;
+      background: #111827;
+      color: #fff;
+      padding: 8px 12px;
+      border-radius: 12px;
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      box-shadow: 0 10px 24px rgba(0,0,0,0.25);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+      font-size: 12px;
+    }
+    .ws-preview-switcher button {
+      border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.08);
+      color: #fff;
+      padding: 4px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-size: 11.5px;
+    }
+    .ws-preview-switcher button.active {
+      background: #C8102E;
+      border-color: #C8102E;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div id="previewMount"></div>
+
+  <div class="ws-preview-switcher" id="previewSwitcher">
+    <span>场景预览:</span>
+    <button type="button" data-scene="proposal-b" class="active">传世盈佳(终身寿18列)</button>
+    <button type="button" data-scene="proposal-a">传世鑫选(年金23列)</button>
+    <button type="button" data-scene="login">登录页</button>
+    <button type="button" data-scene="customer">Step 1 客户信息</button>
+    <button type="button" data-scene="product">Step 2a 产品选择</button>
+  </div>
+
+  <script src="../../src/core/settings.js"></script>
+  <script src="../../src/core/table-parser.js"></script>
+  <script src="../../src/core/finance.js"></script>
+  <script src="../../src/core/exporter.js"></script>
+  <script src="../../src/charts/chart-engine.js"></script>
+  <script src="../../src/features/login-enhancer.js"></script>
+  <script src="../../src/features/creation-enhancer.js"></script>
+  <script src="../../src/features/benefit-table-enhancer.js"></script>
+  <script src="preview.js"></script>
+</body>
+</html>

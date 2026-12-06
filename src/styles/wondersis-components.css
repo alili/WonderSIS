@@ -1,0 +1,754 @@
+/* ==========================================================================
+   WonderSIS Injected UI Components Stylesheet
+   All classes prefixed with .ws- to avoid colliding with AIA/Layui CSS.
+   ========================================================================== */
+
+.ws-hidden,
+.ws-row-hidden,
+.ws-col-hidden {
+  display: none !important;
+}
+
+/* Login helper checkbox */
+.ws-login-remember {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  color: #4B5563;
+  margin-top: 6px;
+  user-select: none;
+  cursor: pointer;
+}
+
+.ws-login-remember input[type="checkbox"] {
+  width: 15px !important;
+  height: 15px !important;
+  accent-color: #C8102E;
+  cursor: pointer;
+}
+
+/* Toast Notification */
+.ws-toast {
+  position: fixed;
+  top: 20px;
+  right: 24px;
+  z-index: 2147483640;
+  background: #111827;
+  color: #FFFFFF;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 10px 16px;
+  border-radius: 10px;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.24);
+  opacity: 0;
+  transform: translateY(-8px);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  pointer-events: none;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+}
+
+.ws-toast.ws-toast-show {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.ws-toast.ws-toast-success {
+  background: #065F46;
+}
+
+.ws-toast.ws-toast-warn {
+  background: #B45309;
+}
+
+/* ==========================================================================
+   Creation Flow Helpers (Presets Bar, Occupation Search, Product Search, Chips)
+   ========================================================================== */
+.ws-helper-bar {
+  background: #FFFFFF;
+  border: 1px solid #E5E7EB;
+  border-radius: 12px;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+}
+
+.ws-helper-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #C8102E;
+  background: #FDF2F4;
+  padding: 4px 10px;
+  border-radius: 999px;
+  margin-right: 4px;
+}
+
+.ws-chip-btn {
+  border: 1px solid #E5E7EB;
+  background: #F9FAFB;
+  color: #1F2937;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 5px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: all 0.14s ease;
+}
+
+.ws-chip-btn:hover {
+  border-color: #C8102E;
+  background: #FDF2F4;
+  color: #C8102E;
+}
+
+.ws-chip-btn.ws-chip-active {
+  background: #C8102E;
+  border-color: #C8102E;
+  color: #FFFFFF;
+}
+
+.ws-chip-btn.ws-chip-action {
+  background: #1E293B;
+  border-color: #1E293B;
+  color: #FFFFFF;
+}
+
+.ws-chip-btn.ws-chip-action:hover {
+  background: #0F172A;
+  color: #FFFFFF;
+}
+
+.ws-chip-del {
+  font-size: 13px;
+  line-height: 1;
+  margin-left: 2px;
+  opacity: 0.65;
+}
+
+.ws-chip-del:hover {
+  opacity: 1;
+}
+
+/* Occupation modal search strip */
+.ws-job-search-wrap {
+  padding: 10px 14px;
+  background: #F8FAFC;
+  border-bottom: 1px solid #E5E7EB;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  text-align: left;
+}
+
+.ws-job-search-input {
+  flex: 1;
+  min-width: 210px;
+  height: 34px;
+  padding: 0 12px;
+  border: 1.5px solid #D1D5DB;
+  border-radius: 8px;
+  font-size: 13px;
+  outline: none;
+}
+
+.ws-job-search-input:focus {
+  border-color: #C8102E;
+  box-shadow: 0 0 0 3px rgba(200, 16, 46, 0.10);
+}
+
+/* Product search toolbar */
+.ws-product-search-input {
+  flex: 1;
+  min-width: 220px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1.5px solid #D1D5DB;
+  border-radius: 9px;
+  font-size: 13px;
+  outline: none;
+}
+
+.ws-product-search-input:focus {
+  border-color: #C8102E;
+  box-shadow: 0 0 0 3px rgba(200, 16, 46, 0.10);
+}
+
+.ws-fav-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid #E5E7EB;
+  background: #FFFFFF;
+  color: #9CA3AF;
+  font-size: 14px;
+  line-height: 24px;
+  text-align: center;
+  cursor: pointer;
+  z-index: 5;
+  padding: 0;
+  transition: all 0.14s ease;
+}
+
+.ws-fav-btn:hover {
+  border-color: #F59E0B;
+  color: #F59E0B;
+}
+
+.ws-fav-btn.ws-fav-on {
+  background: #FEF3C7;
+  border-color: #F59E0B;
+  color: #D97706;
+}
+
+.ws-coverage-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.ws-step-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  background: #C8102E;
+  color: #FFFFFF;
+  vertical-align: middle;
+}
+
+/* ==========================================================================
+   Benefit Table Analytics Suite (.ws-analytics-suite)
+   ========================================================================== */
+.ws-analytics-suite {
+  background: #FFFFFF;
+  border: 1px solid #E5E7EB;
+  border-radius: 16px;
+  margin: 0 0 18px 0;
+  box-shadow: 0 8px 24px -8px rgba(15, 23, 42, 0.08);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: #111827;
+  overflow: hidden;
+  text-align: left;
+}
+
+.ws-suite-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  background: linear-gradient(90deg, #161B26 0%, #232B3D 100%);
+  color: #FFFFFF;
+}
+
+.ws-suite-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ws-suite-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ws-suite-badge {
+  background: #C8102E;
+  color: #FFFFFF;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  letter-spacing: 0.3px;
+}
+
+.ws-suite-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #FFFFFF;
+}
+
+.ws-suite-subtitle {
+  font-size: 12px;
+  color: #CBD5E1;
+}
+
+.ws-suite-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ws-btn {
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.10);
+  color: #FFFFFF;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 7px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: background-color 0.15s ease, transform 0.1s ease;
+}
+
+.ws-btn:hover {
+  background: rgba(255, 255, 255, 0.20);
+}
+
+.ws-btn:active {
+  transform: translateY(1px);
+}
+
+.ws-btn-primary {
+  background: #C8102E;
+  border-color: #C8102E;
+  color: #FFFFFF;
+}
+
+.ws-btn-primary:hover {
+  background: #A50D25;
+}
+
+.ws-btn-emerald {
+  background: #059669;
+  border-color: #059669;
+  color: #FFFFFF;
+}
+
+.ws-btn-emerald:hover {
+  background: #047857;
+}
+
+.ws-suite-body {
+  padding: 16px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ws-suite-collapsed .ws-suite-body {
+  display: none;
+}
+
+/* KPI Grid */
+.ws-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+  gap: 12px;
+}
+
+.ws-kpi-card {
+  background: #F9FAFB;
+  border: 1px solid #E5E7EB;
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ws-kpi-card.ws-kpi-accent {
+  background: linear-gradient(180deg, #FFF7F8 0%, #FFFFFF 100%);
+  border-color: #F5C2CB;
+}
+
+.ws-kpi-card.ws-kpi-amber {
+  background: linear-gradient(180deg, #FFFBEB 0%, #FFFFFF 100%);
+  border-color: #FDE68A;
+}
+
+.ws-kpi-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #6B7280;
+}
+
+.ws-kpi-value {
+  font-size: 20px;
+  font-weight: 800;
+  color: #111827;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+
+.ws-kpi-card.ws-kpi-accent .ws-kpi-value {
+  color: #C8102E;
+}
+
+.ws-kpi-card.ws-kpi-amber .ws-kpi-value {
+  color: #B45309;
+}
+
+.ws-kpi-sub {
+  font-size: 11.5px;
+  color: #4B5563;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Interactive Control Strip */
+.ws-controls-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 12px;
+  background: #F8FAFC;
+  border: 1px solid #E5E7EB;
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+
+.ws-control-box {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.ws-control-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #1F2937;
+}
+
+.ws-control-val {
+  color: #C8102E;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.ws-range-slider {
+  width: 100%;
+  accent-color: #C8102E;
+  cursor: pointer;
+}
+
+.ws-pills-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+/* Chart Studio */
+.ws-chart-studio {
+  border: 1px solid #E5E7EB;
+  border-radius: 12px;
+  background: #FFFFFF;
+  overflow: hidden;
+}
+
+.ws-chart-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  background: #F9FAFB;
+  border-bottom: 1px solid #E5E7EB;
+}
+
+.ws-chart-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ws-chart-tab {
+  border: 1px solid #E5E7EB;
+  background: #FFFFFF;
+  color: #374151;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.ws-chart-tab:hover {
+  border-color: #C8102E;
+  color: #C8102E;
+}
+
+.ws-chart-tab.ws-active {
+  background: #C8102E;
+  border-color: #C8102E;
+  color: #FFFFFF;
+}
+
+.ws-chart-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: #4B5563;
+}
+
+.ws-chart-toggles label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.ws-chart-toggles input[type="checkbox"] {
+  accent-color: #C8102E;
+}
+
+.ws-chart-stage {
+  position: relative;
+  width: 100%;
+  height: 340px;
+  padding: 10px 10px 6px;
+  box-sizing: border-box;
+}
+
+.ws-chart-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ws-chart-tooltip {
+  position: absolute;
+  z-index: 30;
+  pointer-events: none;
+  background: rgba(17, 24, 39, 0.94);
+  color: #FFFFFF;
+  border-radius: 10px;
+  padding: 9px 12px;
+  font-size: 12px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.25);
+  min-width: 195px;
+}
+
+.ws-tt-title {
+  font-weight: 700;
+  font-size: 12.5px;
+  margin-bottom: 6px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.ws-tt-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 3px 0;
+}
+
+.ws-tt-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.ws-tt-label {
+  color: #D1D5DB;
+  flex: 1;
+}
+
+.ws-tt-val {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Settings & Mapping Popover Modal */
+.ws-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(2px);
+  z-index: 2147483600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.ws-modal {
+  background: #FFFFFF;
+  border-radius: 16px;
+  width: 100%;
+  max-width: 620px;
+  max-height: 84vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 24px 48px rgba(15, 23, 42, 0.24);
+  overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+}
+
+.ws-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  border-bottom: 1px solid #E5E7EB;
+  background: #F9FAFB;
+}
+
+.ws-modal-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #111827;
+}
+
+.ws-modal-close {
+  border: none;
+  background: transparent;
+  font-size: 20px;
+  color: #6B7280;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.ws-modal-body {
+  padding: 16px 18px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ws-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+}
+
+.ws-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ws-field label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #374151;
+}
+
+.ws-field select {
+  height: 34px;
+  border: 1px solid #D1D5DB;
+  border-radius: 8px;
+  padding: 0 8px;
+  font-size: 12.5px;
+}
+
+.ws-modal-footer {
+  padding: 12px 18px;
+  border-top: 1px solid #E5E7EB;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  background: #F9FAFB;
+}
+
+.ws-btn-light {
+  border: 1px solid #D1D5DB;
+  background: #FFFFFF;
+  color: #374151;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 7px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.ws-btn-light:hover {
+  background: #F3F4F6;
+}
+
+/* Table in-place toolbar */
+.ws-table-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: #FFFFFF;
+  border: 1px solid #E5E7EB;
+  border-radius: 12px;
+  padding: 10px 14px;
+  margin-bottom: 10px;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+}
+
+.ws-toolbar-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.ws-toolbar-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #4B5563;
+  margin-right: 2px;
+}
+
+.ws-age-input {
+  width: 60px;
+  height: 28px;
+  border: 1px solid #D1D5DB;
+  border-radius: 7px;
+  padding: 0 6px;
+  font-size: 12px;
+  text-align: center;
+}
+
+/* Injected IRR/Simple Rate columns inside native AIA table */
+th.ws-injected-col {
+  background: #FDF2F4 !important;
+  color: #9E0B22 !important;
+  font-weight: 700 !important;
+}
+
+td.ws-injected-col {
+  background: #FFF9FA !important;
+  color: #9E0B22 !important;
+  font-weight: 600 !important;
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.ws-be-badge {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #059669;
+  color: #FFFFFF;
+  font-size: 10px;
+  font-weight: 700;
+  vertical-align: middle;
+}

@@ -1,0 +1,844 @@
+/* ==========================================================================
+   WonderSIS Modern Visual Theme for AIA China NewSIS
+   Scoped under html.ws-enabled.ws-theme-on so toggling off restores original UI.
+   ========================================================================== */
+
+html.ws-enabled.ws-theme-on {
+  --ws-crimson: #C8102E;
+  --ws-crimson-dark: #9E0B22;
+  --ws-crimson-soft: #FDF2F4;
+  --ws-crimson-border: #F5C2CB;
+  --ws-bg: #F4F6F9;
+  --ws-surface: #FFFFFF;
+  --ws-rail: #141821;
+  --ws-rail-hover: #1F2633;
+  --ws-text: #111827;
+  --ws-text-secondary: #4B5563;
+  --ws-muted: #6B7280;
+  --ws-border: #E5E7EB;
+  --ws-emerald: #059669;
+  --ws-emerald-soft: #ECFDF5;
+  --ws-amber: #D97706;
+  --ws-radius-sm: 8px;
+  --ws-radius-md: 12px;
+  --ws-radius-lg: 16px;
+  --ws-shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --ws-shadow-md: 0 8px 24px -6px rgba(15, 23, 42, 0.10), 0 2px 6px rgba(15, 23, 42, 0.04);
+}
+
+html.ws-enabled.ws-theme-on body {
+  background: var(--ws-bg) !important;
+  color: var(--ws-text);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif !important;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Soften AIA blocking loading mask */
+html.ws-enabled.ws-theme-on #cpic_ui_mask1,
+html.ws-enabled.ws-theme-on .cpic_ui_mask {
+  background: rgba(15, 23, 42, 0.28) !important;
+  backdrop-filter: blur(3px);
+}
+
+html.ws-enabled.ws-theme-on #cpic_ui_loading1,
+html.ws-enabled.ws-theme-on .cpic_ui_loading1 {
+  border-radius: 14px !important;
+  box-shadow: 0 20px 40px rgba(15, 23, 42, 0.18) !important;
+}
+
+/* ==========================================================================
+   1. LOGIN PAGE (login.html)
+   ========================================================================== */
+html.ws-enabled.ws-theme-on[data-ws-page="login"] body {
+  background: radial-gradient(circle at 18% 20%, #FFF5F7 0%, #F3F5F9 48%, #EAEFF5 100%) !important;
+  min-height: 100vh;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_head {
+  background: rgba(255, 255, 255, 0.92) !important;
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--ws-border);
+  height: 58px !important;
+  display: flex !important;
+  align-items: center;
+  padding: 0 32px !important;
+  box-shadow: var(--ws-shadow-sm);
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_head img {
+  width: auto !important;
+  height: 32px !important;
+  background: var(--ws-crimson);
+  padding: 4px 10px;
+  border-radius: 8px;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_container {
+  background: transparent !important;
+  background-image: none !important;
+  min-height: calc(100vh - 58px) !important;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 20px !important;
+  box-sizing: border-box;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont {
+  width: 100% !important;
+  max-width: 860px !important;
+  height: auto !important;
+  min-height: 430px !important;
+  margin: 0 auto !important;
+  background: var(--ws-surface) !important;
+  border-radius: 20px !important;
+  border: 1px solid var(--ws-border) !important;
+  box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.14) !important;
+  padding: 0 !important;
+  display: grid !important;
+  grid-template-columns: 340px 1fr;
+  grid-template-rows: 1fr auto auto;
+  overflow: hidden;
+  position: relative !important;
+  top: auto !important;
+  left: auto !important;
+  transform: none !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont_left {
+  grid-column: 1;
+  grid-row: 1 / 4;
+  width: 100% !important;
+  float: none !important;
+  background: linear-gradient(155deg, #C8102E 0%, #9E0B22 65%, #750719 100%) !important;
+  color: #FFFFFF !important;
+  padding: 44px 34px !important;
+  display: flex !important;
+  flex-direction: column;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont_left p {
+  color: rgba(255, 255, 255, 0.92) !important;
+  font-size: 20px !important;
+  line-height: 1.45 !important;
+  text-align: left !important;
+  margin: 0 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont_left p.en_word {
+  font-size: 46px !important;
+  font-weight: 800 !important;
+  letter-spacing: 2px;
+  color: #FFFFFF !important;
+  margin: 8px 0 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont_right {
+  grid-column: 2;
+  grid-row: 1;
+  width: 100% !important;
+  float: none !important;
+  padding: 40px 44px 12px !important;
+  box-sizing: border-box;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont_right p {
+  margin: 0 0 16px !important;
+  position: relative;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont_right input:not([type="checkbox"]),
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont_right select {
+  width: 100% !important;
+  height: 44px !important;
+  padding: 0 14px !important;
+  border-radius: 10px !important;
+  border: 1.5px solid #D1D5DB !important;
+  background: #F9FAFB !important;
+  color: var(--ws-text) !important;
+  font-size: 14px !important;
+  box-sizing: border-box !important;
+  outline: none !important;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont_right input:focus,
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont_right select:focus {
+  border-color: var(--ws-crimson) !important;
+  background: #FFFFFF !important;
+  box-shadow: 0 0 0 3px rgba(200, 16, 46, 0.12) !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont_right p img {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont_box {
+  grid-column: 2;
+  grid-row: 2;
+  width: 100% !important;
+  padding: 8px 44px 28px !important;
+  display: flex !important;
+  gap: 12px;
+  box-sizing: border-box;
+  position: static !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_btn,
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .staffLogin {
+  flex: 1 !important;
+  width: auto !important;
+  height: 44px !important;
+  line-height: 44px !important;
+  border-radius: 10px !important;
+  font-size: 14.5px !important;
+  font-weight: 600 !important;
+  float: none !important;
+  margin: 0 !important;
+  text-align: center !important;
+  transition: transform 0.12s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_btn {
+  background: var(--ws-crimson) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 6px 14px rgba(200, 16, 46, 0.25);
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_btn:hover {
+  background: var(--ws-crimson-dark) !important;
+  transform: translateY(-1px);
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .staffLogin {
+  background: #FFFFFF !important;
+  color: var(--ws-text) !important;
+  border: 1.5px solid #D1D5DB !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .staffLogin:hover {
+  background: #F3F4F6 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont > div:last-child {
+  grid-column: 2;
+  grid-row: 3;
+  padding: 10px 44px 18px;
+  font-size: 11.5px;
+  color: var(--ws-muted);
+}
+
+/* ==========================================================================
+   2. HOME PAGE (home.html)
+   ========================================================================== */
+html.ws-enabled.ws-theme-on[data-ws-page="home"] .logo_head {
+  background: #FFFFFF !important;
+  border-bottom: 1px solid var(--ws-border);
+  padding: 12px 32px !important;
+  box-shadow: var(--ws-shadow-sm);
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="home"] .logo_head img {
+  width: auto !important;
+  height: 36px !important;
+  background: var(--ws-crimson);
+  padding: 5px 12px;
+  border-radius: 10px;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="home"] .landing_page {
+  background: transparent !important;
+  padding: 56px 24px !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="home"] .landing_page_cont {
+  max-width: 1040px !important;
+  width: 100% !important;
+  margin: 0 auto !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="home"] .landing_page_cont ul.cle {
+  width: 100% !important;
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(180px, 1fr)) !important;
+  gap: 20px !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="home"] .landing_page_cont ul.cle > li {
+  width: auto !important;
+  float: none !important;
+  background: var(--ws-surface) !important;
+  border: 1px solid var(--ws-border) !important;
+  border-radius: 16px !important;
+  padding: 30px 18px !important;
+  box-shadow: var(--ws-shadow-sm);
+  cursor: pointer;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="home"] .landing_page_cont ul.cle > li:hover {
+  transform: translateY(-4px);
+  border-color: var(--ws-crimson-border) !important;
+  box-shadow: var(--ws-shadow-md);
+}
+
+/* ==========================================================================
+   3. UNIFIED LEFT SIDEBAR & STEPPER
+   ========================================================================== */
+html.ws-enabled.ws-theme-on .left_bar {
+  background: var(--ws-rail) !important;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 4px 0 18px rgba(15, 23, 42, 0.10);
+  width: 92px !important;
+  display: flex !important;
+  flex-direction: row;
+  z-index: 160 !important;
+}
+
+html.ws-enabled.ws-theme-on .left_bar:has(.left_bar_rig),
+html.ws-enabled.ws-theme-on .left_bar.ws-has-steps {
+  width: 226px !important;
+}
+
+html.ws-enabled.ws-theme-on .left_bar_lef,
+html.ws-enabled.ws-theme-on .left_bar .left_bar_lef.headUl {
+  width: 92px !important;
+  flex: 0 0 92px !important;
+  background: var(--ws-rail) !important;
+  color: #E2E8F0 !important;
+  display: flex !important;
+  flex-direction: column;
+  height: 100%;
+  float: none !important;
+}
+
+html.ws-enabled.ws-theme-on ul.left-header {
+  background: transparent !important;
+  padding: 8px !important;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+html.ws-enabled.ws-theme-on ul.left-header > li {
+  border-radius: 10px !important;
+  border: none !important;
+  margin: 0 !important;
+  padding: 8px 4px !important;
+  color: #CBD5E1 !important;
+  background: transparent !important;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+html.ws-enabled.ws-theme-on ul.left-header > li.logoArea {
+  background: rgba(255, 255, 255, 0.94) !important;
+  margin-bottom: 6px !important;
+  padding: 8px 4px !important;
+}
+
+html.ws-enabled.ws-theme-on ul.left-header > li:not(.logoArea):hover {
+  background: var(--ws-rail-hover) !important;
+  color: #FFFFFF !important;
+}
+
+html.ws-enabled.ws-theme-on ul.left-header > li.bg_orange,
+html.ws-enabled.ws-theme-on ul.left-header > li.active {
+  background: var(--ws-crimson) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 4px 12px rgba(200, 16, 46, 0.35);
+}
+
+html.ws-enabled.ws-theme-on ul.left-header > li p,
+html.ws-enabled.ws-theme-on ul.left-header > li span,
+html.ws-enabled.ws-theme-on ul.left-header > li a {
+  color: inherit !important;
+}
+
+html.ws-enabled.ws-theme-on .left_bar a#cancelAction {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #CBD5E1 !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+  font-size: 12px !important;
+}
+
+html.ws-enabled.ws-theme-on .left_bar a#cancelAction:hover {
+  background: rgba(239, 68, 68, 0.22) !important;
+  color: #FECACA !important;
+}
+
+html.ws-enabled.ws-theme-on .left_bar_rig {
+  flex: 1 !important;
+  width: auto !important;
+  float: none !important;
+  background: #FFFFFF !important;
+  border-right: 1px solid var(--ws-border);
+  padding: 16px 10px !important;
+}
+
+html.ws-enabled.ws-theme-on .left_bar_rig ul li h6 {
+  font-size: 12.5px !important;
+  font-weight: 600;
+  color: var(--ws-text-secondary);
+}
+
+html.ws-enabled.ws-theme-on .left_bar_rig ul li .bor_red {
+  border-color: var(--ws-crimson) !important;
+}
+
+/* Main containers offset cleanly beside fixed sidebar */
+html.ws-enabled.ws-theme-on .contain.allContain {
+  margin-left: 92px !important;
+  width: calc(100% - 92px) !important;
+  padding: 24px 28px 60px !important;
+  box-sizing: border-box !important;
+}
+
+html.ws-enabled.ws-theme-on .contain2.allContain {
+  margin-left: 226px !important;
+  width: calc(100% - 226px) !important;
+  padding: 24px 28px 96px !important;
+  box-sizing: border-box !important;
+}
+
+@media (max-width: 960px) {
+  html.ws-enabled.ws-theme-on .contain2.allContain {
+    padding: 16px 16px 96px !important;
+  }
+}
+
+/* ==========================================================================
+   4. MY PROPOSALS (myRecommendationIndex.html)
+   ========================================================================== */
+html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] ul.my_idea {
+  background: var(--ws-surface) !important;
+  border: 1px solid var(--ws-border) !important;
+  border-radius: var(--ws-radius-md) !important;
+  padding: 16px !important;
+  box-shadow: var(--ws-shadow-sm);
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] ul.my_idea input {
+  border-radius: var(--ws-radius-sm) !important;
+  border: 1px solid #D1D5DB !important;
+  height: 36px !important;
+  padding: 0 10px !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] ul.my_idea .my_idea_serect {
+  background: var(--ws-crimson) !important;
+  color: #FFFFFF !important;
+  border-radius: var(--ws-radius-sm) !important;
+  height: 36px !important;
+  line-height: 36px !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] ul.my_idea_repla {
+  background: var(--ws-surface) !important;
+  border: 1px solid var(--ws-border) !important;
+  border-radius: var(--ws-radius-md) var(--ws-radius-md) 0 0 !important;
+  padding: 0 12px !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .my_idea_table {
+  background: var(--ws-surface) !important;
+  border: 1px solid var(--ws-border) !important;
+  border-top: none !important;
+  border-radius: 0 0 var(--ws-radius-md) var(--ws-radius-md) !important;
+  padding: 14px !important;
+  box-shadow: var(--ws-shadow-sm);
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] tr.completed_tr > td {
+  border-radius: 10px !important;
+  border: 1px solid var(--ws-border) !important;
+  padding: 14px !important;
+  background: #FFFFFF !important;
+}
+
+/* ==========================================================================
+   5. PROPOSAL CREATION STEPS (Customer, Product, Riders, Premium, Overview)
+   ========================================================================== */
+html.ws-enabled.ws-theme-on .main_contain .man_news,
+html.ws-enabled.ws-theme-on .product_contain,
+html.ws-enabled.ws-theme-on .mainBox.select_contain,
+html.ws-enabled.ws-theme-on .fujiaBox.select_contain,
+html.ws-enabled.ws-theme-on .person_premium,
+html.ws-enabled.ws-theme-on #multipleJsbf {
+  background: var(--ws-surface) !important;
+  border: 1px solid var(--ws-border) !important;
+  border-radius: var(--ws-radius-md) !important;
+  box-shadow: var(--ws-shadow-sm) !important;
+  overflow: hidden;
+}
+
+html.ws-enabled.ws-theme-on .main_contain .man_news h4 {
+  background: linear-gradient(90deg, #1E293B 0%, #334155 100%) !important;
+  color: #FFFFFF !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  padding: 11px 18px !important;
+  margin: 0 !important;
+}
+
+html.ws-enabled.ws-theme-on .main_contain input[type="text"],
+html.ws-enabled.ws-theme-on .main_contain input[type="tel"],
+html.ws-enabled.ws-theme-on .main_contain select,
+html.ws-enabled.ws-theme-on .select_contain input.test2 {
+  border: 1.5px solid #D1D5DB !important;
+  border-radius: var(--ws-radius-sm) !important;
+  height: 36px !important;
+  padding: 0 10px !important;
+  background: #FFFFFF !important;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+html.ws-enabled.ws-theme-on .main_contain input:focus,
+html.ws-enabled.ws-theme-on .select_contain input.test2:focus {
+  border-color: var(--ws-crimson) !important;
+  box-shadow: 0 0 0 3px rgba(200, 16, 46, 0.10) !important;
+  outline: none !important;
+}
+
+html.ws-enabled.ws-theme-on .next_tap.next_tap_bg,
+html.ws-enabled.ws-theme-on .prev_next_btn a#nextStep,
+html.ws-enabled.ws-theme-on a.buildProposal {
+  background: var(--ws-crimson) !important;
+  color: #FFFFFF !important;
+  border-radius: 10px !important;
+  font-weight: 600 !important;
+  border: none !important;
+  box-shadow: 0 4px 12px rgba(200, 16, 46, 0.24) !important;
+  transition: background-color 0.15s ease, transform 0.12s ease;
+}
+
+html.ws-enabled.ws-theme-on .next_tap.next_tap_bg:hover,
+html.ws-enabled.ws-theme-on .prev_next_btn a#nextStep:hover,
+html.ws-enabled.ws-theme-on a.buildProposal:hover {
+  background: var(--ws-crimson-dark) !important;
+  transform: translateY(-1px);
+}
+
+/* Occupation modal modernization */
+html.ws-enabled.ws-theme-on .layui-layer:has(.job_tankuang) {
+  border-radius: 16px !important;
+  overflow: hidden !important;
+  box-shadow: 0 24px 48px rgba(15, 23, 42, 0.28) !important;
+}
+
+html.ws-enabled.ws-theme-on .job_tankuang {
+  background: #FFFFFF !important;
+}
+
+html.ws-enabled.ws-theme-on .job_tankuang .ab {
+  background: linear-gradient(90deg, #C8102E 0%, #9E0B22 100%) !important;
+}
+
+html.ws-enabled.ws-theme-on .job_tankuang .ab h6 {
+  color: #FFFFFF !important;
+  font-weight: 600 !important;
+}
+
+html.ws-enabled.ws-theme-on .job_tankuang ul li {
+  border-radius: 6px;
+  padding: 6px 10px !important;
+  margin: 2px 6px !important;
+  text-decoration: none !important;
+  transition: background-color 0.12s ease;
+}
+
+html.ws-enabled.ws-theme-on .job_tankuang ul li:hover {
+  background: var(--ws-crimson-soft) !important;
+  color: var(--ws-crimson) !important;
+}
+
+/* Product selection grid */
+html.ws-enabled.ws-theme-on[data-ws-page="step-product"] .product_contain {
+  padding: 20px !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.product_sub_tags {
+  display: flex !important;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-bottom: 1px solid var(--ws-border);
+  padding-bottom: 12px !important;
+  margin-bottom: 14px !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.product_sub_tags > li {
+  border-radius: 999px !important;
+  padding: 6px 16px !important;
+  background: #F3F4F6 !important;
+  border: 1px solid transparent !important;
+  cursor: pointer;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.product_sub_tags > li.active {
+  background: var(--ws-crimson) !important;
+  color: #FFFFFF !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.product_sub_tags > li.active a {
+  color: #FFFFFF !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.product_lists {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)) !important;
+  gap: 14px !important;
+  width: 100% !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.product_lists > li {
+  width: auto !important;
+  height: auto !important;
+  min-height: 106px !important;
+  float: none !important;
+  margin: 0 !important;
+  padding: 18px 16px 32px !important;
+  border-radius: 12px !important;
+  border: 1.5px solid var(--ws-border) !important;
+  background: #FFFFFF !important;
+  position: relative !important;
+  box-shadow: var(--ws-shadow-sm);
+  transition: border-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.product_lists > li:hover {
+  border-color: var(--ws-crimson) !important;
+  transform: translateY(-2px);
+  box-shadow: var(--ws-shadow-md);
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.product_lists > li .product_txt {
+  font-size: 14.5px !important;
+  font-weight: 600 !important;
+  color: var(--ws-text) !important;
+  line-height: 1.45 !important;
+  padding-right: 36px !important;
+}
+
+/* Fix unreadable dark-blue-on-crimson 计算保费 button on step-premium */
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] a[onclick*="stepOneEventMoney"] {
+  background: var(--ws-crimson) !important;
+  color: #FFFFFF !important;
+  font-weight: 600 !important;
+  border-radius: 9px !important;
+  padding: 8px 20px !important;
+  display: inline-block !important;
+  text-decoration: none !important;
+  box-shadow: 0 4px 12px rgba(200, 16, 46, 0.28) !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] a[onclick*="stepOneEventMoney"]:hover {
+  background: var(--ws-crimson-dark) !important;
+  color: #FFFFFF !important;
+}
+
+/* ==========================================================================
+   6. PROPOSAL VIEW & BENEFIT TABLE (recommendation-new-multiple.html)
+   ========================================================================== */
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .tableSwitch_big.allContain {
+  position: fixed !important;
+  top: 0 !important;
+  left: 92px !important;
+  right: 0 !important;
+  width: auto !important;
+  height: auto !important;
+  padding: 10px 24px !important;
+  background: rgba(255, 255, 255, 0.94) !important;
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--ws-border);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+  z-index: 144 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .tableSwitch {
+  width: 100% !important;
+  max-width: 1400px;
+  margin: 0 auto !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .tableSwitch > ul.cle {
+  display: flex !important;
+  flex-wrap: nowrap;
+  gap: 8px;
+  align-items: center;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .tableSwitch > ul.cle > li {
+  width: auto !important;
+  flex: 1 1 0;
+  max-width: 165px;
+  height: 38px !important;
+  line-height: 38px !important;
+  border-radius: 9px !important;
+  background: #F3F4F6 !important;
+  color: var(--ws-text-secondary) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  border-bottom: none !important;
+  text-align: center !important;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .tableSwitch > ul.cle > li:empty {
+  display: none !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .tableSwitch > ul.cle > li:hover {
+  background: #E5E7EB !important;
+  color: var(--ws-text) !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .tableSwitch > ul.cle > li.ws-tab-active {
+  background: var(--ws-crimson) !important;
+  color: #FFFFFF !important;
+  font-weight: 600 !important;
+  box-shadow: 0 4px 10px rgba(200, 16, 46, 0.24);
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #newContain.contain.widthContain.allContain {
+  margin-left: 92px !important;
+  width: calc(100% - 92px) !important;
+  padding: 72px 24px 90px !important;
+  box-sizing: border-box !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #bzlybgId.content {
+  background: transparent !important;
+  width: 100% !important;
+  max-width: 1440px;
+  margin: 0 auto !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 {
+  margin-top: 8px !important;
+  width: 100% !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .newTitle.title.martop15 {
+  background: linear-gradient(90deg, #C8102E 0%, #9E0B22 100%) !important;
+  color: #FFFFFF !important;
+  border-radius: 12px !important;
+  padding: 12px 20px !important;
+  font-size: 16px !important;
+  font-weight: 700 !important;
+  text-align: left !important;
+  letter-spacing: 0.4px;
+  margin-bottom: 14px !important;
+  box-shadow: var(--ws-shadow-sm);
+}
+
+/* Sticky benefit table container + table fixes */
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable {
+  background: #FFFFFF !important;
+  border: 1px solid var(--ws-border) !important;
+  border-radius: 12px !important;
+  max-height: 68vh !important;
+  overflow: auto !important;
+  box-shadow: var(--ws-shadow-sm) !important;
+  position: relative;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table {
+  width: max-content !important;
+  min-width: 100% !important;
+  border-collapse: separate !important;
+  border-spacing: 0 !important;
+  font-variant-numeric: tabular-nums !important;
+  font-size: 12.5px !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table th,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table td {
+  border-right: 1px solid #E5E7EB !important;
+  border-bottom: 1px solid #E5E7EB !important;
+  padding: 8px 11px !important;
+  white-space: nowrap;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table thead th,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table thead td {
+  position: sticky !important;
+  top: var(--ws-hdr-top, 0px);
+  z-index: 20 !important;
+  background: #F8FAFC !important;
+  color: #1F2937 !important;
+  font-weight: 600 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table thead tr:nth-child(1) th,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table thead tr:nth-child(1) td {
+  top: var(--ws-hdr-top-0, 0px);
+  background: #F1F5F9 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table thead tr:nth-child(2) th,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table thead tr:nth-child(2) td {
+  top: var(--ws-hdr-top-1, 34px);
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table thead tr:nth-child(3) th,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table thead tr:nth-child(3) td {
+  top: var(--ws-hdr-top-2, 68px);
+}
+
+/* Sticky first 2 columns (保单年度, 被保险人年龄) */
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table .ws-sticky-col-0 {
+  position: sticky !important;
+  left: 0 !important;
+  z-index: 12 !important;
+  background: #FFFFFF !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table .ws-sticky-col-1 {
+  position: sticky !important;
+  left: var(--ws-col0-w, 72px) !important;
+  z-index: 12 !important;
+  background: #FFFFFF !important;
+  box-shadow: 3px 0 6px -3px rgba(15, 23, 42, 0.14);
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table thead .ws-sticky-col-0,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table thead .ws-sticky-col-1 {
+  z-index: 32 !important;
+  background: #F1F5F9 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table tbody tr:hover td {
+  background: #FFF5F7 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table tbody tr.ws-row-breakeven td {
+  background: #ECFDF5 !important;
+  color: #065F46 !important;
+  font-weight: 600 !important;
+}
+
+/* Floating bottom dock */
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .print_div {
+  position: fixed !important;
+  bottom: 14px !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  background: rgba(20, 24, 33, 0.92) !important;
+  backdrop-filter: blur(12px);
+  border-radius: 999px !important;
+  padding: 8px 18px !important;
+  display: flex !important;
+  gap: 8px !important;
+  z-index: 150 !important;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.25) !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .print_div > * {
+  border-radius: 999px !important;
+  font-size: 12.5px !important;
+}

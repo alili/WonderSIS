@@ -1,0 +1,1178 @@
+(function (root) {
+  'use strict';
+
+  var Settings = root && root.WonderSIS && root.WonderSIS.Settings;
+  var TableParser = root && root.WonderSIS && root.WonderSIS.TableParser;
+  var Finance = root && root.WonderSIS && root.WonderSIS.Finance;
+  var Exporter = root && root.WonderSIS && root.WonderSIS.Exporter;
+  var ChartEngine = root && root.WonderSIS && root.WonderSIS.ChartEngine;
+
+  var isMutatingDom = false;
+  var activeSuiteInstances = [];
+  var mainObserver = null;
+  var tabObserver = null;
+
+  function createEl(tag, attrs, children) {
+    return Settings.createEl(tag, attrs, children);
+  }
+
+  function getMetaCacheKey() {
+    return 'ws_meta_' + (window.location.search || window.location.pathname || 'default');
+  }
+
+  function loadCachedMetadata() {
+    try {
+      var raw = sessionStorage.getItem(getMetaCacheKey());
+      if (raw) return JSON.parse(raw);
+    } catch (e) {
+      // ignore
+    }
+    return { title: '', policyholder: null, insured: null, plans: [], advisor: null };
+  }
+
+  function saveCachedMetadata(meta) {
+    try {
+      var existing = loadCachedMetadata();
+      var merged = {
+        title: meta.title || existing.title,
+        policyholder: meta.policyholder || existing.policyholder,
+        insured: meta.insured || existing.insured,
+        plans: (meta.plans && meta.plans.length) ? meta.plans : existing.plans,
+        advisor: meta.advisor || existing.advisor
+      };
+      sessionStorage.setItem(getMetaCacheKey(), JSON.stringify(merged));
+      return merged;
+    } catch (e) {
+      return meta;
+    }
+  }
+
+  function syncTopTabsActiveState() {
+    var tabs = document.querySelectorAll('.tableSwitch > ul.cle > li');
+    tabs.forEach(function (li) {
+      var st = li.getAttribute('style') || '';
+      var borderBottom = li.style.borderBottomStyle || '';
+      var bg = li.style.backgroundColor || li.style.background || '';
+      var isActive = st.indexOf('217, 74, 118') !== -1 ||
+        st.indexOf('178, 179, 180') !== -1 ||
+        (borderBottom && borderBottom !== 'none') ||
+        bg.indexOf('178') !== -1;
+      li.classList.toggle('ws-tab-active', Boolean(isActive));
+    });
+  }
+
+  function computeTableSignature(tableEl) {
+    if (!tableEl) return '';
+    var bodyRows = tableEl.querySelectorAll('tbody tr:not(.ws-injected-row)');
+    if (!bodyRows.length) return '';
+    var first = bodyRows[0].textContent.replace(/\s+/g, ' ').trim().slice(0, 60);
+    var last = bodyRows[bodyRows.length - 1].textContent.replace(/\s+/g, ' ').trim().slice(0, 60);
+    return bodyRows.length + '|' + first + '|' + last;
+  }
+
+  /**
+   * Annotates header <th>/<td> cells with column span bounds and body cells with
+   * exact column indices + sticky column classes, safely without breaking AIA DOM.
+   */
+  function annotateTableCells(tableEl) {
+    var thead = tableEl.tHead || tableEl.querySelector('thead');
+    var headerRows = thead
+      ? Array.prototype.slice.call(thead.rows).filter(function (tr) { return !tr.classList.contains('ws-injected-row'); })
+      : [];
+
+    if (headerRows.length > 0) {
+      var grid = [];
+      for (var r = 0; r < headerRows.length; r++) grid.push([]);
+
+      for (var rIdx = 0; rIdx < headerRows.length; rIdx++) {
+        var cells = Array.prototype.slice.call(headerRows[rIdx].children).filter(function (c) {
+          return !c.classList.contains('ws-injected-col');
+        });
+        var cursor = 0;
+        cells.forEach(function (cell) {
+          while (grid[rIdx][cursor] !== undefined) cursor++;
+          var rs = Math.max(1, parseInt(cell.rowSpan || cell.getAttribute('rowspan') || 1, 10) || 1);
+          var cs = Math.max(1, parseInt(cell.colSpan || cell.getAttribute('colspan') || 1, 10) || 1);
+          cell.dataset.wsColStart = String(cursor);
+          cell.dataset.wsColEnd = String(cursor + cs - 1);
+          cell.dataset.wsOrigColspan = String(cs);
+          if (cursor === 0 && cs === 1) cell.classList.add('ws-sticky-col-0');
+          if (cursor === 1 && cs === 1) cell.classList.add('ws-sticky-col-1');
+          for (var dr = 0; dr < rs && rIdx + dr < headerRows.length; dr++) {
+            for (var dc = 0; dc < cs; dc++) {
+              grid[rIdx + dr][cursor + dc] = cell;
+            }
+          }
+          cursor += cs;
+        });
+      }
+    }
+
+    var bodyRows = tableEl.querySelectorAll('tbody tr:not(.ws-injected-row)');
+    bodyRows.forEach(function (tr) {
+      var cells = Array.prototype.slice.call(tr.children).filter(function (c) {
+        return !c.classList.contains('ws-injected-col');
+      });
+      cells.forEach(function (cell, idx) {
+        cell.dataset.wsCol = String(idx);
+        if (idx === 0) cell.classList.add('ws-sticky-col-0');
+        else if (idx === 1) cell.classList.add('ws-sticky-col-1');
+      });
+    });
+
+    updateStickyOffsets(tableEl);
+  }
+
+  function updateStickyOffsets(tableEl) {
+    if (!tableEl) return;
+    var thead = tableEl.tHead || tableEl.querySelector('thead');
+    if (thead) {
+      var topAcc = 0;
+      var hRows = Array.prototype.slice.call(thead.rows);
+      for (var i = 0; i < hRows.length && i < 4; i++) {
+        tableEl.style.setProperty('--ws-hdr-top-' + i, topAcc + 'px');
+        var h = hRows[i].getBoundingClientRect().height;
+        topAcc += (h > 0 ? Math.round(h) : 34);
+      }
+    }
+    var col0Cell = tableEl.querySelector('.ws-sticky-col-0:not(.ws-col-hidden)');
+    if (col0Cell) {
+      var w0 = col0Cell.getBoundingClientRect().width;
+      if (w0 > 0) {
+        tableEl.style.setProperty('--ws-col0-w', Math.round(w0) + 'px');
+      }
+    }
+  }
+
+  function clearInjectedCols(tableEl) {
+    if (!tableEl) return;
+    var injected = tableEl.querySelectorAll('.ws-injected-col');
+    injected.forEach(function (el) {
+      if (el.parentNode) el.parentNode.removeChild(el);
+    });
+    var beRows = tableEl.querySelectorAll('tr.ws-row-breakeven');
+    beRows.forEach(function (tr) { tr.classList.remove('ws-row-breakeven'); });
+    var badges = tableEl.querySelectorAll('.ws-be-badge');
+    badges.forEach(function (b) { if (b.parentNode) b.parentNode.removeChild(b); });
+  }
+
+  function syncInjectedTableColumns(tableEl, parsed, analysis, enabled) {
+    isMutatingDom = true;
+    try {
+      clearInjectedCols(tableEl);
+      if (!enabled || !analysis || !analysis.rows.length) return;
+
+      var hasDiv = analysis.hasDividend;
+      var cols = [
+        { label: '保证IRR', scenario: 'guaranteed', field: 'irr' },
+        { label: '保证单利', scenario: 'guaranteed', field: 'simpleRate' }
+      ];
+      if (hasDiv) {
+        cols.push(
+          { label: '红利IRR', scenario: 'dividend', field: 'irr' },
+          { label: '红利单利', scenario: 'dividend', field: 'simpleRate' }
+        );
+      }
+
+      var thead = tableEl.tHead || tableEl.querySelector('thead');
+      if (thead && thead.rows.length > 0) {
+        var hRows = Array.prototype.slice.call(thead.rows);
+        if (hRows.length === 1) {
+          cols.forEach(function (c) {
+            hRows[0].appendChild(createEl('th', {
+              className: 'ws-injected-col',
+              textContent: c.label
+            }));
+          });
+        } else {
+          var groupTh = createEl('th', {
+            className: 'ws-injected-col',
+            colspan: String(cols.length),
+            rowspan: String(hRows.length - 1),
+            textContent: 'WonderSIS 收益率测算'
+          });
+          hRows[0].appendChild(groupTh);
+          var lastHdr = hRows[hRows.length - 1];
+          cols.forEach(function (c) {
+            lastHdr.appendChild(createEl('th', {
+              className: 'ws-injected-col',
+              textContent: c.label
+            }));
+          });
+        }
+      }
+
+      var beG = analysis.breakeven && analysis.breakeven.guaranteed ? analysis.breakeven.guaranteed.rowIndex : -1;
+      var beD = analysis.breakeven && analysis.breakeven.dividend ? analysis.breakeven.dividend.rowIndex : -1;
+
+      analysis.rows.forEach(function (aRow, idx) {
+        var tr = aRow.trEl;
+        if (!tr) return;
+
+        var isBe = idx === beG || idx === beD;
+        if (isBe) {
+          tr.classList.add('ws-row-breakeven');
+          var firstCell = tr.querySelector('td:not(.ws-injected-col)');
+          if (firstCell && !firstCell.querySelector('.ws-be-badge')) {
+            var label = (idx === beD && idx === beG) ? '保/红回本' : (idx === beD ? '红利回本' : '保证回本');
+            firstCell.appendChild(createEl('span', { className: 'ws-be-badge', textContent: label }));
+          }
+        }
+
+        cols.forEach(function (c) {
+          var scen = aRow[c.scenario];
+          var val = scen ? scen[c.field] : null;
+          var txt = val !== null && Number.isFinite(val) ? Settings.formatPercent(val, 2) : '—';
+          tr.appendChild(createEl('td', {
+            className: 'ws-injected-col',
+            textContent: txt
+          }));
+        });
+      });
+
+      updateStickyOffsets(tableEl);
+    } finally {
+      isMutatingDom = false;
+    }
+  }
+
+  function applyTableColumnView(tableEl, parsed, viewMode) {
+    isMutatingDom = true;
+    try {
+      var columns = parsed.columns || [];
+      var mapping = parsed.mapping || {};
+      var redundantSet = {};
+      (mapping.redundantColIndices || []).forEach(function (idx) { redundantSet[idx] = true; });
+
+      var visibleMap = {};
+      columns.forEach(function (c) {
+        var show = true;
+        if (viewMode === 'compact') {
+          show = !redundantSet[c.index];
+        } else if (viewMode === 'dividend' && mapping.hasDividend) {
+          show = c.scenario === 'base' || (c.scenario === 'dividend' && !redundantSet[c.index]);
+        } else if (viewMode === 'guaranteed') {
+          show = c.scenario === 'base' || (c.scenario === 'guaranteed' && !redundantSet[c.index]);
+        }
+        visibleMap[c.index] = show;
+      });
+
+      // Body cells
+      tableEl.querySelectorAll('tbody td[data-ws-col]').forEach(function (td) {
+        var colIdx = parseInt(td.dataset.wsCol, 10);
+        td.classList.toggle('ws-col-hidden', !visibleMap[colIdx]);
+      });
+
+      // Header cells (adjust colSpan for grouped headers)
+      var thead = tableEl.tHead || tableEl.querySelector('thead');
+      if (thead) {
+        thead.querySelectorAll('th[data-ws-col-start], td[data-ws-col-start]').forEach(function (cell) {
+          var cStart = parseInt(cell.dataset.wsColStart, 10);
+          var cEnd = parseInt(cell.dataset.wsColEnd, 10);
+          var visCount = 0;
+          for (var c = cStart; c <= cEnd; c++) {
+            if (visibleMap[c]) visCount++;
+          }
+          if (visCount === 0) {
+            cell.classList.add('ws-col-hidden');
+          } else {
+            cell.classList.remove('ws-col-hidden');
+            cell.colSpan = visCount;
+          }
+        });
+      }
+
+      updateStickyOffsets(tableEl);
+    } finally {
+      isMutatingDom = false;
+    }
+  }
+
+  function applyTableRowFilter(analysis, filterState) {
+    var rows = analysis.rows || [];
+    var milestoneYears = {};
+    (analysis.milestones || []).forEach(function (m) { milestoneYears[m.policyYear] = true; });
+
+    var ageMin = filterState.ageMin !== '' && filterState.ageMin !== null ? Number(filterState.ageMin) : null;
+    var ageMax = filterState.ageMax !== '' && filterState.ageMax !== null ? Number(filterState.ageMax) : null;
+
+    rows.forEach(function (r, idx) {
+      if (!r.trEl) return;
+      var show = true;
+      if (filterState.mode === 'milestones') {
+        show = Boolean(milestoneYears[r.policyYear]);
+      } else if (filterState.mode === 'every5') {
+        show = r.policyYear === 1 || r.policyYear % 5 === 0 || idx === rows.length - 1;
+      } else if (filterState.mode === 'every10') {
+        show = r.policyYear === 1 || r.policyYear % 10 === 0 || idx === rows.length - 1;
+      }
+
+      if (show && ageMin !== null && Number.isFinite(ageMin) && r.age !== null) {
+        if (r.age < ageMin) show = false;
+      }
+      if (show && ageMax !== null && Number.isFinite(ageMax) && r.age !== null) {
+        if (r.age > ageMax) show = false;
+      }
+      r.trEl.classList.toggle('ws-row-hidden', !show);
+    });
+  }
+
+  function openMappingSettingsModal(suiteState, onApply) {
+    var existing = document.getElementById('wsMappingModal');
+    if (existing) existing.remove();
+
+    var parsed = suiteState.parsed;
+    var opts = suiteState.calcOptions;
+    var columns = parsed.columns || [];
+
+    var backdrop = createEl('div', { id: 'wsMappingModal', className: 'ws-modal-backdrop' });
+    var modal = createEl('div', { className: 'ws-modal' });
+
+    var header = createEl('div', { className: 'ws-modal-header' }, [
+      createEl('div', { className: 'ws-modal-title', textContent: '测算口径与智能列映射设置' }),
+      createEl('button', { type: 'button', className: 'ws-modal-close', textContent: '×' })
+    ]);
+
+    var body = createEl('div', { className: 'ws-modal-body' });
+
+    var timingSelect = createEl('select');
+    timingSelect.appendChild(createEl('option', { value: 'start', textContent: '年初交费（保险精算与行业主流口径）' }));
+    timingSelect.appendChild(createEl('option', { value: 'end', textContent: '年末交费' }));
+    timingSelect.value = opts.premiumTiming || 'start';
+
+    var annuitySelect = createEl('select');
+    annuitySelect.appendChild(createEl('option', { value: 'flow', textContent: '逐年年金现金流计入 IRR（推荐）' }));
+    annuitySelect.appendChild(createEl('option', { value: 'lump', textContent: '终值一次性口径（不折现中间年金）' }));
+    annuitySelect.value = opts.includeAnnuityFlow !== false ? 'flow' : 'lump';
+
+    var calcGrid = createEl('div', { className: 'ws-form-grid' }, [
+      createEl('div', { className: 'ws-field' }, [createEl('label', { textContent: '保费投入时点' }), timingSelect]),
+      createEl('div', { className: 'ws-field' }, [createEl('label', { textContent: '年金/生存金现金流口径' }), annuitySelect])
+    ]);
+    body.appendChild(calcGrid);
+
+    body.appendChild(createEl('div', {
+      className: 'ws-kpi-label',
+      textContent: '表头列语义识别（如遇到特殊产品表头可手动纠正）'
+    }));
+
+    var colFields = [
+      { key: 'policyYear', label: '保单年度列', get: function (m) { return m.policyYear; }, set: function (m, v) { m.policyYear = v; } },
+      { key: 'age', label: '被保险人年龄列', get: function (m) { return m.age; }, set: function (m, v) { m.age = v; } },
+      { key: 'annualPremium', label: '当年度保费列', get: function (m) { return m.annualPremium; }, set: function (m, v) { m.annualPremium = v; } },
+      { key: 'cumulativePremium', label: '累计保费列', get: function (m) { return m.cumulativePremium; }, set: function (m, v) { m.cumulativePremium = v; } },
+      { key: 'gCash', label: '保证现金价值列', get: function (m) { return m.guaranteed.cashValue; }, set: function (m, v) { m.guaranteed.cashValue = v; } },
+      { key: 'gTotal', label: '保证生存总利益列', get: function (m) { return m.guaranteed.totalLiving; }, set: function (m, v) { m.guaranteed.totalLiving = v; } }
+    ];
+
+    if (parsed.mapping.hasDividend) {
+      colFields.push(
+        { key: 'dCash', label: '红利总现价列', get: function (m) { return m.dividend.cashValue; }, set: function (m, v) { m.dividend.cashValue = v; } },
+        { key: 'dTotal', label: '红利生存总利益列', get: function (m) { return m.dividend.totalLiving; }, set: function (m, v) { m.dividend.totalLiving = v; } }
+      );
+    }
+
+    var mapGrid = createEl('div', { className: 'ws-form-grid' });
+    var selectRefs = [];
+
+    colFields.forEach(function (cf) {
+      var sel = createEl('select');
+      sel.appendChild(createEl('option', { value: '', textContent: '（未映射 / 自动推算）' }));
+      columns.forEach(function (c) {
+        sel.appendChild(createEl('option', {
+          value: String(c.index),
+          textContent: '[' + (c.index + 1) + '] ' + (c.fullLabel || c.leafLabel)
+        }));
+      });
+      var cur = cf.get(parsed.mapping);
+      sel.value = cur !== null && cur !== undefined ? String(cur) : '';
+      selectRefs.push({ field: cf, select: sel });
+      mapGrid.appendChild(createEl('div', { className: 'ws-field' }, [
+        createEl('label', { textContent: cf.label }),
+        sel
+      ]));
+    });
+    body.appendChild(mapGrid);
+
+    var footer = createEl('div', { className: 'ws-modal-footer' });
+    var resetBtn = createEl('button', { type: 'button', className: 'ws-btn-light', textContent: '恢复自动识别' });
+    var cancelBtn = createEl('button', { type: 'button', className: 'ws-btn-light', textContent: '取消' });
+    var applyBtn = createEl('button', { type: 'button', className: 'ws-btn ws-btn-primary', textContent: '应用并重算' });
+
+    footer.appendChild(resetBtn);
+    footer.appendChild(cancelBtn);
+    footer.appendChild(applyBtn);
+
+    modal.appendChild(header);
+    modal.appendChild(body);
+    modal.appendChild(footer);
+    backdrop.appendChild(modal);
+    document.body.appendChild(backdrop);
+
+    function close() {
+      if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop);
+    }
+
+    header.querySelector('.ws-modal-close').addEventListener('click', close);
+    cancelBtn.addEventListener('click', close);
+    backdrop.addEventListener('click', function (e) {
+      if (e.target === backdrop) close();
+    });
+
+    resetBtn.addEventListener('click', function () {
+      suiteState.customMapping = null;
+      suiteState.calcOptions.premiumTiming = 'start';
+      suiteState.calcOptions.includeAnnuityFlow = true;
+      close();
+      onApply();
+    });
+
+    applyBtn.addEventListener('click', function () {
+      suiteState.calcOptions.premiumTiming = timingSelect.value === 'end' ? 'end' : 'start';
+      suiteState.calcOptions.includeAnnuityFlow = annuitySelect.value !== 'lump';
+
+      var custom = { guaranteed: {}, dividend: {} };
+      selectRefs.forEach(function (ref) {
+        var val = ref.select.value === '' ? null : parseInt(ref.select.value, 10);
+        ref.field.set(custom, val);
+      });
+      suiteState.customMapping = custom;
+      close();
+      onApply();
+    });
+  }
+
+  function createAnalyticsSuiteForTable(blockEl, tableEl, tableIndex, totalTables, settings) {
+    var state = {
+      tableEl: tableEl,
+      blockEl: blockEl,
+      signature: computeTableSignature(tableEl),
+      customMapping: null,
+      calcOptions: {
+        premiumTiming: 'start',
+        includeAnnuityFlow: true,
+        realizationRate: 1.0
+      },
+      parsed: null,
+      analysis: null,
+      focusRowIndex: 0,
+      chartMode: 'growth',
+      chartOptions: {
+        showDeathBenefit: false,
+        showSimpleRate: true,
+        focusPositiveIrr: true,
+        focusRowIndex: 0
+      },
+      colView: 'all',
+      rowFilter: { mode: 'all', ageMin: '', ageMax: '' },
+      injectCols: Boolean(settings.injectTableIrrCols),
+      chartInstance: null,
+      suiteEl: null,
+      toolbarEl: null
+    };
+
+    function recompute() {
+      state.parsed = TableParser.parseTable(state.tableEl, state.customMapping);
+      state.analysis = Finance.analyzeIllustration(state.parsed, state.calcOptions);
+      if (state.focusRowIndex >= state.analysis.rows.length || state.focusRowIndex < 0) {
+        state.focusRowIndex = state.analysis.defaultFocusRowIndex;
+      }
+      state.chartOptions.focusRowIndex = state.focusRowIndex;
+    }
+
+    recompute();
+    state.focusRowIndex = state.analysis.defaultFocusRowIndex;
+    state.chartOptions.focusRowIndex = state.focusRowIndex;
+
+    isMutatingDom = true;
+    try {
+      annotateTableCells(state.tableEl);
+    } finally {
+      isMutatingDom = false;
+    }
+
+    var meta = loadCachedMetadata();
+    var productTitle = meta.title || (totalTables > 1 ? '计划书利益演示表 #' + (tableIndex + 1) : '友邦保险计划书分析面板');
+
+    var suite = createEl('section', { className: 'ws-analytics-suite' });
+    state.suiteEl = suite;
+
+    // Header
+    var header = createEl('div', { className: 'ws-suite-header' });
+    var titleGroup = createEl('div', { className: 'ws-suite-title-group' }, [
+      createEl('div', { className: 'ws-suite-title-row' }, [
+        createEl('span', { className: 'ws-suite-badge', textContent: 'WonderSIS 精算分析' }),
+        createEl('span', { className: 'ws-suite-title', textContent: productTitle })
+      ]),
+      createEl('div', {
+        className: 'ws-suite-subtitle',
+        textContent: ''
+      })
+    ]);
+
+    var actions = createEl('div', { className: 'ws-suite-actions' });
+    var btnXlsx = createEl('button', { type: 'button', className: 'ws-btn ws-btn-emerald', textContent: '下载 Excel (.xlsx)' });
+    var btnCsv = createEl('button', { type: 'button', className: 'ws-btn', textContent: '下载 CSV' });
+    var btnPng = createEl('button', { type: 'button', className: 'ws-btn', textContent: '导出图表 PNG' });
+    var btnCopy = createEl('button', { type: 'button', className: 'ws-btn', textContent: '复制客户摘要' });
+    var btnSettings = createEl('button', { type: 'button', className: 'ws-btn', textContent: '口径设置' });
+    var btnToggle = createEl('button', { type: 'button', className: 'ws-btn', textContent: '收起' });
+
+    actions.appendChild(btnXlsx);
+    actions.appendChild(btnCsv);
+    actions.appendChild(btnPng);
+    actions.appendChild(btnCopy);
+    actions.appendChild(btnSettings);
+    actions.appendChild(btnToggle);
+
+    header.appendChild(titleGroup);
+    header.appendChild(actions);
+    suite.appendChild(header);
+
+    var body = createEl('div', { className: 'ws-suite-body' });
+
+    // KPI Grid
+    var kpiGrid = createEl('div', { className: 'ws-kpi-grid' });
+    body.appendChild(kpiGrid);
+
+    // Controls Strip
+    var controlsStrip = createEl('div', { className: 'ws-controls-strip' });
+
+    // Age Slider Box
+    var ageBox = createEl('div', { className: 'ws-control-box' });
+    var ageValSpan = createEl('span', { className: 'ws-control-val', textContent: '' });
+    var ageTop = createEl('div', { className: 'ws-control-top' }, [
+      createEl('span', { textContent: '目标测算节点（保单年度 / 年龄）' }),
+      ageValSpan
+    ]);
+    var ageSlider = createEl('input', {
+      type: 'range',
+      className: 'ws-range-slider',
+      min: '0',
+      max: String(Math.max(0, state.analysis.rows.length - 1)),
+      value: String(state.focusRowIndex)
+    });
+    var ageQuickPills = createEl('div', { className: 'ws-pills-row' });
+    ageBox.appendChild(ageTop);
+    ageBox.appendChild(ageSlider);
+    ageBox.appendChild(ageQuickPills);
+    controlsStrip.appendChild(ageBox);
+
+    // Realization Slider Box (shown if hasDividend)
+    var simBox = createEl('div', { className: 'ws-control-box' });
+    var simValSpan = createEl('span', { className: 'ws-control-val', textContent: '100%（按演示红利）' });
+    var simTop = createEl('div', { className: 'ws-control-top' }, [
+      createEl('span', { textContent: '红利实现率模拟（非保证部分按比例参考）' }),
+      simValSpan
+    ]);
+    var simSlider = createEl('input', {
+      type: 'range',
+      className: 'ws-range-slider',
+      min: '0',
+      max: '120',
+      step: '5',
+      value: '100'
+    });
+    var simQuickPills = createEl('div', { className: 'ws-pills-row' });
+    [100, 80, 60, 50, 0].forEach(function (pct) {
+      var pBtn = createEl('button', {
+        type: 'button',
+        className: 'ws-chip-btn' + (pct === 100 ? ' ws-chip-active' : ''),
+        textContent: pct + '%'
+      });
+      pBtn.addEventListener('click', function () {
+        simSlider.value = String(pct);
+        state.calcOptions.realizationRate = pct / 100;
+        updateSimulationPills();
+        recompute();
+        refreshAllUI();
+      });
+      simQuickPills.appendChild(pBtn);
+    });
+
+    function updateSimulationPills() {
+      var curPct = Math.round(state.calcOptions.realizationRate * 100);
+      simValSpan.textContent = curPct + '%' + (curPct === 100 ? '（按演示红利）' : (curPct === 0 ? '（纯保证）' : '（模拟折算）'));
+      simQuickPills.querySelectorAll('.ws-chip-btn').forEach(function (b) {
+        b.classList.toggle('ws-chip-active', b.textContent === curPct + '%');
+      });
+    }
+
+    simSlider.addEventListener('input', function () {
+      state.calcOptions.realizationRate = Number(simSlider.value) / 100;
+      updateSimulationPills();
+      recompute();
+      refreshAllUI();
+    });
+
+    simBox.appendChild(simTop);
+    simBox.appendChild(simSlider);
+    simBox.appendChild(simQuickPills);
+    if (!state.analysis.hasDividend) {
+      simBox.classList.add('ws-hidden');
+    }
+    controlsStrip.appendChild(simBox);
+    body.appendChild(controlsStrip);
+
+    // Chart Studio
+    var chartStudio = createEl('div', { className: 'ws-chart-studio' });
+    var chartToolbar = createEl('div', { className: 'ws-chart-toolbar' });
+    var chartTabs = createEl('div', { className: 'ws-chart-tabs' });
+    var chartModes = [
+      { id: 'growth', label: '利益成长曲线' },
+      { id: 'irr', label: 'IRR & 单利曲线' },
+      { id: 'cashflow', label: '现金流分析' },
+      { id: 'milestones', label: '关键节点对比' }
+    ];
+    chartModes.forEach(function (m) {
+      var tBtn = createEl('button', {
+        type: 'button',
+        className: 'ws-chart-tab' + (m.id === state.chartMode ? ' ws-active' : ''),
+        textContent: m.label
+      });
+      tBtn.dataset.mode = m.id;
+      tBtn.addEventListener('click', function () {
+        state.chartMode = m.id;
+        chartTabs.querySelectorAll('.ws-chart-tab').forEach(function (b) {
+          b.classList.toggle('ws-active', b.dataset.mode === m.id);
+        });
+        updateChartToggleVisibility();
+        renderChart();
+      });
+      chartTabs.appendChild(tBtn);
+    });
+
+    var chartToggles = createEl('div', { className: 'ws-chart-toggles' });
+    var cbDeath = createEl('input', { type: 'checkbox' });
+    var lblDeath = createEl('label', {}, [cbDeath, '叠加身故保障']);
+    cbDeath.addEventListener('change', function () {
+      state.chartOptions.showDeathBenefit = cbDeath.checked;
+      renderChart();
+    });
+
+    var cbSimple = createEl('input', { type: 'checkbox', checked: 'checked' });
+    var lblSimple = createEl('label', {}, [cbSimple, '叠加折合单利']);
+    cbSimple.addEventListener('change', function () {
+      state.chartOptions.showSimpleRate = cbSimple.checked;
+      renderChart();
+    });
+
+    var cbFocusPos = createEl('input', { type: 'checkbox', checked: 'checked' });
+    var lblFocusPos = createEl('label', {}, [cbFocusPos, '聚焦回本前后区间']);
+    cbFocusPos.addEventListener('change', function () {
+      state.chartOptions.focusPositiveIrr = cbFocusPos.checked;
+      renderChart();
+    });
+
+    chartToggles.appendChild(lblDeath);
+    chartToggles.appendChild(lblSimple);
+    chartToggles.appendChild(lblFocusPos);
+
+    function updateChartToggleVisibility() {
+      lblDeath.classList.toggle('ws-hidden', state.chartMode !== 'growth');
+      lblSimple.classList.toggle('ws-hidden', state.chartMode !== 'irr');
+      lblFocusPos.classList.toggle('ws-hidden', state.chartMode !== 'irr');
+    }
+    updateChartToggleVisibility();
+
+    chartToolbar.appendChild(chartTabs);
+    chartToolbar.appendChild(chartToggles);
+    chartStudio.appendChild(chartToolbar);
+
+    var chartStage = createEl('div', { className: 'ws-chart-stage' });
+    chartStudio.appendChild(chartStage);
+    body.appendChild(chartStudio);
+    suite.appendChild(body);
+
+    // Mount suite above the block (inside #lyysTableId > .in-content or right before .mytable)
+    var mytableEl = blockEl.querySelector('.mytable');
+    isMutatingDom = true;
+    try {
+      if (mytableEl) {
+        blockEl.insertBefore(suite, mytableEl);
+      } else {
+        blockEl.insertBefore(suite, blockEl.firstChild);
+      }
+    } finally {
+      isMutatingDom = false;
+    }
+
+    // Create Chart Instance after mounting in DOM so dimensions are measurable
+    state.chartInstance = new ChartEngine.ChartInstance(chartStage);
+
+    // Build In-Place Table Toolbar
+    var tableToolbar = createEl('div', { className: 'ws-table-toolbar' });
+    state.toolbarEl = tableToolbar;
+
+    var colGroup = createEl('div', { className: 'ws-toolbar-group' }, [
+      createEl('span', { className: 'ws-toolbar-title', textContent: '列视图:' })
+    ]);
+    var colModes = [
+      { id: 'all', label: '全部列' },
+      { id: 'compact', label: '精简核心列' }
+    ];
+    if (state.analysis.hasDividend) {
+      colModes.push(
+        { id: 'dividend', label: '仅红利演示' },
+        { id: 'guaranteed', label: '仅保证利益' }
+      );
+    }
+    colModes.forEach(function (cm) {
+      var btn = createEl('button', {
+        type: 'button',
+        className: 'ws-chip-btn' + (cm.id === state.colView ? ' ws-chip-active' : ''),
+        textContent: cm.label
+      });
+      btn.dataset.colmode = cm.id;
+      btn.addEventListener('click', function () {
+        state.colView = cm.id;
+        colGroup.querySelectorAll('.ws-chip-btn').forEach(function (b) {
+          b.classList.toggle('ws-chip-active', b.dataset.colmode === cm.id);
+        });
+        applyTableColumnView(state.tableEl, state.parsed, state.colView);
+      });
+      colGroup.appendChild(btn);
+    });
+
+    var rowGroup = createEl('div', { className: 'ws-toolbar-group' }, [
+      createEl('span', { className: 'ws-toolbar-title', textContent: '行筛选:' })
+    ]);
+    var rowModes = [
+      { id: 'all', label: '全部年度' },
+      { id: 'milestones', label: '关键节点' },
+      { id: 'every5', label: '每5年' },
+      { id: 'every10', label: '每10年' }
+    ];
+    rowModes.forEach(function (rm) {
+      var btn = createEl('button', {
+        type: 'button',
+        className: 'ws-chip-btn' + (rm.id === state.rowFilter.mode ? ' ws-chip-active' : ''),
+        textContent: rm.label
+      });
+      btn.dataset.rowmode = rm.id;
+      btn.addEventListener('click', function () {
+        state.rowFilter.mode = rm.id;
+        rowGroup.querySelectorAll('[data-rowmode]').forEach(function (b) {
+          b.classList.toggle('ws-chip-active', b.dataset.rowmode === rm.id);
+        });
+        applyTableRowFilter(state.analysis, state.rowFilter);
+      });
+      rowGroup.appendChild(btn);
+    });
+
+    var ageMinInp = createEl('input', { type: 'number', className: 'ws-age-input', placeholder: '起始岁' });
+    var ageMaxInp = createEl('input', { type: 'number', className: 'ws-age-input', placeholder: '结束岁' });
+    var ageClearBtn = createEl('button', { type: 'button', className: 'ws-chip-btn', textContent: '清除' });
+
+    function onAgeInputChange() {
+      state.rowFilter.ageMin = ageMinInp.value;
+      state.rowFilter.ageMax = ageMaxInp.value;
+      applyTableRowFilter(state.analysis, state.rowFilter);
+    }
+    ageMinInp.addEventListener('input', onAgeInputChange);
+    ageMaxInp.addEventListener('input', onAgeInputChange);
+    ageClearBtn.addEventListener('click', function () {
+      ageMinInp.value = '';
+      ageMaxInp.value = '';
+      state.rowFilter = { mode: 'all', ageMin: '', ageMax: '' };
+      rowGroup.querySelectorAll('[data-rowmode]').forEach(function (b) {
+        b.classList.toggle('ws-chip-active', b.dataset.rowmode === 'all');
+      });
+      applyTableRowFilter(state.analysis, state.rowFilter);
+    });
+
+    rowGroup.appendChild(createEl('span', { className: 'ws-toolbar-title', textContent: '年龄:' }));
+    rowGroup.appendChild(ageMinInp);
+    rowGroup.appendChild(createEl('span', { textContent: '-' }));
+    rowGroup.appendChild(ageMaxInp);
+    rowGroup.appendChild(ageClearBtn);
+
+    var irrColToggleBtn = createEl('button', {
+      type: 'button',
+      className: 'ws-chip-btn' + (state.injectCols ? ' ws-chip-active' : ''),
+      textContent: '表内显示 IRR / 单利列'
+    });
+    irrColToggleBtn.addEventListener('click', function () {
+      state.injectCols = !state.injectCols;
+      irrColToggleBtn.classList.toggle('ws-chip-active', state.injectCols);
+      syncInjectedTableColumns(state.tableEl, state.parsed, state.analysis, state.injectCols);
+    });
+
+    tableToolbar.appendChild(colGroup);
+    tableToolbar.appendChild(rowGroup);
+    tableToolbar.appendChild(irrColToggleBtn);
+
+    if (mytableEl) {
+      isMutatingDom = true;
+      try {
+        blockEl.insertBefore(tableToolbar, mytableEl);
+      } finally {
+        isMutatingDom = false;
+      }
+    }
+
+    function buildAgeQuickPills() {
+      ageQuickPills.innerHTML = '';
+      var rows = state.analysis.rows;
+      var targets = [];
+      [10, 20, 30].forEach(function (y) {
+        var idx = rows.findIndex(function (r) { return r.policyYear === y; });
+        if (idx !== -1) targets.push({ idx: idx, label: y + '年' });
+      });
+      [60, 70, 80, 90].forEach(function (age) {
+        var idx = rows.findIndex(function (r) { return r.age === age; });
+        if (idx !== -1) targets.push({ idx: idx, label: age + '岁' });
+      });
+      if (rows.length > 0) {
+        targets.push({ idx: rows.length - 1, label: '满期(' + rows[rows.length - 1].age + '岁)' });
+      }
+
+      // Deduplicate by idx
+      var seen = {};
+      targets.forEach(function (t) {
+        if (seen[t.idx]) return;
+        seen[t.idx] = true;
+        var btn = createEl('button', {
+          type: 'button',
+          className: 'ws-chip-btn' + (t.idx === state.focusRowIndex ? ' ws-chip-active' : ''),
+          textContent: t.label
+        });
+        btn.dataset.idx = String(t.idx);
+        btn.addEventListener('click', function () {
+          state.focusRowIndex = t.idx;
+          ageSlider.value = String(t.idx);
+          state.chartOptions.focusRowIndex = t.idx;
+          refreshKPIsAndSlider();
+          renderChart();
+        });
+        ageQuickPills.appendChild(btn);
+      });
+    }
+
+    function refreshKPIsAndSlider() {
+      var analysis = state.analysis;
+      var s = analysis.summary;
+      var rows = analysis.rows;
+      var curRow = rows[state.focusRowIndex] || rows[rows.length - 1];
+      if (!curRow) return;
+
+      var latestMeta = loadCachedMetadata();
+      var subtitleEl = header.querySelector('.ws-suite-subtitle');
+      var parts = [];
+      if (latestMeta.insured && latestMeta.insured.name) {
+        parts.push('被保人：' + latestMeta.insured.name + ' (' + (latestMeta.insured.age || (s.startAge + '岁')) + ')');
+      } else if (s.startAge !== null) {
+        parts.push('起保年龄：' + s.startAge + '岁');
+      }
+      parts.push('演示周期：' + s.maxPolicyYear + ' 年（至 ' + s.endAge + '岁）');
+      parts.push('类型：' + (analysis.hasAnnuity ? '年金/领取型' : '终身储蓄/分红型'));
+      subtitleEl.textContent = parts.join('  ·  ');
+
+      ageValSpan.textContent = '第 ' + curRow.policyYear + ' 保单年度（' + (curRow.age !== null ? curRow.age + ' 岁' : '—') + '）';
+      ageSlider.max = String(Math.max(0, rows.length - 1));
+      ageSlider.value = String(state.focusRowIndex);
+      ageQuickPills.querySelectorAll('.ws-chip-btn').forEach(function (b) {
+        b.classList.toggle('ws-chip-active', Number(b.dataset.idx) === state.focusRowIndex);
+      });
+
+      kpiGrid.innerHTML = '';
+
+      // Card 1: Total Premium
+      kpiGrid.appendChild(createEl('div', { className: 'ws-kpi-card' }, [
+        createEl('div', { className: 'ws-kpi-label', textContent: '累计保费与交费期' }),
+        createEl('div', { className: 'ws-kpi-value', textContent: Settings.formatCurrency(s.totalPremium, 0) + ' 元' }),
+        createEl('div', { className: 'ws-kpi-sub', textContent: (s.paymentYears || '—') + ' 年交 · 首年 ' + Settings.formatCurrency(s.annualPremiumFirst, 0) + ' 元' })
+      ]));
+
+      // Card 2: Breakeven
+      var beG = analysis.breakeven.guaranteed;
+      var beD = analysis.breakeven.dividend;
+      var beMainVal = analysis.hasDividend
+        ? (beD ? ('第 ' + beD.policyYear + ' 年（' + beD.age + '岁）') : '演示期未回本')
+        : (beG ? ('第 ' + beG.policyYear + ' 年（' + beG.age + '岁）') : '演示期未回本');
+      var beSub = analysis.hasDividend
+        ? ('保证利益回本：' + (beG ? ('第 ' + beG.policyYear + ' 年/' + beG.age + '岁') : '未回本'))
+        : (beG ? ('届时总利益 ' + Settings.formatCurrency(beG.totalLiving, 0) + ' 元') : '累计总利益暂低于累计保费');
+
+      kpiGrid.appendChild(createEl('div', { className: 'ws-kpi-card' }, [
+        createEl('div', { className: 'ws-kpi-label', textContent: analysis.hasDividend ? '红利演示回本节点' : '保单回本节点' }),
+        createEl('div', { className: 'ws-kpi-value', textContent: beMainVal }),
+        createEl('div', { className: 'ws-kpi-sub', textContent: beSub })
+      ]));
+
+      // Card 3: Dividend / Primary IRR
+      if (analysis.hasDividend && curRow.dividend) {
+        var activeDiv = analysis.hasSimulated && curRow.simulated ? curRow.simulated : curRow.dividend;
+        var simSuffix = analysis.hasSimulated ? ' (按' + Math.round(state.calcOptions.realizationRate * 100) + '%实现率)' : '';
+        kpiGrid.appendChild(createEl('div', { className: 'ws-kpi-card ws-kpi-accent' }, [
+          createEl('div', { className: 'ws-kpi-label', textContent: curRow.age + '岁 · 红利 IRR (复利)' + simSuffix }),
+          createEl('div', { className: 'ws-kpi-value', textContent: Settings.formatPercent(activeDiv.irr, 2) }),
+          createEl('div', {
+            className: 'ws-kpi-sub',
+            textContent: '折合单利 ' + Settings.formatPercent(activeDiv.simpleRate, 2) + ' · 回报 ' + Settings.formatMultiple(activeDiv.multiple)
+          })
+        ]));
+      }
+
+      // Card 4: Guaranteed IRR
+      kpiGrid.appendChild(createEl('div', { className: 'ws-kpi-card ws-kpi-amber' }, [
+        createEl('div', { className: 'ws-kpi-label', textContent: curRow.age + '岁 · 保证利益 IRR (复利)' }),
+        createEl('div', { className: 'ws-kpi-value', textContent: Settings.formatPercent(curRow.guaranteed.irr, 2) }),
+        createEl('div', {
+          className: 'ws-kpi-sub',
+          textContent: '折合单利 ' + Settings.formatPercent(curRow.guaranteed.simpleRate, 2) + ' · 回报 ' + Settings.formatMultiple(curRow.guaranteed.multiple)
+        })
+      ]));
+
+      // Card 5: Total Living Benefit at focus node
+      var mainLiving = analysis.hasDividend && curRow.dividend
+        ? (analysis.hasSimulated && curRow.simulated ? curRow.simulated.totalLiving : curRow.dividend.totalLiving)
+        : curRow.guaranteed.totalLiving;
+      var subLiving = analysis.hasDividend && curRow.dividend
+        ? ('保证总利益 ' + Settings.formatCurrency(curRow.guaranteed.totalLiving, 0) + ' 元')
+        : ('净收益 +' + Settings.formatCurrency(curRow.guaranteed.netProfit, 0) + ' 元');
+
+      kpiGrid.appendChild(createEl('div', { className: 'ws-kpi-card' }, [
+        createEl('div', { className: 'ws-kpi-label', textContent: curRow.age + '岁 · ' + (analysis.hasDividend ? '红利生存总利益' : '保证生存总利益') }),
+        createEl('div', { className: 'ws-kpi-value', textContent: Settings.formatCurrency(mainLiving, 0) + ' 元' }),
+        createEl('div', { className: 'ws-kpi-sub', textContent: subLiving })
+      ]));
+    }
+
+    function renderChart() {
+      if (state.chartInstance) {
+        state.chartInstance.setData(state.analysis, state.chartMode, state.chartOptions);
+      }
+    }
+
+    function refreshAllUI() {
+      buildAgeQuickPills();
+      refreshKPIsAndSlider();
+      renderChart();
+      syncInjectedTableColumns(state.tableEl, state.parsed, state.analysis, state.injectCols);
+      applyTableColumnView(state.tableEl, state.parsed, state.colView);
+      applyTableRowFilter(state.analysis, state.rowFilter);
+    }
+
+    ageSlider.addEventListener('input', function () {
+      state.focusRowIndex = Number(ageSlider.value);
+      state.chartOptions.focusRowIndex = state.focusRowIndex;
+      refreshKPIsAndSlider();
+      renderChart();
+    });
+
+    btnToggle.addEventListener('click', function () {
+      var collapsed = suite.classList.toggle('ws-suite-collapsed');
+      btnToggle.textContent = collapsed ? '展开分析面板' : '收起';
+      if (!collapsed) renderChart();
+    });
+
+    btnXlsx.addEventListener('click', function () {
+      try {
+        var latestMeta = loadCachedMetadata();
+        var bytes = Exporter.buildXLSX(state.parsed, state.analysis, latestMeta);
+        var blob = new Blob([bytes], {
+          type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        });
+        var fname = Exporter.buildSafeFilename(latestMeta, state.parsed, 'xlsx');
+        Exporter.downloadBlob(blob, fname);
+        Settings.showToast('已生成并下载 Excel：' + fname, 'success');
+      } catch (err) {
+        Settings.showToast('导出 Excel 失败：' + err.message, 'warn');
+      }
+    });
+
+    btnCsv.addEventListener('click', function () {
+      try {
+        var latestMeta = loadCachedMetadata();
+        var csv = Exporter.buildCSV(state.parsed, state.analysis);
+        var blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+        var fname = Exporter.buildSafeFilename(latestMeta, state.parsed, 'csv');
+        Exporter.downloadBlob(blob, fname);
+        Settings.showToast('已下载 CSV：' + fname, 'success');
+      } catch (err) {
+        Settings.showToast('导出 CSV 失败：' + err.message, 'warn');
+      }
+    });
+
+    btnPng.addEventListener('click', function () {
+      if (!state.chartInstance) return;
+      var latestMeta = loadCachedMetadata();
+      var fname = Exporter.buildSafeFilename(latestMeta, state.parsed, 'png');
+      var modeNames = {
+        growth: '利益成长演示曲线',
+        irr: 'IRR 复利与折合单利走势图',
+        cashflow: '保费与现金流分布图',
+        milestones: '关键里程碑收益对比图'
+      };
+      var sub = (latestMeta.insured && latestMeta.insured.name ? latestMeta.insured.name + ' · ' : '') +
+        (modeNames[state.chartMode] || '') + ' · 累计保费 ' + Settings.formatCurrency(state.analysis.summary.totalPremium, 0) + ' 元';
+      state.chartInstance.exportPNG(fname, latestMeta.title || '友邦保险计划书利益分析图', sub);
+      Settings.showToast('已导出高清图表 PNG', 'success');
+    });
+
+    btnCopy.addEventListener('click', function () {
+      var latestMeta = loadCachedMetadata();
+      var txt = Exporter.buildTextSummary(state.parsed, state.analysis, latestMeta, state.focusRowIndex);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(function () {
+          Settings.showToast('已复制客户测算摘要，可直接粘贴至微信', 'success');
+        }).catch(function () {
+          Settings.showToast('剪贴板写入失败，请检查权限', 'warn');
+        });
+      }
+    });
+
+    btnSettings.addEventListener('click', function () {
+      openMappingSettingsModal(state, function () {
+        recompute();
+        refreshAllUI();
+        Settings.showToast('已按新口径完成重算', 'success');
+      });
+    });
+
+    refreshAllUI();
+
+    return {
+      state: state,
+      destroy: function () {
+        isMutatingDom = true;
+        try {
+          if (state.chartInstance) state.chartInstance.destroy();
+          if (state.suiteEl && state.suiteEl.parentNode) state.suiteEl.parentNode.removeChild(state.suiteEl);
+          if (state.toolbarEl && state.toolbarEl.parentNode) state.toolbarEl.parentNode.removeChild(state.toolbarEl);
+          clearInjectedCols(state.tableEl);
+          state.tableEl.querySelectorAll('.ws-row-hidden').forEach(function (el) { el.classList.remove('ws-row-hidden'); });
+          state.tableEl.querySelectorAll('.ws-col-hidden').forEach(function (el) { el.classList.remove('ws-col-hidden'); });
+        } finally {
+          isMutatingDom = false;
+        }
+      },
+      setInjectCols: function (flag) {
+        state.injectCols = Boolean(flag);
+        irrColToggleBtn.classList.toggle('ws-chip-active', state.injectCols);
+        syncInjectedTableColumns(state.tableEl, state.parsed, state.analysis, state.injectCols);
+      }
+    };
+  }
+
+  function destroyAllSuites() {
+    activeSuiteInstances.forEach(function (inst) { inst.destroy(); });
+    activeSuiteInstances = [];
+  }
+
+  function scanAndEnhance(settings) {
+    if (isMutatingDom) return;
+
+    syncTopTabsActiveState();
+
+    // Capture proposal metadata whenever 首页 or 客户信息 tab renders
+    if (document.getElementById('nojtxId') || document.getElementById('first_re_pad')) {
+      var extracted = TableParser.extractProposalMetadata(document);
+      if (extracted.title || extracted.insured || extracted.advisor) {
+        saveCachedMetadata(extracted);
+      }
+    }
+
+    if (!settings || !settings.enabled || !settings.tableAnalytics) {
+      destroyAllSuites();
+      return;
+    }
+
+    var lyysRoot = document.getElementById('lyysTableId') || document.getElementById('bzlybgId') || document;
+    var blocks = lyysRoot.querySelectorAll('[class*="mylycx_"]');
+    var candidates = [];
+
+    if (blocks.length > 0) {
+      blocks.forEach(function (blk) {
+        var tbl = blk.querySelector('.mytable table') || blk.querySelector('table');
+        if (tbl && computeTableSignature(tbl)) {
+          candidates.push({ block: blk, table: tbl });
+        }
+      });
+    } else {
+      var fallbackTables = lyysRoot.querySelectorAll('.mytable table');
+      fallbackTables.forEach(function (tbl) {
+        if (computeTableSignature(tbl)) {
+          candidates.push({ block: tbl.closest('.mytable').parentElement || tbl.parentElement, table: tbl });
+        }
+      });
+    }
+
+    if (candidates.length === 0) {
+      if (activeSuiteInstances.length > 0) destroyAllSuites();
+      return;
+    }
+
+    // Check if existing instances still match current DOM tables & signatures
+    var matchesExisting = activeSuiteInstances.length === candidates.length &&
+      activeSuiteInstances.every(function (inst, idx) {
+        return inst.state.tableEl === candidates[idx].table &&
+          document.body.contains(inst.state.suiteEl) &&
+          inst.state.signature === computeTableSignature(candidates[idx].table);
+      });
+
+    if (matchesExisting) {
+      activeSuiteInstances.forEach(function (inst) {
+        if (inst.state.injectCols !== Boolean(settings.injectTableIrrCols)) {
+          inst.setInjectCols(Boolean(settings.injectTableIrrCols));
+        }
+      });
+      return;
+    }
+
+    destroyAllSuites();
+    candidates.forEach(function (c, idx) {
+      var inst = createAnalyticsSuiteForTable(c.block, c.table, idx, candidates.length, settings);
+      activeSuiteInstances.push(inst);
+    });
+  }
+
+  function init(settings) {
+    if (typeof document === 'undefined') return;
+    scanAndEnhance(settings);
+
+    var container = document.getElementById('newContain') || document.body;
+    if (container && !mainObserver) {
+      var debouncedScan = Settings.debounce(function () {
+        scanAndEnhance(currentSettingsRef);
+      }, 160);
+      mainObserver = new MutationObserver(function () {
+        if (!isMutatingDom) debouncedScan();
+      });
+      mainObserver.observe(container, { childList: true, subtree: true });
+    }
+
+    var tabList = document.querySelector('.tableSwitch > ul.cle');
+    if (tabList && !tabObserver) {
+      tabObserver = new MutationObserver(function () {
+        syncTopTabsActiveState();
+      });
+      tabObserver.observe(tabList, { attributes: true, subtree: true, attributeFilter: ['style', 'class'] });
+    }
+  }
+
+  var currentSettingsRef = null;
+
+  function updateSettings(nextSettings) {
+    currentSettingsRef = nextSettings;
+    scanAndEnhance(nextSettings);
+  }
+
+  var api = {
+    init: function (settings) {
+      currentSettingsRef = settings;
+      init(settings);
+    },
+    updateSettings: updateSettings,
+    destroyAllSuites: destroyAllSuites
+  };
+
+  if (typeof root !== 'undefined') {
+    root.WonderSIS = root.WonderSIS || {};
+    root.WonderSIS.BenefitTableEnhancer = api;
+  }
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = api;
+  }
+})(typeof window !== 'undefined' ? window : globalThis);

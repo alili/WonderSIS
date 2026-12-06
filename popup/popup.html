@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WonderSIS 设置</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="popup-shell">
+    <header class="popup-header">
+      <div class="brand-row">
+        <img src="../icons/icon48.png" alt="WonderSIS" class="brand-logo">
+        <div class="brand-meta">
+          <div class="brand-title-row">
+            <h1 class="brand-title">WonderSIS</h1>
+            <span class="version-pill">v1.0.0</span>
+          </div>
+          <p class="brand-subtitle">友邦 NewSIS 计划书增强助手</p>
+        </div>
+      </div>
+      <div id="tabStatusBanner" class="status-banner status-idle">
+        <span class="status-dot"></span>
+        <span id="tabStatusText">正在检测当前标签页...</span>
+      </div>
+    </header>
+
+    <main class="popup-body">
+      <section class="card master-card">
+        <div class="toggle-row">
+          <div class="toggle-info">
+            <div class="toggle-title">启用 WonderSIS 增强</div>
+            <div class="toggle-desc">全局总开关，实时生效无需重启浏览器</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="opt-enabled">
+            <span class="slider"></span>
+          </label>
+        </div>
+      </section>
+
+      <section class="card options-card" id="subOptionsCard">
+        <div class="section-label">功能模块</div>
+
+        <div class="toggle-row">
+          <div class="toggle-info">
+            <div class="toggle-title">现代化视觉主题</div>
+            <div class="toggle-desc">重塑登录、导航栏、表单与表格固定表头</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="opt-modernTheme">
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="toggle-row">
+          <div class="toggle-info">
+            <div class="toggle-title">记住分公司与快捷登录</div>
+            <div class="toggle-desc">自动还原分公司、支持回车登录与密码填充</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="opt-loginEnhance">
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="toggle-row">
+          <div class="toggle-info">
+            <div class="toggle-title">计划书创建加速器</div>
+            <div class="toggle-desc">客户预设、职业搜索、产品搜索收藏与保额快选</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="opt-creationEnhance">
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="toggle-row">
+          <div class="toggle-info">
+            <div class="toggle-title">保障利益表分析套件</div>
+            <div class="toggle-desc">Excel/CSV 下载、IRR/单利计算与交互式图表</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="opt-tableAnalytics">
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="toggle-row">
+          <div class="toggle-info">
+            <div class="toggle-title">表格内直接追加 IRR 列</div>
+            <div class="toggle-desc">在原演示表中追加保证与红利 IRR / 单利列</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="opt-injectTableIrrCols">
+            <span class="slider"></span>
+          </label>
+        </div>
+      </section>
+
+      <div class="actions-row">
+        <button type="button" id="openNewSisBtn" class="btn-primary">打开 AIA NewSIS</button>
+        <button type="button" id="resetSettingsBtn" class="btn-ghost" title="恢复默认设置">恢复默认</button>
+      </div>
+    </main>
+
+    <footer class="popup-footer">
+      <span>纯本地浏览器端运算，不上传任何保单数据</span>
+    </footer>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>

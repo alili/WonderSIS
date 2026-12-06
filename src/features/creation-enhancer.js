@@ -1,0 +1,572 @@
+(function (root) {
+  'use strict';
+
+  var Settings = root && root.WonderSIS && root.WonderSIS.Settings
+    ? root.WonderSIS.Settings
+    : null;
+
+  var PRESETS_KEY = 'ws_customer_presets';
+  var FAVORITES_KEY = 'ws_favorite_products';
+
+  var BUILTIN_PRESETS = [
+    {
+      id: 'builtin_m30',
+      label: '30岁男・本人・AA1内勤',
+      builtin: true,
+      relation: 0, // 本人
+      tName: '王先生',
+      tAge: 30,
+      tGender: 'M',
+      tJobName: '企业内勤人员(不从事危险工作)',
+      tJobCode: 'AA1'
+    },
+    {
+      id: 'builtin_f35',
+      label: '35岁女・本人・AA1内勤',
+      builtin: true,
+      relation: 0,
+      tName: '李女士',
+      tAge: 35,
+      tGender: 'F',
+      tJobName: '企业内勤人员(不从事危险工作)',
+      tJobCode: 'AA1'
+    },
+    {
+      id: 'builtin_child0',
+      label: '0岁男宝・给子女',
+      builtin: true,
+      relation: 3, // 子女
+      tName: '张先生',
+      tAge: 32,
+      tGender: 'M',
+      tJobName: '企业内勤人员(不从事危险工作)',
+      tJobCode: 'AA1',
+      bName: '张宝宝',
+      bAge: 0,
+      bGender: 'M',
+      bJobName: '学龄前儿童',
+      bJobCode: '000'
+    },
+    {
+      id: 'builtin_m45',
+      label: '45岁男・本人・AA1内勤',
+      builtin: true,
+      relation: 0,
+      tName: '陈先生',
+      tAge: 45,
+      tGender: 'M',
+      tJobName: '企业内勤人员(不从事危险工作)',
+      tJobCode: 'AA1'
+    }
+  ];
+
+  function createEl(tag, attrs, children) {
+    if (Settings && Settings.createEl) return Settings.createEl(tag, attrs, children);
+    var el = document.createElement(tag);
+    if (attrs) {
+      Object.keys(attrs).forEach(function (k) {
+        if (k === 'className') el.className = attrs[k];
+        else if (k === 'textContent') el.textContent = attrs[k];
+        else el.setAttribute(k, attrs[k]);
+      });
+    }
+    return el;
+  }
+
+  function toast(msg, type) {
+    if (Settings && Settings.showToast) Settings.showToast(msg, type);
+  }
+
+  function setInputValue(el, val) {
+    if (!el) return;
+    el.value = val;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    el.dispatchEvent(new Event('blur', { bubbles: true }));
+  }
+
+  function computeBirthDate(age) {
+    var d = new Date();
+    var year = d.getFullYear() - Number(age || 0);
+    var m = String(d.getMonth() + 1).padStart(2, '0');
+    var day = String(Math.min(d.getDate(), 28)).padStart(2, '0');
+    return year + '-' + m + '-' + day;
+  }
+
+  function enhanceMyProposals() {
+    var searchBtn = document.querySelector('.myRecommendationSearch');
+    var filterInputs = document.querySelectorAll('.my_idea input');
+    if (searchBtn && filterInputs.length) {
+      filterInputs.forEach(function (inp) {
+        if (inp.dataset.wsEnterBound) return;
+        inp.dataset.wsEnterBound = '1';
+        inp.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            searchBtn.click();
+          }
+        });
+      });
+    }
+  }
+
+  function enhanceOccupationModal(modalRoot) {
+    if (!modalRoot || modalRoot.dataset.wsJobEnhanced) return;
+    modalRoot.dataset.wsJobEnhanced = '1';
+
+    var abBar = modalRoot.querySelector('.ab');
+    if (!abBar) return;
+
+    var searchWrap = createEl('div', { className: 'ws-job-search-wrap' });
+    var searchInput = createEl('input', {
+      type: 'text',
+      className: 'ws-job-search-input',
+      placeholder: '搜索职业关键词或代码，如：内勤、AA1、教师、医生、儿童...'
+    });
+    searchWrap.appendChild(searchInput);
+
+    var quickJobs = [
+      { label: 'AA1 企业内勤', query: 'AA1' },
+      { label: 'AA2 外勤人员', query: 'AA2' },
+      { label: '儿童/幼儿', query: '儿童' },
+      { label: '学生', query: '学生' },
+      { label: '退休', query: '退休' }
+    ];
+
+    quickJobs.forEach(function (qj) {
+      var btn = createEl('button', {
+        type: 'button',
+        className: 'ws-chip-btn',
+        textContent: qj.label
+      });
+      btn.addEventListener('click', function () {
+        searchInput.value = qj.query;
+        filterJobs(qj.query);
+      });
+      searchWrap.appendChild(btn);
+    });
+
+    abBar.insertAdjacentElement('afterend', searchWrap);
+
+    function filterJobs(rawQuery) {
+      var q = String(rawQuery || '').trim().toLowerCase();
+      var lists = modalRoot.querySelectorAll('.job_1 ul li, .job_2 ul li, .job_3 ul li');
+      lists.forEach(function (li) {
+        if (!q) {
+          li.classList.remove('ws-hidden');
+          return;
+        }
+        var txt = (li.textContent || '').toLowerCase();
+        var code = (li.getAttribute('datacode') || '').toLowerCase();
+        var name = (li.getAttribute('dataname') || '').toLowerCase();
+        var matched = txt.indexOf(q) !== -1 || code.indexOf(q) !== -1 || name.indexOf(q) !== -1;
+        li.classList.toggle('ws-hidden', !matched);
+      });
+    }
+
+    searchInput.addEventListener('input', function () {
+      filterJobs(searchInput.value);
+    });
+
+    setTimeout(function () {
+      searchInput.focus();
+    }, 60);
+  }
+
+  function applyCustomerPreset(preset) {
+    // Policyholder
+    setInputValue(document.getElementById('userNameId'), preset.tName || '');
+    setInputValue(document.getElementById('test1'), computeBirthDate(preset.tAge));
+    setInputValue(document.getElementById('userAgeId'), String(preset.tAge));
+
+    var tGenderEl = document.getElementById(preset.tGender === 'F' ? 't_f' : 't_m');
+    if (tGenderEl) tGenderEl.click();
+
+    if (preset.tJobName) setInputValue(document.getElementById('jobId1'), preset.tJobName);
+    if (preset.tJobCode) setInputValue(document.getElementById('jobId'), preset.tJobCode);
+
+    // Relation
+    var relIdx = typeof preset.relation === 'number' ? preset.relation : 0;
+    var relEl = document.getElementById('relatin_b_' + relIdx);
+    if (relEl) relEl.click();
+
+    // If not self, fill insured fields
+    if (relIdx !== 0) {
+      setTimeout(function () {
+        setInputValue(document.getElementById('bbrNameId'), preset.bName || '');
+        if (preset.bAge !== undefined) {
+          setInputValue(document.getElementById('test2'), computeBirthDate(preset.bAge));
+          setInputValue(document.getElementById('bbrAgeId'), String(preset.bAge));
+        }
+        var bGenderEl = document.getElementById(preset.bGender === 'F' ? 'b_f' : 'b_m');
+        if (bGenderEl) bGenderEl.click();
+        if (preset.bJobName) setInputValue(document.getElementById('bbrjobId1'), preset.bJobName);
+        if (preset.bJobCode) setInputValue(document.getElementById('bbrjobId'), preset.bJobCode);
+      }, 60);
+    }
+
+    // Remark
+    var remarkEl = document.getElementById('bbrRemarkId');
+    if (remarkEl && !remarkEl.value) {
+      var targetAge = relIdx === 0 ? preset.tAge : preset.bAge;
+      var targetName = relIdx === 0 ? preset.tName : (preset.bName || preset.tName);
+      setInputValue(remarkEl, targetName + '_' + targetAge + '岁计划书');
+    }
+
+    toast('已填充客户预设：' + preset.label, 'success');
+  }
+
+  function enhanceCustomerStep() {
+    var container = document.querySelector('.main_contain');
+    if (!container || document.getElementById('wsCustomerPresetsBar')) return;
+
+    var bar = createEl('div', { id: 'wsCustomerPresetsBar', className: 'ws-helper-bar' });
+    container.insertBefore(bar, container.firstChild);
+
+    function renderBar(customPresets) {
+      bar.innerHTML = '';
+      bar.appendChild(createEl('span', { className: 'ws-helper-label', textContent: 'WonderSIS 快捷填表' }));
+
+      BUILTIN_PRESETS.forEach(function (preset) {
+        var btn = createEl('button', {
+          type: 'button',
+          className: 'ws-chip-btn',
+          textContent: preset.label
+        });
+        btn.addEventListener('click', function () {
+          applyCustomerPreset(preset);
+        });
+        bar.appendChild(btn);
+      });
+
+      (customPresets || []).forEach(function (cp) {
+        var chip = createEl('button', {
+          type: 'button',
+          className: 'ws-chip-btn'
+        });
+        chip.appendChild(document.createTextNode(cp.label));
+        var del = createEl('span', { className: 'ws-chip-del', textContent: '×', title: '删除模板' });
+        del.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var next = customPresets.filter(function (x) { return x.id !== cp.id; });
+          Settings.storageSet(PRESETS_KEY, next).then(function () {
+            renderBar(next);
+            toast('已删除自定义客户模板', 'info');
+          });
+        });
+        chip.appendChild(del);
+        chip.addEventListener('click', function () {
+          applyCustomerPreset(cp);
+        });
+        bar.appendChild(chip);
+      });
+
+      var remarkBtn = createEl('button', {
+        type: 'button',
+        className: 'ws-chip-btn',
+        textContent: '一键生成备注'
+      });
+      remarkBtn.addEventListener('click', function () {
+        var bName = (document.getElementById('bbrNameId') && document.getElementById('bbrNameId').value) ||
+                    (document.getElementById('userNameId') && document.getElementById('userNameId').value) || '客户';
+        var bAge = (document.getElementById('bbrAgeId') && document.getElementById('bbrAgeId').value) ||
+                   (document.getElementById('userAgeId') && document.getElementById('userAgeId').value) || '';
+        var dateStr = new Date().toISOString().slice(0, 10);
+        setInputValue(document.getElementById('bbrRemarkId'), bName + '_' + bAge + '岁_' + dateStr);
+        toast('已生成建议书备注', 'success');
+      });
+      bar.appendChild(remarkBtn);
+
+      var saveBtn = createEl('button', {
+        type: 'button',
+        className: 'ws-chip-btn ws-chip-action',
+        textContent: '+ 保存当前为模板'
+      });
+      saveBtn.addEventListener('click', function () {
+        var tName = (document.getElementById('userNameId') && document.getElementById('userNameId').value.trim()) || '自定义客户';
+        var tAge = parseInt((document.getElementById('userAgeId') && document.getElementById('userAgeId').value) || '30', 10);
+        var tFemale = document.getElementById('t_f') && document.getElementById('t_f').checked;
+        var tJobName = (document.getElementById('jobId1') && document.getElementById('jobId1').value) || '企业内勤人员(不从事危险工作)';
+        var tJobCode = (document.getElementById('jobId') && document.getElementById('jobId').value) || 'AA1';
+
+        var relIdx = 0;
+        for (var i = 0; i <= 4; i++) {
+          var rel = document.getElementById('relatin_b_' + i);
+          if (rel && rel.checked) { relIdx = i; break; }
+        }
+
+        var bName = document.getElementById('bbrNameId') ? document.getElementById('bbrNameId').value.trim() : tName;
+        var bAge = document.getElementById('bbrAgeId') ? parseInt(document.getElementById('bbrAgeId').value || String(tAge), 10) : tAge;
+        var bFemale = document.getElementById('b_f') && document.getElementById('b_f').checked;
+        var bJobName = document.getElementById('bbrjobId1') ? document.getElementById('bbrjobId1').value : tJobName;
+        var bJobCode = document.getElementById('bbrjobId') ? document.getElementById('bbrjobId').value : tJobCode;
+
+        var newPreset = {
+          id: 'custom_' + Date.now(),
+          label: tName + '·' + tAge + '岁' + (tFemale ? '女' : '男'),
+          relation: relIdx,
+          tName: tName,
+          tAge: Number.isFinite(tAge) ? tAge : 30,
+          tGender: tFemale ? 'F' : 'M',
+          tJobName: tJobName,
+          tJobCode: tJobCode,
+          bName: bName,
+          bAge: Number.isFinite(bAge) ? bAge : 30,
+          bGender: bFemale ? 'F' : 'M',
+          bJobName: bJobName,
+          bJobCode: bJobCode
+        };
+
+        var next = (customPresets || []).concat([newPreset]).slice(-8);
+        Settings.storageSet(PRESETS_KEY, next).then(function () {
+          renderBar(next);
+          toast('已保存客户模板：' + newPreset.label, 'success');
+        });
+      });
+      bar.appendChild(saveBtn);
+    }
+
+    if (Settings && Settings.storageGet) {
+      Settings.storageGet(PRESETS_KEY, []).then(renderBar);
+    } else {
+      renderBar([]);
+    }
+
+    // Observe occupation picker modal
+    if (!document.body.dataset.wsJobObserverAttached) {
+      document.body.dataset.wsJobObserverAttached = '1';
+      var jobObserver = new MutationObserver(function () {
+        var modal = document.querySelector('.job_tankuang');
+        if (modal) enhanceOccupationModal(modal);
+      });
+      jobObserver.observe(document.body, { childList: true, subtree: true });
+    }
+  }
+
+  function enhanceProductStep() {
+    var productShow = document.querySelector('.product_show');
+    var listsEl = document.querySelector('ul.product_lists');
+    if (!productShow || !listsEl) return;
+
+    var favoritesSet = {};
+    var onlyFavorites = false;
+    var query = '';
+
+    var toolbar = document.getElementById('wsProductToolbar');
+    var countBadge;
+    var favFilterBtn;
+
+    if (!toolbar) {
+      toolbar = createEl('div', { id: 'wsProductToolbar', className: 'ws-helper-bar' });
+      toolbar.appendChild(createEl('span', { className: 'ws-helper-label', textContent: '产品快筛' }));
+
+      var searchInp = createEl('input', {
+        type: 'text',
+        className: 'ws-product-search-input',
+        placeholder: '输入产品名称或代码关键词快速筛选，如：传世盈佳、传世鑫选、WLABD...'
+      });
+      searchInp.addEventListener('input', function () {
+        query = searchInp.value.trim().toLowerCase();
+        applyProductCards();
+      });
+      toolbar.appendChild(searchInp);
+
+      favFilterBtn = createEl('button', {
+        type: 'button',
+        className: 'ws-chip-btn',
+        textContent: '★ 仅看收藏'
+      });
+      favFilterBtn.addEventListener('click', function () {
+        onlyFavorites = !onlyFavorites;
+        favFilterBtn.classList.toggle('ws-chip-active', onlyFavorites);
+        applyProductCards();
+      });
+      toolbar.appendChild(favFilterBtn);
+
+      countBadge = createEl('span', {
+        className: 'ws-kpi-sub',
+        textContent: ''
+      });
+      toolbar.appendChild(countBadge);
+
+      listsEl.parentNode.insertBefore(toolbar, listsEl);
+    } else {
+      countBadge = toolbar.querySelector('.ws-kpi-sub');
+    }
+
+    function applyProductCards() {
+      var lis = listsEl.querySelectorAll('li[data-code]');
+      var visibleCount = 0;
+
+      lis.forEach(function (li) {
+        var code = (li.getAttribute('data-code') || '').trim();
+        var txtEl = li.querySelector('.product_txt');
+        var name = (txtEl ? txtEl.textContent : li.textContent || '').trim();
+
+        // Inject favorite star button once per card
+        if (!li.querySelector('.ws-fav-btn')) {
+          var favBtn = createEl('button', {
+            type: 'button',
+            className: 'ws-fav-btn',
+            title: '收藏常用产品',
+            textContent: favoritesSet[code] ? '★' : '☆'
+          });
+          if (favoritesSet[code]) favBtn.classList.add('ws-fav-on');
+
+          favBtn.addEventListener('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            if (favoritesSet[code]) delete favoritesSet[code];
+            else favoritesSet[code] = true;
+            favBtn.classList.toggle('ws-fav-on', Boolean(favoritesSet[code]));
+            favBtn.textContent = favoritesSet[code] ? '★' : '☆';
+            var arr = Object.keys(favoritesSet);
+            if (Settings && Settings.storageSet) {
+              Settings.storageSet(FAVORITES_KEY, arr);
+            }
+            if (onlyFavorites) applyProductCards();
+          });
+          li.appendChild(favBtn);
+        } else {
+          var existingFav = li.querySelector('.ws-fav-btn');
+          existingFav.classList.toggle('ws-fav-on', Boolean(favoritesSet[code]));
+          existingFav.textContent = favoritesSet[code] ? '★' : '☆';
+        }
+
+        var matchQuery = !query ||
+          name.toLowerCase().indexOf(query) !== -1 ||
+          code.toLowerCase().indexOf(query) !== -1;
+        var matchFav = !onlyFavorites || Boolean(favoritesSet[code]);
+        var show = matchQuery && matchFav;
+
+        li.classList.toggle('ws-hidden', !show);
+        if (show) visibleCount++;
+      });
+
+      if (countBadge) {
+        countBadge.textContent = '显示 ' + visibleCount + ' / ' + lis.length + ' 款产品';
+      }
+    }
+
+    if (Settings && Settings.storageGet) {
+      Settings.storageGet(FAVORITES_KEY, []).then(function (arr) {
+        favoritesSet = {};
+        (arr || []).forEach(function (c) { favoritesSet[c] = true; });
+        applyProductCards();
+      });
+    } else {
+      applyProductCards();
+    }
+
+    if (!listsEl.dataset.wsListObserver) {
+      listsEl.dataset.wsListObserver = '1';
+      var listObs = new MutationObserver(function () {
+        applyProductCards();
+      });
+      listObs.observe(listsEl, { childList: true });
+    }
+  }
+
+  function enhanceRidersStep() {
+    var amountInputs = document.querySelectorAll('input.testBF[placeholder*="保额"]');
+    amountInputs.forEach(function (inp) {
+      if (inp.dataset.wsChipsInjected) return;
+      inp.dataset.wsChipsInjected = '1';
+
+      var chips = createEl('div', { className: 'ws-coverage-chips' });
+      var presets = [
+        { label: '10万', value: '100000' },
+        { label: '30万', value: '300000' },
+        { label: '50万', value: '500000' },
+        { label: '100万', value: '1000000' },
+        { label: '300万', value: '3000000' }
+      ];
+      presets.forEach(function (p) {
+        var btn = createEl('button', {
+          type: 'button',
+          className: 'ws-chip-btn',
+          textContent: p.label
+        });
+        btn.addEventListener('click', function () {
+          setInputValue(inp, p.value);
+        });
+        chips.appendChild(btn);
+      });
+      inp.insertAdjacentElement('afterend', chips);
+    });
+  }
+
+  function enhancePremiumStep() {
+    // Clarify sidebar step indicator on Step 2.5 (calculaedPremium)
+    var stepItems = document.querySelectorAll('.left_bar_rig ul li');
+    if (stepItems.length >= 2) {
+      var step2Title = stepItems[1].querySelector('h6');
+      if (step2Title && !step2Title.querySelector('.ws-step-badge')) {
+        step2Title.appendChild(createEl('span', { className: 'ws-step-badge', textContent: '保费测算' }));
+      }
+    }
+
+    var calcBtn = document.querySelector('a[onclick*="stepOneEventMoney"]');
+    if (!calcBtn) return;
+
+    var dirtyBadge = document.getElementById('wsPremiumDirtyBadge');
+    if (!dirtyBadge) {
+      dirtyBadge = createEl('span', {
+        id: 'wsPremiumDirtyBadge',
+        className: 'ws-step-badge ws-hidden',
+        textContent: '参数已变更，请重新计算'
+      });
+      calcBtn.insertAdjacentElement('afterend', dirtyBadge);
+    }
+
+    var inputs = document.querySelectorAll('#multipleJsbf input');
+    inputs.forEach(function (inp) {
+      if (inp.dataset.wsPremBound) return;
+      inp.dataset.wsPremBound = '1';
+      inp.addEventListener('input', function () {
+        dirtyBadge.classList.remove('ws-hidden');
+      });
+      inp.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          dirtyBadge.classList.add('ws-hidden');
+          calcBtn.click();
+        }
+      });
+    });
+
+    if (!calcBtn.dataset.wsCleanBound) {
+      calcBtn.dataset.wsCleanBound = '1';
+      calcBtn.addEventListener('click', function () {
+        dirtyBadge.classList.add('ws-hidden');
+      });
+    }
+  }
+
+  function init(page) {
+    // Keep .ws-has-steps synced on .left_bar for environments without :has()
+    var leftBar = document.querySelector('.left_bar');
+    if (leftBar && leftBar.querySelector('.left_bar_rig')) {
+      leftBar.classList.add('ws-has-steps');
+    }
+
+    if (page === 'my-proposals') enhanceMyProposals();
+    else if (page === 'step-customer') enhanceCustomerStep();
+    else if (page === 'step-product') enhanceProductStep();
+    else if (page === 'step-riders') enhanceRidersStep();
+    else if (page === 'step-premium') enhancePremiumStep();
+  }
+
+  var api = {
+    init: init,
+    BUILTIN_PRESETS: BUILTIN_PRESETS
+  };
+
+  if (typeof root !== 'undefined') {
+    root.WonderSIS = root.WonderSIS || {};
+    root.WonderSIS.CreationEnhancer = api;
+  }
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = api;
+  }
+})(typeof window !== 'undefined' ? window : globalThis);
