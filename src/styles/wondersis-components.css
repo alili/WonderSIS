@@ -9,6 +9,113 @@
   display: none !important;
 }
 
+/* Login editorial brand & form enhancements (Stitch Screen 2) */
+.ws-login-brand-top {
+  position: relative;
+  z-index: 1;
+}
+
+.ws-login-brand-pill {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #FFFFFF;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+.ws-login-brand-mid {
+  position: relative;
+  z-index: 1;
+  margin: 24px 0;
+}
+
+.ws-login-brand-bar {
+  width: 38px;
+  height: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.58);
+  margin-top: 18px;
+}
+
+.ws-login-brand-note {
+  position: relative;
+  z-index: 1;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: rgba(255, 218, 216, 0.92);
+}
+
+.ws-login-form-header {
+  margin-bottom: 20px;
+}
+
+.ws-login-form-header h3 {
+  font-size: 20px;
+  font-weight: 700;
+  color: #141821;
+  letter-spacing: -0.01em;
+  margin: 0 0 4px;
+}
+
+.ws-login-form-header p {
+  font-size: 12.5px !important;
+  color: #525866 !important;
+  margin: 0 !important;
+  height: auto !important;
+}
+
+.ws-login-field-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: #141821;
+  margin: 0 0 6px;
+}
+
+.ws-login-field-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #525866;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ws-login-svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+
+.ws-pass-toggle {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: none;
+  background: transparent;
+  color: #525866;
+  padding: 4px;
+  border-radius: 6px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: auto !important;
+  line-height: 1 !important;
+}
+
+.ws-pass-toggle:hover {
+  color: #141821;
+  background: #F2F1EE;
+}
+
 /* Login helper checkbox */
 .ws-login-remember {
   display: inline-flex;
@@ -16,7 +123,7 @@
   gap: 8px;
   font-size: 12.5px;
   color: #525866;
-  margin-top: 4px;
+  margin-top: 2px;
   user-select: none;
   cursor: pointer;
 }

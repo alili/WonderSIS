@@ -39,10 +39,10 @@
       );
     }
 
-    return '<table style="width: 210%;"><thead>' +
+    return '<table style="width: 299%;"><thead>' +
       '<tr><th rowspan="2">保单年度</th><th rowspan="2">被保险人年龄</th><th rowspan="2">当年度保险费</th><th rowspan="2">累计保险费</th><th colspan="7">红利利益演示</th><th colspan="7">保证利益演示</th></tr>' +
       '<tr><th>总身故保险金</th><th>总退保金（总现金价值）</th><th>当年度增额红利</th><th>累计增额红利</th><th>累计增额红利的现金价值</th><th>保证利益_身故保险金</th><th>保证利益_退保金（现金价值）</th><th>总身故保险金</th><th>总退保金（总现金价值）</th><th>当年度增额红利</th><th>累计增额红利</th><th>累计增额红利的现金价值</th><th>保证利益_身故保险金</th><th>保证利益_退保金（现金价值）</th></tr>' +
-      '</thead><tbody class="myRedActive">' + rows.join('') + '</tbody></table>';
+      '</thead><tbody class="myRedActive" style="width: 100%">' + rows.join('') + '</tbody></table>';
   }
 
   function buildFixtureATableHtml() {
@@ -70,11 +70,11 @@
       }
     }
 
-    return '<table style="width: 234%;"><thead>' +
+    return '<table style="width: 299%;"><thead>' +
       '<tr><th rowspan="3">保单年度</th><th rowspan="3">被保险人年龄</th><th rowspan="3">当年度保险费</th><th rowspan="3">累计保险费</th><th colspan="10">红利利益演示</th><th colspan="9">保证利益演示</th></tr>' +
       '<tr><th rowspan="2">当年度增额红利</th><th rowspan="2">累计增额红利</th><th rowspan="2">累计增额红利的现金价值</th><th rowspan="2">总退保给付（总现金价值）</th><th rowspan="2">总身故给付</th><th colspan="2">年金/满期金</th><th rowspan="2">当年度总年金/满期金给付</th><th rowspan="2">累计总年金/满期金给付</th><th rowspan="2">生存总利益</th><th rowspan="2">当年度增额红利</th><th rowspan="2">累计增额红利</th><th rowspan="2">退保金（现金价值）</th><th rowspan="2">身故保险金</th><th colspan="2">年金/满期金</th><th rowspan="2">当年度年金/满期金</th><th rowspan="2">累计年金/满期金</th><th rowspan="2">生存总利益</th></tr>' +
       '<tr><th>当年度总生存年金/满期金给付</th><th>当年度总享老年金/满期金给付</th><th>当年度生存年金/满期金</th><th>当年度享老年金/满期金</th></tr>' +
-      '</thead><tbody class="myRedActive">' + rows.join('') + '</tbody></table>';
+      '</thead><tbody class="myRedActive" style="width: 100%">' + rows.join('') + '</tbody></table>';
   }
 
   function buildSidebar(withSteps) {
@@ -98,6 +98,8 @@
 
   function renderProposalScene(which) {
     WS.BenefitTableEnhancer.destroyAllSuites();
+    document.body.style.height = '';
+    document.body.style.overflow = '';
     document.documentElement.dataset.wsPage = 'proposal-view';
 
     var metaTitle = which === 'proposal-a'
@@ -133,23 +135,30 @@
 
   function renderLoginScene() {
     WS.BenefitTableEnhancer.destroyAllSuites();
+    document.body.style.height = '100%';
+    document.body.style.overflow = 'hidden';
     document.documentElement.dataset.wsPage = 'login';
-    mount.innerHTML = '<div class="login_head"><img src="/icons/icon48.png" alt="AIA"></div>' +
-      '<div class="login_container"><div class="login_cont">' +
+    mount.innerHTML = '<div class="login_head"><img src="../../icons/icon48.png" alt="AIA"></div>' +
+      '<div class="login_container"><div class="login_cont" style="height:320px;">' +
       '<div class="login_cont_left"><p>欢迎来到</p><p class="en_word">SIS</p><p>全面建议书系统</p></div>' +
       '<div class="login_cont_right">' +
       '<p><input autocomplete="off" id="userNumberId" type="text" placeholder="用户代码"></p>' +
+      '<p style="height: 45px;"></p>' +
       '<p><input autocomplete="off" id="userPasswordId" type="password" placeholder="请输入密码"></p>' +
-      '<p><select id="userCompanyId" class="rowNone"><option value="">请选择分公司</option><option value="1186">北京</option><option value="0986">上海</option><option value="1086">深圳</option></select></p>' +
+      '<p><select id="userCompanyId" class="rowNone"><option value="">请选择分公司</option><option value="1186">北京</option><option value="0986">上海</option><option value="1086">深圳</option></select><img alt="" src="../../icons/icon16.png"></p>' +
       '</div>' +
       '<div class="login_cont_box"><div class="login_btn cursor">登录</div><div class="staffLogin cursor">NT账号登录</div></div>' +
-      '<div>友邦人寿保险有限公司 · 演示预览</div>' +
+      '<div style="width:500px;margin:55% auto;padding:20px 0;text-align: center;">' +
+      '<a href="#icp">沪ICP备16047549号-2</a> · <a href="#beian">沪公网安备 31010902003089号</a>' +
+      '</div>' +
       '</div></div>';
     WS.LoginEnhancer.init();
   }
 
   function renderCustomerScene() {
     WS.BenefitTableEnhancer.destroyAllSuites();
+    document.body.style.height = '';
+    document.body.style.overflow = '';
     document.documentElement.dataset.wsPage = 'step-customer';
     mount.innerHTML = buildSidebar(true) +
       '<div class="contain2 allContain"><div class="main_contain main_contain_big">' +
@@ -182,6 +191,8 @@
 
   function renderProductScene() {
     WS.BenefitTableEnhancer.destroyAllSuites();
+    document.body.style.height = '';
+    document.body.style.overflow = '';
     document.documentElement.dataset.wsPage = 'step-product';
     mount.innerHTML = buildSidebar(true) +
       '<div class="contain2 allContain"><div class="product_contain"><div class="product_show">' +

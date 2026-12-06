@@ -55,21 +55,33 @@ html.ws-enabled.ws-theme-on .cpic_ui_loading1 {
 /* ==========================================================================
    1. LOGIN PAGE (login.html) — Stitch Editorial Split Card
    ========================================================================== */
+html.ws-enabled.ws-theme-on[data-ws-page="login"],
 html.ws-enabled.ws-theme-on[data-ws-page="login"] body {
+  height: auto !important;
+  min-height: 100vh !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
   background: var(--ws-bg) !important;
-  min-height: 100vh;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_head {
-  background: rgba(255, 255, 255, 0.90) !important;
+  position: relative !important;
+  top: auto !important;
+  left: auto !important;
+  width: 100% !important;
+  height: 60px !important;
+  padding: 0 36px !important;
+  margin: 0 !important;
+  background: rgba(255, 255, 255, 0.94) !important;
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--ws-border);
-  height: 60px !important;
+  text-align: left !important;
   display: flex !important;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 36px !important;
-  box-shadow: none;
+  align-items: center !important;
+  justify-content: space-between !important;
+  box-sizing: border-box !important;
+  box-shadow: none !important;
+  z-index: 20 !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_head::after {
@@ -86,58 +98,73 @@ html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_head img {
   background: var(--ws-crimson);
   padding: 5px 10px;
   border-radius: 8px;
+  display: block;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_container {
+  position: relative !important;
+  top: auto !important;
+  left: auto !important;
+  width: 100% !important;
+  height: auto !important;
+  min-height: calc(100vh - 60px) !important;
   background: transparent !important;
   background-image: none !important;
-  min-height: calc(100vh - 60px) !important;
   display: flex !important;
-  align-items: center;
-  justify-content: center;
-  padding: 36px 20px !important;
-  box-sizing: border-box;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 20px !important;
+  padding: 28px 20px 24px !important;
+  box-sizing: border-box !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont {
-  width: 100% !important;
-  max-width: 880px !important;
-  height: auto !important;
-  min-height: 468px !important;
-  margin: 0 auto !important;
-  background: var(--ws-surface) !important;
-  border-radius: 16px !important;
-  border: 1px solid var(--ws-border) !important;
-  box-shadow: 0 22px 46px -14px rgba(20, 24, 33, 0.14) !important;
-  padding: 0 !important;
-  display: grid !important;
-  grid-template-columns: 356px 1fr;
-  grid-template-rows: 1fr auto auto;
-  overflow: hidden;
   position: relative !important;
   top: auto !important;
   left: auto !important;
   transform: none !important;
+  width: 100% !important;
+  max-width: 860px !important;
+  height: auto !important;
+  min-height: 460px !important;
+  margin: 0 auto !important;
+  padding: 0 !important;
+  background: var(--ws-surface) !important;
+  background-image: none !important;
+  border-radius: 16px !important;
+  border: 1px solid var(--ws-border) !important;
+  box-shadow: 0 22px 46px -14px rgba(20, 24, 33, 0.14) !important;
+  display: grid !important;
+  grid-template-columns: 340px minmax(0, 1fr) !important;
+  grid-template-rows: auto auto !important;
+  overflow: hidden !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont_left {
-  grid-column: 1;
-  grid-row: 1 / 4;
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_left {
+  position: relative !important;
+  top: auto !important;
+  left: auto !important;
+  right: auto !important;
+  bottom: auto !important;
+  grid-column: 1 !important;
+  grid-row: 1 / 3 !important;
   width: 100% !important;
+  height: auto !important;
   float: none !important;
   background: linear-gradient(148deg, #C8102E 0%, #9E001F 68%, #790016 100%) !important;
   color: #FFFFFF !important;
-  padding: 44px 36px !important;
+  padding: 38px 34px !important;
+  margin: 0 !important;
   display: flex !important;
-  flex-direction: column;
-  justify-content: center;
-  position: relative;
-  overflow: hidden;
-  box-sizing: border-box;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
 }
 
 /* Subtle architectural geometric line motifs matching Stitch Screen 2 */
-html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont_left::before {
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_left::before {
   content: "";
   position: absolute;
   top: -54px;
@@ -149,7 +176,7 @@ html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont_left::before {
   pointer-events: none;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont_left::after {
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_left::after {
   content: "";
   position: absolute;
   bottom: -48px;
@@ -161,53 +188,53 @@ html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont_left::after {
   pointer-events: none;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont_left p {
-  color: rgba(255, 255, 255, 0.90) !important;
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_left p {
+  color: rgba(255, 255, 255, 0.92) !important;
   font-size: 18px !important;
   font-weight: 500 !important;
-  line-height: 1.5 !important;
+  line-height: 1.45 !important;
   text-align: left !important;
   margin: 0 !important;
   position: relative;
   z-index: 1;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont_left p.en_word {
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_left p.en_word {
   font-size: 46px !important;
   font-weight: 700 !important;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.02em !important;
   color: #FFFFFF !important;
   margin: 6px 0 !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont_right {
-  grid-column: 2;
-  grid-row: 1;
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_right {
+  position: relative !important;
+  top: auto !important;
+  left: auto !important;
+  grid-column: 2 !important;
+  grid-row: 1 !important;
   width: 100% !important;
+  height: auto !important;
   float: none !important;
-  padding: 44px 48px 14px !important;
-  box-sizing: border-box;
+  padding: 36px 44px 8px !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont_right::before {
-  content: "账号登录";
-  display: block;
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--ws-text);
-  margin-bottom: 20px;
-  letter-spacing: -0.01em;
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_right p {
+  position: relative !important;
+  height: auto !important;
+  margin: 0 0 14px !important;
+  padding: 0 !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont_right p {
-  margin: 0 0 16px !important;
-  position: relative;
-}
-
-html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont_right input:not([type="checkbox"]),
-html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont_right select {
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_right p input:not([type="checkbox"]),
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_right p select {
+  text-indent: 0 !important;
+  display: block !important;
   width: 100% !important;
   height: 42px !important;
+  line-height: 40px !important;
   padding: 0 14px !important;
   border-radius: 8px !important;
   border: 1px solid var(--ws-border) !important;
@@ -216,76 +243,145 @@ html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont_right select {
   font-size: 14px !important;
   box-sizing: border-box !important;
   outline: none !important;
+  appearance: none !important;
+  -webkit-appearance: none !important;
   transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont_right input:not([type="checkbox"]):focus,
-html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont_right select:focus {
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_right p.ws-login-input-row input:not([type="checkbox"]),
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_right p.ws-login-input-row select {
+  padding-left: 38px !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_right p.ws-login-has-right input:not([type="checkbox"]),
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_right p.ws-login-has-right select {
+  padding-right: 38px !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_right p input:not([type="checkbox"]):focus,
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_right p select:focus {
   border-color: var(--ws-text) !important;
   box-shadow: 0 0 0 3px rgba(20, 24, 33, 0.08) !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont_right p img {
-  position: absolute;
-  right: 14px;
-  top: 50%;
-  transform: translateY(-50%);
-  pointer-events: none;
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_right p img {
+  position: absolute !important;
+  right: 14px !important;
+  top: 50% !important;
+  bottom: auto !important;
+  transform: translateY(-50%) !important;
+  width: 12px !important;
+  height: auto !important;
+  pointer-events: none !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont_box {
-  grid-column: 2;
-  grid-row: 2;
-  width: 100% !important;
-  padding: 10px 48px 26px !important;
-  display: flex !important;
-  flex-direction: column;
-  gap: 10px;
-  box-sizing: border-box;
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_box {
   position: static !important;
+  top: auto !important;
+  bottom: auto !important;
+  left: auto !important;
+  right: auto !important;
+  grid-column: 2 !important;
+  grid-row: 2 !important;
+  width: 100% !important;
+  height: auto !important;
+  padding: 10px 44px 36px !important;
+  margin: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+  box-sizing: border-box !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_btn,
-html.ws-enabled.ws-theme-on[data-ws-page="login"] .staffLogin {
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_btn,
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .staffLogin {
   width: 100% !important;
   height: 42px !important;
   line-height: 42px !important;
+  padding: 0 16px !important;
+  margin: 0 !important;
+  float: none !important;
   border-radius: 8px !important;
   font-size: 14.5px !important;
   font-weight: 600 !important;
-  float: none !important;
-  margin: 0 !important;
   text-align: center !important;
+  box-sizing: border-box !important;
+  background-image: none !important;
   transition: transform 0.12s ease, box-shadow 0.16s ease, background-color 0.16s ease;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_btn {
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_btn {
   background: var(--ws-crimson) !important;
   color: #FFFFFF !important;
-  box-shadow: 0 4px 12px rgba(200, 16, 46, 0.22);
+  border: 1px solid var(--ws-crimson) !important;
+  box-shadow: 0 4px 12px rgba(200, 16, 46, 0.22) !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_btn:hover {
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_btn:hover {
   background: var(--ws-crimson-dark) !important;
   transform: translateY(-1px);
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="login"] .staffLogin {
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .staffLogin {
   background: var(--ws-surface) !important;
   color: var(--ws-text) !important;
   border: 1px solid var(--ws-border) !important;
+  box-shadow: none !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="login"] .staffLogin:hover {
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .staffLogin:hover {
   background: var(--ws-surface-subtle) !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont > div:last-child {
-  grid-column: 2;
-  grid-row: 3;
-  padding: 8px 48px 20px;
-  font-size: 11.5px;
-  color: var(--ws-muted);
+/* Neutralize AIA's margin:55% auto ICP footer block whether inside .login_cont or moved outside */
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont > div:not(.login_cont_left):not(.login_cont_right):not(.login_cont_box),
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .ws-login-footer {
+  width: auto !important;
+  max-width: 860px !important;
+  height: auto !important;
+  margin: 0 auto !important;
+  padding: 10px 20px !important;
+  grid-column: 1 / 3 !important;
+  font-size: 12px !important;
+  color: var(--ws-muted) !important;
+  text-align: center !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-wrap: wrap !important;
+  gap: 14px !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont > div:not(.login_cont_left):not(.login_cont_right):not(.login_cont_box) *,
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .ws-login-footer * {
+  float: none !important;
+  margin: 0 !important;
+  height: auto !important;
+  line-height: 1.5 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  color: var(--ws-muted) !important;
+  text-decoration: none !important;
+}
+
+@media (max-width: 780px) {
+  html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont {
+    grid-template-columns: 1fr !important;
+    grid-template-rows: auto auto auto !important;
+  }
+  html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_left {
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+  }
+  html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_right {
+    grid-column: 1 !important;
+    grid-row: 2 !important;
+  }
+  html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_box {
+    grid-column: 1 !important;
+    grid-row: 3 !important;
+  }
 }
 
 /* ==========================================================================
@@ -744,6 +840,8 @@ html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .tableSwitch {
   width: 100% !important;
   max-width: 1440px;
   margin: 0 auto !important;
+  padding: 0 !important;
+  background: transparent !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .tableSwitch > ul.cle {
@@ -758,17 +856,18 @@ html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .tableSwitch > ul.cle 
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .tableSwitch > ul.cle > li {
+  flex: 0 0 auto !important;
   width: auto !important;
   min-width: 96px;
   padding: 0 14px !important;
   height: 32px !important;
   line-height: 32px !important;
   border-radius: 7px !important;
+  border: none !important;
   background: transparent !important;
   color: var(--ws-text-secondary) !important;
   font-size: 12.5px !important;
   font-weight: 500 !important;
-  border-bottom: none !important;
   text-align: center !important;
   transition: background-color 0.14s ease, color 0.14s ease;
 }
@@ -790,14 +889,24 @@ html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .tableSwitch > ul.cle 
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #newContain.contain.widthContain.allContain {
+  position: relative !important;
+  top: auto !important;
+  right: auto !important;
+  height: auto !important;
+  min-height: 100vh !important;
+  overflow: visible !important;
   margin-left: 96px !important;
   width: calc(100% - 96px) !important;
   padding: 68px 24px 92px !important;
+  background: var(--ws-bg) !important;
+  background-color: var(--ws-bg) !important;
   box-sizing: border-box !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #bzlybgId.content {
   background: transparent !important;
+  background-color: transparent !important;
+  padding-top: 0 !important;
   width: 100% !important;
   max-width: 1460px;
   margin: 0 auto !important;
@@ -822,95 +931,225 @@ html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .newTitle.title.martop
   box-shadow: var(--ws-shadow-sm);
 }
 
-/* Sticky precision actuarial table (Stitch Screen 1) */
+/* Sticky precision actuarial table — overrides newstlyle.css & recommendation-new.css & app.css */
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 .in-content .mytable,
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable {
   background: var(--ws-surface) !important;
   border: 1px solid var(--ws-border) !important;
+  border-bottom: 1px solid var(--ws-border) !important;
   border-radius: 12px !important;
-  max-height: 66vh !important;
+  padding-top: 0 !important;
+  max-height: 68vh !important;
   overflow: auto !important;
   box-shadow: var(--ws-shadow-sm) !important;
-  position: relative;
+  position: relative !important;
+  margin-bottom: 16px !important;
 }
 
+/* Restore scrollbar visibility suppressed by recommendation-new.css (.in-content ::-webkit-scrollbar) */
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 .in-content .mytable::-webkit-scrollbar,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable::-webkit-scrollbar {
+  width: 8px !important;
+  height: 8px !important;
+  display: block !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 .in-content .mytable::-webkit-scrollbar-track,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable::-webkit-scrollbar-track {
+  background: #F4F3F0 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 .in-content .mytable::-webkit-scrollbar-thumb,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable::-webkit-scrollbar-thumb {
+  background: #C9C6C0 !important;
+  border-radius: 4px !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 .in-content .mytable > table,
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table {
+  display: table !important;
+  table-layout: auto !important;
   width: max-content !important;
   min-width: 100% !important;
   border-collapse: separate !important;
   border-spacing: 0 !important;
+  background: var(--ws-surface) !important;
   font-variant-numeric: tabular-nums !important;
   font-size: 12.5px !important;
 }
 
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 .in-content .mytable > table > thead,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table > thead {
+  display: table-header-group !important;
+  width: auto !important;
+  table-layout: auto !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 .in-content .mytable > table > tbody,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 .in-content .mytable > table > tbody.myRedActive,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table > tbody,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table > tbody.myRedActive {
+  display: table-row-group !important;
+  width: auto !important;
+  height: auto !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: visible !important;
+  background: var(--ws-surface) !important;
+  font-size: 12.5px !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 .in-content .mytable > table tr,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 .in-content .mytable > table tbody tr,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table tr,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table tbody tr {
+  display: table-row !important;
+  width: auto !important;
+  table-layout: auto !important;
+  height: auto !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 .in-content .mytable > table tbody.myRedActive tr,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table tbody.myRedActive tr {
+  background-color: var(--ws-surface) !important;
+  color: var(--ws-text) !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 .in-content .mytable > table tbody.myRedActive tr:nth-child(5n+5),
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 .in-content .mytable > table tbody.myRedActive tr:nth-child(5n+5) td,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table tbody.myRedActive tr:nth-child(5n+5),
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table tbody.myRedActive tr:nth-child(5n+5) td {
+  background-color: #FAF9F7 !important;
+  color: var(--ws-text) !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 .in-content .mytable > table th,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 .in-content .mytable > table td,
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table th,
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table td {
+  display: table-cell !important;
+  border-top: none !important;
+  border-left: none !important;
   border-right: 1px solid var(--ws-border-subtle) !important;
   border-bottom: 1px solid var(--ws-border-subtle) !important;
   padding: 8px 12px !important;
-  white-space: nowrap;
+  white-space: nowrap !important;
+  word-wrap: normal !important;
+  vertical-align: middle !important;
+  line-height: 1.45 !important;
 }
 
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 .in-content .mytable > table tbody td,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table tbody td {
+  font-size: 12.5px !important;
+  color: var(--ws-text) !important;
+  background-color: var(--ws-surface) !important;
+  text-align: right !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 .in-content .mytable > table tbody td:nth-child(1),
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 .in-content .mytable > table tbody td:nth-child(2),
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table tbody td:nth-child(1),
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table tbody td:nth-child(2) {
+  text-align: center !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 .in-content .mytable > table thead th,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 .in-content .mytable > table thead td,
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table thead th,
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table thead td {
   position: sticky !important;
   top: var(--ws-hdr-top, 0px);
   z-index: 20 !important;
   background: var(--ws-surface-subtle) !important;
+  background-color: var(--ws-surface-subtle) !important;
   color: var(--ws-text-secondary) !important;
   font-size: 11.5px !important;
   font-weight: 600 !important;
   letter-spacing: 0.02em;
+  text-align: center !important;
 }
 
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 .in-content .mytable > table thead tr:nth-child(1) th,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 .in-content .mytable > table thead tr:nth-child(1) td,
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table thead tr:nth-child(1) th,
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table thead tr:nth-child(1) td {
   top: var(--ws-hdr-top-0, 0px);
   background: var(--ws-surface-tray) !important;
+  background-color: var(--ws-surface-tray) !important;
   color: var(--ws-text) !important;
 }
 
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 .in-content .mytable > table thead tr:nth-child(2) th,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 .in-content .mytable > table thead tr:nth-child(2) td,
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table thead tr:nth-child(2) th,
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table thead tr:nth-child(2) td {
   top: var(--ws-hdr-top-1, 34px);
 }
 
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 .in-content .mytable > table thead tr:nth-child(3) th,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 .in-content .mytable > table thead tr:nth-child(3) td,
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table thead tr:nth-child(3) th,
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table thead tr:nth-child(3) td {
   top: var(--ws-hdr-top-2, 68px);
 }
 
 /* Sticky first 2 columns (保单年度, 被保险人年龄) */
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 .in-content .mytable > table .ws-sticky-col-0,
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table .ws-sticky-col-0 {
   position: sticky !important;
   left: 0 !important;
   z-index: 12 !important;
-  background: var(--ws-surface) !important;
-  font-weight: 500;
+  background-color: var(--ws-surface) !important;
+  font-weight: 500 !important;
 }
 
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 .in-content .mytable > table .ws-sticky-col-1,
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table .ws-sticky-col-1 {
   position: sticky !important;
   left: var(--ws-col0-w, 72px) !important;
   z-index: 12 !important;
-  background: var(--ws-surface) !important;
+  background-color: var(--ws-surface) !important;
   border-right: 1px solid var(--ws-border) !important;
   box-shadow: 3px 0 6px -3px rgba(20, 24, 33, 0.10);
 }
 
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 .in-content .mytable > table thead .ws-sticky-col-0,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 .in-content .mytable > table thead .ws-sticky-col-1,
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table thead .ws-sticky-col-0,
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table thead .ws-sticky-col-1 {
   z-index: 32 !important;
   background: var(--ws-surface-tray) !important;
+  background-color: var(--ws-surface-tray) !important;
 }
 
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 .in-content .mytable > table tbody tr:hover td,
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table tbody tr:hover td {
-  background: var(--ws-crimson-soft) !important;
+  background-color: var(--ws-crimson-soft) !important;
+  color: var(--ws-text) !important;
 }
 
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 .in-content .mytable > table tbody tr.ws-row-breakeven td,
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table tbody tr.ws-row-breakeven td {
-  background: var(--ws-emerald-soft) !important;
+  background-color: var(--ws-emerald-soft) !important;
   color: var(--ws-emerald-ink) !important;
   font-weight: 600 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 .in-content .mytable > table tbody td.ws-injected-col,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table tbody td.ws-injected-col {
+  background-color: #FFF9FA !important;
+  color: #C8102E !important;
+  font-weight: 600 !important;
+  text-align: right !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 .in-content .mytable > table thead th.ws-injected-col,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table thead th.ws-injected-col {
+  background-color: #FFF1F3 !important;
+  color: #9E001F !important;
+  font-weight: 700 !important;
 }
 
 /* Floating bottom dock */

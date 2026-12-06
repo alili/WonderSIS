@@ -121,6 +121,11 @@
     });
 
     updateStickyOffsets(tableEl);
+    if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+      window.requestAnimationFrame(function () {
+        updateStickyOffsets(tableEl);
+      });
+    }
   }
 
   function updateStickyOffsets(tableEl) {
@@ -130,7 +135,11 @@
       var topAcc = 0;
       var hRows = Array.prototype.slice.call(thead.rows);
       for (var i = 0; i < hRows.length && i < 4; i++) {
-        tableEl.style.setProperty('--ws-hdr-top-' + i, topAcc + 'px');
+        var topProp = '--ws-hdr-top-' + i;
+        var topVal = topAcc + 'px';
+        if (tableEl.style.getPropertyValue(topProp) !== topVal) {
+          tableEl.style.setProperty(topProp, topVal);
+        }
         var h = hRows[i].getBoundingClientRect().height;
         topAcc += (h > 0 ? Math.round(h) : 34);
       }
@@ -139,7 +148,10 @@
     if (col0Cell) {
       var w0 = col0Cell.getBoundingClientRect().width;
       if (w0 > 0) {
-        tableEl.style.setProperty('--ws-col0-w', Math.round(w0) + 'px');
+        var colVal = Math.round(w0) + 'px';
+        if (tableEl.style.getPropertyValue('--ws-col0-w') !== colVal) {
+          tableEl.style.setProperty('--ws-col0-w', colVal);
+        }
       }
     }
   }
@@ -239,7 +251,8 @@
   function applyTableColumnView(tableEl, parsed, viewMode) {
     isMutatingDom = true;
     try {
-      var columns = parsed.columns || [];
+      var columns = (parsed && parsed.columns) || [];
+      if (!columns.length) return;
       var mapping = parsed.mapping || {};
       var redundantSet = {};
       (mapping.redundantColIndices || []).forEach(function (idx) { redundantSet[idx] = true; });
@@ -260,7 +273,7 @@
       // Body cells
       tableEl.querySelectorAll('tbody td[data-ws-col]').forEach(function (td) {
         var colIdx = parseInt(td.dataset.wsCol, 10);
-        td.classList.toggle('ws-col-hidden', !visibleMap[colIdx]);
+        td.classList.toggle('ws-col-hidden', visibleMap[colIdx] === false);
       });
 
       // Header cells (adjust colSpan for grouped headers)
@@ -271,7 +284,7 @@
           var cEnd = parseInt(cell.dataset.wsColEnd, 10);
           var visCount = 0;
           for (var c = cStart; c <= cEnd; c++) {
-            if (visibleMap[c]) visCount++;
+            if (visibleMap[c] !== false) visCount++;
           }
           if (visCount === 0) {
             cell.classList.add('ws-col-hidden');
