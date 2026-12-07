@@ -387,7 +387,8 @@
     WS.CreationEnhancer.init('step-product');
   }
 
-  function renderRidersScene() {
+  function renderRidersScene(mode) {
+    var sceneMode = mode === 'simple' ? 'simple' : 'gz';
     WS.BenefitTableEnhancer.destroyAllSuites();
     document.body.className = '';
     document.body.style.width = '100%';
@@ -415,16 +416,15 @@
         '</div></li>';
     }
 
-    mount.innerHTML = buildSidebar(true, 2) +
-      '<div class="contain2 allContain">' +
-      '<div class="select_contain martop20" id="wsSingleAttrCard">' +
+    var simpleHtml = '<div class="select_contain martop20" id="wsSingleAttrCard">' +
       '<ul class="select_lists" id="select_condition_lists">' +
       makeDropdownLi('fl', '缴费年限', ['趸交', '3年', '6年', '10年', '15年'], { withDummy: true, inputCls: 'test1' }) +
       '</ul>' +
       '<div id="wsSingleAttrResultMount"></div>' +
       '<div class="prev_next_btn"><a class="lastStep" href="#prev">上一步</a><a href="#next">下一步</a></div>' +
-      '</div>' +
-      '<div class="select_contain" id="wsGzContainer">' +
+      '</div>';
+
+    var gzHtml = '<div class="select_contain" id="wsGzContainer">' +
       '<div class="mainBox select_contain"><div id="DIYANB" class="fujiaItem_0"><div class="bgBox">' +
       '<div class="tipsTitle">主险配置 · 友邦传世鑫选年金保险（分红型）</div>' +
       '<ul class="select_lists mainItem_0 DIYANB">' +
@@ -454,7 +454,12 @@
       '</ul></div></div>' +
       '</div></div>' +
       '<div class="prev_next_btn"><a class="lastStep" href="#prev">上一步</a><a href="#next">下一步</a></div>' +
-      '</div></div>';
+      '</div>';
+
+    mount.innerHTML = buildSidebar(true, 2) +
+      '<div class="contain2 allContain">' +
+      (sceneMode === 'simple' ? simpleHtml : gzHtml) +
+      '</div>';
 
     // Simulate AIA chooseLi() + checkAttr() + cascading refreshInner() handlers
     function wireDropdownContainer(rootScope) {
@@ -511,7 +516,8 @@
       else if (scene === 'home') renderHomeScene();
       else if (scene === 'customer') renderCustomerScene();
       else if (scene === 'product') renderProductScene();
-      else if (scene === 'riders') renderRidersScene();
+      else if (scene === 'riders-simple') renderRidersScene('simple');
+      else if (scene === 'riders-gz') renderRidersScene('gz');
     });
   });
 

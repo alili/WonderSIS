@@ -721,7 +721,7 @@ html.ws-enabled.ws-theme-on .left_bar_rig {
   background: var(--ws-surface) !important;
   color: var(--ws-text) !important;
   border-right: 1px solid var(--ws-border) !important;
-  padding: 14px 12px 20px !important;
+  padding: 12px 10px 16px !important;
   box-sizing: border-box !important;
   overflow-y: auto !important;
 }
@@ -731,8 +731,8 @@ html.ws-enabled.ws-theme-on .left_bar_rig > p {
   display: flex !important;
   align-items: center !important;
   justify-content: space-between !important;
-  padding: 4px 6px 14px !important;
-  margin: 0 0 14px !important;
+  padding: 2px 6px 10px !important;
+  margin: 0 0 10px !important;
   border-bottom: 1px solid var(--ws-border-subtle) !important;
   text-align: left !important;
 }
@@ -775,7 +775,7 @@ html.ws-enabled.ws-theme-on .left_bar_rig ul li {
   position: relative !important;
   background: transparent !important;
   color: var(--ws-text-secondary) !important;
-  padding: 0 0 18px 0 !important;
+  padding: 0 0 14px 0 !important;
   margin: 0 !important;
   text-align: left !important;
 }
@@ -793,8 +793,8 @@ html.ws-enabled.ws-theme-on .left_bar_rig ul li:not(:last-child)::before {
   content: "";
   position: absolute;
   left: 24px;
-  top: 42px;
-  bottom: -10px;
+  top: 38px;
+  bottom: -8px;
   width: 2px;
   background: #E6E4E0;
   border-radius: 999px;
@@ -815,8 +815,8 @@ html.ws-enabled.ws-theme-on .left_bar_rig ul li > div {
   display: flex !important;
   align-items: center !important;
   gap: 11px !important;
-  min-height: 52px !important;
-  padding: 9px 10px !important;
+  min-height: 46px !important;
+  padding: 7px 10px !important;
   margin: 0 !important;
   border-radius: 10px !important;
   border: 1px solid transparent !important;
@@ -861,7 +861,7 @@ html.ws-enabled.ws-theme-on .left_bar_rig ul li > div > span {
 html.ws-enabled.ws-theme-on .left_bar_rig ul li.ws-step-active > div > span,
 html.ws-enabled.ws-theme-on .left_bar_rig ul li:not(.ws-step-done):not(.ws-step-upcoming) > div.bor_red > span,
 html.ws-enabled.ws-theme-on .left_bar_rig ul li:not(.ws-step-done):not(.ws-step-upcoming) > div > span.font-bla,
-html.ws-enabled.ws-theme-on .left_bar_rig ul li:not(.ws-step-done):not(.ws-step-upcoming) > div > span.font_bla {
+html.ws-enabled.ws-theme-on .left_bar_rig ul li:not(.ws-step-done):not(.ws-step-upcoming) > div > span.font-bla {
   background: var(--ws-crimson) !important;
   border-color: var(--ws-crimson) !important;
   color: #FFFFFF !important;
@@ -950,7 +950,7 @@ html.ws-enabled.ws-theme-on .contain2.allContain {
   overflow-y: auto !important;
   overflow-x: hidden !important;
   background: var(--ws-bg) !important;
-  padding: 28px 36px 88px !important;
+  padding: 10px 24px 16px !important;
   box-sizing: border-box !important;
 }
 
@@ -971,7 +971,7 @@ html.ws-enabled.ws-theme-on:has(.left_bar_lef[style*="display:none"]) .contain2.
 
 @media (max-width: 960px) {
   html.ws-enabled.ws-theme-on .contain2.allContain {
-    padding: 18px 18px 88px !important;
+    padding: 10px 14px 18px !important;
   }
 }
 
@@ -1101,9 +1101,9 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .main_contain.main_con
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news {
   background: var(--ws-surface) !important;
   border: 1px solid var(--ws-border) !important;
-  border-radius: 14px !important;
+  border-radius: 12px !important;
   box-shadow: var(--ws-shadow-sm) !important;
-  margin: 0 0 18px !important;
+  margin: 0 0 8px !important;
   padding: 0 !important;
   overflow: visible !important;
   box-sizing: border-box !important;
@@ -1113,17 +1113,17 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news > h4 {
   background: var(--ws-surface-subtle) !important;
   color: var(--ws-text) !important;
   border-bottom: 1px solid var(--ws-border-subtle) !important;
-  border-radius: 14px 14px 0 0 !important;
+  border-radius: 12px 12px 0 0 !important;
   height: auto !important;
   line-height: 1.4 !important;
-  padding: 14px 24px !important;
+  padding: 6px 16px !important;
   margin: 0 !important;
   text-align: left !important;
-  font-size: 15px !important;
+  font-size: 13.5px !important;
   font-weight: 700 !important;
   display: flex !important;
   align-items: center !important;
-  gap: 10px !important;
+  gap: 8px !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news.ws-card-applicant > h4::before,
@@ -1132,13 +1132,13 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news.ws-card-rema
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 7px;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
   background: var(--ws-crimson-soft);
   border: 1px solid var(--ws-crimson-border);
   color: var(--ws-crimson);
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   flex-shrink: 0;
@@ -1156,7 +1156,7 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news.ws-card-rema
   content: "03";
 }
 
-/* Convert legacy 4-cell table rows into clean 2-column stacked-label form grids */
+/* Convert legacy 4-cell table rows into compact 2-column horizontal label+field grids */
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table,
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table > tbody {
   display: block !important;
@@ -1168,28 +1168,34 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table > tbod
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table.toubao_man {
-  padding: 6px 24px !important;
+  padding: 2px 16px !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table.toubao_man + table.toubao_man {
   border-top: 1px solid var(--ws-border-subtle) !important;
-  padding-top: 10px !important;
-  padding-bottom: 14px !important;
+  padding-top: 4px !important;
+  padding-bottom: 4px !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table.toubao_man1 {
-  padding: 6px 24px 8px !important;
+  padding: 2px 16px 2px !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table.toubao_man > tbody > tr:not([style*="display: none"]):not([style*="display:none"]),
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table.toubao_man1 > tbody > tr:not([style*="display: none"]):not([style*="display:none"]) {
   display: grid !important;
-  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  column-gap: 28px !important;
-  row-gap: 6px !important;
-  padding: 12px 0 !important;
+  grid-template-columns: 76px minmax(0, 1fr) 92px minmax(0, 1fr) !important;
+  column-gap: 10px !important;
+  row-gap: 0 !important;
+  padding: 5px 0 !important;
   border-bottom: 1px solid #F3F1ED !important;
   align-items: center !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table.toubao_man > tbody > tr:not([style*="display: none"]):not([style*="display:none"]):has(> td:nth-child(2):last-child),
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table.toubao_man1 > tbody > tr:not([style*="display: none"]):not([style*="display:none"]):has(> td:nth-child(2):last-child) {
+  grid-template-columns: max-content minmax(0, 1fr) !important;
+  column-gap: 14px !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table.toubao_man > tbody > tr:last-child,
@@ -1215,37 +1221,44 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table tr > t
   font-size: 12.5px !important;
   font-weight: 600 !important;
   color: var(--ws-text-secondary) !important;
+  line-height: 1.25 !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table tr > td:nth-child(2):nth-last-child(3) {
-  grid-column: 1 !important;
-  grid-row: 2 !important;
+  grid-column: 2 !important;
+  grid-row: 1 !important;
+  min-width: 0 !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table tr > td:nth-child(3):nth-last-child(2) {
-  grid-column: 2 !important;
+  grid-column: 3 !important;
   grid-row: 1 !important;
+  padding-left: 16px !important;
   font-size: 12.5px !important;
   font-weight: 600 !important;
   color: var(--ws-text-secondary) !important;
+  line-height: 1.25 !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table tr > td:nth-child(4):nth-last-child(1) {
-  grid-column: 2 !important;
-  grid-row: 2 !important;
+  grid-column: 4 !important;
+  grid-row: 1 !important;
+  min-width: 0 !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table tr > td:nth-child(1):nth-last-child(2) {
-  grid-column: 1 / -1 !important;
+  grid-column: 1 !important;
   grid-row: 1 !important;
   font-size: 12.5px !important;
   font-weight: 600 !important;
   color: var(--ws-text-secondary) !important;
+  white-space: nowrap !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table tr > td:nth-child(2):nth-last-child(1) {
-  grid-column: 1 / -1 !important;
-  grid-row: 2 !important;
+  grid-column: 2 !important;
+  grid-row: 1 !important;
+  min-width: 0 !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news .color_red {
@@ -1259,17 +1272,17 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news input[type="
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news input[type="tel"],
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news select {
   width: 100% !important;
-  height: 40px !important;
-  line-height: 38px !important;
-  padding: 0 12px !important;
+  height: 32px !important;
+  line-height: 30px !important;
+  padding: 0 10px !important;
   margin: 0 !important;
   text-indent: 0 !important;
   background: var(--ws-surface) !important;
   background-color: var(--ws-surface) !important;
   border: 1px solid var(--ws-border) !important;
-  border-radius: 8px !important;
+  border-radius: 7px !important;
   color: var(--ws-text) !important;
-  font-size: 13.5px !important;
+  font-size: 13px !important;
   box-sizing: border-box !important;
   transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
 }
@@ -1313,13 +1326,13 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news #test1,
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news #test2 {
   flex: 1 1 0 !important;
   width: auto !important;
-  min-width: 130px !important;
+  min-width: 112px !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news #userAgeId,
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news #bbrAgeId {
-  flex: 0 0 96px !important;
-  width: 96px !important;
+  flex: 0 0 82px !important;
+  width: 82px !important;
   text-align: center !important;
   font-variant-numeric: tabular-nums !important;
 }
@@ -1331,7 +1344,7 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news td#customerR
   display: flex !important;
   flex-wrap: wrap !important;
   align-items: center !important;
-  gap: 8px !important;
+  gap: 6px !important;
   position: relative !important;
 }
 
@@ -1352,15 +1365,15 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news td#customerR
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  gap: 7px !important;
-  height: 38px !important;
-  padding: 0 16px !important;
+  gap: 6px !important;
+  height: 30px !important;
+  padding: 0 12px !important;
   margin: 0 !important;
-  border-radius: 8px !important;
+  border-radius: 7px !important;
   border: 1px solid var(--ws-border) !important;
   background: var(--ws-surface) !important;
   color: var(--ws-text-secondary) !important;
-  font-size: 13px !important;
+  font-size: 12.5px !important;
   font-weight: 500 !important;
   cursor: pointer !important;
   user-select: none !important;
@@ -1372,8 +1385,8 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news td#userSexId
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news td#bbruserSexId label::before,
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news td#customerRelationId label::before {
   content: "";
-  width: 14px;
-  height: 14px;
+  width: 12px;
+  height: 12px;
   border-radius: 999px;
   border: 1.5px solid #C8C4BC;
   background: #FFFFFF;
@@ -1402,7 +1415,7 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news td#customerR
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news td#userSexId input[type="radio"]:checked + label::before,
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news td#bbruserSexId input[type="radio"]:checked + label::before,
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news td#customerRelationId input[type="radio"]:checked + label::before {
-  border: 4px solid var(--ws-crimson);
+  border: 3.5px solid var(--ws-crimson);
   background: #FFFFFF;
 }
 
@@ -1432,7 +1445,7 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news #customerRel
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news .jobTdInput:not([style*="display: none"]):not([style*="display:none"]) {
   display: flex !important;
   align-items: center !important;
-  gap: 8px !important;
+  gap: 6px !important;
   position: relative !important;
   width: 100% !important;
 }
@@ -1442,20 +1455,20 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news #bbrjobId1 {
   flex: 1 1 auto !important;
   width: auto !important;
   min-width: 0 !important;
-  padding: 0 32px 0 12px !important;
+  padding: 0 32px 0 10px !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news #jobId,
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news #bbrjobId {
-  flex: 0 0 104px !important;
-  width: 104px !important;
-  padding: 0 10px !important;
+  flex: 0 0 92px !important;
+  width: 92px !important;
+  padding: 0 8px !important;
   text-align: center !important;
   background: #F4F3F0 !important;
   background-color: #F4F3F0 !important;
   color: var(--ws-text) !important;
   border: 1px solid var(--ws-border) !important;
-  font-size: 13px !important;
+  font-size: 12.5px !important;
   font-weight: 600 !important;
   font-variant-numeric: tabular-nums !important;
 }
@@ -1476,7 +1489,7 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news .jobTdInput 
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news .job-closed:not([style*="display: none"]):not([style*="display:none"]) {
   position: absolute !important;
   top: 50% !important;
-  right: 144px !important;
+  right: 130px !important;
   transform: translateY(-50%) !important;
   width: 22px !important;
   height: 22px !important;
@@ -1522,7 +1535,7 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news td:has(.cust
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news td:has(.customer_act_content) {
   display: flex !important;
   align-items: center !important;
-  gap: 10px !important;
+  gap: 8px !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news .customer_group_content:not([style*="display: none"]):not([style*="display:none"]),
@@ -1531,15 +1544,15 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news .customer_ac
   flex: 1 1 0 !important;
   width: auto !important;
   min-width: 0 !important;
-  height: 40px !important;
-  line-height: 38px !important;
+  height: 32px !important;
+  line-height: 30px !important;
   margin: 0 !important;
-  padding: 0 32px 0 12px !important;
+  padding: 0 28px 0 10px !important;
   border: 1px solid var(--ws-border) !important;
-  border-radius: 8px !important;
+  border-radius: 7px !important;
   background: var(--ws-surface) !important;
   color: var(--ws-text) !important;
-  font-size: 13.5px !important;
+  font-size: 13px !important;
   cursor: pointer !important;
   position: relative !important;
   box-sizing: border-box !important;
@@ -1549,16 +1562,16 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news .customer_gr
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news .customer_act_content_text {
   margin: 0 !important;
   padding: 0 !important;
-  line-height: 38px !important;
+  line-height: 30px !important;
   color: inherit !important;
-  font-size: 13.5px !important;
+  font-size: 13px !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news .customer_group_content img,
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news .customer_act_content img {
   position: absolute !important;
   top: 50% !important;
-  right: 12px !important;
+  right: 10px !important;
   transform: translateY(-50%) !important;
   width: 12px !important;
   height: auto !important;
@@ -1568,15 +1581,15 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news .customer_gr
   float: none !important;
   flex: 0 0 auto !important;
   margin: 0 !important;
-  height: 40px !important;
-  line-height: 38px !important;
-  padding: 0 14px !important;
+  height: 32px !important;
+  line-height: 30px !important;
+  padding: 0 10px !important;
   background: var(--ws-surface-subtle) !important;
   background-color: var(--ws-surface-subtle) !important;
   color: var(--ws-text) !important;
   border: 1px solid var(--ws-border) !important;
-  border-radius: 8px !important;
-  font-size: 12.5px !important;
+  border-radius: 7px !important;
+  font-size: 12px !important;
   font-weight: 500 !important;
   white-space: nowrap !important;
   box-sizing: border-box !important;
@@ -1598,13 +1611,13 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news .shou_write1
   display: inline-flex !important;
   align-items: center !important;
   gap: 5px !important;
-  height: 34px !important;
-  padding: 0 12px !important;
-  border-radius: 8px !important;
+  height: 28px !important;
+  padding: 0 10px !important;
+  border-radius: 7px !important;
   background: var(--ws-surface-subtle) !important;
   border: 1px solid var(--ws-border) !important;
   color: var(--ws-text-secondary) !important;
-  font-size: 12.5px !important;
+  font-size: 12px !important;
   font-weight: 500 !important;
   text-decoration: none !important;
   white-space: nowrap !important;
@@ -1623,23 +1636,23 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news .shou_write1
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news p.ws-card-more-row {
   text-align: right !important;
-  padding: 4px 24px 16px !important;
+  padding: 0 16px 6px !important;
   margin: 0 !important;
 }
 
-/* Card 3: Remark & application date 2-column stacked layout */
+/* Card 3: Remark & application date 2-column compact inline layout */
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news.ws-card-remark,
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news:has(#boolBank) {
   display: grid !important;
   grid-template-columns: 1.45fr 1fr !important;
-  column-gap: 28px !important;
-  padding-bottom: 22px !important;
+  column-gap: 20px !important;
+  padding-bottom: 10px !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news.ws-card-remark > h4,
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news:has(#boolBank) > h4 {
   grid-column: 1 / -1 !important;
-  margin-bottom: 18px !important;
+  margin-bottom: 8px !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news.ws-card-remark > div,
@@ -1647,34 +1660,36 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news:has(#boolBan
   width: auto !important;
   float: none !important;
   margin: 0 !important;
-  padding: 0 24px 0 0 !important;
+  padding: 0 16px 0 0 !important;
   box-sizing: border-box !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news.ws-card-remark > #boolBank,
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news:has(#boolBank) > #boolBank {
-  padding: 0 0 0 24px !important;
+  padding: 0 0 0 16px !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news.ws-card-remark > div > p,
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news:has(#boolBank) > div > p {
   display: flex !important;
-  flex-wrap: wrap !important;
+  flex-wrap: nowrap !important;
   align-items: center !important;
-  row-gap: 6px !important;
-  column-gap: 3px !important;
+  row-gap: 0 !important;
+  column-gap: 2px !important;
   padding: 0 !important;
   margin: 0 !important;
   font-size: 12.5px !important;
   font-weight: 600 !important;
   color: var(--ws-text-secondary) !important;
+  white-space: nowrap !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news.ws-card-remark > div > p > input,
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news:has(#boolBank) > div > p > input {
-  flex: 1 0 100% !important;
-  width: 100% !important;
-  margin: 0 !important;
+  flex: 1 1 0 !important;
+  width: auto !important;
+  min-width: 0 !important;
+  margin: 0 0 0 6px !important;
   font-weight: 400 !important;
 }
 
@@ -1686,9 +1701,9 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] p.font_rig:has(.next_t
   justify-content: space-between !important;
   background: var(--ws-surface) !important;
   border: 1px solid var(--ws-border) !important;
-  border-radius: 14px !important;
-  padding: 14px 24px !important;
-  margin: 6px 0 0 !important;
+  border-radius: 10px !important;
+  padding: 7px 16px !important;
+  margin: 0 !important;
   box-shadow: var(--ws-shadow-sm) !important;
   box-sizing: border-box !important;
 }
@@ -1696,17 +1711,17 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] p.font_rig:has(.next_t
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] p.ws-form-actions::before,
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] p.font_rig:has(.next_tap)::before {
   content: "带 * 号为必填项，填写完成后进入产品选择";
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--ws-muted);
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] a.next_tap.next_tap_bg {
-  height: 42px !important;
-  line-height: 42px !important;
-  padding: 0 36px !important;
+  height: 34px !important;
+  line-height: 34px !important;
+  padding: 0 28px !important;
   margin: 0 !important;
-  font-size: 14px !important;
-  border-radius: 9px !important;
+  font-size: 13px !important;
+  border-radius: 7px !important;
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -1724,23 +1739,38 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] a.next_tap.next_tap_bg
 
 @media (max-width: 960px) {
   html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table.toubao_man > tbody > tr:not([style*="display: none"]):not([style*="display:none"]),
-  html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table.toubao_man1 > tbody > tr:not([style*="display: none"]):not([style*="display:none"]) {
+  html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table.toubao_man1 > tbody > tr:not([style*="display: none"]):not([style*="display:none"]),
+  html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table.toubao_man > tbody > tr:not([style*="display: none"]):not([style*="display:none"]):has(> td:nth-child(2):last-child),
+  html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table.toubao_man1 > tbody > tr:not([style*="display: none"]):not([style*="display:none"]):has(> td:nth-child(2):last-child) {
     grid-template-columns: 1fr !important;
   }
   html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table tr > td:nth-child(n) {
     grid-column: 1 !important;
     grid-row: auto !important;
+    padding-left: 0 !important;
   }
   html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news.ws-card-remark,
   html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news:has(#boolBank) {
     grid-template-columns: 1fr !important;
-    row-gap: 14px !important;
+    row-gap: 10px !important;
   }
   html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news.ws-card-remark > div,
   html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news:has(#boolBank) > div,
   html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news.ws-card-remark > #boolBank,
   html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news:has(#boolBank) > #boolBank {
-    padding: 0 20px !important;
+    padding: 0 16px !important;
+  }
+  html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news.ws-card-remark > div > p,
+  html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news:has(#boolBank) > div > p {
+    flex-wrap: wrap !important;
+    white-space: normal !important;
+    row-gap: 6px !important;
+  }
+  html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news.ws-card-remark > div > p > input,
+  html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news:has(#boolBank) > div > p > input {
+    flex: 1 0 100% !important;
+    width: 100% !important;
+    margin: 0 !important;
   }
 }
 
@@ -1779,25 +1809,25 @@ html.ws-enabled.ws-theme-on .job_tankuang ul li:hover {
 
 /* Product selection grid (Stitch Screen 3) */
 html.ws-enabled.ws-theme-on[data-ws-page="step-product"] .product_contain {
-  padding: 20px !important;
+  padding: 14px 18px !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.product_sub_tags {
   display: flex !important;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
   border-bottom: 1px solid var(--ws-border);
-  padding-bottom: 14px !important;
-  margin-bottom: 16px !important;
+  padding-bottom: 10px !important;
+  margin-bottom: 10px !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.product_sub_tags > li {
   border-radius: 999px !important;
-  padding: 6px 16px !important;
+  padding: 4px 14px !important;
   background: var(--ws-surface) !important;
   border: 1px solid var(--ws-border) !important;
   color: var(--ws-text-secondary) !important;
-  font-size: 13px !important;
+  font-size: 12.5px !important;
   font-weight: 500 !important;
   cursor: pointer;
   transition: all 0.14s ease;
@@ -1820,19 +1850,19 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.product_sub_tags > l
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.product_lists {
   display: grid !important;
-  grid-template-columns: repeat(auto-fill, minmax(248px, 1fr)) !important;
-  gap: 16px !important;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)) !important;
+  gap: 12px !important;
   width: 100% !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.product_lists > li {
   width: auto !important;
   height: auto !important;
-  min-height: 118px !important;
+  min-height: 92px !important;
   float: none !important;
   margin: 0 !important;
-  padding: 20px 18px 28px !important;
-  border-radius: 12px !important;
+  padding: 14px 14px 16px !important;
+  border-radius: 10px !important;
   border: 1px solid var(--ws-border) !important;
   background: var(--ws-surface) !important;
   position: relative !important;
@@ -1851,7 +1881,7 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.product_lists > li[d
   content: attr(data-code);
   display: inline-block;
   padding: 2px 8px;
-  margin-bottom: 10px;
+  margin-bottom: 6px;
   border-radius: 6px;
   background: var(--ws-surface-tray);
   color: var(--ws-text-secondary);
@@ -1861,11 +1891,11 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.product_lists > li[d
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.product_lists > li .product_txt {
-  font-size: 15px !important;
+  font-size: 14px !important;
   font-weight: 600 !important;
   color: var(--ws-text) !important;
-  line-height: 1.45 !important;
-  padding-right: 38px !important;
+  line-height: 1.4 !important;
+  padding-right: 34px !important;
 }
 
 /* Fix unreadable dark-blue-on-crimson 计算保费 button on step-premium */
@@ -1885,7 +1915,7 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] a[onclick*="stepOneEven
   color: #FFFFFF !important;
 }
 
-/* Step 2b: additionalRisks.html & additionalRisks_gz.html — radio pill groups & card polish */
+/* Step 2b: additionalRisks.html & additionalRisks_gz.html — radio pill groups & compact card polish */
 html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] #wsRidersStepHeader,
 html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .contain2 > .select_contain,
 html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .select_contain.martop20 {
@@ -1909,11 +1939,11 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .optProductBox.select_co
 html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .fujiaBox.select_contain {
   width: 100% !important;
   height: auto !important;
-  margin: 0 0 18px !important;
-  padding: 22px 26px !important;
+  margin: 0 0 8px !important;
+  padding: 10px 16px !important;
   background: var(--ws-surface) !important;
   border: 1px solid var(--ws-border) !important;
-  border-radius: 14px !important;
+  border-radius: 12px !important;
   box-shadow: var(--ws-shadow-sm) !important;
   overflow: visible !important;
   box-sizing: border-box !important;
@@ -1929,8 +1959,8 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .fujiaTips {
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .fujiaTips {
-  margin: 4px auto 10px !important;
-  font-size: 13px !important;
+  margin: 2px auto 6px !important;
+  font-size: 12.5px !important;
   font-weight: 700 !important;
   color: var(--ws-text) !important;
 }
@@ -1938,12 +1968,17 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .fujiaTips {
 html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .tipsTitle {
   background: transparent !important;
   color: var(--ws-text) !important;
-  font-size: 15px !important;
+  font-size: 13.5px !important;
   font-weight: 700 !important;
-  border-left: 4px solid var(--ws-crimson) !important;
-  padding: 2px 0 2px 12px !important;
-  margin: 0 0 14px !important;
-  line-height: 1.4 !important;
+  border-left: 3px solid var(--ws-crimson) !important;
+  padding: 1px 0 1px 10px !important;
+  margin: 0 0 6px !important;
+  line-height: 1.35 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .fujiaBox .tipsTitle {
+  font-size: 13px !important;
+  margin-bottom: 4px !important;
 }
 
 /* Radio mode: visually hide AIA custom dropdown chrome without removing nodes from DOM */
@@ -1988,8 +2023,8 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] select.ws-native-select-
 html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] ul#select_condition_lists {
   display: flex !important;
   flex-direction: column !important;
-  gap: 14px !important;
-  margin: 0 0 20px !important;
+  gap: 8px !important;
+  margin: 0 0 10px !important;
   padding: 0 !important;
   width: 100% !important;
 }
@@ -1998,27 +2033,35 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] ul#select_condition_list
   width: 100% !important;
   float: none !important;
   margin: 0 !important;
-  padding: 18px 20px !important;
+  padding: 9px 14px !important;
   background: var(--ws-surface-subtle) !important;
   border: 1px solid var(--ws-border-subtle) !important;
-  border-radius: 12px !important;
+  border-radius: 10px !important;
   box-sizing: border-box !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] ul#select_condition_lists > li:not([style*="display: none"]):not([style*="display:none"]) {
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] ul#select_condition_lists > li > p.select_condition {
   background: transparent !important;
   color: var(--ws-text) !important;
-  font-size: 14px !important;
+  font-size: 13px !important;
   font-weight: 700 !important;
   height: auto !important;
   min-height: 0 !important;
-  line-height: 1.4 !important;
+  line-height: 1.35 !important;
   padding: 0 !important;
-  margin: 0 0 12px !important;
+  margin: 0 !important;
+  flex: 0 0 104px !important;
+  width: 104px !important;
   text-align: left !important;
   display: flex !important;
   align-items: center !important;
-  gap: 8px !important;
+  gap: 7px !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] ul#select_condition_lists > li > p.select_condition::before {
@@ -2036,21 +2079,21 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .mainBox ul.select_lists
 html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .fujiaBox ul.select_lists {
   display: flex !important;
   flex-direction: column !important;
-  gap: 2px !important;
+  gap: 0 !important;
   margin: 0 !important;
   padding: 0 !important;
   width: 100% !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .mainBox ul.select_lists > li.ws-radio-row,
-html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .fujiaBox ul.select_lists > li.ws-radio-row {
+html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .mainBox ul.select_lists > li.ws-radio-row:not([style*="display: none"]):not([style*="display:none"]),
+html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .fujiaBox ul.select_lists > li.ws-radio-row:not([style*="display: none"]):not([style*="display:none"]) {
   width: 100% !important;
   flex: 1 1 100% !important;
   float: none !important;
   display: flex !important;
-  align-items: flex-start !important;
-  gap: 14px !important;
-  padding: 11px 0 !important;
+  align-items: center !important;
+  gap: 10px !important;
+  padding: 4px 0 !important;
   margin: 0 !important;
   border-bottom: 1px solid #F3F1ED !important;
   box-sizing: border-box !important;
@@ -2063,57 +2106,63 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .fujiaBox ul.select_list
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .mainBox ul.select_lists > li > p.select_condition,
 html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .fujiaBox ul.select_lists > li > p.select_condition {
-  flex: 0 0 118px !important;
-  width: 118px !important;
+  flex: 0 0 104px !important;
+  width: 104px !important;
   min-height: 0 !important;
   height: auto !important;
-  padding: 8px 0 0 !important;
+  padding: 0 !important;
   margin: 0 !important;
   background: transparent !important;
   color: var(--ws-text-secondary) !important;
-  font-size: 13px !important;
+  font-size: 12.5px !important;
   font-weight: 600 !important;
   line-height: 1.4 !important;
   text-align: left !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .fujiaBox ul.select_lists > li > p.select_condition {
+  flex: 0 0 86px !important;
+  width: 86px !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .input_box {
   display: flex !important;
   flex-wrap: wrap !important;
   align-items: center !important;
-  gap: 8px !important;
-  padding: 12px 0 2px !important;
+  gap: 6px 8px !important;
+  padding: 6px 0 0 !important;
   width: 100% !important;
   box-sizing: border-box !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .input_box input.testBF {
-  width: 240px !important;
-  height: 40px !important;
-  line-height: 38px !important;
-  padding: 0 12px !important;
+  width: 196px !important;
+  height: 30px !important;
+  line-height: 28px !important;
+  padding: 0 10px !important;
   text-indent: 0 !important;
   border: 1px solid var(--ws-border) !important;
-  border-radius: 8px !important;
+  border-radius: 7px !important;
   background: var(--ws-surface) !important;
   color: var(--ws-text) !important;
-  font-size: 13.5px !important;
+  font-size: 13px !important;
   box-sizing: border-box !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .input_box .ws-coverage-chips {
-  flex: 1 0 100% !important;
-  margin-top: 2px !important;
+  flex: 0 1 auto !important;
+  margin-top: 0 !important;
+  margin-left: 4px !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .fujiaBox .fujiaItem {
   display: flex !important;
   align-items: flex-start !important;
-  gap: 12px !important;
-  padding: 14px 16px !important;
-  margin-bottom: 12px !important;
+  gap: 10px !important;
+  padding: 7px 12px !important;
+  margin-bottom: 6px !important;
   border: 1px solid var(--ws-border-subtle) !important;
-  border-radius: 12px !important;
+  border-radius: 10px !important;
   background: var(--ws-surface-subtle) !important;
   box-sizing: border-box !important;
 }
@@ -2130,13 +2179,13 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .fujiaBox .fujiaItem .bg
 html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] [rel="result"] {
   display: inline-flex !important;
   align-items: center !important;
-  padding: 10px 16px !important;
-  margin: 0 0 18px !important;
-  border-radius: 10px !important;
+  padding: 6px 12px !important;
+  margin: 0 0 10px !important;
+  border-radius: 8px !important;
   background: var(--ws-crimson-soft) !important;
   border: 1px solid var(--ws-crimson-border) !important;
   color: var(--ws-crimson) !important;
-  font-size: 13px !important;
+  font-size: 12.5px !important;
   font-weight: 600 !important;
   box-shadow: none !important;
 }
@@ -2145,20 +2194,20 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .prev_next_btn {
   display: flex !important;
   align-items: center !important;
   justify-content: flex-end !important;
-  gap: 12px !important;
-  padding-top: 18px !important;
+  gap: 10px !important;
+  padding-top: 8px !important;
   border-top: 1px solid var(--ws-border-subtle) !important;
-  margin-top: 8px !important;
+  margin-top: 2px !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .prev_next_btn a {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  height: 40px !important;
-  padding: 0 28px !important;
-  border-radius: 8px !important;
-  font-size: 13.5px !important;
+  height: 34px !important;
+  padding: 0 22px !important;
+  border-radius: 7px !important;
+  font-size: 13px !important;
   font-weight: 600 !important;
   text-decoration: none !important;
   cursor: pointer !important;
@@ -2191,11 +2240,14 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .prev_next_btn a:not(.la
 }
 
 @media (max-width: 760px) {
-  html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .mainBox ul.select_lists > li.ws-radio-row,
-  html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .fujiaBox ul.select_lists > li.ws-radio-row {
+  html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] ul#select_condition_lists > li:not([style*="display: none"]):not([style*="display:none"]),
+  html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .mainBox ul.select_lists > li.ws-radio-row:not([style*="display: none"]):not([style*="display:none"]),
+  html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .fujiaBox ul.select_lists > li.ws-radio-row:not([style*="display: none"]):not([style*="display:none"]) {
     flex-direction: column !important;
-    gap: 8px !important;
+    align-items: flex-start !important;
+    gap: 6px !important;
   }
+  html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] ul#select_condition_lists > li > p.select_condition,
   html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .mainBox ul.select_lists > li > p.select_condition,
   html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .fujiaBox ul.select_lists > li > p.select_condition {
     flex: none !important;

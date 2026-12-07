@@ -181,13 +181,13 @@
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 14px;
-  padding: 18px 24px;
-  margin-bottom: 14px;
+  gap: 10px;
+  padding: 8px 16px;
+  margin-bottom: 8px;
   background: #FFFFFF;
   border: 1px solid #E6E4E0;
   border-left: 4px solid #C8102E;
-  border-radius: 14px;
+  border-radius: 10px;
   box-shadow: 0 1px 3px rgba(20, 24, 33, 0.04), 0 1px 2px rgba(20, 24, 33, 0.03);
   font-family: Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
 }
@@ -195,19 +195,27 @@
 .ws-step-header-left {
   display: flex;
   align-items: center;
-  gap: 14px;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.ws-step-header-left > div {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 10px;
 }
 
 .ws-step-pill {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 5px 11px;
+  padding: 3px 9px;
   border-radius: 999px;
   background: #FFF5F6;
   border: 1px solid #F3C4CC;
   color: #C8102E;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
   letter-spacing: 0.06em;
   font-variant-numeric: tabular-nums;
@@ -215,8 +223,8 @@
 }
 
 .ws-step-header-left h2 {
-  margin: 0 0 3px;
-  font-size: 18px;
+  margin: 0;
+  font-size: 15px;
   font-weight: 700;
   color: #141821;
   letter-spacing: -0.015em;
@@ -225,21 +233,21 @@
 
 .ws-step-header-left p {
   margin: 0;
-  font-size: 12.5px;
+  font-size: 12px;
   color: #525866;
-  line-height: 1.45;
+  line-height: 1.35;
 }
 
 .ws-relation-status {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 12px;
+  padding: 4px 10px;
   border-radius: 999px;
   background: #F4F3F0;
   border: 1px solid #E6E4E0;
   color: #525866;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -259,40 +267,40 @@
 .ws-helper-bar {
   background: #FFFFFF;
   border: 1px solid #E6E4E0;
-  border-radius: 12px;
-  padding: 12px 16px;
-  margin-bottom: 16px;
+  border-radius: 10px;
+  padding: 6px 14px;
+  margin-bottom: 8px;
   box-shadow: 0 1px 3px rgba(20, 24, 33, 0.04);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   font-family: Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
 }
 
 .ws-helper-label {
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
   color: #C8102E;
   background: #FFF5F6;
   border: 1px solid #F3C4CC;
-  padding: 4px 10px;
+  padding: 3px 8px;
   border-radius: 999px;
-  margin-right: 4px;
+  margin-right: 2px;
 }
 
 .ws-chip-btn {
   border: 1px solid #E6E4E0;
   background: #FFFFFF;
   color: #525866;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 500;
-  padding: 5px 11px;
+  padding: 3px 9px;
   border-radius: 6px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   transition: all 0.14s ease;
   font-variant-numeric: tabular-nums;
 }
@@ -380,16 +388,16 @@
 
 .ws-fav-btn {
   position: absolute;
-  top: 16px;
-  right: 16px;
-  width: 28px;
-  height: 28px;
+  top: 12px;
+  right: 12px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
   border: 1px solid #E6E4E0;
   background: #FFFFFF;
   color: #9CA3AF;
-  font-size: 14px;
-  line-height: 26px;
+  font-size: 13px;
+  line-height: 24px;
   text-align: center;
   cursor: pointer;
   z-index: 5;
@@ -413,23 +421,23 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   width: 100%;
 }
 
 .ws-radio-pill {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  min-height: 36px;
-  padding: 6px 14px;
-  border-radius: 8px;
+  gap: 6px;
+  min-height: 29px;
+  padding: 3px 11px;
+  border-radius: 7px;
   border: 1px solid #E6E4E0;
   background: #FFFFFF;
   color: #525866;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
-  line-height: 1.35;
+  line-height: 1.3;
   cursor: pointer;
   text-align: left;
   font-family: inherit;
@@ -451,18 +459,18 @@
 }
 
 .ws-radio-dot {
-  width: 14px;
-  height: 14px;
+  width: 12px;
+  height: 12px;
   border-radius: 999px;
   border: 1.5px solid #C8C4BC;
   background: #FFFFFF;
   box-sizing: border-box;
-  flex: 0 0 14px;
+  flex: 0 0 12px;
   transition: all 0.14s ease;
 }
 
 .ws-radio-pill.ws-radio-checked .ws-radio-dot {
-  border: 4px solid #C8102E;
+  border: 3.5px solid #C8102E;
   background: #FFFFFF;
 }
 
@@ -481,14 +489,14 @@
 }
 
 .ws-radio-pill.ws-radio-checked:disabled .ws-radio-dot {
-  border: 4px solid #D47A8A;
+  border: 3.5px solid #D47A8A;
 }
 
 .ws-coverage-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
-  margin-top: 6px;
+  margin-top: 0;
 }
 
 .ws-step-badge {

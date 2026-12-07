@@ -815,7 +815,12 @@
           });
           chips.appendChild(btn);
         });
-        inp.insertAdjacentElement('afterend', chips);
+        var inputBox = inp.closest('.input_box');
+        if (inputBox) {
+          inputBox.appendChild(chips);
+        } else {
+          inp.insertAdjacentElement('afterend', chips);
+        }
       } finally {
         isMutatingRidersDom = false;
       }
