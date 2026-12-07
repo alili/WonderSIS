@@ -752,6 +752,7 @@
     );
 
     mount.innerHTML = buildSidebar(true, 2) +
+      '<div id="cpic_ui_mask1" class="cpic_ui_mask" style="display:none"></div>' +
       '<div class="contain2 allContain shortContain">' +
       '  <div class="panel person_premium martop20">' +
       '    <p class="title">计算保费</p>' +
@@ -760,23 +761,34 @@
       '        <dt style="width:10%"><img src="' + userAvatarSvg + '" width="60" alt=""></dt>' +
       '        <dd style="width:15%" id="userName"><p>姓名</p><span>德福</span></dd>' +
       '        <dd id="userGender"><p>性别</p><span>男</span></dd>' +
-      '        <dd id="userAge"><p>年龄</p><span>30</span></dd>' +
+      '        <dd id="userAge"><p>年龄</p><span>35</span></dd>' +
       '        <dd id="userOccupation"><p>职业</p><span>企业内勤人员(不从事危险工作)</span></dd>' +
       '        <dd style="border-right:0;" id="userGuanXi"><p>与投保人关系</p><span>本人</span></dd>' +
       '      </dl>' +
+      '      <ul class="select_info paymentMethod">' +
+      '        <li><span>缴费方式：</span></li>' +
+      '        <li name="listPayMode"><input id="legacy_p_a" type="radio" checked disabled name="legacyPay"><label for="legacy_p_a">年缴</label></li>' +
+      '        <li name="listPayMode"><input id="legacy_p_h" type="radio" disabled name="legacyPay"><label for="legacy_p_h">半年缴</label></li>' +
+      '        <li name="listPayMode"><input id="legacy_p_q" type="radio" disabled name="legacyPay"><label for="legacy_p_q">季缴</label></li>' +
+      '        <li name="listPayMode"><input id="legacy_p_m" type="radio" disabled name="legacyPay"><label for="legacy_p_m">月缴</label></li>' +
+      '      </ul>' +
       '    </div>' +
       '  </div>' +
       '  <div id="multipleJsbf">' +
       '    <div class="panel product_table" id="jisuanbaofei_0">' +
       '      <div class="jsbfTitleBox">' +
       '        <div class="jsbfTitle"><span class="planName">&gt;利享年年2026年金保险（分红型）</span></div>' +
-      '        <div class="textTips"><span class="toggleMain toggleMainBot"><span>收起</span><img src="' + arrowIconSvg + '" alt=""></span></div>' +
+      '        <div class="textTips">' +
+      '          <span class="toggleMain toggleMainBot"><span>收起</span><img src="' + arrowIconSvg + '" alt=""></span>' +
+      '          <span class="toggleMain toggleMainTop"><span>展开</span><img src="' + arrowIconSvg + '" alt=""></span>' +
+      '        </div>' +
       '      </div>' +
       '      <div>' +
       '        <ul id="multiplePayMethod_0" class="select_info paymentMethod">' +
       '          <li><span>缴费方式：</span></li>' +
       '          <li name="listPayMode_0"><input id="p_m_a_0" type="radio" checked name="0"><label for="p_m_a_0">年缴</label></li>' +
       '          <li name="listPayMode_0"><input id="p_m_h_0" type="radio" name="0"><label for="p_m_h_0">半年缴</label></li>' +
+      '          <li name="listPayMode_0"><input id="p_m_q_0" type="radio" disabled name="0"><label for="p_m_q_0">季缴</label></li>' +
       '          <div class="prev_next_btn martop0 wid_auto fr marrig20"></div>' +
       '        </ul>' +
       '      </div>' +
@@ -789,10 +801,10 @@
       '            </thead>' +
       '            <tbody>' +
       '              <tr>' +
-      '                <td id="mainRisksCode_0" rel="mainRisksCode" class="mainPlanCode">QPA70AD10</td>' +
+      '                <td id="mainRisksCode_0" rel="mainRisksCode" class="mainPlanCode">QPA90AD20</td>' +
       '                <td id="mainRisksName_0" rel="mainRisksName">主险:&gt;利享年年2026年金保险（分红型）</td>' +
       '                <td id="mainRisksunitEnable_0" rel="mainRisksunitEnable"></td>' +
-      '                <td id="mainRiskscoverageEnable_0" rel="mainRiskscoverageEnable"><div style="display:flex"><p style="flex:1" id="inputCoverage01">8,073.60</p><font style="margin-left:10px">元</font></div></td>' +
+      '                <td id="mainRiskscoverageEnable_0" rel="mainRiskscoverageEnable"><div style="display:flex"><p style="flex:1" id="inputCoverage01">20,138.40</p><font style="margin-left:10px">元</font></div></td>' +
       '                <td id="mainRiskspreniumEnable_0" rel="mainRiskspreniumEnable"><span class="addSpan delSpan">-</span><input type="text" id="baofeiId" value="12,000.00"><font class="unit">元</font><span class="addSpan plusSpan">+</span></td>' +
       '              </tr>' +
       '            </tbody>' +
@@ -849,7 +861,7 @@
       var val = parseNum(inp && inp.value);
       if (inp) inp.value = formatNum(val);
       var cov = document.getElementById('inputCoverage01');
-      if (cov) cov.textContent = formatNum(val * 0.6728);
+      if (cov) cov.textContent = formatNum(val * 1.6782);
       var totalSpan = document.querySelector('#shouqiBaofei > span');
       if (totalSpan) totalSpan.textContent = formatNum(val);
     };
@@ -862,15 +874,19 @@
       label.textContent = hidden ? '收起' : '展开';
     };
 
-    var toggleBtn = mount.querySelector('.toggleMain');
-    if (toggleBtn) {
-      toggleBtn.addEventListener('click', function () {
-        var info = document.getElementById('allProductInfoDiv_0');
-        var lbl = toggleBtn.querySelector('span');
-        if (!info || !lbl) return;
-        var isHidden = info.style.display === 'none';
-        info.style.display = isHidden ? '' : 'none';
-        lbl.textContent = isHidden ? '收起' : '展开';
+    var botToggle = mount.querySelector('.toggleMainBot');
+    var topToggle = mount.querySelector('.toggleMainTop');
+    var infoDiv = document.getElementById('allProductInfoDiv_0');
+    if (botToggle && topToggle && infoDiv) {
+      botToggle.addEventListener('click', function () {
+        infoDiv.style.display = 'none';
+        botToggle.style.display = 'none';
+        topToggle.style.display = 'inline-flex';
+      });
+      topToggle.addEventListener('click', function () {
+        infoDiv.style.display = '';
+        topToggle.style.display = 'none';
+        botToggle.style.display = 'inline-flex';
       });
     }
 

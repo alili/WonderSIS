@@ -39,11 +39,12 @@ html.ws-enabled.ws-theme-on body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Soften AIA blocking loading mask */
+/* Soften AIA blocking loading mask (crisp non-blurred overlay) */
 html.ws-enabled.ws-theme-on #cpic_ui_mask1,
 html.ws-enabled.ws-theme-on .cpic_ui_mask {
-  background: rgba(20, 24, 33, 0.28) !important;
-  backdrop-filter: blur(4px);
+  background: rgba(20, 24, 33, 0.18) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 html.ws-enabled.ws-theme-on #cpic_ui_loading1,
@@ -2461,10 +2462,13 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .jsbfTitleBox .textTips
   gap: 8px !important;
 }
 
+:where(html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .jsbfTitleBox .toggleMain) {
+  display: inline-flex;
+}
+
 html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .jsbfTitleBox .toggleMain {
-  display: inline-flex !important;
   align-items: center !important;
-  gap: 5px !important;
+  gap: 0 !important;
   padding: 3px 11px !important;
   border-radius: 999px !important;
   background: var(--ws-surface) !important;
@@ -2472,9 +2476,10 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .jsbfTitleBox .toggleMa
   color: var(--ws-text-secondary) !important;
   font-size: 12px !important;
   font-weight: 500 !important;
-  line-height: 1.3 !important;
+  line-height: 1.35 !important;
   height: auto !important;
   cursor: pointer !important;
+  white-space: nowrap !important;
   transition: all 0.14s ease;
 }
 
@@ -2484,17 +2489,31 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .jsbfTitleBox .toggleMa
   color: var(--ws-crimson) !important;
 }
 
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .jsbfTitleBox .toggleMain > span {
+  display: inline-block !important;
+  vertical-align: middle !important;
+}
+
 html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .jsbfTitleBox .toggleMain img {
+  display: inline-block !important;
+  vertical-align: middle !important;
   width: 10px !important;
   height: auto !important;
-  margin: 0 !important;
+  margin: 0 0 0 5px !important;
   position: static !important;
   transform: none !important;
 }
 
 /* Payment method radio pills */
-html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] ul.select_info.paymentMethod {
+:where(html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .person_premium ul.select_info.paymentMethod) {
+  display: flex;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf ul.select_info.paymentMethod:not([style*="display: none"]):not([style*="display:none"]):not(.hide):not(.isHidden) {
   display: flex !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] ul.select_info.paymentMethod {
   align-items: center !important;
   flex-wrap: wrap !important;
   gap: 8px !important;
@@ -2508,13 +2527,24 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] ul.select_info.paymentM
   box-sizing: border-box !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] ul.select_info.paymentMethod > li {
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .person_premium ul.select_info.paymentMethod {
+  border-bottom: none !important;
+  border-top: 1px solid var(--ws-border-subtle) !important;
+  margin-top: 8px !important;
+  padding: 8px 0 0 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] ul.select_info.paymentMethod > li:not([style*="display: none"]):not([style*="display:none"]):not(.hide) {
+  position: relative !important;
   float: none !important;
   width: auto !important;
   height: auto !important;
   line-height: 1.35 !important;
   margin: 0 !important;
   padding: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  background-image: none !important;
   display: inline-flex !important;
   align-items: center !important;
 }
@@ -2523,49 +2553,134 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] ul.select_info.paymentM
   font-size: 12px !important;
   font-weight: 600 !important;
   color: var(--ws-text-secondary) !important;
+  border-right: none !important;
+  padding-right: 2px !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] ul.select_info.paymentMethod > li[name^="listPayMode"] {
-  gap: 5px !important;
-  padding: 3px 11px 3px 9px !important;
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] ul.select_info.paymentMethod > li[name^="listPayMode"]::before,
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] ul.select_info.paymentMethod > li[name^="listPayMode"]::after,
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] ul.select_info.paymentMethod > li:has(input[type="radio"])::before,
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] ul.select_info.paymentMethod > li:has(input[type="radio"])::after {
+  content: none !important;
+  display: none !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] ul.select_info.paymentMethod > li input[type="radio"] {
+  position: absolute !important;
+  opacity: 0 !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  pointer-events: none !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] ul.select_info.paymentMethod > li input[type="radio"]::before,
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] ul.select_info.paymentMethod > li input[type="radio"]::after {
+  content: none !important;
+  display: none !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] ul.select_info.paymentMethod > li label {
+  position: relative !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  width: auto !important;
+  min-width: 0 !important;
+  height: 28px !important;
+  line-height: 1 !important;
+  padding: 0 12px !important;
+  margin: 0 !important;
+  text-indent: 0 !important;
   border-radius: 999px !important;
   border: 1px solid var(--ws-border) !important;
   background: var(--ws-surface-subtle) !important;
+  background-image: none !important;
+  color: var(--ws-text-secondary) !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  white-space: nowrap !important;
   cursor: pointer !important;
+  user-select: none !important;
+  box-sizing: border-box !important;
   transition: all 0.14s ease;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] ul.select_info.paymentMethod > li[name^="listPayMode"]:hover {
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] ul.select_info.paymentMethod > li label::before {
+  content: "" !important;
+  position: static !important;
+  top: auto !important;
+  left: auto !important;
+  right: auto !important;
+  bottom: auto !important;
+  transform: none !important;
+  float: none !important;
+  display: inline-block !important;
+  width: 12px !important;
+  height: 12px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border-radius: 999px !important;
+  border: 1.5px solid #C8C4BC !important;
+  background: #FFFFFF !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  box-sizing: border-box !important;
+  flex-shrink: 0 !important;
+  transition: all 0.14s ease;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] ul.select_info.paymentMethod > li label::after,
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] ul.select_info.paymentMethod > li input[type="radio"]:checked + label::after {
+  content: none !important;
+  display: none !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] ul.select_info.paymentMethod > li label:hover {
   border-color: var(--ws-crimson-border) !important;
   background: var(--ws-crimson-soft) !important;
+  color: var(--ws-text) !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] ul.select_info.paymentMethod > li[name^="listPayMode"]:has(input:checked) {
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] ul.select_info.paymentMethod > li input[type="radio"]:checked + label {
   background: var(--ws-crimson-soft) !important;
   border-color: var(--ws-crimson) !important;
-}
-
-html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] ul.select_info.paymentMethod > li[name^="listPayMode"] input[type="radio"] {
-  accent-color: var(--ws-crimson) !important;
-  width: 14px !important;
-  height: 14px !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  cursor: pointer !important;
-}
-
-html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] ul.select_info.paymentMethod > li[name^="listPayMode"] label {
-  font-size: 12.5px !important;
-  font-weight: 600 !important;
-  color: var(--ws-text) !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  line-height: 1.3 !important;
-  cursor: pointer !important;
-}
-
-html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] ul.select_info.paymentMethod > li[name^="listPayMode"]:has(input:checked) label {
   color: var(--ws-crimson) !important;
+  font-weight: 600 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] ul.select_info.paymentMethod > li input[type="radio"]:checked + label::before {
+  border: 3.5px solid var(--ws-crimson) !important;
+  background: #FFFFFF !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] ul.select_info.paymentMethod > li input[type="radio"]:disabled + label {
+  background: #F5F4F1 !important;
+  border-color: #E8E6E1 !important;
+  color: #9CA3AF !important;
+  cursor: not-allowed !important;
+  opacity: 1 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] ul.select_info.paymentMethod > li input[type="radio"]:disabled + label::before {
+  border-color: #D6D3CE !important;
+  background: #F5F4F1 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] ul.select_info.paymentMethod > li input[type="radio"]:disabled:checked + label {
+  background: #FDF4F5 !important;
+  border-color: #EBC3CA !important;
+  color: #A63348 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] ul.select_info.paymentMethod > li input[type="radio"]:disabled:checked + label::before {
+  border: 3.5px solid #D97A8A !important;
+  background: #FFFFFF !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] ul.select_info.paymentMethod .prev_next_btn {
@@ -2733,9 +2848,13 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.prod
   outline: none !important;
 }
 
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table .addSpan:not([style*="display: none"]):not([style*="display:none"]),
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.product_table:not(:has(#echartsDivId)) .addSpan:not([style*="display: none"]):not([style*="display:none"]) {
+  display: inline-flex !important;
+}
+
 html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table .addSpan,
 html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.product_table:not(:has(#echartsDivId)) .addSpan {
-  display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
   width: 24px !important;
@@ -2814,10 +2933,14 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .count_sum .addFujia > 
   display: none !important;
 }
 
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .count_sum .addFujia a:not([style*="display: none"]):not([style*="display:none"]),
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .count_sum .addFujia a.tran_btn:not([style*="display: none"]):not([style*="display:none"]) {
+  display: inline-flex !important;
+}
+
 html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .count_sum .addFujia a,
 html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .count_sum .addFujia a.tran_btn {
   float: none !important;
-  display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
   width: auto !important;
@@ -2921,10 +3044,14 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .count_sum .resultBox .
   white-space: nowrap !important;
 }
 
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .count_sum .resultBox a[onclick*="stepOneEventMoney"]:not([style*="display: none"]):not([style*="display:none"]),
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] a[onclick*="stepOneEventMoney"]:not([style*="display: none"]):not([style*="display:none"]) {
+  display: inline-flex !important;
+}
+
 html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .count_sum .resultBox a[onclick*="stepOneEventMoney"],
 html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] a[onclick*="stepOneEventMoney"] {
   float: none !important;
-  display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
   width: auto !important;
@@ -3170,9 +3297,12 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .prev_next_
   overflow: visible !important;
 }
 
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .prev_next_btn > a:not([style*="display: none"]):not([style*="display:none"]) {
+  display: inline-flex !important;
+}
+
 html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .prev_next_btn > a {
   float: none !important;
-  display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
   width: auto !important;

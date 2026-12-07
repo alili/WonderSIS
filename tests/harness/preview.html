@@ -130,6 +130,13 @@
     .addMoreMain { font-size: 20px; width: 300px; margin: 0 auto; padding: 8px 0; display: flex; align-items: center; justify-content: center; gap: 10px; color: #D84167; }
     .prev_next_btn .set_btn { float: left; width: 145px; }
     .prev_next_btn a:hover { background: #504c4c !important; color: #1aa7e2 !important; }
+    .person_premium .paymentMethod { display: none; }
+    .toggleMainTop { display: none; }
+    .paymentMethod input[type="radio"] { opacity: 0; position: relative; width: 16px; height: 16px; }
+    .paymentMethod label { position: relative; padding-left: 24px; cursor: pointer; }
+    .paymentMethod label::before { content: ""; position: absolute; left: -18px; top: 14px; width: 16px; height: 16px; border-radius: 50%; border: 1px solid #d31145; }
+    .paymentMethod input[type="radio"]:checked + label::after { content: ""; position: absolute; left: -14px; top: 18px; width: 8px; height: 8px; border-radius: 50%; background: #d31145; }
+    .cpic_ui_mask { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.4); z-index: 999; }
   </style>
   <style>
     /* Minimal AIA base reset for standalone local preview */
