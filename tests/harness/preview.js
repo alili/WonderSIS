@@ -369,21 +369,146 @@
     document.body.style.height = '';
     document.body.style.overflow = '';
     document.documentElement.dataset.wsPage = 'step-product';
+
+    var chevronSvg = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12" fill="none" stroke="#6B7280" stroke-width="1.8" stroke-linecap="round"><path d="M2.5 4.5L6 8l3.5-3.5"/></svg>'
+    );
+    var catIconSvg = function (d) {
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 18" fill="none" stroke="#d31145" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>'
+      );
+    };
+    var catData = {
+      CATEG_0007: {
+        items: [
+          { code: 'G_PPB', type: 'G', name: '个人养老金产品组', height: 106, subs: ['优享未来（2025）A款', '优享年年（2025）A款', '友邦利享年年2026年金保险（分红型）'] }
+        ],
+        spacers: 2
+      },
+      CATEG_0008: {
+        items: [
+          { code: 'DMSD', type: 'NP', name: '友邦安康系列特定疾病保险', height: 111 },
+          { code: 'G_A65TLB', type: 'G', name: '百倍安欣（精英版）', height: 111, subs: ['友邦百倍安欣（精英版）定期寿险'] },
+          { code: 'G_RPICB2', type: 'G', name: '全佑惠选2024', height: 111, subs: ['友邦全佑惠选（2024）重大疾病保险'] },
+          { code: 'G_PHCIB', type: 'G', name: '如意悠享（B款）重大疾病', height: 111, subs: ['友邦如意悠享（B款）重疾'] },
+          { code: 'G_PLTCB', type: 'G', name: '康逸长期护理', height: 111, subs: ['友邦康逸（B款）长期护理保险'] },
+          { code: 'G_PSIOB', type: 'G', name: '友如意星悦版', height: 111, subs: ['友邦友如意星悦版重大疾病保险'] },
+          { code: 'G_PSIOB1', type: 'G', name: '友如意安心版', height: 111, subs: ['友邦友如意安心版重大疾病保险'] },
+          { code: 'G_QAUWT', type: 'G', name: '欣悦两全', height: 111, subs: ['友邦欣悦两全保险'] }
+        ],
+        spacers: 1
+      },
+      CATEG_0009: {
+        items: [
+          { code: 'R88DF', type: 'NP', name: '友邦盛世稳赢年金保险', height: 111 },
+          { code: 'DIYANB', type: 'NP', name: '友邦传世鑫选年金保险（分红型）', height: 111 },
+          { code: 'WLABD', type: 'NP', name: '友邦传世颐年年金保险', height: 111 },
+          { code: 'G_RHYBN', type: 'G', name: '稳赢人生2026年金', height: 111, subs: ['友邦稳赢人生2026年金保险-独立版'] },
+          { code: 'G_ISWLF6', type: 'G', name: '传世盈佳（荣耀版）终身寿', height: 111, subs: ['友邦传世盈佳（荣耀版）终身寿险'] },
+          { code: 'G_ISWLS6', type: 'G', name: '传世盈佳珍藏版终身寿险（分红型）', height: 111, subs: ['友邦传世盈佳珍藏版终身寿险（分红型）'] }
+        ],
+        spacers: 0
+      },
+      CATEG_0010: {
+        items: [
+          { code: 'DIYHEM', type: 'NP', name: '友邦传世无忧（2026）高端医疗保险', height: 138 },
+          { code: 'G_GMEDM', type: 'G', name: '康惠一家', height: 138, legacyInfo: ['GKH(康惠一家)'] },
+          { code: 'G_GMEDG', type: 'G', name: '康惠医疗2025', height: 138, legacyInfo: ['KHG(康惠医疗2025)'] },
+          { code: 'G_CANRND', type: 'G', name: '防癌医疗系列', height: 138, legacyInfo: ['CA(友邦防癌医疗)'] }
+        ],
+        spacers: 2
+      }
+    };
+
     mount.innerHTML = buildSidebar(true, 2) +
-      '<div class="contain2 allContain"><div class="product_contain"><div class="product_show">' +
+      '<div class="contain2 allContain" style="padding-top: 0px;">' +
+      '<div class="product_contain"><div class="product_show" style="position:relative">' +
       '<ul class="product_sub_tags tags kq_nav new_ul">' +
-      '<li data-categorycode="CATEG_0009" class="active"><a>财富</a></li>' +
-      '<li data-categorycode="CATEG_0008"><a>保障</a></li>' +
-      '<li data-categorycode="CATEG_0010"><a>医疗意外</a></li>' +
-      '<li data-categorycode="CATEG_0007"><a>TAX 税优</a></li>' +
+      '<li data-categorycode="CATEG_0007" class="active"><a><span style="line-height:18px;margin-right:10px">TAX</span>税优</a></li>' +
+      '<li data-categorycode="CATEG_0008"><a><span style="background:url(\'' + catIconSvg('<path d="M9 2l6 2.5v4.5c0 3.7-2.6 6.2-6 7-3.4-.8-6-3.3-6-7V4.5L9 2z"/>') + '\') no-repeat center; background-size: cover"></span>保障</a></li>' +
+      '<li data-categorycode="CATEG_0009"><a><span style="background:url(\'' + catIconSvg('<circle cx="9" cy="9" r="6"/><path d="M9 5v8M6.5 7.5h5"/>') + '\') no-repeat center; background-size: cover"></span>财富</a></li>' +
+      '<li data-categorycode="CATEG_0010"><a><span style="background:url(\'' + catIconSvg('<rect x="3" y="4" width="12" height="10" rx="2"/><path d="M9 6.5v5M6.5 9h5"/>') + '\') no-repeat center; background-size: cover"></span>医疗意外</a></li>' +
       '</ul>' +
-      '<ul class="product_lists product_lists1">' +
-      '<li data-code="G_ISWLS6" data-type="G"><div class="product_txt">友邦传世盈佳珍藏版终身寿险（分红型）</div></li>' +
-      '<li data-code="DIYANB" data-type="G"><div class="product_txt">友邦传世鑫选年金保险（分红型）</div></li>' +
-      '<li data-code="WLABD" data-type="G"><div class="product_txt">友邦传世颐年年金保险</div></li>' +
-      '<li data-code="G_TDHLTCP" data-type="G"><div class="product_txt">优享长伴（2025）终身护理保险</div></li>' +
-      '<li data-code="G_PPB" data-type="G"><div class="product_txt">个人养老金产品组</div></li>' +
-      '</ul></div></div></div>';
+      '<div style="padding-top: 20px"><ul class="product_lists product_lists1"></ul></div>' +
+      '<div class="font_rig"><a class="display_inline next_tap next_tap_bg proposaLastStep" style="background: #636363;" href="#">上一步</a></div>' +
+      '</div></div></div>';
+
+    var listsEl = mount.querySelector('ul.product_lists');
+    var catMapByCode = {};
+
+    function renderCategory(code) {
+      var cfg = catData[code] || catData.CATEG_0007;
+      catMapByCode = {};
+      var html = cfg.items.map(function (it) {
+        catMapByCode[it.code] = it;
+        return '<li data-code="' + it.code + '" data-type="' + it.type + '" style="height: ' + it.height + 'px;">' +
+          '<div class="product_txt">' + it.name + '</div>' +
+          '<div class="borrr"></div>' +
+          '<img src="' + chevronSvg + '" alt="">' +
+          '</li>';
+      }).join('');
+      for (var s = 0; s < (cfg.spacers || 0); s++) {
+        var spH = cfg.items[0] ? cfg.items[0].height : 106;
+        html += '<li style="background: 0px center transparent; pointer-events: none; height: ' + spH + 'px;"></li>';
+      }
+      listsEl.innerHTML = html;
+
+      listsEl.querySelectorAll('li[data-code][data-type="G"]').forEach(function (li) {
+        li.addEventListener('click', function () {
+          var existing = listsEl.querySelector('.product_sub_list');
+          var wasActive = li.classList.contains('active');
+          if (existing) existing.remove();
+          listsEl.querySelectorAll('li').forEach(function (item) {
+            item.classList.remove('active');
+            item.classList.remove('bg_gray');
+          });
+          if (wasActive) return;
+
+          var allLis = Array.prototype.slice.call(listsEl.querySelectorAll(':scope > li'));
+          var idx = allLis.indexOf(li);
+          li.classList.add('active');
+          allLis.forEach(function (item) {
+            if (item !== li) item.classList.add('bg_gray');
+          });
+
+          var itemCfg = catMapByCode[li.getAttribute('data-code')];
+          if (!itemCfg) return;
+          var subDiv = document.createElement('div');
+          subDiv.className = 'product_sub_list product_sub_list_tab';
+          if (itemCfg.legacyInfo) {
+            subDiv.innerHTML = itemCfg.legacyInfo.map(function (lbl) {
+              return '<div class="info"><p class="color_qing" style="margin-bottom: 12px;">自由组合<i class="color_lowred icon icon-wallet"></i></p>' +
+                '<a style="display: table-cell;vertical-align: middle;width:1%" class="text_alert">' + lbl + '</a></div>';
+            }).join('');
+          } else {
+            subDiv.innerHTML = '<div style="font-size: 22px;color: #d72857;font-weight: 700;padding: 30px 25px 15px;">主险产品</div>' +
+              (itemCfg.subs || []).map(function (subName) {
+                return '<div class="product-item-info product-item-info-free">' +
+                  '<img class="product-item-bg" src="" alt="">' +
+                  '<div class="title-left-free"><div class="wrap">' + subName + '</div></div></div>';
+              }).join('');
+          }
+
+          var rowEndIdx = Math.min(allLis.length - 1, Math.floor(idx / 3) * 3 + 2);
+          var anchor = allLis[rowEndIdx];
+          if (anchor && anchor.nextSibling) {
+            listsEl.insertBefore(subDiv, anchor.nextSibling);
+          } else {
+            listsEl.appendChild(subDiv);
+          }
+        });
+      });
+    }
+
+    mount.querySelectorAll('ul.product_sub_tags > li').forEach(function (tabLi) {
+      tabLi.addEventListener('click', function () {
+        mount.querySelectorAll('ul.product_sub_tags > li').forEach(function (t) { t.classList.remove('active'); });
+        tabLi.classList.add('active');
+        renderCategory(tabLi.getAttribute('data-categorycode'));
+      });
+    });
+
+    renderCategory('CATEG_0007');
     WS.CreationEnhancer.init('step-product');
   }
 

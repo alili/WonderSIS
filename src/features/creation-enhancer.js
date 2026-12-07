@@ -440,6 +440,20 @@
     var listsEl = document.querySelector('ul.product_lists');
     if (!productShow || !listsEl) return;
 
+    var rootEl = document.querySelector('.contain2') || productShow.parentNode;
+    if (rootEl && !document.getElementById('wsProductStepHeader')) {
+      var stepHeader = createEl('div', { id: 'wsProductStepHeader', className: 'ws-step-header' }, [
+        createEl('div', { className: 'ws-step-header-left' }, [
+          createEl('span', { className: 'ws-step-pill', textContent: 'STEP 2 / 4' }),
+          createEl('div', {}, [
+            createEl('h2', { textContent: '选择主险产品' }),
+            createEl('p', { textContent: '支持关键词快筛与收藏，点击产品组展开下属主险' })
+          ])
+        ])
+      ]);
+      rootEl.insertBefore(stepHeader, rootEl.firstChild);
+    }
+
     var favoritesSet = {};
     var onlyFavorites = false;
     var query = '';
@@ -533,6 +547,12 @@
 
         li.classList.toggle('ws-hidden', !show);
         if (show) visibleCount++;
+      });
+
+      var activeGroupLi = listsEl.querySelector('li[data-code].active');
+      var hideSubList = Boolean(activeGroupLi && activeGroupLi.classList.contains('ws-hidden'));
+      listsEl.querySelectorAll('.product_sub_list').forEach(function (sub) {
+        sub.classList.toggle('ws-hidden', hideSubList);
       });
 
       if (countBadge) {
