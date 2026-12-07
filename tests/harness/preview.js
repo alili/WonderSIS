@@ -734,6 +734,160 @@
     WS.CreationEnhancer.init('step-riders');
   }
 
+  function renderPremiumScene() {
+    WS.BenefitTableEnhancer.destroyAllSuites();
+    document.body.className = '';
+    document.body.style.width = '100%';
+    document.body.style.height = '100%';
+    document.body.style.position = 'fixed';
+    document.body.style.overflow = 'hidden';
+    document.documentElement.dataset.wsPage = 'step-premium';
+
+    var userAvatarSvg = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none" stroke="#6B7280" stroke-width="2">' +
+      '<circle cx="20" cy="14" r="6"/><path d="M9 33c1.5-6 6-9 11-9s9.5 3 11 9"/></svg>'
+    );
+    var arrowIconSvg = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12" fill="none" stroke="#6B7280" stroke-width="1.8" stroke-linecap="round"><path d="M2.5 4.5L6 8l3.5-3.5"/></svg>'
+    );
+
+    mount.innerHTML = buildSidebar(true, 2) +
+      '<div class="contain2 allContain shortContain">' +
+      '  <div class="panel person_premium martop20">' +
+      '    <p class="title">计算保费</p>' +
+      '    <div class="profitShowIndex-ul">' +
+      '      <dl>' +
+      '        <dt style="width:10%"><img src="' + userAvatarSvg + '" width="60" alt=""></dt>' +
+      '        <dd style="width:15%" id="userName"><p>姓名</p><span>德福</span></dd>' +
+      '        <dd id="userGender"><p>性别</p><span>男</span></dd>' +
+      '        <dd id="userAge"><p>年龄</p><span>30</span></dd>' +
+      '        <dd id="userOccupation"><p>职业</p><span>企业内勤人员(不从事危险工作)</span></dd>' +
+      '        <dd style="border-right:0;" id="userGuanXi"><p>与投保人关系</p><span>本人</span></dd>' +
+      '      </dl>' +
+      '    </div>' +
+      '  </div>' +
+      '  <div id="multipleJsbf">' +
+      '    <div class="panel product_table" id="jisuanbaofei_0">' +
+      '      <div class="jsbfTitleBox">' +
+      '        <div class="jsbfTitle"><span class="planName">&gt;利享年年2026年金保险（分红型）</span></div>' +
+      '        <div class="textTips"><span class="toggleMain toggleMainBot"><span>收起</span><img src="' + arrowIconSvg + '" alt=""></span></div>' +
+      '      </div>' +
+      '      <div>' +
+      '        <ul id="multiplePayMethod_0" class="select_info paymentMethod">' +
+      '          <li><span>缴费方式：</span></li>' +
+      '          <li name="listPayMode_0"><input id="p_m_a_0" type="radio" checked name="0"><label for="p_m_a_0">年缴</label></li>' +
+      '          <li name="listPayMode_0"><input id="p_m_h_0" type="radio" name="0"><label for="p_m_h_0">半年缴</label></li>' +
+      '          <div class="prev_next_btn martop0 wid_auto fr marrig20"></div>' +
+      '        </ul>' +
+      '      </div>' +
+      '      <div id="allProductInfoDiv_0">' +
+      '        <div id="listdie_0">' +
+      '          <div class="title-use"></div>' +
+      '          <table>' +
+      '            <thead>' +
+      '              <tr><th>产品代码</th><th>产品名称</th><th>份数</th><th>保额</th><th id="baofeimodel0" class="payStyle">保费(年缴)</th></tr>' +
+      '            </thead>' +
+      '            <tbody>' +
+      '              <tr>' +
+      '                <td id="mainRisksCode_0" rel="mainRisksCode" class="mainPlanCode">QPA70AD10</td>' +
+      '                <td id="mainRisksName_0" rel="mainRisksName">主险:&gt;利享年年2026年金保险（分红型）</td>' +
+      '                <td id="mainRisksunitEnable_0" rel="mainRisksunitEnable"></td>' +
+      '                <td id="mainRiskscoverageEnable_0" rel="mainRiskscoverageEnable"><div style="display:flex"><p style="flex:1" id="inputCoverage01">8,073.60</p><font style="margin-left:10px">元</font></div></td>' +
+      '                <td id="mainRiskspreniumEnable_0" rel="mainRiskspreniumEnable"><span class="addSpan delSpan">-</span><input type="text" id="baofeiId" value="12,000.00"><font class="unit">元</font><span class="addSpan plusSpan">+</span></td>' +
+      '              </tr>' +
+      '            </tbody>' +
+      '          </table>' +
+      '          <div class="product_table_addx"><dl id="addachedRisks_0"></dl></div>' +
+      '        </div>' +
+      '      </div>' +
+      '      <div class="count_sum cle tran_btn_tmp">' +
+      '        <div class="addFujia"><a class="fl tran_btn" onclick="addRisksAction(0)">+修改产品计划</a><span></span></div>' +
+      '        <div class="resultBox">' +
+      '          <div class="result"><p><span class="shouqiBao">首年首期保费总计(年缴):</span></p></div>' +
+      '          <span class="shouqiBaofei" id="shouqiBaofei"><span>12,000.00</span>元</span>' +
+      '          <a onclick="stepOneEventMoney(0)">计算保费</a>' +
+      '        </div>' +
+      '      </div>' +
+      '    </div>' +
+      '  </div>' +
+      '  <div class="addMoreMainBox">' +
+      '    <div class="addMoreMain">' +
+      '      <span class="addMoreMainIcon">+</span>' +
+      '      <div><p class="text">添加更多主险方案</p><p class="tips">(最多可增加<span class="hasNum">4</span>个主险方案)</p></div>' +
+      '    </div>' +
+      '  </div>' +
+      '  <div class="panel product_table">' +
+      '    <table><tbody><tr>' +
+      '      <td style="width: 70%;"><span class="shouqiBao"></span><div></div></td>' +
+      '      <td id="echartsDivId" class="isHidden" style="text-align: right; width: 20%;">保额雷达</td>' +
+      '      <td class="isHidden" style="text-align: right"><div id="echartsShowDivId" onclick="echartsShow(1)"><a>展开</a><img src="' + arrowIconSvg + '" alt=""></div></td>' +
+      '    </tr></tbody></table>' +
+      '  </div>' +
+      '  <div id="echartsPanelMock" class="panel" style="display:none; padding: 14px 16px;">' +
+      '    <div style="font-size:12.5px;color:#525866;">免体检额 / 历史保额累计 / 当前保额累计（单位：万元）</div>' +
+      '  </div>' +
+      '  <div class="prev_next_btn prev_next_btn1 myAButtonClass" style="margin-top: 20px">' +
+      '    <a href="javascript:;" class="set_btn marlef50">预览设置</a>' +
+      '    <a href="#prev" class="lastStep">上一步</a>' +
+      '    <a href="javascript:;" onclick="stepOneEventNext()" class="marrig20">下一步</a>' +
+      '  </div>' +
+      '</div>';
+
+    function formatNum(num) {
+      return Number(num).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function parseNum(str) {
+      var n = parseFloat(String(str || '').replace(/,/g, ''));
+      return Number.isFinite(n) && n > 0 ? n : 12000;
+    }
+
+    window.addRisksAction = function () {};
+    window.stepOneEventNext = function () {};
+    window.stepOneEventMoney = function () {
+      var inp = document.getElementById('baofeiId');
+      var val = parseNum(inp && inp.value);
+      if (inp) inp.value = formatNum(val);
+      var cov = document.getElementById('inputCoverage01');
+      if (cov) cov.textContent = formatNum(val * 0.6728);
+      var totalSpan = document.querySelector('#shouqiBaofei > span');
+      if (totalSpan) totalSpan.textContent = formatNum(val);
+    };
+    window.echartsShow = function () {
+      var box = document.getElementById('echartsPanelMock');
+      var label = document.querySelector('#echartsShowDivId a');
+      if (!box || !label) return;
+      var hidden = box.style.display === 'none';
+      box.style.display = hidden ? 'block' : 'none';
+      label.textContent = hidden ? '收起' : '展开';
+    };
+
+    var toggleBtn = mount.querySelector('.toggleMain');
+    if (toggleBtn) {
+      toggleBtn.addEventListener('click', function () {
+        var info = document.getElementById('allProductInfoDiv_0');
+        var lbl = toggleBtn.querySelector('span');
+        if (!info || !lbl) return;
+        var isHidden = info.style.display === 'none';
+        info.style.display = isHidden ? '' : 'none';
+        lbl.textContent = isHidden ? '收起' : '展开';
+      });
+    }
+
+    mount.querySelectorAll('.addSpan').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var inp = document.getElementById('baofeiId');
+        if (!inp) return;
+        var delta = btn.classList.contains('delSpan') ? -1000 : 1000;
+        var next = Math.max(1000, parseNum(inp.value) + delta);
+        inp.value = formatNum(next);
+        inp.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    });
+
+    WS.CreationEnhancer.init('step-premium');
+  }
+
   switcher.querySelectorAll('button').forEach(function (btn) {
     btn.addEventListener('click', function () {
       switcher.querySelectorAll('button').forEach(function (b) { b.classList.remove('active'); });
@@ -746,6 +900,7 @@
       else if (scene === 'product') renderProductScene();
       else if (scene === 'riders-simple') renderRidersScene('simple');
       else if (scene === 'riders-gz') renderRidersScene('gz');
+      else if (scene === 'premium') renderPremiumScene();
     });
   });
 

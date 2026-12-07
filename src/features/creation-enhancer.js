@@ -1152,40 +1152,77 @@
   }
 
   function enhancePremiumStep() {
-    var calcBtn = document.querySelector('a[onclick*="stepOneEventMoney"]');
-    if (!calcBtn) return;
+    var rootEl = document.querySelector('.contain2') ||
+      (document.querySelector('.person_premium') && document.querySelector('.person_premium').parentElement) ||
+      document.body;
+    if (!rootEl) return;
 
-    var dirtyBadge = document.getElementById('wsPremiumDirtyBadge');
-    if (!dirtyBadge) {
-      dirtyBadge = createEl('span', {
-        id: 'wsPremiumDirtyBadge',
-        className: 'ws-step-badge ws-hidden',
-        textContent: '参数已变更，请重新计算'
-      });
-      calcBtn.insertAdjacentElement('afterend', dirtyBadge);
+    if (!document.getElementById('wsPremiumStepHeader')) {
+      var stepHeader = createEl('div', { id: 'wsPremiumStepHeader', className: 'ws-step-header' }, [
+        createEl('div', { className: 'ws-step-header-left' }, [
+          createEl('span', { className: 'ws-step-pill', textContent: 'STEP 2 / 4' }),
+          createEl('div', {}, [
+            createEl('h2', { textContent: '保费测算' }),
+            createEl('p', { textContent: '确认缴费方式并调整保额或保费，点击「计算保费」刷新测算结果' })
+          ])
+        ])
+      ]);
+      rootEl.insertBefore(stepHeader, rootEl.firstChild);
     }
 
-    var inputs = document.querySelectorAll('#multipleJsbf input');
-    inputs.forEach(function (inp) {
-      if (inp.dataset.wsPremBound) return;
-      inp.dataset.wsPremBound = '1';
-      inp.addEventListener('input', function () {
-        dirtyBadge.classList.remove('ws-hidden');
-      });
-      inp.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          dirtyBadge.classList.add('ws-hidden');
-          calcBtn.click();
+    function bindPlanCards() {
+      var cards = document.querySelectorAll('#multipleJsbf .panel.product_table, .contain2 > .panel.product_table');
+      var badgeIdx = 0;
+      cards.forEach(function (card) {
+        var calcBtn = card.querySelector('a[onclick*="stepOneEventMoney"]');
+        if (!calcBtn) return;
+
+        var dirtyBadge = card.querySelector('.ws-premium-dirty-badge');
+        if (!dirtyBadge) {
+          dirtyBadge = createEl('span', {
+            id: badgeIdx === 0 && !document.getElementById('wsPremiumDirtyBadge') ? 'wsPremiumDirtyBadge' : '',
+            className: 'ws-step-badge ws-premium-dirty-badge ws-hidden',
+            textContent: '参数已变更，请重新计算'
+          });
+          if (!dirtyBadge.id) dirtyBadge.removeAttribute('id');
+          calcBtn.insertAdjacentElement('beforebegin', dirtyBadge);
+        }
+        badgeIdx++;
+
+        var inputs = card.querySelectorAll('input:not([type="radio"]):not([type="checkbox"])');
+        inputs.forEach(function (inp) {
+          if (inp.dataset.wsPremBound) return;
+          inp.dataset.wsPremBound = '1';
+          inp.addEventListener('input', function () {
+            dirtyBadge.classList.remove('ws-hidden');
+          });
+          inp.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              dirtyBadge.classList.add('ws-hidden');
+              calcBtn.click();
+            }
+          });
+        });
+
+        if (!calcBtn.dataset.wsCleanBound) {
+          calcBtn.dataset.wsCleanBound = '1';
+          calcBtn.addEventListener('click', function () {
+            dirtyBadge.classList.add('ws-hidden');
+          });
         }
       });
-    });
+    }
 
-    if (!calcBtn.dataset.wsCleanBound) {
-      calcBtn.dataset.wsCleanBound = '1';
-      calcBtn.addEventListener('click', function () {
-        dirtyBadge.classList.add('ws-hidden');
+    bindPlanCards();
+
+    var multiContainer = document.getElementById('multipleJsbf');
+    if (multiContainer && !multiContainer.dataset.wsPremObserver) {
+      multiContainer.dataset.wsPremObserver = '1';
+      var obs = new MutationObserver(function () {
+        bindPlanCards();
       });
+      obs.observe(multiContainer, { childList: true });
     }
   }
 
