@@ -2389,7 +2389,7 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] ul#select_condition_list
 html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] ul#select_condition_lists > li:not([style*="display: none"]):not([style*="display:none"]) {
   display: flex !important;
   align-items: flex-start !important;
-  gap: 10px !important;
+  gap: 14px !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] ul#select_condition_lists > li > p.select_condition {
@@ -2407,7 +2407,8 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] ul#select_condition_list
   text-align: left !important;
   display: flex !important;
   align-items: center !important;
-  gap: 7px !important;
+  justify-content: flex-start !important;
+  gap: 8px !important;
   white-space: nowrap !important;
 }
 
@@ -2527,10 +2528,14 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] [rel="result"] {
   display: inline-flex !important;
   align-items: center !important;
   gap: 6px !important;
-  padding: 6px 12px !important;
+  width: auto !important;
+  height: auto !important;
+  line-height: 1.4 !important;
+  padding: 5px 12px !important;
   margin: 0 0 10px !important;
   border-radius: 8px !important;
   background: var(--ws-crimson-soft) !important;
+  background-color: var(--ws-crimson-soft) !important;
   border: 1px solid var(--ws-crimson-border) !important;
   color: var(--ws-crimson) !important;
   font-size: 12.5px !important;
@@ -2546,7 +2551,9 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] [rel="result"] > p.icon_
 html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] [rel="result"]::before {
   content: "已匹配险种代码";
   display: inline-block;
-  padding: 1px 6px;
+  padding: 2px 7px !important;
+  height: auto !important;
+  line-height: 1.4 !important;
   border-radius: 4px;
   background: var(--ws-crimson);
   color: #FFFFFF;
@@ -2559,17 +2566,21 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .prev_next_btn {
   align-items: center !important;
   justify-content: flex-end !important;
   gap: 10px !important;
-  padding-top: 8px !important;
+  padding: 8px 0 0 !important;
   border-top: 1px solid var(--ws-border-subtle) !important;
-  margin-top: 2px !important;
+  margin: 2px 0 0 !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .prev_next_btn a {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
+  width: auto !important;
+  min-width: 96px !important;
   height: 34px !important;
+  line-height: 32px !important;
   padding: 0 22px !important;
+  margin: 0 !important;
   border-radius: 7px !important;
   font-size: 13px !important;
   font-weight: 600 !important;
