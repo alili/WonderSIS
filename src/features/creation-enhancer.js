@@ -588,16 +588,73 @@
     });
   }
 
-  function enhancePremiumStep() {
-    // Clarify sidebar step indicator on Step 2.5 (calculaedPremium)
-    var stepItems = document.querySelectorAll('.left_bar_rig ul li');
-    if (stepItems.length >= 2) {
-      var step2Title = stepItems[1].querySelector('h6');
-      if (step2Title && !step2Title.querySelector('.ws-step-badge')) {
-        step2Title.appendChild(createEl('span', { className: 'ws-step-badge', textContent: '保费测算' }));
-      }
+  function enhanceStepperSidebar(page) {
+    var rig = document.querySelector('.left_bar_rig');
+    if (!rig) return;
+    rig.classList.add('ws-stepper-enhanced');
+
+    var topBar = rig.querySelector('p');
+    if (topBar && !topBar.querySelector('.ws-stepper-title')) {
+      var titleEl = createEl('span', { className: 'ws-stepper-title', textContent: '建议书流程' });
+      topBar.insertBefore(titleEl, topBar.firstChild);
     }
 
+    var pageToIdx = {
+      'step-customer': 0,
+      'step-product': 1,
+      'step-riders': 1,
+      'step-premium': 1,
+      'step-overview': 2,
+      'proposal-view': 3
+    };
+    var items = rig.querySelectorAll('ul > li');
+    var activeIdx = Object.prototype.hasOwnProperty.call(pageToIdx, page) ? pageToIdx[page] : -1;
+    if (activeIdx === -1) {
+      for (var k = 0; k < items.length; k++) {
+        if (items[k].querySelector('.bor_red')) {
+          activeIdx = k;
+          break;
+        }
+      }
+      if (activeIdx === -1) activeIdx = 0;
+    }
+
+    var activeSub = '当前步骤';
+    if (activeIdx === 1) {
+      if (page === 'step-product') activeSub = '选择主险';
+      else if (page === 'step-riders') activeSub = '配置附加险';
+      else if (page === 'step-premium') activeSub = '保费测算';
+    }
+    var upcomingLabels = ['待填写', '待配置', '待演示', '待生成'];
+
+    items.forEach(function (li, idx) {
+      li.classList.remove('ws-step-done', 'ws-step-active', 'ws-step-upcoming');
+      var subText;
+      if (idx < activeIdx) {
+        li.classList.add('ws-step-done');
+        subText = '已完成';
+      } else if (idx === activeIdx) {
+        li.classList.add('ws-step-active');
+        subText = activeSub;
+      } else {
+        li.classList.add('ws-step-upcoming');
+        subText = upcomingLabels[idx] || '待进行';
+      }
+
+      var h6 = li.querySelector('h6');
+      if (h6) {
+        var subEl = h6.querySelector('.ws-step-sub');
+        if (!subEl) {
+          subEl = createEl('small', { className: 'ws-step-sub', textContent: subText });
+          h6.appendChild(subEl);
+        } else {
+          subEl.textContent = subText;
+        }
+      }
+    });
+  }
+
+  function enhancePremiumStep() {
     var calcBtn = document.querySelector('a[onclick*="stepOneEventMoney"]');
     if (!calcBtn) return;
 
@@ -641,6 +698,8 @@
     if (leftBar && leftBar.querySelector('.left_bar_rig')) {
       leftBar.classList.add('ws-has-steps');
     }
+
+    enhanceStepperSidebar(page);
 
     if (page === 'my-proposals') enhanceMyProposals();
     else if (page === 'step-customer') enhanceCustomerStep();

@@ -619,7 +619,12 @@ html.ws-enabled.ws-theme-on .left_bar {
 
 html.ws-enabled.ws-theme-on .left_bar:has(.left_bar_rig),
 html.ws-enabled.ws-theme-on .left_bar.ws-has-steps {
-  width: 232px !important;
+  width: 280px !important;
+}
+
+html.ws-enabled.ws-theme-on .left_bar:has(.left_bar_lef[style*="display: none"]),
+html.ws-enabled.ws-theme-on .left_bar:has(.left_bar_lef[style*="display:none"]) {
+  width: 184px !important;
 }
 
 html.ws-enabled.ws-theme-on .left_bar_lef,
@@ -709,89 +714,220 @@ html.ws-enabled.ws-theme-on body > a#cancelAction:hover {
 html.ws-enabled.ws-theme-on .left_bar_rig {
   flex: 1 !important;
   width: auto !important;
+  min-width: 0 !important;
   min-height: 0 !important;
   height: 100% !important;
   float: none !important;
   background: var(--ws-surface) !important;
   color: var(--ws-text) !important;
   border-right: 1px solid var(--ws-border) !important;
-  padding: 18px 10px !important;
+  padding: 14px 12px 20px !important;
   box-sizing: border-box !important;
   overflow-y: auto !important;
 }
 
 html.ws-enabled.ws-theme-on .left_bar_rig > p {
   background: transparent !important;
-  padding: 6px 0 14px !important;
-  margin: 0 !important;
-  text-align: center !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  padding: 4px 6px 14px !important;
+  margin: 0 0 14px !important;
+  border-bottom: 1px solid var(--ws-border-subtle) !important;
+  text-align: left !important;
+}
+
+html.ws-enabled.ws-theme-on .left_bar_rig > p .ws-stepper-title {
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  color: var(--ws-muted) !important;
+  letter-spacing: 0.05em !important;
+  white-space: nowrap !important;
+}
+
+html.ws-enabled.ws-theme-on .left_bar_rig > p img.toubao_arr_left {
+  width: 14px !important;
+  height: 14px !important;
+  padding: 5px !important;
+  border-radius: 6px !important;
+  background: var(--ws-surface-subtle) !important;
+  border: 1px solid var(--ws-border-subtle) !important;
+  object-fit: contain !important;
+  opacity: 0.75;
+  box-sizing: content-box !important;
+  transition: all 0.15s ease;
+}
+
+html.ws-enabled.ws-theme-on .left_bar_rig > p img.toubao_arr_left:hover {
+  opacity: 1;
+  background: var(--ws-surface-tray) !important;
 }
 
 html.ws-enabled.ws-theme-on .left_bar_rig ul {
   background: transparent !important;
   padding: 0 !important;
   margin: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
 }
 
 html.ws-enabled.ws-theme-on .left_bar_rig ul li {
+  position: relative !important;
   background: transparent !important;
   color: var(--ws-text-secondary) !important;
-  padding: 4px 0 !important;
-  text-align: center !important;
+  padding: 0 0 18px 0 !important;
+  margin: 0 !important;
+  text-align: left !important;
 }
 
-html.ws-enabled.ws-theme-on .left_bar_rig ul li div {
-  padding: 10px 6px !important;
+html.ws-enabled.ws-theme-on .left_bar_rig ul li:last-child {
+  padding-bottom: 0 !important;
+}
+
+/* Hide AIA's empty spacer <p> nodes and render continuous vertical timeline track */
+html.ws-enabled.ws-theme-on .left_bar_rig ul li > p {
+  display: none !important;
+}
+
+html.ws-enabled.ws-theme-on .left_bar_rig ul li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: 24px;
+  top: 42px;
+  bottom: -10px;
+  width: 2px;
+  background: #E6E4E0;
+  border-radius: 999px;
+  z-index: 1;
+}
+
+html.ws-enabled.ws-theme-on .left_bar_rig ul li.ws-step-done:not(:last-child)::before {
+  background: linear-gradient(180deg, #059669 0%, #34D399 100%);
+}
+
+html.ws-enabled.ws-theme-on .left_bar_rig ul li.ws-step-active:not(:last-child)::before {
+  background: linear-gradient(180deg, #F3C4CC 0%, #E6E4E0 100%);
+}
+
+html.ws-enabled.ws-theme-on .left_bar_rig ul li > div {
+  position: relative !important;
+  z-index: 2 !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 11px !important;
+  min-height: 52px !important;
+  padding: 9px 10px !important;
+  margin: 0 !important;
   border-radius: 10px !important;
   border: 1px solid transparent !important;
+  background: transparent !important;
+  box-sizing: border-box !important;
+  text-align: left !important;
+  cursor: pointer !important;
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
-html.ws-enabled.ws-theme-on .left_bar_rig ul li div.bor_red {
-  background: var(--ws-crimson-soft) !important;
-  border: 1px solid var(--ws-crimson-border) !important;
-  border-right: 3px solid var(--ws-crimson) !important;
+html.ws-enabled.ws-theme-on .left_bar_rig ul li:not(.ws-step-active) > div:hover {
+  background: var(--ws-surface-subtle) !important;
 }
 
-html.ws-enabled.ws-theme-on .left_bar_rig ul li span {
+html.ws-enabled.ws-theme-on .left_bar_rig ul li.ws-step-active > div,
+html.ws-enabled.ws-theme-on .left_bar_rig ul li:not(.ws-step-done) > div.bor_red {
+  background: var(--ws-crimson-soft) !important;
+  border: 1px solid var(--ws-crimson-border) !important;
+  box-shadow: 0 2px 8px rgba(200, 16, 46, 0.08) !important;
+}
+
+html.ws-enabled.ws-theme-on .left_bar_rig ul li > div > span {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  width: 30px !important;
-  height: 30px !important;
+  flex: 0 0 28px !important;
+  width: 28px !important;
+  height: 28px !important;
   border-radius: 999px !important;
-  background: var(--ws-surface-tray) !important;
-  color: var(--ws-text-secondary) !important;
-  font-size: 13.5px !important;
-  font-weight: 700 !important;
-  line-height: 1 !important;
-}
-
-html.ws-enabled.ws-theme-on .left_bar_rig ul li div.bor_red span,
-html.ws-enabled.ws-theme-on .left_bar_rig ul li span.font-bla,
-html.ws-enabled.ws-theme-on .left_bar_rig ul li span.font_bla {
-  background: var(--ws-crimson) !important;
-  color: #FFFFFF !important;
-}
-
-html.ws-enabled.ws-theme-on .left_bar_rig ul li h6 {
-  margin: 6px 0 0 !important;
+  background: var(--ws-surface) !important;
+  border: 1.5px solid #D6D3CE !important;
+  color: var(--ws-muted) !important;
   font-size: 12.5px !important;
-  font-weight: 600 !important;
-  color: var(--ws-text-secondary) !important;
+  font-weight: 700 !important;
+  font-variant-numeric: tabular-nums !important;
+  line-height: 1 !important;
+  box-sizing: border-box !important;
+  position: relative !important;
+  z-index: 2 !important;
 }
 
-html.ws-enabled.ws-theme-on .left_bar_rig ul li div.bor_red h6,
-html.ws-enabled.ws-theme-on .left_bar_rig ul li div.bor_red + h6 {
+html.ws-enabled.ws-theme-on .left_bar_rig ul li.ws-step-active > div > span,
+html.ws-enabled.ws-theme-on .left_bar_rig ul li:not(.ws-step-done):not(.ws-step-upcoming) > div.bor_red > span,
+html.ws-enabled.ws-theme-on .left_bar_rig ul li:not(.ws-step-done):not(.ws-step-upcoming) > div > span.font-bla,
+html.ws-enabled.ws-theme-on .left_bar_rig ul li:not(.ws-step-done):not(.ws-step-upcoming) > div > span.font_bla {
+  background: var(--ws-crimson) !important;
+  border-color: var(--ws-crimson) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 0 0 4px rgba(200, 16, 46, 0.15) !important;
+}
+
+html.ws-enabled.ws-theme-on .left_bar_rig ul li.ws-step-done > div > span {
+  background: var(--ws-emerald-soft) !important;
+  border-color: #6EE7B7 !important;
+  color: transparent !important;
+  font-size: 0 !important;
+  box-shadow: none !important;
+}
+
+html.ws-enabled.ws-theme-on .left_bar_rig ul li.ws-step-done > div > span::after {
+  content: "";
+  display: block;
+  width: 10px;
+  height: 5px;
+  border-left: 2px solid var(--ws-emerald);
+  border-bottom: 2px solid var(--ws-emerald);
+  transform: rotate(-45deg) translate(1px, -1px);
+  box-sizing: border-box;
+}
+
+html.ws-enabled.ws-theme-on .left_bar_rig ul li > div > h6 {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  gap: 2px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  line-height: 1.3 !important;
+  color: var(--ws-text-secondary) !important;
+  white-space: nowrap !important;
+}
+
+html.ws-enabled.ws-theme-on .left_bar_rig ul li.ws-step-active > div > h6,
+html.ws-enabled.ws-theme-on .left_bar_rig ul li:not(.ws-step-done) > div.bor_red > h6 {
   color: var(--ws-crimson) !important;
   font-weight: 700 !important;
 }
 
-html.ws-enabled.ws-theme-on .left_bar_rig ul li p {
-  height: 22px !important;
-  width: 0 !important;
-  border-left: 2px dashed var(--ws-border) !important;
-  margin: 4px auto !important;
+html.ws-enabled.ws-theme-on .left_bar_rig ul li.ws-step-done > div > h6 {
+  color: var(--ws-text) !important;
+  font-weight: 600 !important;
+}
+
+html.ws-enabled.ws-theme-on .left_bar_rig ul li .ws-step-sub {
+  display: block !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  line-height: 1.25 !important;
+  color: #9CA3AF !important;
+}
+
+html.ws-enabled.ws-theme-on .left_bar_rig ul li.ws-step-active .ws-step-sub {
+  color: #B91C1C !important;
+  font-weight: 600 !important;
+}
+
+html.ws-enabled.ws-theme-on .left_bar_rig ul li.ws-step-done .ws-step-sub {
+  color: var(--ws-emerald) !important;
+  font-weight: 600 !important;
 }
 
 /* Main containers offset cleanly beside fixed sidebar */
@@ -805,7 +941,7 @@ html.ws-enabled.ws-theme-on .contain.allContain {
 html.ws-enabled.ws-theme-on .contain2.allContain {
   position: fixed !important;
   top: 0 !important;
-  left: 232px !important;
+  left: 280px !important;
   right: 0 !important;
   bottom: 0 !important;
   margin: 0 !important;
@@ -816,6 +952,21 @@ html.ws-enabled.ws-theme-on .contain2.allContain {
   background: var(--ws-bg) !important;
   padding: 28px 36px 88px !important;
   box-sizing: border-box !important;
+}
+
+html.ws-enabled.ws-theme-on:has(.left_bar_lef[style*="display: none"]) .contain2.allContain,
+html.ws-enabled.ws-theme-on:has(.left_bar_lef[style*="display:none"]) .contain2.allContain {
+  left: 184px !important;
+}
+
+@media (max-width: 1024px) {
+  html.ws-enabled.ws-theme-on .left_bar:has(.left_bar_rig),
+  html.ws-enabled.ws-theme-on .left_bar.ws-has-steps {
+    width: 252px !important;
+  }
+  html.ws-enabled.ws-theme-on .contain2.allContain {
+    left: 252px !important;
+  }
 }
 
 @media (max-width: 960px) {

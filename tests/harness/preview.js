@@ -77,7 +77,7 @@
       '</thead><tbody class="myRedActive" style="width: 100%">' + rows.join('') + '</tbody></table>';
   }
 
-  function buildSidebar(withSteps) {
+  function buildSidebar(withSteps, activeStep) {
     var left = '<div class="left_bar_lef divleft headUl"><ul class="left-header">' +
       '<li class="logoArea"><strong style="color:#C8102E;font-size:15px;">AIA</strong></li>' +
       '<li class="creatNewSis left-header bg_orange"><p>新建建议书</p></li>' +
@@ -86,15 +86,21 @@
       '<li class="myCustomer1 left-header"><p>我的客户</p></li>' +
       '</ul><a id="cancelAction" href="#">注销</a></div>';
     if (withSteps) {
+      var cur = activeStep || 1;
       var arrowSvg = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="#9CA3AF" stroke-width="2" stroke-linecap="round"><path d="M10 3L5 8l5 5"/></svg>'
       );
+      var steps = ['客户信息', '产品选择', '利益演示', '建议书'];
+      var itemsHtml = steps.map(function (label, idx) {
+        var stepNum = idx + 1;
+        var isCur = stepNum === cur;
+        var divAttr = isCur ? ' class="bor_red"' : '';
+        var spanAttr = isCur ? ' class="font-bla"' : '';
+        var trailing = idx < steps.length - 1 ? '<p></p>' : '';
+        return '<li><div' + divAttr + '><span' + spanAttr + '>' + stepNum + '</span><h6>' + label + '</h6></div>' + trailing + '</li>';
+      }).join('');
       left += '<div class="left_bar_rig divleft"><p class="pad40"><img src="' + arrowSvg + '" width="15" class="toubao_arr_left cursor"></p><ul>' +
-        '<li><div class="bor_red"><span class="font-bla">1</span></div><h6>1 客户信息</h6><p></p></li>' +
-        '<li><div><span>2</span></div><h6>2 产品选择</h6><p></p></li>' +
-        '<li><div><span>3</span></div><h6>3 利益演示</h6><p></p></li>' +
-        '<li><div><span>4</span></div><h6>4 建议书</h6></li>' +
-        '</ul></div>';
+        itemsHtml + '</ul></div>';
     }
     return '<div class="left_bar" style="width: 16%;">' + left + '</div>';
   }
@@ -273,7 +279,7 @@
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 18"><circle cx="9" cy="9" r="8" fill="#6B7280"/><text x="9" y="13" text-anchor="middle" fill="#fff" font-size="11" font-weight="700" font-family="Arial">i</text></svg>'
     );
 
-    mount.innerHTML = buildSidebar(true) +
+    mount.innerHTML = buildSidebar(true, 1) +
       '<div class="contain2 allContain" style="position: fixed; margin-left: 230.391px;"><div class="main_contain main_contain_big">' +
       '<div class="man_news marbot10"><h4 class="marbot10">投保人信息</h4>' +
       '<table class="td_pad20_0 pad0_20 toubao_man bor_bot"><tbody>' +
@@ -363,7 +369,7 @@
     document.body.style.height = '';
     document.body.style.overflow = '';
     document.documentElement.dataset.wsPage = 'step-product';
-    mount.innerHTML = buildSidebar(true) +
+    mount.innerHTML = buildSidebar(true, 2) +
       '<div class="contain2 allContain"><div class="product_contain"><div class="product_show">' +
       '<ul class="product_sub_tags tags kq_nav new_ul">' +
       '<li data-categorycode="CATEG_0009" class="active"><a>财富</a></li>' +

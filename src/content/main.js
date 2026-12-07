@@ -28,7 +28,8 @@
           page === 'step-customer' ||
           page === 'step-product' ||
           page === 'step-riders' ||
-          page === 'step-premium') {
+          page === 'step-premium' ||
+          page === 'step-overview') {
         CreationEnhancer.init(page, settings);
       }
     }
