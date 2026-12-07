@@ -541,11 +541,54 @@
         '</div></li>';
     }
 
+    var payOpts = ['交至54周岁', '交至57周岁', '交至59周岁', '交至62周岁', '交至64周岁', '6年交', '8年交', '10年交', '12年交', '15年交', '18年交', '20年交'];
+    var drawOpts = [];
+    var termOpts = [];
+    for (var age = 55; age <= 75; age++) {
+      drawOpts.push(age + '周岁');
+      termOpts.push('至' + (age + 20) + '周岁');
+    }
+
+    var payCodeMap = {
+      '交至54周岁': 'A55',
+      '交至57周岁': 'A58',
+      '交至59周岁': 'A60',
+      '交至62周岁': 'A63',
+      '交至64周岁': 'A65',
+      '6年交': 'D06',
+      '8年交': 'D08',
+      '10年交': 'D10',
+      '12年交': 'D12',
+      '15年交': 'D15',
+      '18年交': 'D18',
+      '20年交': 'D20'
+    };
+    var attrCombinations = [];
+    payOpts.forEach(function (payLabel) {
+      var ageEndMatch = /^交至(\d+)周岁$/.exec(payLabel);
+      var endAge = ageEndMatch ? parseInt(ageEndMatch[1], 10) : null;
+      drawOpts.forEach(function (drawLabel) {
+        var drawAge = parseInt(drawLabel, 10);
+        if (endAge !== null && drawAge <= endAge) return;
+        if (payLabel === '交至54周岁' && drawAge > 70) return;
+        var termLabel = '至' + (drawAge + 20) + '周岁';
+        attrCombinations.push({
+          planCode: 'QPA' + (drawAge + 20) + 'A' + payCodeMap[payLabel],
+          attributeArray: [
+            { name: '交费期间', value: payLabel },
+            { name: '年金开始领取日', value: drawLabel },
+            { name: '保险期间', value: termLabel }
+          ]
+        });
+      });
+    });
+
     var simpleHtml = '<div class="select_contain martop20" id="wsSingleAttrCard">' +
       '<ul class="select_lists" id="select_condition_lists">' +
-      makeDropdownLi('fl', '缴费年限', ['趸交', '3年', '6年', '10年', '15年'], { withDummy: true, inputCls: 'test1' }) +
+      makeDropdownLi('fl', '交费期间', payOpts, { withDummy: true, inputCls: 'test1' }) +
+      makeDropdownLi('fl', '年金开始领取日', drawOpts, { withDummy: true, inputCls: 'test1' }) +
+      makeDropdownLi('fl', '保险期间', termOpts, { withDummy: true, inputCls: 'test1' }) +
       '</ul>' +
-      '<div id="wsSingleAttrResultMount"></div>' +
       '<div class="prev_next_btn"><a class="lastStep" href="#prev">上一步</a><a href="#next">下一步</a></div>' +
       '</div>';
 
@@ -586,6 +629,67 @@
       (sceneMode === 'simple' ? simpleHtml : gzHtml) +
       '</div>';
 
+    function runAttrMatrixFilter() {
+      var listRoot = document.getElementById('select_condition_lists');
+      if (!listRoot) return;
+      var inputs = Array.prototype.slice.call(listRoot.querySelectorAll('input.test1'));
+      inputs.forEach(function (inp) {
+        var name = inp.parentElement.previousElementSibling.textContent.trim();
+        var others = [];
+        inputs.forEach(function (otherInp) {
+          if (otherInp === inp) return;
+          var otherVal = (otherInp.value || '').trim();
+          if (otherVal !== '') {
+            others.push({
+              name: otherInp.parentElement.previousElementSibling.textContent.trim(),
+              value: otherVal
+            });
+          }
+        });
+        var matched = attrCombinations.filter(function (combo) {
+          return others.every(function (cond) {
+            return combo.attributeArray.some(function (a) {
+              return a.name === cond.name && a.value === cond.value;
+            });
+          });
+        });
+        var validValues = [];
+        matched.forEach(function (combo) {
+          combo.attributeArray.forEach(function (a) {
+            if (a.name === name && validValues.indexOf(a.value) === -1) {
+              validValues.push(a.value);
+            }
+          });
+        });
+        var ul = inp.parentElement.querySelector('ul.mytest1');
+        if (ul) {
+          ul.innerHTML = '<li style="display:none"></li>' + validValues.map(function (v) {
+            return '<li data-opt-val="' + v + '">' + v + '</li>';
+          }).join('');
+          wireDropdownContainer(ul.parentElement);
+        }
+      });
+
+      listRoot.parentElement.querySelectorAll('[rel="result"]').forEach(function (n) { n.remove(); });
+      var filled = inputs.filter(function (inp) { return (inp.value || '').trim() !== ''; });
+      if (filled.length === inputs.length && inputs.length > 0) {
+        var matchedCombos = attrCombinations.filter(function (combo) {
+          return inputs.every(function (inp) {
+            var k = inp.parentElement.previousElementSibling.textContent.trim();
+            var v = inp.value.trim();
+            return combo.attributeArray.some(function (a) { return a.name === k && a.value === v; });
+          });
+        });
+        if (matchedCombos.length > 0) {
+          var div = document.createElement('div');
+          div.setAttribute('rel', 'result');
+          div.className = 'btnn_gray btn_seleRed marlef38';
+          div.innerHTML = '<img src="" alt="" width="16" hidden><p class="icon_select"></p>' + matchedCombos[0].planCode;
+          listRoot.insertAdjacentElement('afterend', div);
+        }
+      }
+    }
+
     // Simulate AIA chooseLi() + checkAttr() + cascading refreshInner() handlers
     function wireDropdownContainer(rootScope) {
       rootScope.querySelectorAll('.mytest1 > li[data-opt-val]').forEach(function (li) {
@@ -600,14 +704,6 @@
           inp.value = val;
           if (box) box.style.display = 'none';
           inp.dispatchEvent(new Event('input', { bubbles: true }));
-
-          // additionalRisks.html plan code result simulation
-          if (selDiv.closest('#select_condition_lists')) {
-            var resMount = document.getElementById('wsSingleAttrResultMount');
-            if (resMount) {
-              resMount.innerHTML = '<div rel="result" class="btnn_gray btn_seleRed marlef38">友邦稳赢人生2026年金保险 · GRHYBN (' + val + ')</div>';
-            }
-          }
 
           // additionalRisks_gz.html cascading refreshInner simulation on 交费期间 change
           var rowLi = selDiv.closest('.select_condition_newLi_0');
@@ -624,6 +720,13 @@
             }, 30);
           }
         });
+      });
+    }
+
+    var listRoot = document.getElementById('select_condition_lists');
+    if (listRoot) {
+      listRoot.querySelectorAll('input.test1').forEach(function (inp) {
+        inp.addEventListener('input', runAttrMatrixFilter);
       });
     }
     wireDropdownContainer(document.querySelector('.contain2'));

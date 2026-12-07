@@ -581,6 +581,8 @@
 
   var isMutatingRidersDom = false;
   var ridersObserver = null;
+  var MAX_RADIO_OPTIONS = 40;
+  var activeRidersScanFn = null;
 
   function getValidOptionLis(ul) {
     if (!ul) return [];
@@ -601,20 +603,158 @@
     return null;
   }
 
+  function triggerNativeInput(inp) {
+    if (!inp) return;
+    inp.dispatchEvent(new Event('input', { bubbles: true }));
+    inp.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  function findOptionLi(selectDiv, optText) {
+    if (!selectDiv) return null;
+    var freshUl = selectDiv.querySelector('.mytest1Box ul.mytest1');
+    var freshLis = getValidOptionLis(freshUl);
+    for (var i = 0; i < freshLis.length; i++) {
+      if ((freshLis[i].textContent || '').trim() === optText) {
+        return freshLis[i];
+      }
+    }
+    return null;
+  }
+
+  function clearMatrixSelections(matrixRoot, exceptDiv) {
+    if (!matrixRoot) return;
+    var firstInp = null;
+    matrixRoot.querySelectorAll('.select_div input.test1Tip').forEach(function (inp) {
+      var sd = inp.closest('.select_div');
+      if (!firstInp) firstInp = inp;
+      if (exceptDiv && sd === exceptDiv) return;
+      if (!inp.disabled) inp.value = '';
+    });
+    document.querySelectorAll('.contain2 [rel="result"]').forEach(function (node) {
+      if (node.parentNode) node.parentNode.removeChild(node);
+    });
+    if (firstInp) triggerNativeInput(firstInp);
+  }
+
+  function autoSelectUniqueMatrixOptions(matrixRoot) {
+    if (!matrixRoot) return;
+    for (var pass = 0; pass < 5; pass++) {
+      var changed = false;
+      var divs = matrixRoot.querySelectorAll('.select_div');
+      for (var i = 0; i < divs.length; i++) {
+        var sd = divs[i];
+        var inp = sd.querySelector('input.test1Tip');
+        var ul = sd.querySelector('.mytest1Box ul.mytest1');
+        if (!inp || !ul || inp.disabled || (inp.value || '').trim() !== '') continue;
+        var validLis = getValidOptionLis(ul);
+        if (validLis.length === 1) {
+          validLis[0].click();
+          changed = true;
+          break;
+        }
+      }
+      if (!changed) break;
+    }
+  }
+
+  function scheduleRidersRescan() {
+    if (typeof activeRidersScanFn !== 'function') return;
+    activeRidersScanFn();
+    setTimeout(activeRidersScanFn, 60);
+    setTimeout(activeRidersScanFn, 200);
+  }
+
+  function syncAttrMatrixToolbar(matrixRoot) {
+    if (!matrixRoot || !matrixRoot.parentNode) return;
+    var divs = matrixRoot.querySelectorAll('.select_div');
+    var existingBar = document.getElementById('wsAttrMatrixBar');
+    if (divs.length < 2) {
+      if (existingBar && existingBar.parentNode) {
+        isMutatingRidersDom = true;
+        try {
+          existingBar.parentNode.removeChild(existingBar);
+        } finally {
+          isMutatingRidersDom = false;
+        }
+      }
+      return;
+    }
+
+    var selectedCount = 0;
+    divs.forEach(function (sd) {
+      var inp = sd.querySelector('input.test1Tip');
+      if (inp && (inp.value || '').trim() !== '') selectedCount++;
+    });
+
+    isMutatingRidersDom = true;
+    try {
+      if (!existingBar) {
+        existingBar = createEl('div', { id: 'wsAttrMatrixBar', className: 'ws-attr-matrix-bar' }, [
+          createEl('div', { className: 'ws-attr-matrix-status' }, [
+            createEl('span', { className: 'ws-attr-matrix-count', textContent: '' }),
+            createEl('span', { textContent: '项 · 选项按组合自动联动，点击灰显项可自动切换' })
+          ]),
+          createEl('button', {
+            type: 'button',
+            className: 'ws-chip-btn ws-attr-reset-btn',
+            textContent: '重置已选'
+          })
+        ]);
+        var resetBtn = existingBar.querySelector('.ws-attr-reset-btn');
+        resetBtn.addEventListener('click', function () {
+          isMutatingRidersDom = true;
+          try {
+            clearMatrixSelections(matrixRoot);
+          } finally {
+            isMutatingRidersDom = false;
+          }
+          scheduleRidersRescan();
+        });
+        matrixRoot.parentNode.insertBefore(existingBar, matrixRoot);
+      }
+
+      var countEl = existingBar.querySelector('.ws-attr-matrix-count');
+      if (countEl) countEl.textContent = '已选 ' + selectedCount + ' / ' + divs.length;
+      var btnEl = existingBar.querySelector('.ws-attr-reset-btn');
+      if (btnEl) btnEl.disabled = selectedCount === 0;
+    } finally {
+      isMutatingRidersDom = false;
+    }
+  }
+
   function syncCustomDropdownToRadios(selectDiv) {
     if (!selectDiv) return;
     var input = selectDiv.querySelector('input.test1Tip');
     var ul = selectDiv.querySelector('.mytest1Box ul.mytest1');
     if (!input || !ul) return;
 
+    var isAttrMatrix = Boolean(selectDiv.closest('#select_condition_lists'));
+    var matrixRoot = isAttrMatrix ? selectDiv.closest('#select_condition_lists') : null;
     var optionLis = getValidOptionLis(ul);
     var optionTexts = optionLis.map(function (li) {
       return (li.textContent || '').trim();
     });
+
+    var displayOpts = optionTexts;
+    if (isAttrMatrix) {
+      var allOpts = Array.isArray(selectDiv._wsAllOpts) ? selectDiv._wsAllOpts.slice() : [];
+      if (allOpts.length === 0) {
+        allOpts = optionTexts.slice();
+      } else {
+        optionTexts.forEach(function (t) {
+          if (allOpts.indexOf(t) === -1) allOpts.push(t);
+        });
+      }
+      selectDiv._wsAllOpts = allOpts;
+      displayOpts = allOpts;
+    } else {
+      delete selectDiv._wsAllOpts;
+    }
+
     var existingGroup = findDirectRadioGroup(selectDiv);
     var rowLi = selectDiv.closest('li');
 
-    if (optionTexts.length === 0 || optionTexts.length > 9) {
+    if (displayOpts.length === 0 || displayOpts.length > MAX_RADIO_OPTIONS) {
       if (selectDiv.classList.contains('ws-select-radio-mode') || existingGroup) {
         isMutatingRidersDom = true;
         try {
@@ -623,6 +763,7 @@
           if (existingGroup && existingGroup.parentNode) existingGroup.parentNode.removeChild(existingGroup);
           delete selectDiv.dataset.wsRadioSig;
           delete selectDiv.dataset.wsRadioOpts;
+          delete selectDiv._wsAllOpts;
         } finally {
           isMutatingRidersDom = false;
         }
@@ -632,12 +773,18 @@
 
     var currentVal = (input.value || '').trim();
     var isDisabled = Boolean(input.disabled);
-    var optsKey = optionTexts.join('\u001f');
-    var sig = optsKey + '||' + currentVal + '||' + (isDisabled ? '1' : '0');
+    var optsKey = displayOpts.join('\u001f');
+    var availKey = optionTexts.join('\u001f');
+    var sig = optsKey + '||' + availKey + '||' + currentVal + '||' + (isDisabled ? '1' : '0');
 
     if (selectDiv.dataset.wsRadioSig === sig && existingGroup) {
       return;
     }
+
+    var availableSet = {};
+    optionTexts.forEach(function (t) {
+      availableSet[t] = true;
+    });
 
     isMutatingRidersDom = true;
     try {
@@ -656,7 +803,7 @@
           'aria-label': labelText
         });
 
-        optionTexts.forEach(function (optText, idx) {
+        displayOpts.forEach(function (optText) {
           var btn = createEl('button', {
             type: 'button',
             className: 'ws-radio-pill',
@@ -672,23 +819,55 @@
             e.stopPropagation();
             if (input.disabled) return;
 
-            var freshUl = selectDiv.querySelector('.mytest1Box ul.mytest1');
-            var freshLis = getValidOptionLis(freshUl);
-            var targetLi = null;
-            for (var i = 0; i < freshLis.length; i++) {
-              if ((freshLis[i].textContent || '').trim() === optText) {
-                targetLi = freshLis[i];
-                break;
+            if (isAttrMatrix && matrixRoot) {
+              var activeVal = (input.value || '').trim();
+              isMutatingRidersDom = true;
+              try {
+                if (activeVal === optText) {
+                  // Case A: Deselect active pill to relax constraints
+                  input.value = '';
+                  document.querySelectorAll('.contain2 [rel="result"]').forEach(function (node) {
+                    if (node.parentNode) node.parentNode.removeChild(node);
+                  });
+                  triggerNativeInput(input);
+                } else {
+                  var directLi = findOptionLi(selectDiv, optText);
+                  if (directLi) {
+                    // Case B: Select compatible option & auto-fill unique remaining options
+                    directLi.click();
+                    autoSelectUniqueMatrixOptions(matrixRoot);
+                  } else {
+                    // Case C: Break incompatible deadlock by keeping compatible siblings and clearing conflicting ones
+                    var prevOthers = [];
+                    matrixRoot.querySelectorAll('.select_div').forEach(function (sd) {
+                      if (sd === selectDiv) return;
+                      var sibInp = sd.querySelector('input.test1Tip');
+                      if (sibInp && !sibInp.disabled && (sibInp.value || '').trim() !== '') {
+                        prevOthers.push({ div: sd, val: sibInp.value.trim() });
+                      }
+                    });
+                    clearMatrixSelections(matrixRoot);
+                    var restoredLi = findOptionLi(selectDiv, optText);
+                    if (restoredLi) restoredLi.click();
+                    prevOthers.forEach(function (item) {
+                      var keepLi = findOptionLi(item.div, item.val);
+                      if (keepLi) keepLi.click();
+                    });
+                    autoSelectUniqueMatrixOptions(matrixRoot);
+                  }
+                }
+              } finally {
+                isMutatingRidersDom = false;
               }
+              scheduleRidersRescan();
+              return;
             }
-            if (!targetLi && freshLis[idx]) targetLi = freshLis[idx];
+
+            var targetLi = findOptionLi(selectDiv, optText);
             if (targetLi) {
               targetLi.click();
             }
-
-            syncCustomDropdownToRadios(selectDiv);
-            setTimeout(function () { syncCustomDropdownToRadios(selectDiv); }, 60);
-            setTimeout(function () { syncCustomDropdownToRadios(selectDiv); }, 250);
+            scheduleRidersRescan();
           });
 
           group.appendChild(btn);
@@ -698,10 +877,17 @@
         selectDiv.dataset.wsRadioOpts = optsKey;
       }
 
+      group.classList.toggle('ws-radio-group-dense', displayOpts.length >= 10);
       group.querySelectorAll('.ws-radio-pill').forEach(function (btn) {
-        var isSelected = currentVal !== '' && btn.getAttribute('data-ws-value') === currentVal;
+        var val = btn.getAttribute('data-ws-value') || '';
+        var isSelected = currentVal !== '' && val === currentVal;
+        var isAvailable = Boolean(availableSet[val]);
+        var isIncompatible = isAttrMatrix && !isAvailable && !isSelected;
+
         btn.classList.toggle('ws-radio-checked', isSelected);
+        btn.classList.toggle('ws-radio-incompatible', isIncompatible);
         btn.setAttribute('aria-checked', isSelected ? 'true' : 'false');
+        btn.title = isIncompatible ? '与当前已选项暂不兼容，点击将自动切换并重置冲突项' : '';
         btn.disabled = isDisabled;
       });
       group.classList.toggle('ws-radio-disabled', isDisabled);
@@ -713,10 +899,10 @@
     if (!input.dataset.wsRadioSyncBound) {
       input.dataset.wsRadioSyncBound = '1';
       input.addEventListener('input', function () {
-        syncCustomDropdownToRadios(selectDiv);
+        if (!isMutatingRidersDom) scheduleRidersRescan();
       });
       input.addEventListener('change', function () {
-        syncCustomDropdownToRadios(selectDiv);
+        if (!isMutatingRidersDom) scheduleRidersRescan();
       });
     }
   }
@@ -735,7 +921,7 @@
     });
     var existingGroup = findDirectRadioGroup(parent);
 
-    if (opts.length === 0 || opts.length > 9) {
+    if (opts.length === 0 || opts.length > MAX_RADIO_OPTIONS) {
       if (selectEl.classList.contains('ws-native-select-hidden') || existingGroup) {
         isMutatingRidersDom = true;
         try {
@@ -779,9 +965,8 @@
             e.stopPropagation();
             if (selectEl.disabled) return;
             selectEl.value = opt.value;
-            selectEl.dispatchEvent(new Event('input', { bubbles: true }));
-            selectEl.dispatchEvent(new Event('change', { bubbles: true }));
-            syncNativeSelectToRadios(selectEl);
+            triggerNativeInput(selectEl);
+            scheduleRidersRescan();
           });
           group.appendChild(btn);
         });
@@ -789,6 +974,7 @@
         selectEl.dataset.wsRadioOpts = optsKey;
       }
 
+      group.classList.toggle('ws-radio-group-dense', opts.length >= 10);
       group.querySelectorAll('.ws-radio-pill').forEach(function (btn) {
         var isSelected = currentVal !== '' && btn.getAttribute('data-ws-value') === currentVal;
         btn.classList.toggle('ws-radio-checked', isSelected);
@@ -804,7 +990,7 @@
     if (!selectEl.dataset.wsNativeRadioBound) {
       selectEl.dataset.wsNativeRadioBound = '1';
       selectEl.addEventListener('change', function () {
-        syncNativeSelectToRadios(selectEl);
+        if (!isMutatingRidersDom) scheduleRidersRescan();
       });
     }
   }
@@ -859,7 +1045,7 @@
             createEl('span', { className: 'ws-step-pill', textContent: 'STEP 2 / 4' }),
             createEl('div', {}, [
               createEl('h2', { textContent: '产品参数与附加险配置' }),
-              createEl('p', { textContent: '常用下拉参数已转为快捷单选，一键点选缴费期间、保障期间与领取方式' })
+              createEl('p', { textContent: '参数下拉已转为联动单选组，点选自动过滤兼容项，点击灰显项可一键切换' })
             ])
           ])
         ]);
@@ -873,11 +1059,15 @@
       if (isMutatingRidersDom) return;
       document.querySelectorAll('.contain2 .select_div').forEach(syncCustomDropdownToRadios);
       document.querySelectorAll('.contain2 select').forEach(syncNativeSelectToRadios);
+      var matrixRoot = document.getElementById('select_condition_lists');
+      if (matrixRoot) syncAttrMatrixToolbar(matrixRoot);
       injectCoverageChips();
     }
 
+    activeRidersScanFn = scanRidersDom;
     scanRidersDom();
     setTimeout(scanRidersDom, 120);
+    setTimeout(scanRidersDom, 400);
 
     var debouncedScan = Settings && Settings.debounce ? Settings.debounce(scanRidersDom, 80) : scanRidersDom;
     if (ridersObserver) {

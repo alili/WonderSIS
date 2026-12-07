@@ -425,6 +425,10 @@
   width: 100%;
 }
 
+.ws-radio-group.ws-radio-group-dense {
+  gap: 5px;
+}
+
 .ws-radio-pill {
   display: inline-flex;
   align-items: center;
@@ -444,13 +448,31 @@
   transition: all 0.14s ease;
 }
 
+.ws-radio-group.ws-radio-group-dense .ws-radio-pill {
+  min-height: 26px;
+  padding: 2px 9px;
+  gap: 5px;
+  font-size: 12px;
+  border-radius: 6px;
+}
+
+.ws-radio-pill:focus-visible {
+  outline: 2px solid rgba(200, 16, 46, 0.35);
+  outline-offset: 1px;
+}
+
+.ws-radio-pill:focus:not(:focus-visible) {
+  outline: none;
+}
+
 .ws-radio-pill:hover:not(:disabled) {
   border-color: #C8102E;
   color: #141821;
   background: #FFF9FA;
 }
 
-.ws-radio-pill.ws-radio-checked {
+.ws-radio-pill.ws-radio-checked,
+.ws-radio-pill.ws-radio-checked:hover:not(:disabled) {
   background: #FFF5F6;
   border-color: #C8102E;
   color: #C8102E;
@@ -469,9 +491,38 @@
   transition: all 0.14s ease;
 }
 
+.ws-radio-group.ws-radio-group-dense .ws-radio-dot {
+  width: 10px;
+  height: 10px;
+  flex: 0 0 10px;
+}
+
 .ws-radio-pill.ws-radio-checked .ws-radio-dot {
   border: 3.5px solid #C8102E;
   background: #FFFFFF;
+}
+
+.ws-radio-group.ws-radio-group-dense .ws-radio-pill.ws-radio-checked .ws-radio-dot {
+  border-width: 3px;
+}
+
+.ws-radio-pill.ws-radio-incompatible {
+  background: #F7F6F3;
+  border: 1px dashed #D6D3CE;
+  color: #9CA3AF;
+  font-weight: 400;
+}
+
+.ws-radio-pill.ws-radio-incompatible .ws-radio-dot {
+  border-color: #D6D3CE;
+  background: #F7F6F3;
+}
+
+.ws-radio-pill.ws-radio-incompatible:hover:not(:disabled) {
+  background: #FFF9FA;
+  border-style: solid;
+  border-color: #E3A0AC;
+  color: #525866;
 }
 
 .ws-radio-pill:disabled {
@@ -490,6 +541,34 @@
 
 .ws-radio-pill.ws-radio-checked:disabled .ws-radio-dot {
   border: 3.5px solid #D47A8A;
+}
+
+.ws-attr-matrix-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 8px;
+  padding: 0 2px;
+  font-size: 12px;
+  color: #525866;
+}
+
+.ws-attr-matrix-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ws-attr-matrix-count {
+  font-weight: 700;
+  color: #C8102E;
+  font-variant-numeric: tabular-nums;
+}
+
+.ws-attr-reset-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .ws-coverage-chips {
