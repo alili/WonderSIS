@@ -387,55 +387,215 @@ html.ws-enabled.ws-theme-on[data-ws-page="login"] .ws-login-footer * {
 /* ==========================================================================
    2. HOME PAGE (home.html)
    ========================================================================== */
+html.ws-enabled.ws-theme-on[data-ws-page="home"],
+html.ws-enabled.ws-theme-on[data-ws-page="home"] body,
+html.ws-enabled.ws-theme-on[data-ws-page="home"] body.logo_bg {
+  width: 100% !important;
+  height: auto !important;
+  min-height: 100vh !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  background: var(--ws-bg) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  box-sizing: border-box !important;
+}
+
 html.ws-enabled.ws-theme-on[data-ws-page="home"] .logo_head {
-  background: var(--ws-surface) !important;
-  border-bottom: 1px solid var(--ws-border);
-  padding: 12px 36px !important;
-  box-shadow: none;
+  position: relative !important;
+  top: auto !important;
+  left: auto !important;
+  width: 100% !important;
+  height: 60px !important;
+  padding: 0 36px !important;
+  margin: 0 !important;
+  background: rgba(255, 255, 255, 0.94) !important;
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--ws-border) !important;
+  text-align: left !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  box-sizing: border-box !important;
+  box-shadow: none !important;
+  flex: 0 0 auto !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="home"] .logo_head::after {
+  content: "友邦中国 · 全面建议书工作台";
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ws-text-secondary);
+  letter-spacing: 0.2px;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="home"] .logo_head img {
   width: auto !important;
   height: 36px !important;
-  background: var(--ws-crimson);
-  padding: 5px 12px;
-  border-radius: 8px;
+  background: var(--ws-crimson) !important;
+  padding: 5px 12px !important;
+  border-radius: 8px !important;
+  display: block !important;
+  box-sizing: border-box !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="home"] .landing_page {
+  position: relative !important;
+  top: auto !important;
+  left: auto !important;
+  width: 100% !important;
+  min-height: calc(100vh - 60px) !important;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 40px 32px 64px !important;
   background: transparent !important;
-  padding: 60px 24px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-sizing: border-box !important;
+  flex: 1 0 auto !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="home"] .landing_page_cont {
-  max-width: 1040px !important;
+html.ws-enabled.ws-theme-on[data-ws-page="home"] .landing_page .landing_page_cont {
+  position: static !important;
+  top: auto !important;
+  right: auto !important;
+  bottom: auto !important;
+  left: auto !important;
+  transform: none !important;
   width: 100% !important;
+  max-width: 1080px !important;
+  height: auto !important;
   margin: 0 auto !important;
+  padding: 0 !important;
+  box-sizing: border-box !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="home"] .landing_page_cont ul.cle {
+html.ws-enabled.ws-theme-on[data-ws-page="home"] .landing_page .landing_page_cont::before {
+  content: "全面建议书工作台";
+  display: block;
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--ws-text);
+  letter-spacing: -0.3px;
+  margin-bottom: 24px;
+  text-align: center;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="home"] .landing_page .landing_page_cont ul.cle {
   width: 100% !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
   display: grid !important;
-  grid-template-columns: repeat(4, minmax(180px, 1fr)) !important;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)) !important;
   gap: 20px !important;
+  overflow: visible !important;
+  box-sizing: border-box !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="home"] .landing_page_cont ul.cle > li {
+html.ws-enabled.ws-theme-on[data-ws-page="home"] .landing_page .landing_page_cont ul.cle > li {
   width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: auto !important;
+  flex: none !important;
   float: none !important;
+  margin: 0 !important;
+  padding: 32px 22px 24px !important;
   background: var(--ws-surface) !important;
   border: 1px solid var(--ws-border) !important;
-  border-radius: 12px !important;
-  padding: 32px 18px !important;
-  box-shadow: var(--ws-shadow-sm);
-  cursor: pointer;
+  border-radius: 14px !important;
+  box-shadow: var(--ws-shadow-sm) !important;
+  box-sizing: border-box !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  text-align: center !important;
+  cursor: pointer !important;
   transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="home"] .landing_page_cont ul.cle > li:hover {
+html.ws-enabled.ws-theme-on[data-ws-page="home"] .landing_page .landing_page_cont ul.cle > li:not([style*="display: none"]):not([style*="display:none"]) {
+  display: flex !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="home"] .landing_page .landing_page_cont ul.cle > li:hover {
   transform: translateY(-3px);
   border-color: var(--ws-crimson-border) !important;
-  box-shadow: var(--ws-shadow-md);
+  box-shadow: var(--ws-shadow-md) !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="home"] .landing_page .landing_page_cont ul.cle > li > img {
+  width: 64px !important;
+  height: 64px !important;
+  object-fit: contain !important;
+  margin: 0 auto 4px !important;
+  display: block !important;
+  transition: transform 0.16s ease;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="home"] .landing_page .landing_page_cont ul.cle > li:hover > img {
+  transform: scale(1.05);
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="home"] .landing_page .landing_page_cont ul.cle > li > h6 {
+  color: var(--ws-text) !important;
+  font-size: 17px !important;
+  font-weight: 700 !important;
+  padding: 16px 0 18px !important;
+  margin: 0 !important;
+  line-height: 1.35 !important;
+  text-align: center !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="home"] .landing_page .landing_page_cont ul.cle > li > p {
+  width: 100% !important;
+  height: auto !important;
+  min-height: 40px !important;
+  margin: 0 !important;
+  padding: 10px 14px !important;
+  background: var(--ws-surface-subtle) !important;
+  border: 1px solid var(--ws-border-subtle) !important;
+  border-radius: 8px !important;
+  color: var(--ws-text-secondary) !important;
+  font-size: 12.5px !important;
+  line-height: 1.45 !important;
+  text-align: center !important;
+  box-sizing: border-box !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-wrap: wrap !important;
+  gap: 4px !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="home"] .landing_page .landing_page_cont ul.cle > li > p span {
+  color: var(--ws-crimson) !important;
+  font-weight: 700 !important;
+  font-variant-numeric: tabular-nums !important;
+  font-size: 13.5px !important;
+}
+
+@media (max-width: 960px) {
+  html.ws-enabled.ws-theme-on[data-ws-page="home"] .landing_page {
+    padding: 28px 20px 48px !important;
+  }
+  html.ws-enabled.ws-theme-on[data-ws-page="home"] .landing_page .landing_page_cont ul.cle {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-width: 560px) {
+  html.ws-enabled.ws-theme-on[data-ws-page="home"] .logo_head {
+    padding: 0 16px !important;
+  }
+  html.ws-enabled.ws-theme-on[data-ws-page="home"] .landing_page .landing_page_cont ul.cle {
+    grid-template-columns: 1fr !important;
+  }
 }
 
 /* ==========================================================================

@@ -98,6 +98,7 @@
 
   function renderProposalScene(which) {
     WS.BenefitTableEnhancer.destroyAllSuites();
+    document.body.className = '';
     document.body.style.height = '';
     document.body.style.overflow = '';
     document.documentElement.dataset.wsPage = 'proposal-view';
@@ -135,6 +136,7 @@
 
   function renderLoginScene() {
     WS.BenefitTableEnhancer.destroyAllSuites();
+    document.body.className = '';
     document.body.style.height = '100%';
     document.body.style.overflow = 'hidden';
     document.documentElement.dataset.wsPage = 'login';
@@ -155,8 +157,59 @@
     WS.LoginEnhancer.init();
   }
 
+  function homeBadgeSvg(bg, path) {
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">' +
+      '<circle cx="32" cy="32" r="30" fill="' + bg + '"/>' +
+      '<path d="' + path + '" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '</svg>';
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+
+  function renderHomeScene() {
+    WS.BenefitTableEnhancer.destroyAllSuites();
+    document.body.className = 'logo_bg';
+    document.body.style.height = '';
+    document.body.style.overflow = 'hidden';
+    document.documentElement.dataset.wsPage = 'home';
+
+    var logoSvg = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 92 28"><text x="46" y="21" text-anchor="middle" fill="#ffffff" font-family="Inter,Arial,sans-serif" font-weight="800" font-size="20">AIA</text></svg>'
+    );
+    var icon1 = homeBadgeSvg('#C8102E', 'M22 20h14l6 6v18H22z M36 20v6h6 M26 32h12 M26 38h8');
+    var icon2 = homeBadgeSvg('#0B5CAB', 'M22 20h20v18H22z M26 42h12 M26 26h12 M28 38l-3 4 M36 38l3 4');
+    var icon3 = homeBadgeSvg('#EA7B0C', 'M20 24h10l3 3h11v17H20z M27 34h10');
+    var icon4 = homeBadgeSvg('#7C195C', 'M30 28a6 6 0 1 0 0 .01z M21 44c1.5-5 5-7 9-7s7.5 2 9 7 M39 29l6 6');
+
+    mount.innerHTML =
+      '<div class="logo_head"><img src="' + logoSvg + '" alt="AIA" width="6%"></div>' +
+      '<div class="landing_page"><div class="landing_page_cont">' +
+      '<ul class="cle" style="width: 800px;">' +
+      '<li class="fl font_cen" style="width: 24.7%; margin-right: 20px;">' +
+      '<img src="' + icon1 + '" alt="" width="40%">' +
+      '<h6 class="font_cen">新建建议书</h6>' +
+      '<p class="pad20_40" style="height: 34px;">本月新建数量:<span class="createRe">665</span></p>' +
+      '</li>' +
+      '<li class="fl font_cen deletBus" style="width: 24.7%; margin-right: 20px;">' +
+      '<img src="' + icon2 + '" alt="" width="40%">' +
+      '<h6 class="font_cen">产品直通车</h6>' +
+      '<p class="pad20_40" style="height: 34px;">最热门产品:<span class="productMo">传世盈佳</span></p>' +
+      '</li>' +
+      '<li class="fl font_cen" style="width: 24.7%; margin-right: 20px;">' +
+      '<img src="' + icon3 + '" alt="" width="40%">' +
+      '<h6 class="font_cen">我的建议书</h6>' +
+      '<p class="pad20_40" style="height: 34px;">进行中建议书数量:<span class="myRe">1966</span></p>' +
+      '</li>' +
+      '<li class="fl font_cen" style="width: 24.7%; margin-right: 0px;">' +
+      '<img src="' + icon4 + '" alt="" width="40%">' +
+      '<h6 class="font_cen">我的客户</h6>' +
+      '<p class="pad20_40" style="height: 34px;">本月新增客户数量:<span class="myCu">165</span></p>' +
+      '</li>' +
+      '</ul></div></div>';
+  }
+
   function renderCustomerScene() {
     WS.BenefitTableEnhancer.destroyAllSuites();
+    document.body.className = '';
     document.body.style.height = '';
     document.body.style.overflow = '';
     document.documentElement.dataset.wsPage = 'step-customer';
@@ -191,6 +244,7 @@
 
   function renderProductScene() {
     WS.BenefitTableEnhancer.destroyAllSuites();
+    document.body.className = '';
     document.body.style.height = '';
     document.body.style.overflow = '';
     document.documentElement.dataset.wsPage = 'step-product';
@@ -219,6 +273,7 @@
       var scene = btn.dataset.scene;
       if (scene === 'proposal-a' || scene === 'proposal-b') renderProposalScene(scene);
       else if (scene === 'login') renderLoginScene();
+      else if (scene === 'home') renderHomeScene();
       else if (scene === 'customer') renderCustomerScene();
       else if (scene === 'product') renderProductScene();
     });
