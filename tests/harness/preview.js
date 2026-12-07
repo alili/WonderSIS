@@ -86,14 +86,17 @@
       '<li class="myCustomer1 left-header"><p>我的客户</p></li>' +
       '</ul><a id="cancelAction" href="#">注销</a></div>';
     if (withSteps) {
-      left += '<div class="left_bar_rig divleft"><ul>' +
-        '<li><div class="bor_red"><span class="font_bla">1</span></div><h6>1 客户信息</h6></li>' +
-        '<li><div><span>2</span></div><h6>2 产品选择</h6></li>' +
-        '<li><div><span>3</span></div><h6>3 利益演示</h6></li>' +
+      var arrowSvg = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="#9CA3AF" stroke-width="2" stroke-linecap="round"><path d="M10 3L5 8l5 5"/></svg>'
+      );
+      left += '<div class="left_bar_rig divleft"><p class="pad40"><img src="' + arrowSvg + '" width="15" class="toubao_arr_left cursor"></p><ul>' +
+        '<li><div class="bor_red"><span class="font-bla">1</span></div><h6>1 客户信息</h6><p></p></li>' +
+        '<li><div><span>2</span></div><h6>2 产品选择</h6><p></p></li>' +
+        '<li><div><span>3</span></div><h6>3 利益演示</h6><p></p></li>' +
         '<li><div><span>4</span></div><h6>4 建议书</h6></li>' +
         '</ul></div>';
     }
-    return '<div class="left_bar" style="width: 8%;">' + left + '</div>';
+    return '<div class="left_bar" style="width: 16%;">' + left + '</div>';
   }
 
   function renderProposalScene(which) {
@@ -120,7 +123,7 @@
 
     var tableHtml = which === 'proposal-a' ? buildFixtureATableHtml() : buildFixtureBTableHtml();
     var activeTabStyle = 'border-bottom: 2px solid rgb(217, 74, 118); background: rgb(178, 179, 180); color: rgb(255, 255, 255);';
-    mount.innerHTML = buildSidebar(false) +
+    mount.innerHTML = buildSidebar(false).replace('style="width: 16%;"', 'style="width: 8%;"') +
       '<div class="tableSwitch_big allContain" style="left: 10%; z-index: 144; padding-top: 0px; width: 88%;"><div class="tableSwitch"><ul class="cle">' +
       '<li id="wsTabCover">首页</li><li>客户信息</li><li id="newBzlybzjezyId">保障利益摘要</li>' +
       '<li id="bzlytitId" style="' + activeTabStyle + '">保障利益表</li>' +
@@ -254,37 +257,101 @@
   function renderCustomerScene() {
     WS.BenefitTableEnhancer.destroyAllSuites();
     document.body.className = '';
-    document.body.style.position = '';
-    document.body.style.width = '';
-    document.body.style.height = '';
-    document.body.style.overflow = '';
+    document.body.style.width = '100%';
+    document.body.style.height = '100%';
+    document.body.style.position = 'fixed';
+    document.body.style.overflow = 'hidden';
     document.documentElement.dataset.wsPage = 'step-customer';
+
+    var arrowDown = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12" fill="none" stroke="#6B7280" stroke-width="1.8" stroke-linecap="round"><path d="M2.5 4.5L6 8l3.5-3.5"/></svg>'
+    );
+    var closeSvg = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 14 14" fill="none" stroke="#9CA3AF" stroke-width="1.8" stroke-linecap="round"><path d="M3 3l8 8M11 3l-8 8"/></svg>'
+    );
+    var tipSvg = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 18"><circle cx="9" cy="9" r="8" fill="#6B7280"/><text x="9" y="13" text-anchor="middle" fill="#fff" font-size="11" font-weight="700" font-family="Arial">i</text></svg>'
+    );
+
     mount.innerHTML = buildSidebar(true) +
-      '<div class="contain2 allContain"><div class="main_contain main_contain_big">' +
-      '<div class="man_news marbot10"><h4>投保人信息</h4>' +
-      '<table style="width:100%;padding:14px;border-spacing:8px;">' +
+      '<div class="contain2 allContain" style="position: fixed; margin-left: 230.391px;"><div class="main_contain main_contain_big">' +
+      '<div class="man_news marbot10"><h4 class="marbot10">投保人信息</h4>' +
+      '<table class="td_pad20_0 pad0_20 toubao_man bor_bot"><tbody>' +
       '<tr>' +
-      '<td style="white-space:nowrap;">姓名 <input id="userNameId" type="text" placeholder="请输入姓名"></td>' +
-      '<td style="white-space:nowrap;">生日 <input id="test1" type="text" placeholder="yyyy-mm-dd"></td>' +
-      '<td style="white-space:nowrap;">年龄 <input id="userAgeId" type="tel" placeholder="年龄" style="width:72px;"></td>' +
-      '</tr><tr>' +
-      '<td style="white-space:nowrap;">性别 <label><input type="radio" name="tg" id="t_m">男</label> <label><input type="radio" name="tg" id="t_f">女</label></td>' +
-      '<td colspan="2">职业 <input id="jobId1" type="text" placeholder="职业名称"> <input id="jobId" type="text" placeholder="代码" style="width:72px;"></td>' +
-      '</tr></table></div>' +
-      '<div class="man_news marbot10"><h4>被保人信息</h4>' +
-      '<table style="width:100%;padding:14px;border-spacing:8px;">' +
-      '<tr><td colspan="3" style="white-space:nowrap;">被保险人与投保人关系 <label><input type="radio" name="rel" id="relatin_b_0" checked>本人</label> <label><input type="radio" name="rel" id="relatin_b_3">子女</label></td></tr>' +
+      '<td width="12%">姓名<span class="color_red">*</span></td>' +
+      '<td width="40%" style="position:relative"><input id="userNameId" maxlength="25" type="text" class="wid60_per" placeholder="请输入姓名"></td>' +
+      '<td width="12%">生日<span class="color_red">*</span></td>' +
+      '<td width="40%"><input id="test1" class="layui-input wid48_per mbsc-comp" readonly type="text" placeholder="yyyy-mm-dd" style="pointer-events: auto;"><input id="userAgeId" type="tel" class="marlef10 marrig6 wid37_per" maxlength="3" placeholder="请输入年龄">周岁</td>' +
+      '</tr>' +
       '<tr>' +
-      '<td style="white-space:nowrap;">姓名 <input id="bbrNameId" type="text" placeholder="被保人姓名"></td>' +
-      '<td style="white-space:nowrap;">生日 <input id="test2" type="text" placeholder="yyyy-mm-dd"></td>' +
-      '<td style="white-space:nowrap;">年龄 <input id="bbrAgeId" type="tel" placeholder="年龄" style="width:72px;"></td>' +
-      '</tr><tr>' +
-      '<td style="white-space:nowrap;">性别 <label><input type="radio" name="bg" id="b_m">男</label> <label><input type="radio" name="bg" id="b_f">女</label></td>' +
-      '<td colspan="2">职业 <input id="bbrjobId1" type="text" placeholder="职业名称"> <input id="bbrjobId" type="text" placeholder="代码" style="width:72px;"></td>' +
-      '</tr></table></div>' +
-      '<div class="man_news marbot30"><h4>说明</h4><div style="padding:14px;">备注 <input id="bbrRemarkId" type="text" style="width:320px;" placeholder="填写备注说明"></div></div>' +
-      '<div class="display_inline next_tap next_tap_bg" style="padding:10px 28px;display:inline-block;">下一步</div>' +
+      '<td width="12%">性别<span class="color_red">*</span></td>' +
+      '<td id="userSexId"><input type="radio" name="3" id="t_m"><label class="mar0_10" for="t_m">男</label><input type="radio" name="3" id="t_f"><label class="mar0_10" for="t_f">女</label></td>' +
+      '<td width="6%"><div style="display: block;" class="jobTd">职业<span class="color_red">*</span></div></td>' +
+      '<td><div style="display: block;" class="jobTdInput"><div class="job-closed tbrJobClosed"><a href="#"><img src="' + closeSvg + '" alt=""></a></div><input id="jobId1" type="text" class="job_alert1 wid57_per" placeholder="填写职业名称"><input id="jobId" readonly type="text" class="job_alert btn_bg_gray wid30_per" placeholder="职业代码"><span style="position:relative;display:inline-block;"><img src="' + tipSvg + '" width="18" class="tip"></span></div></td>' +
+      '</tr></tbody></table>' +
+      '<table class="td_pad20_0 pad0_20 toubao_man bor_bot"><tbody><tr>' +
+      '<td style="width: 12%;">客群</td>' +
+      '<td style="width: 40%;"><div class="customer_group_content"><p class="customer_group_content_text">请选择客群</p><img src="' + arrowDown + '" alt="" width="12"></div><div class="customer_group_del">客群画像概览</div></td>' +
+      '<td style="width: 12%;" class="customer_act_class">活动</td>' +
+      '<td style="width: 40%;"><div class="customer_act_content customer_act_class"><p class="customer_act_content_text">普通规则</p><img src="' + arrowDown + '" alt="" width="12"></div><span class="write_more" style="float: right;"><img src="' + arrowDown + '" alt="" width="16">填写更多</span></td>' +
+      '</tr></tbody></table></div>' +
+      '<div class="man_news marbot10"><h4 class="marbot10">被保人信息</h4>' +
+      '<table class="td_pad20_0 pad0_20 toubao_man1 bor_bot"><tbody>' +
+      '<tr><td width="12%">被保人与投保人关系<span class="color_red">*</span></td><td id="customerRelationId" colspan="3">' +
+      '<input id="relatin_b_0" type="radio" datacname="本人" class="marlef10" name="4"><label for="relatin_b_0" class="mar0_10">本人</label>' +
+      '<input id="relatin_b_1" type="radio" datacname="父母" class="marlef10" name="4"><label for="relatin_b_1" class="mar0_10">父母</label>' +
+      '<input id="relatin_b_2" type="radio" datacname="配偶" class="marlef10" name="4"><label for="relatin_b_2" class="mar0_10">配偶</label>' +
+      '<input id="relatin_b_3" type="radio" datacname="子女" class="marlef10" name="4"><label for="relatin_b_3" class="mar0_10">子女</label>' +
+      '<input id="relatin_b_4" type="radio" datacname="其他" class="marlef10" name="4"><label for="relatin_b_4" class="mar0_10">其他</label>' +
+      '<span id="customerRelationIdTip" style="color: #c20430">*请先选择与投保人关系</span>' +
+      '</td></tr>' +
+      '<tr class="tr1"><td width="12%">姓名<span class="color_red">*</span></td><td width="40%" style="position:relative"><input id="bbrNameId" maxlength="25" type="text" class="wid60_per" placeholder="请输入姓名"></td><td width="12%">生日<span class="color_red">*</span></td><td width="40%"><input id="test2" class="layui-input wid48_per mbsc-comp" type="text" readonly placeholder="yyyy-mm-dd" style="pointer-events: auto;"><input id="bbrAgeId" type="tel" class="wid37_per marlef10 marrig6" maxlength="3" placeholder="请输入年龄">周岁</td></tr>' +
+      '<tr><td width="6%">性别<span class="color_red">*</span></td><td id="bbruserSexId"><input type="radio" name="1" id="b_m"><label class="mar0_10" for="b_m">男</label><input type="radio" name="1" id="b_f"><label class="mar0_10" for="b_f">女</label></td>' +
+      '<td width="6%"><div class="jobTd" style="display: block;">职业<span class="color_red">*</span></div></td>' +
+      '<td><div class="jobTdInput" style="display: block; z-index: 2;"><div class="job-closed bbrJobClosed"><a href="#"><img src="' + closeSvg + '" alt=""></a></div><input id="bbrjobId1" type="text" class="job_alert1 wid57_per" placeholder="填写职业名称"><input id="bbrjobId" readonly type="text" class="job_alert btn_bg_gray wid30_per" placeholder="职业代码"><span style="position:relative;display:inline-block;"><img src="' + tipSvg + '" width="18" class="tip"></span></div></td></tr>' +
+      '</tbody></table>' +
+      '<p class="font_rig padrig30 mar10_0 padbot20"><span class="write_more1"><img src="' + arrowDown + '" alt="" width="16">填写更多</span></p></div>' +
+      '<div class="man_news marbot30"><h4 class="marbot20">说明</h4>' +
+      '<div id="boolBank" class="pad0_20" style="width: 45%;float: left"><p class="padbot20 padlef20">说明<span class="color_red">*</span><input id="bbrRemarkId" type="text" checked="checked" class="marlef10 wid70_per marlef38" placeholder="填写备注说明,方便以后查找" maxlength="200"></p></div>' +
+      '<div class="pad0_20" style="width: 40%;float: left"><p style="position: relative;">申请日期<span class="color_red">*</span><input id="test3" class="layui-input marlef10 wid65_per marlef38 mbsc-comp" readonly type="text" value="2027-01-01"></p></div>' +
+      '</div>' +
+      '<p class="font_rig"><a class="display_inline next_tap next_tap_bg">下一步</a></p>' +
       '</div></div>';
+
+    // Simulate AIA createRecommendationIndex.js relation radio sync & disabled state
+    var relRadios = document.querySelectorAll('#customerRelationId input[name="4"]');
+    var insuredIds = ['bbrNameId', 'test2', 'bbrAgeId', 'b_m', 'b_f', 'bbrjobId1', 'bbrjobId'];
+    relRadios.forEach(function (r) {
+      r.addEventListener('change', function () {
+        var tip = document.getElementById('customerRelationIdTip');
+        if (tip) tip.style.display = 'none';
+        var isSelf = r.id === 'relatin_b_0';
+        insuredIds.forEach(function (fid) {
+          var f = document.getElementById(fid);
+          if (f) f.disabled = isSelf;
+        });
+        if (isSelf) {
+          document.getElementById('bbrNameId').value = document.getElementById('userNameId').value || '';
+          document.getElementById('test2').value = document.getElementById('test1').value || '';
+          document.getElementById('test2').style.pointerEvents = 'none';
+          document.getElementById('bbrAgeId').value = document.getElementById('userAgeId').value || '';
+          document.getElementById('b_m').checked = document.getElementById('t_m').checked;
+          document.getElementById('b_f').checked = document.getElementById('t_f').checked;
+          document.getElementById('bbrjobId1').value = document.getElementById('jobId1').value || '';
+          document.getElementById('bbrjobId').value = document.getElementById('jobId').value || '';
+        } else {
+          document.getElementById('bbrNameId').value = '';
+          document.getElementById('test2').value = '';
+          document.getElementById('test2').style.pointerEvents = 'auto';
+          document.getElementById('bbrAgeId').value = '';
+          document.getElementById('b_m').checked = false;
+          document.getElementById('b_f').checked = false;
+          document.getElementById('bbrjobId1').value = '';
+          document.getElementById('bbrjobId').value = '';
+        }
+      });
+    });
+
     WS.CreationEnhancer.init('step-customer');
   }
 

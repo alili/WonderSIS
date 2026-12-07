@@ -173,6 +173,26 @@
     }, 60);
   }
 
+  function updateRelationStatus() {
+    var badge = document.getElementById('wsRelationStatus');
+    if (!badge) return;
+    var checked = document.querySelector('#customerRelationId input[type="radio"]:checked');
+    badge.classList.remove('ws-status-warn', 'ws-status-synced');
+    if (!checked) {
+      badge.textContent = '请先选择与投保人关系';
+      badge.classList.add('ws-status-warn');
+      return;
+    }
+    if (checked.id === 'relatin_b_0') {
+      badge.textContent = '当前关系：本人（已同步投保人信息）';
+      badge.classList.add('ws-status-synced');
+      return;
+    }
+    var lbl = checked.id ? document.querySelector('label[for="' + checked.id + '"]') : null;
+    var relText = (checked.getAttribute('datacname') || (lbl && lbl.textContent) || '非本人').trim();
+    badge.textContent = '当前关系：' + relText;
+  }
+
   function applyCustomerPreset(preset) {
     // Policyholder
     setInputValue(document.getElementById('userNameId'), preset.tName || '');
@@ -189,6 +209,7 @@
     var relIdx = typeof preset.relation === 'number' ? preset.relation : 0;
     var relEl = document.getElementById('relatin_b_' + relIdx);
     if (relEl) relEl.click();
+    updateRelationStatus();
 
     // If not self, fill insured fields
     if (relIdx !== 0) {
@@ -202,7 +223,10 @@
         if (bGenderEl) bGenderEl.click();
         if (preset.bJobName) setInputValue(document.getElementById('bbrjobId1'), preset.bJobName);
         if (preset.bJobCode) setInputValue(document.getElementById('bbrjobId'), preset.bJobCode);
+        updateRelationStatus();
       }, 60);
+    } else {
+      setTimeout(updateRelationStatus, 80);
     }
 
     // Remark
@@ -218,10 +242,78 @@
 
   function enhanceCustomerStep() {
     var container = document.querySelector('.main_contain');
-    if (!container || document.getElementById('wsCustomerPresetsBar')) return;
+    if (!container) return;
 
-    var bar = createEl('div', { id: 'wsCustomerPresetsBar', className: 'ws-helper-bar' });
-    container.insertBefore(bar, container.firstChild);
+    // Tag native form cards and composite cells idempotently without relocating nodes
+    container.querySelectorAll('.man_news').forEach(function (card) {
+      if (card.querySelector('#userNameId')) card.classList.add('ws-card-applicant');
+      else if (card.querySelector('#bbrNameId') || card.querySelector('#customerRelationId')) card.classList.add('ws-card-insured');
+      else if (card.querySelector('#bbrRemarkId') || card.querySelector('#boolBank')) card.classList.add('ws-card-remark');
+    });
+
+    ['test1', 'test2'].forEach(function (id) {
+      var inp = document.getElementById(id);
+      var td = inp && inp.closest('td');
+      if (td) td.classList.add('ws-dob-cell');
+    });
+
+    container.querySelectorAll('.customer_group_content, .customer_act_content').forEach(function (box) {
+      var td = box.closest('td');
+      if (td) td.classList.add('ws-select-row-cell');
+    });
+
+    var nextTap = container.querySelector('.next_tap');
+    if (nextTap) {
+      var actP = nextTap.closest('p');
+      if (actP) actP.classList.add('ws-form-actions');
+    }
+
+    var moreInsured = container.querySelector('.write_more1, .shou_write1');
+    if (moreInsured) {
+      var moreP = moreInsured.closest('p');
+      if (moreP) moreP.classList.add('ws-card-more-row');
+    }
+
+    if (!document.getElementById('wsCustomerStepHeader')) {
+      var stepHeader = createEl('div', { id: 'wsCustomerStepHeader', className: 'ws-step-header' }, [
+        createEl('div', { className: 'ws-step-header-left' }, [
+          createEl('span', { className: 'ws-step-pill', textContent: 'STEP 1 / 4' }),
+          createEl('div', {}, [
+            createEl('h2', { textContent: '客户信息录入' }),
+            createEl('p', { textContent: '填写投保人与被保险人基础信息，随后进入产品配置与利益演示' })
+          ])
+        ]),
+        createEl('span', { id: 'wsRelationStatus', className: 'ws-relation-status' })
+      ]);
+      container.insertBefore(stepHeader, container.firstChild);
+    }
+
+    var relTd = document.getElementById('customerRelationId');
+    if (relTd && !relTd.dataset.wsRelBound) {
+      relTd.dataset.wsRelBound = '1';
+      relTd.addEventListener('change', updateRelationStatus);
+      relTd.addEventListener('click', function () {
+        setTimeout(updateRelationStatus, 0);
+      });
+      var relObs = new MutationObserver(function () {
+        updateRelationStatus();
+      });
+      relObs.observe(relTd, { childList: true, attributes: true, subtree: true });
+    }
+    updateRelationStatus();
+
+    var bar = document.getElementById('wsCustomerPresetsBar');
+    if (!bar) {
+      bar = createEl('div', { id: 'wsCustomerPresetsBar', className: 'ws-helper-bar' });
+      var hdrEl = document.getElementById('wsCustomerStepHeader');
+      if (hdrEl && hdrEl.parentNode === container) {
+        hdrEl.insertAdjacentElement('afterend', bar);
+      } else {
+        container.insertBefore(bar, container.firstChild);
+      }
+    } else {
+      return;
+    }
 
     function renderBar(customPresets) {
       bar.innerHTML = '';

@@ -709,20 +709,89 @@ html.ws-enabled.ws-theme-on body > a#cancelAction:hover {
 html.ws-enabled.ws-theme-on .left_bar_rig {
   flex: 1 !important;
   width: auto !important;
+  min-height: 0 !important;
+  height: 100% !important;
   float: none !important;
   background: var(--ws-surface) !important;
-  border-right: 1px solid var(--ws-border);
-  padding: 18px 12px !important;
+  color: var(--ws-text) !important;
+  border-right: 1px solid var(--ws-border) !important;
+  padding: 18px 10px !important;
+  box-sizing: border-box !important;
+  overflow-y: auto !important;
+}
+
+html.ws-enabled.ws-theme-on .left_bar_rig > p {
+  background: transparent !important;
+  padding: 6px 0 14px !important;
+  margin: 0 !important;
+  text-align: center !important;
+}
+
+html.ws-enabled.ws-theme-on .left_bar_rig ul {
+  background: transparent !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+
+html.ws-enabled.ws-theme-on .left_bar_rig ul li {
+  background: transparent !important;
+  color: var(--ws-text-secondary) !important;
+  padding: 4px 0 !important;
+  text-align: center !important;
+}
+
+html.ws-enabled.ws-theme-on .left_bar_rig ul li div {
+  padding: 10px 6px !important;
+  border-radius: 10px !important;
+  border: 1px solid transparent !important;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+html.ws-enabled.ws-theme-on .left_bar_rig ul li div.bor_red {
+  background: var(--ws-crimson-soft) !important;
+  border: 1px solid var(--ws-crimson-border) !important;
+  border-right: 3px solid var(--ws-crimson) !important;
+}
+
+html.ws-enabled.ws-theme-on .left_bar_rig ul li span {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 30px !important;
+  height: 30px !important;
+  border-radius: 999px !important;
+  background: var(--ws-surface-tray) !important;
+  color: var(--ws-text-secondary) !important;
+  font-size: 13.5px !important;
+  font-weight: 700 !important;
+  line-height: 1 !important;
+}
+
+html.ws-enabled.ws-theme-on .left_bar_rig ul li div.bor_red span,
+html.ws-enabled.ws-theme-on .left_bar_rig ul li span.font-bla,
+html.ws-enabled.ws-theme-on .left_bar_rig ul li span.font_bla {
+  background: var(--ws-crimson) !important;
+  color: #FFFFFF !important;
 }
 
 html.ws-enabled.ws-theme-on .left_bar_rig ul li h6 {
+  margin: 6px 0 0 !important;
   font-size: 12.5px !important;
-  font-weight: 600;
-  color: var(--ws-text);
+  font-weight: 600 !important;
+  color: var(--ws-text-secondary) !important;
 }
 
-html.ws-enabled.ws-theme-on .left_bar_rig ul li .bor_red {
-  border-color: var(--ws-crimson) !important;
+html.ws-enabled.ws-theme-on .left_bar_rig ul li div.bor_red h6,
+html.ws-enabled.ws-theme-on .left_bar_rig ul li div.bor_red + h6 {
+  color: var(--ws-crimson) !important;
+  font-weight: 700 !important;
+}
+
+html.ws-enabled.ws-theme-on .left_bar_rig ul li p {
+  height: 22px !important;
+  width: 0 !important;
+  border-left: 2px dashed var(--ws-border) !important;
+  margin: 4px auto !important;
 }
 
 /* Main containers offset cleanly beside fixed sidebar */
@@ -734,15 +803,24 @@ html.ws-enabled.ws-theme-on .contain.allContain {
 }
 
 html.ws-enabled.ws-theme-on .contain2.allContain {
-  margin-left: 232px !important;
-  width: calc(100% - 232px) !important;
-  padding: 24px 28px 96px !important;
+  position: fixed !important;
+  top: 0 !important;
+  left: 232px !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  margin: 0 !important;
+  width: auto !important;
+  height: 100vh !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  background: var(--ws-bg) !important;
+  padding: 28px 36px 88px !important;
   box-sizing: border-box !important;
 }
 
 @media (max-width: 960px) {
   html.ws-enabled.ws-theme-on .contain2.allContain {
-    padding: 16px 16px 96px !important;
+    padding: 18px 18px 88px !important;
   }
 }
 
@@ -855,7 +933,664 @@ html.ws-enabled.ws-theme-on .next_tap.next_tap_bg:hover,
 html.ws-enabled.ws-theme-on .prev_next_btn a#nextStep:hover,
 html.ws-enabled.ws-theme-on a.buildProposal:hover {
   background: var(--ws-crimson-dark) !important;
+  color: #FFFFFF !important;
   transform: translateY(-1px);
+}
+
+/* Step 1: Customer information form complete redesign (createRecommendationIndex.html) */
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .main_contain,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .main_contain.main_contain_big {
+  max-width: 1080px !important;
+  width: 100% !important;
+  margin: 0 auto !important;
+  padding: 0 !important;
+  box-sizing: border-box !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news {
+  background: var(--ws-surface) !important;
+  border: 1px solid var(--ws-border) !important;
+  border-radius: 14px !important;
+  box-shadow: var(--ws-shadow-sm) !important;
+  margin: 0 0 18px !important;
+  padding: 0 !important;
+  overflow: visible !important;
+  box-sizing: border-box !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news > h4 {
+  background: var(--ws-surface-subtle) !important;
+  color: var(--ws-text) !important;
+  border-bottom: 1px solid var(--ws-border-subtle) !important;
+  border-radius: 14px 14px 0 0 !important;
+  height: auto !important;
+  line-height: 1.4 !important;
+  padding: 14px 24px !important;
+  margin: 0 !important;
+  text-align: left !important;
+  font-size: 15px !important;
+  font-weight: 700 !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news.ws-card-applicant > h4::before,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news.ws-card-insured > h4::before,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news.ws-card-remark > h4::before {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--ws-crimson-soft);
+  border: 1px solid var(--ws-crimson-border);
+  color: var(--ws-crimson);
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news.ws-card-applicant > h4::before {
+  content: "01";
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news.ws-card-insured > h4::before {
+  content: "02";
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news.ws-card-remark > h4::before {
+  content: "03";
+}
+
+/* Convert legacy 4-cell table rows into clean 2-column stacked-label form grids */
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table > tbody {
+  display: block !important;
+  width: 100% !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border-spacing: 0 !important;
+  box-sizing: border-box !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table.toubao_man {
+  padding: 6px 24px !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table.toubao_man + table.toubao_man {
+  border-top: 1px solid var(--ws-border-subtle) !important;
+  padding-top: 10px !important;
+  padding-bottom: 14px !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table.toubao_man1 {
+  padding: 6px 24px 8px !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table.toubao_man > tbody > tr:not([style*="display: none"]):not([style*="display:none"]),
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table.toubao_man1 > tbody > tr:not([style*="display: none"]):not([style*="display:none"]) {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  column-gap: 28px !important;
+  row-gap: 6px !important;
+  padding: 12px 0 !important;
+  border-bottom: 1px solid #F3F1ED !important;
+  align-items: center !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table.toubao_man > tbody > tr:last-child,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table.toubao_man1 > tbody > tr:last-child {
+  border-bottom: none !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table.toubao_man tr > td,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table.toubao_man1 tr > td,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table tr > td {
+  width: auto !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: none !important;
+  text-align: left !important;
+  vertical-align: middle !important;
+  box-sizing: border-box !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table tr > td:nth-child(1):nth-last-child(4) {
+  grid-column: 1 !important;
+  grid-row: 1 !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  color: var(--ws-text-secondary) !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table tr > td:nth-child(2):nth-last-child(3) {
+  grid-column: 1 !important;
+  grid-row: 2 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table tr > td:nth-child(3):nth-last-child(2) {
+  grid-column: 2 !important;
+  grid-row: 1 !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  color: var(--ws-text-secondary) !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table tr > td:nth-child(4):nth-last-child(1) {
+  grid-column: 2 !important;
+  grid-row: 2 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table tr > td:nth-child(1):nth-last-child(2) {
+  grid-column: 1 / -1 !important;
+  grid-row: 1 !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  color: var(--ws-text-secondary) !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table tr > td:nth-child(2):nth-last-child(1) {
+  grid-column: 1 / -1 !important;
+  grid-row: 2 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news .color_red {
+  color: var(--ws-crimson) !important;
+  font-weight: 700;
+  margin-left: 2px;
+}
+
+/* Unified modern inputs — neutralizes AIA text-indent & .wid* width overrides */
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news input[type="text"],
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news input[type="tel"],
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news select {
+  width: 100% !important;
+  height: 40px !important;
+  line-height: 38px !important;
+  padding: 0 12px !important;
+  margin: 0 !important;
+  text-indent: 0 !important;
+  background: var(--ws-surface) !important;
+  background-color: var(--ws-surface) !important;
+  border: 1px solid var(--ws-border) !important;
+  border-radius: 8px !important;
+  color: var(--ws-text) !important;
+  font-size: 13.5px !important;
+  box-sizing: border-box !important;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news input[type="text"]:hover:not(:disabled),
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news input[type="tel"]:hover:not(:disabled),
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news select:hover:not(:disabled) {
+  border-color: #C9C5BE !important;
+  background: var(--ws-surface) !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news input:focus,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news select:focus {
+  border-color: var(--ws-text) !important;
+  box-shadow: 0 0 0 3px rgba(20, 24, 33, 0.08) !important;
+  outline: none !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news input:disabled,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news select:disabled {
+  background: #F5F4F1 !important;
+  background-color: #F5F4F1 !important;
+  border-color: #E8E6E1 !important;
+  color: #6B7280 !important;
+  cursor: not-allowed !important;
+}
+
+/* Birthday + Age composite flex cell */
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news td.ws-dob-cell,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news td:has(#test1),
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news td:has(#test2) {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  font-size: 13px !important;
+  color: var(--ws-text-secondary) !important;
+  white-space: nowrap !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news #test1,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news #test2 {
+  flex: 1 1 0 !important;
+  width: auto !important;
+  min-width: 130px !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news #userAgeId,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news #bbrAgeId {
+  flex: 0 0 96px !important;
+  width: 96px !important;
+  text-align: center !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+/* Segmented Pill Radio Controls (Gender & Relationship) */
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news td#userSexId,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news td#bbruserSexId,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news td#customerRelationId {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 8px !important;
+  position: relative !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news td#userSexId input[type="radio"],
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news td#bbruserSexId input[type="radio"],
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news td#customerRelationId input[type="radio"] {
+  position: absolute !important;
+  opacity: 0 !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: 0 !important;
+  pointer-events: none !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news td#userSexId label,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news td#bbruserSexId label,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news td#customerRelationId label {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 7px !important;
+  height: 38px !important;
+  padding: 0 16px !important;
+  margin: 0 !important;
+  border-radius: 8px !important;
+  border: 1px solid var(--ws-border) !important;
+  background: var(--ws-surface) !important;
+  color: var(--ws-text-secondary) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  cursor: pointer !important;
+  user-select: none !important;
+  box-sizing: border-box !important;
+  transition: all 0.14s ease;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news td#userSexId label::before,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news td#bbruserSexId label::before,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news td#customerRelationId label::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  border: 1.5px solid #C8C4BC;
+  background: #FFFFFF;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  transition: all 0.14s ease;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news td#userSexId label:hover,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news td#bbruserSexId label:hover,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news td#customerRelationId label:hover {
+  border-color: #C9C5BE !important;
+  color: var(--ws-text) !important;
+  background: var(--ws-surface-subtle) !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news td#userSexId input[type="radio"]:checked + label,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news td#bbruserSexId input[type="radio"]:checked + label,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news td#customerRelationId input[type="radio"]:checked + label {
+  background: var(--ws-crimson-soft) !important;
+  border-color: var(--ws-crimson) !important;
+  color: var(--ws-crimson) !important;
+  font-weight: 600 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news td#userSexId input[type="radio"]:checked + label::before,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news td#bbruserSexId input[type="radio"]:checked + label::before,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news td#customerRelationId input[type="radio"]:checked + label::before {
+  border: 4px solid var(--ws-crimson);
+  background: #FFFFFF;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news td#bbruserSexId input[type="radio"]:disabled + label,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news td#userSexId input[type="radio"]:disabled + label {
+  background: #F5F4F1 !important;
+  border-color: #E8E6E1 !important;
+  color: #8B909A !important;
+  cursor: not-allowed !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news td#bbruserSexId input[type="radio"]:disabled:checked + label,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news td#userSexId input[type="radio"]:disabled:checked + label {
+  background: #FDF4F5 !important;
+  border-color: #EBC3CA !important;
+  color: #A63348 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news #customerRelationIdTip {
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  color: var(--ws-crimson) !important;
+  margin-left: 4px !important;
+}
+
+/* Occupation composite input + code chip + clear/info icons */
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news .jobTdInput:not([style*="display: none"]):not([style*="display:none"]) {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  position: relative !important;
+  width: 100% !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news #jobId1,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news #bbrjobId1 {
+  flex: 1 1 auto !important;
+  width: auto !important;
+  min-width: 0 !important;
+  padding: 0 32px 0 12px !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news #jobId,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news #bbrjobId {
+  flex: 0 0 104px !important;
+  width: 104px !important;
+  padding: 0 10px !important;
+  text-align: center !important;
+  background: #F4F3F0 !important;
+  background-color: #F4F3F0 !important;
+  color: var(--ws-text) !important;
+  border: 1px solid var(--ws-border) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news #jobId::placeholder,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news #bbrjobId::placeholder {
+  color: #9CA3AF !important;
+  font-weight: 400 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news .jobTdInput > span {
+  flex: 0 0 auto !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news .job-closed:not([style*="display: none"]):not([style*="display:none"]) {
+  position: absolute !important;
+  top: 50% !important;
+  right: 144px !important;
+  transform: translateY(-50%) !important;
+  width: 22px !important;
+  height: 22px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  z-index: 3 !important;
+  opacity: 0.65;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news .job-closed:hover {
+  opacity: 1;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news .job-closed a {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 22px !important;
+  height: 22px !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news .job-closed img {
+  width: 14px !important;
+  height: 14px !important;
+  display: block !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .userCustomerListCss,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .bbrCustomerListCss,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .careerName,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .careerName1 {
+  background: var(--ws-surface) !important;
+  border: 1px solid var(--ws-border) !important;
+  border-radius: 10px !important;
+  box-shadow: var(--ws-shadow-md) !important;
+  z-index: 40 !important;
+}
+
+/* Customer group & activity selector row */
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news td.ws-select-row-cell,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news td:has(.customer_group_content),
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news td:has(.customer_act_content) {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news .customer_group_content:not([style*="display: none"]):not([style*="display:none"]),
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news .customer_act_content:not([style*="display: none"]):not([style*="display:none"]) {
+  float: none !important;
+  flex: 1 1 0 !important;
+  width: auto !important;
+  min-width: 0 !important;
+  height: 40px !important;
+  line-height: 38px !important;
+  margin: 0 !important;
+  padding: 0 32px 0 12px !important;
+  border: 1px solid var(--ws-border) !important;
+  border-radius: 8px !important;
+  background: var(--ws-surface) !important;
+  color: var(--ws-text) !important;
+  font-size: 13.5px !important;
+  cursor: pointer !important;
+  position: relative !important;
+  box-sizing: border-box !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news .customer_group_content_text,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news .customer_act_content_text {
+  margin: 0 !important;
+  padding: 0 !important;
+  line-height: 38px !important;
+  color: inherit !important;
+  font-size: 13.5px !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news .customer_group_content img,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news .customer_act_content img {
+  position: absolute !important;
+  top: 50% !important;
+  right: 12px !important;
+  transform: translateY(-50%) !important;
+  width: 12px !important;
+  height: auto !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news .customer_group_del:not([style*="display: none"]):not([style*="display:none"]) {
+  float: none !important;
+  flex: 0 0 auto !important;
+  margin: 0 !important;
+  height: 40px !important;
+  line-height: 38px !important;
+  padding: 0 14px !important;
+  background: var(--ws-surface-subtle) !important;
+  background-color: var(--ws-surface-subtle) !important;
+  color: var(--ws-text) !important;
+  border: 1px solid var(--ws-border) !important;
+  border-radius: 8px !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  white-space: nowrap !important;
+  box-sizing: border-box !important;
+  transition: all 0.14s ease;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news .customer_group_del:hover {
+  border-color: var(--ws-crimson) !important;
+  color: var(--ws-crimson) !important;
+  background: var(--ws-crimson-soft) !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news .write_more:not([style*="display: none"]):not([style*="display:none"]),
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news .shou_write:not([style*="display: none"]):not([style*="display:none"]),
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news .write_more1:not([style*="display: none"]):not([style*="display:none"]),
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news .shou_write1:not([style*="display: none"]):not([style*="display:none"]) {
+  float: none !important;
+  flex: 0 0 auto !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  height: 34px !important;
+  padding: 0 12px !important;
+  border-radius: 8px !important;
+  background: var(--ws-surface-subtle) !important;
+  border: 1px solid var(--ws-border) !important;
+  color: var(--ws-text-secondary) !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  text-decoration: none !important;
+  white-space: nowrap !important;
+  cursor: pointer !important;
+  box-sizing: border-box !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news .write_more img,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news .shou_write img,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news .write_more1 img,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news .shou_write1 img {
+  width: 13px !important;
+  height: auto !important;
+  margin: 0 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news p.ws-card-more-row {
+  text-align: right !important;
+  padding: 4px 24px 16px !important;
+  margin: 0 !important;
+}
+
+/* Card 3: Remark & application date 2-column stacked layout */
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news.ws-card-remark,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news:has(#boolBank) {
+  display: grid !important;
+  grid-template-columns: 1.45fr 1fr !important;
+  column-gap: 28px !important;
+  padding-bottom: 22px !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news.ws-card-remark > h4,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news:has(#boolBank) > h4 {
+  grid-column: 1 / -1 !important;
+  margin-bottom: 18px !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news.ws-card-remark > div,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news:has(#boolBank) > div {
+  width: auto !important;
+  float: none !important;
+  margin: 0 !important;
+  padding: 0 24px 0 0 !important;
+  box-sizing: border-box !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news.ws-card-remark > #boolBank,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news:has(#boolBank) > #boolBank {
+  padding: 0 0 0 24px !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news.ws-card-remark > div > p,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news:has(#boolBank) > div > p {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  row-gap: 6px !important;
+  column-gap: 3px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  color: var(--ws-text-secondary) !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news.ws-card-remark > div > p > input,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news:has(#boolBank) > div > p > input {
+  flex: 1 0 100% !important;
+  width: 100% !important;
+  margin: 0 !important;
+  font-weight: 400 !important;
+}
+
+/* Bottom Action Footer Bar */
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] p.ws-form-actions,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] p.font_rig:has(.next_tap) {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  background: var(--ws-surface) !important;
+  border: 1px solid var(--ws-border) !important;
+  border-radius: 14px !important;
+  padding: 14px 24px !important;
+  margin: 6px 0 0 !important;
+  box-shadow: var(--ws-shadow-sm) !important;
+  box-sizing: border-box !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] p.ws-form-actions::before,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] p.font_rig:has(.next_tap)::before {
+  content: "带 * 号为必填项，填写完成后进入产品选择";
+  font-size: 12.5px;
+  color: var(--ws-muted);
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] a.next_tap.next_tap_bg {
+  height: 42px !important;
+  line-height: 42px !important;
+  padding: 0 36px !important;
+  margin: 0 !important;
+  font-size: 14px !important;
+  border-radius: 9px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background: var(--ws-crimson) !important;
+  background-color: var(--ws-crimson) !important;
+  color: #FFFFFF !important;
+  text-decoration: none !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] a.next_tap.next_tap_bg:hover {
+  background: var(--ws-crimson-dark) !important;
+  background-color: var(--ws-crimson-dark) !important;
+  color: #FFFFFF !important;
+}
+
+@media (max-width: 960px) {
+  html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table.toubao_man > tbody > tr:not([style*="display: none"]):not([style*="display:none"]),
+  html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table.toubao_man1 > tbody > tr:not([style*="display: none"]):not([style*="display:none"]) {
+    grid-template-columns: 1fr !important;
+  }
+  html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table tr > td:nth-child(n) {
+    grid-column: 1 !important;
+    grid-row: auto !important;
+  }
+  html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news.ws-card-remark,
+  html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news:has(#boolBank) {
+    grid-template-columns: 1fr !important;
+    row-gap: 14px !important;
+  }
+  html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news.ws-card-remark > div,
+  html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news:has(#boolBank) > div,
+  html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news.ws-card-remark > #boolBank,
+  html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news:has(#boolBank) > #boolBank {
+    padding: 0 20px !important;
+  }
 }
 
 /* Occupation modal modernization */
