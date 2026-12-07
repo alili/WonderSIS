@@ -602,6 +602,11 @@ html.ws-enabled.ws-theme-on[data-ws-page="home"] .landing_page .landing_page_con
    3. UNIFIED OBSIDIAN LEFT SIDEBAR & STEPPER (Stitch Screen 1 & 3)
    ========================================================================== */
 html.ws-enabled.ws-theme-on .left_bar {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  bottom: 0 !important;
+  height: 100vh !important;
   background: var(--ws-rail) !important;
   border-right: 1px solid var(--ws-border);
   box-shadow: 2px 0 12px rgba(20, 24, 33, 0.08);
@@ -609,6 +614,7 @@ html.ws-enabled.ws-theme-on .left_bar {
   display: flex !important;
   flex-direction: row;
   z-index: 160 !important;
+  box-sizing: border-box !important;
 }
 
 html.ws-enabled.ws-theme-on .left_bar:has(.left_bar_rig),
@@ -617,6 +623,7 @@ html.ws-enabled.ws-theme-on .left_bar.ws-has-steps {
 }
 
 html.ws-enabled.ws-theme-on .left_bar_lef,
+html.ws-enabled.ws-theme-on .left_bar > .headUl,
 html.ws-enabled.ws-theme-on .left_bar .left_bar_lef.headUl {
   width: 96px !important;
   flex: 0 0 96px !important;
@@ -673,14 +680,28 @@ html.ws-enabled.ws-theme-on ul.left-header > li a {
   color: inherit !important;
 }
 
-html.ws-enabled.ws-theme-on .left_bar a#cancelAction {
+html.ws-enabled.ws-theme-on .left_bar a#cancelAction,
+html.ws-enabled.ws-theme-on body > a#cancelAction {
   background: rgba(255, 255, 255, 0.05) !important;
   color: #9CA3AF !important;
   border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
   font-size: 12px !important;
 }
 
-html.ws-enabled.ws-theme-on .left_bar a#cancelAction:hover {
+html.ws-enabled.ws-theme-on body > a#cancelAction {
+  position: fixed !important;
+  left: 0 !important;
+  bottom: 0 !important;
+  width: 96px !important;
+  height: 38px !important;
+  line-height: 38px !important;
+  text-align: center !important;
+  z-index: 165 !important;
+  box-sizing: border-box !important;
+}
+
+html.ws-enabled.ws-theme-on .left_bar a#cancelAction:hover,
+html.ws-enabled.ws-theme-on body > a#cancelAction:hover {
   background: rgba(200, 16, 46, 0.24) !important;
   color: #FECACA !important;
 }
@@ -981,6 +1002,27 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] a[onclick*="stepOneEven
 /* ==========================================================================
    6. PROPOSAL VIEW & PRECISION ACTUARIAL TABLE (Stitch Screen 1)
    ========================================================================== */
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"],
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] body {
+  position: static !important;
+  top: auto !important;
+  left: auto !important;
+  right: auto !important;
+  bottom: auto !important;
+  width: 100% !important;
+  height: auto !important;
+  min-height: 100vh !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  background: var(--ws-bg) !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .left_bar {
+  width: 96px !important;
+}
+
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .tableSwitch_big.allContain {
   position: fixed !important;
   top: 0 !important;
@@ -993,6 +1035,7 @@ html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .tableSwitch_big.allCo
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--ws-border);
   box-shadow: var(--ws-shadow-sm);
+  box-sizing: border-box !important;
   z-index: 144 !important;
 }
 
@@ -1002,6 +1045,7 @@ html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .tableSwitch {
   margin: 0 auto !important;
   padding: 0 !important;
   background: transparent !important;
+  box-sizing: border-box !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .tableSwitch > ul.cle {
@@ -1013,6 +1057,10 @@ html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .tableSwitch > ul.cle 
   padding: 4px;
   border-radius: 10px;
   width: auto !important;
+  max-width: 100% !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  box-sizing: border-box !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .tableSwitch > ul.cle > li {
@@ -1048,18 +1096,29 @@ html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .tableSwitch > ul.cle 
   box-shadow: 0 2px 6px rgba(200, 16, 46, 0.22);
 }
 
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #newContain,
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #newContain.contain.widthContain.allContain {
   position: relative !important;
   top: auto !important;
+  left: auto !important;
   right: auto !important;
+  bottom: auto !important;
   height: auto !important;
   min-height: 100vh !important;
   overflow: visible !important;
+  margin-top: 0 !important;
   margin-left: 96px !important;
   width: calc(100% - 96px) !important;
   padding: 68px 24px 92px !important;
   background: var(--ws-bg) !important;
   background-color: var(--ws-bg) !important;
+  box-sizing: border-box !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #newContain > .content {
+  max-width: 1460px;
+  margin-left: auto !important;
+  margin-right: auto !important;
   box-sizing: border-box !important;
 }
 
@@ -1316,7 +1375,7 @@ html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table thead
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .print_div {
   position: fixed !important;
   bottom: 14px !important;
-  left: 50% !important;
+  left: calc(50% + 48px) !important;
   transform: translateX(-50%) !important;
   background: rgba(20, 24, 33, 0.92) !important;
   backdrop-filter: blur(12px);

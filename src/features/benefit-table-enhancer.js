@@ -1189,6 +1189,9 @@
         if (inst.state.injectCols !== Boolean(settings.injectTableIrrCols)) {
           inst.setInjectCols(Boolean(settings.injectTableIrrCols));
         }
+        if (inst.state.tableEl && inst.state.tableEl.offsetWidth > 0) {
+          updateStickyOffsets(inst.state.tableEl);
+        }
       });
       return;
     }
@@ -1204,11 +1207,12 @@
     if (typeof document === 'undefined') return;
     scanAndEnhance(settings);
 
+    var debouncedScan = Settings.debounce(function () {
+      scanAndEnhance(currentSettingsRef);
+    }, 160);
+
     var container = document.getElementById('newContain') || document.body;
     if (container && !mainObserver) {
-      var debouncedScan = Settings.debounce(function () {
-        scanAndEnhance(currentSettingsRef);
-      }, 160);
       mainObserver = new MutationObserver(function () {
         if (!isMutatingDom) debouncedScan();
       });
@@ -1219,6 +1223,16 @@
     if (tabList && !tabObserver) {
       tabObserver = new MutationObserver(function () {
         syncTopTabsActiveState();
+        if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+          window.requestAnimationFrame(function () {
+            activeSuiteInstances.forEach(function (inst) {
+              if (inst.state && inst.state.tableEl && inst.state.tableEl.offsetWidth > 0) {
+                updateStickyOffsets(inst.state.tableEl);
+              }
+            });
+          });
+        }
+        debouncedScan();
       });
       tabObserver.observe(tabList, { attributes: true, subtree: true, attributeFilter: ['style', 'class'] });
     }

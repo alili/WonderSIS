@@ -93,14 +93,16 @@
         '<li><div><span>4</span></div><h6>4 建议书</h6></li>' +
         '</ul></div>';
     }
-    return '<div class="left_bar">' + left + '</div>';
+    return '<div class="left_bar" style="width: 8%;">' + left + '</div>';
   }
 
   function renderProposalScene(which) {
     WS.BenefitTableEnhancer.destroyAllSuites();
     document.body.className = '';
-    document.body.style.height = '';
-    document.body.style.overflow = '';
+    document.body.style.width = '100%';
+    document.body.style.height = '100%';
+    document.body.style.position = 'fixed';
+    document.body.style.overflow = 'hidden';
     document.documentElement.dataset.wsPage = 'proposal-view';
 
     var metaTitle = which === 'proposal-a'
@@ -117,17 +119,55 @@
     } catch (e) {}
 
     var tableHtml = which === 'proposal-a' ? buildFixtureATableHtml() : buildFixtureBTableHtml();
+    var activeTabStyle = 'border-bottom: 2px solid rgb(217, 74, 118); background: rgb(178, 179, 180); color: rgb(255, 255, 255);';
     mount.innerHTML = buildSidebar(false) +
-      '<div class="tableSwitch_big allContain"><div class="tableSwitch"><ul class="cle">' +
-      '<li>首页</li><li>客户信息</li><li id="newBzlybzjezyId">保障利益摘要</li>' +
-      '<li id="bzlytitId" style="border-bottom: 2px solid rgb(217, 74, 118); background: rgb(178, 179, 180); color: rgb(255, 255, 255);">保障利益表</li>' +
+      '<div class="tableSwitch_big allContain" style="left: 10%; z-index: 144; padding-top: 0px; width: 88%;"><div class="tableSwitch"><ul class="cle">' +
+      '<li id="wsTabCover">首页</li><li>客户信息</li><li id="newBzlybzjezyId">保障利益摘要</li>' +
+      '<li id="bzlytitId" style="' + activeTabStyle + '">保障利益表</li>' +
       '<li class="jkyx-title">友邦友享</li><li id="briefIntroduction">公司简介</li><li>保险条款</li>' +
       '</ul></div></div>' +
-      '<div id="newContain" class="contain widthContain allContain"><div id="bzlybgId" class="content">' +
+      '<div id="newContain" class="contain widthContain allContain" style="width: 88%; z-index: 13; padding-top: 0px; margin-left: 115.188px;">' +
+      '<div id="wsCoverTab" class="font_cen content" style="display: none; position: relative; margin-bottom: 10px; background: #fff; padding-top: 32px;">' +
+      '<div id="first_re_pad" style="padding: 36px 40px; text-align: left;">' +
+      '<div id="jysfmId" style="background: #FFFDFC; border: 1px solid #E6E4E0; border-radius: 16px; padding: 36px; margin-bottom: 20px;">' +
+      '<div style="font-size: 12px; font-weight: 700; color: #C8102E; letter-spacing: 0.08em;">AIA CHINA · PERSONAL WEALTH PROPOSAL</div>' +
+      '<h2 style="margin: 10px 0 8px; font-size: 26px; color: #141821;">' + metaTitle + '</h2>' +
+      '<p style="color: #525866; font-size: 14px; margin: 0;">被保险人：' + insured.name + '（' + insured.gender + ' · ' + insured.age + '）</p>' +
+      '</div>' +
+      '<div class="riskPrompt" style="font-size: 12px; color: #6B7280; background: #FAF9F7; padding: 14px 18px; border-radius: 10px; border: 1px solid #EEECE8;">' +
+      '重要提示：分红利益演示基于精算假设，红利分配是不确定的，实际给付以保单合同条款为准。' +
+      '</div></div></div>' +
+      '<div id="bzlybgId" class="content" style="display: block; background-color: rgb(255, 255, 255);">' +
       '<div id="lyysTableId" class="newPage2"><div class="in-content">' +
       '<div class="newTitle title martop15">保险利益演示表</div>' +
       '<div class="mylycx_0"><div class="mytable">' + tableHtml + '</div></div>' +
-      '</div></div></div></div>';
+      '</div></div></div>' +
+      '<div class="print_div">' +
+      '<a href="#qr" style="color:#fff;padding:6px 12px;text-decoration:none;">生成二维码</a>' +
+      '<a href="#print" style="color:#fff;padding:6px 12px;text-decoration:none;">打印</a>' +
+      '<a href="#save" style="color:#fff;padding:6px 12px;text-decoration:none;">保存为模板</a>' +
+      '<a href="#edit" style="color:#fff;padding:6px 12px;text-decoration:none;">修改</a>' +
+      '<a href="#back" style="color:#fff;padding:6px 12px;text-decoration:none;">返回</a>' +
+      '</div></div>';
+
+    var tabCover = document.getElementById('wsTabCover');
+    var tabBenefit = document.getElementById('bzlytitId');
+    var panelCover = document.getElementById('wsCoverTab');
+    var panelBenefit = document.getElementById('bzlybgId');
+    if (tabCover && tabBenefit && panelCover && panelBenefit) {
+      tabCover.addEventListener('click', function () {
+        tabCover.setAttribute('style', activeTabStyle);
+        tabBenefit.setAttribute('style', '');
+        panelCover.style.display = 'block';
+        panelBenefit.style.display = 'none';
+      });
+      tabBenefit.addEventListener('click', function () {
+        tabBenefit.setAttribute('style', activeTabStyle);
+        tabCover.setAttribute('style', '');
+        panelBenefit.style.display = 'block';
+        panelCover.style.display = 'none';
+      });
+    }
 
     WS.Settings.loadSettings().then(function (s) {
       WS.BenefitTableEnhancer.init(s);
@@ -137,6 +177,8 @@
   function renderLoginScene() {
     WS.BenefitTableEnhancer.destroyAllSuites();
     document.body.className = '';
+    document.body.style.position = '';
+    document.body.style.width = '';
     document.body.style.height = '100%';
     document.body.style.overflow = 'hidden';
     document.documentElement.dataset.wsPage = 'login';
@@ -168,6 +210,8 @@
   function renderHomeScene() {
     WS.BenefitTableEnhancer.destroyAllSuites();
     document.body.className = 'logo_bg';
+    document.body.style.position = '';
+    document.body.style.width = '';
     document.body.style.height = '';
     document.body.style.overflow = 'hidden';
     document.documentElement.dataset.wsPage = 'home';
@@ -210,6 +254,8 @@
   function renderCustomerScene() {
     WS.BenefitTableEnhancer.destroyAllSuites();
     document.body.className = '';
+    document.body.style.position = '';
+    document.body.style.width = '';
     document.body.style.height = '';
     document.body.style.overflow = '';
     document.documentElement.dataset.wsPage = 'step-customer';
@@ -245,6 +291,8 @@
   function renderProductScene() {
     WS.BenefitTableEnhancer.destroyAllSuites();
     document.body.className = '';
+    document.body.style.position = '';
+    document.body.style.width = '';
     document.body.style.height = '';
     document.body.style.overflow = '';
     document.documentElement.dataset.wsPage = 'step-product';
