@@ -69,6 +69,18 @@
     .customer_act_content { float: left; border: 1px solid #ccc; width: 60%; height: 37px; line-height: 37px; padding-left: 15px; padding-right: 15px; box-sizing: border-box; margin-top: -5px; position: relative; background: #fff; }
     a.next_tap_bg { cursor: pointer; background-color: #636363 !important; color: white; font-size: 14px; padding: 10px 40px !important; }
     a.next_tap_bg:hover { background: #504c4c !important; color: #1aa7e2 !important; }
+    .select_contain .select_lists li { width: 47%; margin-bottom: 20px; float: left; }
+    .select_contain .select_lists li .select_condition { background-color: #D84167; color: #FFFFFF; font-size: 16px; min-height: 35px; line-height: 35px; text-align: center; }
+    .select_contain .select_lists li .select_div { position: relative; width: 100%; padding: 15px 0; background-color: #f2f5f5; }
+    .select_div .test1Tip { width: 90%; min-height: 40px; border: 1px solid #ccc; display: flex; padding: 0 9px; background: #fff; }
+    .select_div .mytest1Box { position: absolute; width: 90%; left: 5%; z-index: 9; background: #fff; box-shadow: 0 1px 3px #cccccc; }
+    .select_div .mytest1 li { height: 37px; line-height: 37px; width: 100% !important; float: none !important; margin: 0 !important; padding: 0 12px; cursor: pointer; }
+    .select_div img { position: absolute; right: 6%; top: 50%; width: 12px; transform: translateY(-50%); }
+    .mainBox ul.select_lists { display: flex; flex-wrap: wrap; }
+    .mainBox ul.select_lists li { width: 33%; float: none !important; display: flex; align-items: center; }
+    .mainBox ul.select_lists li .select_condition { width: 80px; color: #000; background: transparent; font-size: 14px; text-align: left; }
+    .mainBox .select_div { padding: 0; background: transparent; flex: 1; }
+    .prev_next_btn a { display: inline-block; background: #636363; color: #fff; padding: 8px 24px; text-decoration: none; }
   </style>
   <style>
     /* Minimal AIA base reset for standalone local preview */
@@ -121,6 +133,7 @@
     <button type="button" data-scene="home">首页</button>
     <button type="button" data-scene="customer">Step 1 客户信息</button>
     <button type="button" data-scene="product">Step 2a 产品选择</button>
+    <button type="button" data-scene="riders">Step 2b 参数配置</button>
   </div>
 
   <script src="../../src/core/settings.js"></script>

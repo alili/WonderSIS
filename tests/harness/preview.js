@@ -387,6 +387,120 @@
     WS.CreationEnhancer.init('step-product');
   }
 
+  function renderRidersScene() {
+    WS.BenefitTableEnhancer.destroyAllSuites();
+    document.body.className = '';
+    document.body.style.width = '100%';
+    document.body.style.height = '100%';
+    document.body.style.position = 'fixed';
+    document.body.style.overflow = 'hidden';
+    document.documentElement.dataset.wsPage = 'step-riders';
+
+    var arrowDown = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12" fill="none" stroke="#6B7280" stroke-width="1.8" stroke-linecap="round"><path d="M2.5 4.5L6 8l3.5-3.5"/></svg>'
+    );
+
+    function makeDropdownLi(liClass, labelText, options, opts) {
+      var o = opts || {};
+      var lisHtml = (o.withDummy ? '<li style="display:none"></li>' : '') +
+        options.map(function (txt) {
+          return '<li data-opt-val="' + txt + '">' + txt + '</li>';
+        }).join('');
+      return '<li class="' + liClass + '">' +
+        '<p class="select_condition">' + labelText + '</p>' +
+        '<div class="select_div">' +
+        '<input class="test1Tip ' + (o.inputCls || 'test2') + '" readonly value="' + (o.initial || '') + '"' + (o.disabled ? ' disabled' : '') + '>' +
+        '<div class="mytest1Box" style="display:none;"><ul class="mytest1">' + lisHtml + '</ul></div>' +
+        '<img src="' + arrowDown + '" alt="">' +
+        '</div></li>';
+    }
+
+    mount.innerHTML = buildSidebar(true, 2) +
+      '<div class="contain2 allContain">' +
+      '<div class="select_contain martop20" id="wsSingleAttrCard">' +
+      '<ul class="select_lists" id="select_condition_lists">' +
+      makeDropdownLi('fl', '缴费年限', ['趸交', '3年', '6年', '10年', '15年'], { withDummy: true, inputCls: 'test1' }) +
+      '</ul>' +
+      '<div id="wsSingleAttrResultMount"></div>' +
+      '<div class="prev_next_btn"><a class="lastStep" href="#prev">上一步</a><a href="#next">下一步</a></div>' +
+      '</div>' +
+      '<div class="select_contain" id="wsGzContainer">' +
+      '<div class="mainBox select_contain"><div id="DIYANB" class="fujiaItem_0"><div class="bgBox">' +
+      '<div class="tipsTitle">主险配置 · 友邦传世鑫选年金保险（分红型）</div>' +
+      '<ul class="select_lists mainItem_0 DIYANB">' +
+      makeDropdownLi('select_condition_newLi_0', '交费期间', ['趸交', '3年交', '6年交', '10年交', '15年交', '20年交']) +
+      makeDropdownLi('select_condition_newLi_1', '保险期间', ['至88周岁', '至105周岁']) +
+      makeDropdownLi('select_condition_newLi_2', '年金领取方式', ['年领', '月领']) +
+      makeDropdownLi('select_condition_newLi_3', '年金开始领取日', ['第10个保单周年日', '第15个保单周年日', '第20个保单周年日', '40周岁']) +
+      '</ul>' +
+      '<div class="input_box select_condition_newP_B_0">' +
+      '<input class="test1Tip test2 testBF" type="text" placeholder="请输入保额"><span>元</span>' +
+      '</div></div></div></div>' +
+      '<div class="fujiaTips">可添加附加险（可多选）</div>' +
+      '<div class="fujiaContain"><div class="fujiaBox select_contain">' +
+      '<div id="ULAP" class="fujiaItem">' +
+      '<div class="checkBoxBox"><input type="checkbox" checked disabled></div>' +
+      '<div class="bgBox"><div class="tipsTitle">友邦增利宝（2025）终身寿险（万能型）（组合版）</div>' +
+      '<ul class="select_lists">' +
+      makeDropdownLi('select_condition_newLi_0', '交费期间', ['3年交'], { initial: '3年交', disabled: true }) +
+      makeDropdownLi('select_condition_newLi_1', '保险期间', ['终身'], { initial: '终身', disabled: true }) +
+      '</ul></div></div>' +
+      '<div id="Y23LHR" class="fujiaItem">' +
+      '<div class="checkBoxBox"><input type="checkbox" checked></div>' +
+      '<div class="bgBox"><div class="tipsTitle">友邦附加添益(2023)医疗保险住院费用补偿金</div>' +
+      '<ul class="select_lists">' +
+      makeDropdownLi('select_condition_newLi_0', '投保身份', ['以公费医疗或基本医疗保险身份投保', '以非公费医疗且非基本医疗保险身份投保']) +
+      makeDropdownLi('select_condition_newLi_1', '交费期间', ['1年交'], { initial: '1年交' }) +
+      '</ul></div></div>' +
+      '</div></div>' +
+      '<div class="prev_next_btn"><a class="lastStep" href="#prev">上一步</a><a href="#next">下一步</a></div>' +
+      '</div></div>';
+
+    // Simulate AIA chooseLi() + checkAttr() + cascading refreshInner() handlers
+    function wireDropdownContainer(rootScope) {
+      rootScope.querySelectorAll('.mytest1 > li[data-opt-val]').forEach(function (li) {
+        if (li.dataset.wsMockBound) return;
+        li.dataset.wsMockBound = '1';
+        li.addEventListener('click', function () {
+          var box = li.closest('.mytest1Box');
+          var selDiv = li.closest('.select_div');
+          var inp = selDiv && selDiv.querySelector('input.test1Tip');
+          if (!inp || inp.disabled) return;
+          var val = li.getAttribute('data-opt-val') || '';
+          inp.value = val;
+          if (box) box.style.display = 'none';
+          inp.dispatchEvent(new Event('input', { bubbles: true }));
+
+          // additionalRisks.html plan code result simulation
+          if (selDiv.closest('#select_condition_lists')) {
+            var resMount = document.getElementById('wsSingleAttrResultMount');
+            if (resMount) {
+              resMount.innerHTML = '<div rel="result" class="btnn_gray btn_seleRed marlef38">友邦稳赢人生2026年金保险 · GRHYBN (' + val + ')</div>';
+            }
+          }
+
+          // additionalRisks_gz.html cascading refreshInner simulation on 交费期间 change
+          var rowLi = selDiv.closest('.select_condition_newLi_0');
+          if (rowLi && rowLi.closest('.mainItem_0')) {
+            setTimeout(function () {
+              var targetRow = document.querySelector('#DIYANB .mainItem_0 .select_condition_newLi_3');
+              if (!targetRow) return;
+              var nextOpts = val === '趸交'
+                ? ['第5个保单周年日', '第10个保单周年日', '第15个保单周年日', '40周岁']
+                : ['第10个保单周年日', '第15个保单周年日', '第20个保单周年日', '40周岁'];
+              targetRow.outerHTML = makeDropdownLi('select_condition_newLi_3', '年金开始领取日', nextOpts);
+              var updatedRow = document.querySelector('#DIYANB .mainItem_0 .select_condition_newLi_3');
+              if (updatedRow) wireDropdownContainer(updatedRow);
+            }, 30);
+          }
+        });
+      });
+    }
+    wireDropdownContainer(document.querySelector('.contain2'));
+
+    WS.CreationEnhancer.init('step-riders');
+  }
+
   switcher.querySelectorAll('button').forEach(function (btn) {
     btn.addEventListener('click', function () {
       switcher.querySelectorAll('button').forEach(function (b) { b.classList.remove('active'); });
@@ -397,6 +511,7 @@
       else if (scene === 'home') renderHomeScene();
       else if (scene === 'customer') renderCustomerScene();
       else if (scene === 'product') renderProductScene();
+      else if (scene === 'riders') renderRidersScene();
     });
   });
 

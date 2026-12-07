@@ -409,6 +409,81 @@
   color: #C8102E;
 }
 
+.ws-radio-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.ws-radio-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: 8px;
+  border: 1px solid #E6E4E0;
+  background: #FFFFFF;
+  color: #525866;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  transition: all 0.14s ease;
+}
+
+.ws-radio-pill:hover:not(:disabled) {
+  border-color: #C8102E;
+  color: #141821;
+  background: #FFF9FA;
+}
+
+.ws-radio-pill.ws-radio-checked {
+  background: #FFF5F6;
+  border-color: #C8102E;
+  color: #C8102E;
+  font-weight: 600;
+  box-shadow: 0 1px 4px rgba(200, 16, 46, 0.12);
+}
+
+.ws-radio-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  border: 1.5px solid #C8C4BC;
+  background: #FFFFFF;
+  box-sizing: border-box;
+  flex: 0 0 14px;
+  transition: all 0.14s ease;
+}
+
+.ws-radio-pill.ws-radio-checked .ws-radio-dot {
+  border: 4px solid #C8102E;
+  background: #FFFFFF;
+}
+
+.ws-radio-pill:disabled {
+  background: #F5F4F1;
+  border-color: #E8E6E1;
+  color: #8B909A;
+  cursor: not-allowed;
+  opacity: 0.8;
+}
+
+.ws-radio-pill.ws-radio-checked:disabled {
+  background: #FDF4F5;
+  border-color: #EBC3CA;
+  color: #A63348;
+}
+
+.ws-radio-pill.ws-radio-checked:disabled .ws-radio-dot {
+  border: 4px solid #D47A8A;
+}
+
 .ws-coverage-chips {
   display: flex;
   flex-wrap: wrap;
