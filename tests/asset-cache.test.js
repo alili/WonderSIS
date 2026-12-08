@@ -1,0 +1,361 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const AssetCache = require('../src/core/asset-cache.js');
+const ServiceWorker = require('../src/background/service-worker.js');
+const Settings = require('../src/core/settings.js');
+
+const ROOT = path.resolve(__dirname, '..');
+
+function urlFilterToRegExp(urlFilter, caseSensitive) {
+  let pattern = urlFilter;
+  let prefix = '';
+  let suffix = '';
+
+  if (pattern.startsWith('||')) {
+    pattern = pattern.slice(2);
+    prefix = '^https?:\\/\\/(?:[^/?#]*\\.)?';
+  } else if (pattern.startsWith('|')) {
+    pattern = pattern.slice(1);
+    prefix = '^';
+  }
+
+  if (pattern.endsWith('|')) {
+    pattern = pattern.slice(0, -1);
+    suffix = '$';
+  }
+
+  let body = '';
+  for (let i = 0; i < pattern.length; i++) {
+    const ch = pattern[i];
+    if (ch === '*') {
+      body += '.*';
+    } else if (ch === '^') {
+      body += '(?:[^a-zA-Z0-9_.%-]|$)';
+    } else {
+      body += ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+  }
+
+  return new RegExp(prefix + body + suffix, caseSensitive ? '' : 'i');
+}
+
+function evaluateDnrRules(rules, url, resourceType = 'script') {
+  const matching = rules.filter((rule) => {
+    const cond = rule.condition || {};
+    if (Array.isArray(cond.resourceTypes) && !cond.resourceTypes.includes(resourceType)) {
+      return false;
+    }
+    const re = urlFilterToRegExp(cond.urlFilter, Boolean(cond.isUrlFilterCaseSensitive));
+    return re.test(url);
+  });
+
+  let maxAllowPriority = 0;
+  for (const r of matching) {
+    if (r.action && (r.action.type === 'allow' || r.action.type === 'allowAllRequests')) {
+      maxAllowPriority = Math.max(maxAllowPriority, r.priority || 1);
+    }
+  }
+
+  const headerRules = matching
+    .filter((r) => r.action && r.action.type === 'modifyHeaders' && (r.priority || 1) > maxAllowPriority)
+    .sort((a, b) => (b.priority || 1) - (a.priority || 1));
+
+  if (!headerRules.length) {
+    return { modified: false, headers: {} };
+  }
+
+  const headers = {
+    'cache-control': 'no-cache',
+    pragma: 'no-cache',
+    expires: '0'
+  };
+  const lockedHeaders = new Set();
+
+  for (const r of headerRules) {
+    const mods = (r.action && r.action.responseHeaders) || [];
+    for (const mod of mods) {
+      const key = mod.header.toLowerCase();
+      if (lockedHeaders.has(key)) continue;
+      if (mod.operation === 'set') {
+        headers[key] = mod.value;
+        lockedHeaders.add(key);
+      } else if (mod.operation === 'remove') {
+        delete headers[key];
+        lockedHeaders.add(key);
+      }
+    }
+  }
+
+  return { modified: true, headers };
+}
+
+test('manifest.json declares v1.0.2, DNR ruleset, origin-wide host_permissions, and background worker', () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
+
+  assert.equal(manifest.version, '1.0.2');
+  assert.ok(manifest.permissions.includes('declarativeNetRequest'));
+  assert.ok(manifest.permissions.includes('webRequest'));
+  assert.ok(manifest.permissions.includes('browsingData'));
+  assert.deepEqual(manifest.host_permissions, [
+    'https://m.aia.com.cn/*',
+    'http://m.aia.com.cn/*'
+  ]);
+  assert.equal(manifest.background && manifest.background.service_worker, 'src/background/service-worker.js');
+  assert.deepEqual(manifest.declarative_net_request && manifest.declarative_net_request.rule_resources, [
+    {
+      id: 'ws_asset_cache',
+      enabled: true,
+      path: 'src/rules/asset-cache-rules.json'
+    }
+  ]);
+
+  const idleScripts = manifest.content_scripts.find((cs) => cs.run_at === 'document_idle').js;
+  assert.ok(idleScripts.includes('src/core/asset-cache.js'));
+  assert.equal(Settings.DEFAULT_SETTINGS.assetCache, true);
+});
+
+test('src/rules/asset-cache-rules.json uses valid pure urlFilter rules with proper tiering and exclusions', () => {
+  const rules = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/rules/asset-cache-rules.json'), 'utf8'));
+  assert.ok(Array.isArray(rules) && rules.length >= 35);
+
+  const ids = new Set();
+  for (const rule of rules) {
+    assert.ok(Number.isInteger(rule.id) && rule.id >= 1);
+    assert.ok(!ids.has(rule.id), `duplicate rule id: ${rule.id}`);
+    ids.add(rule.id);
+
+    const cond = rule.condition || {};
+    assert.equal(cond.regexFilter, undefined, `rule ${rule.id} should not use regexFilter`);
+    assert.equal(typeof cond.urlFilter, 'string');
+    assert.equal(cond.isUrlFilterCaseSensitive, false);
+    assert.ok(Array.isArray(cond.resourceTypes) && cond.resourceTypes.length > 0);
+  }
+
+  // Vendor & large libs -> 7d
+  for (const url of [
+    'https://m.aia.com.cn/NewSIS/SIS/js/echarts.min.js',
+    'https://m.aia.com.cn/NewSIS/SIS/lib/jquery-1.12.4.js?v=1.0',
+    'https://m.aia.com.cn/NewSIS/SIS/plugins/layer/layer.js?v=3.1.0',
+    'https://m.aia.com.cn/NewSIS/SIS/web/static/js/app.js',
+    'https://m.aia.com.cn/NewSIS/SIS/js/html2canvas.js'
+  ]) {
+    const res = evaluateDnrRules(rules, url, 'script');
+    assert.equal(res.modified, true, `expected modified headers for ${url}`);
+    assert.equal(res.headers['cache-control'], 'private, max-age=604800');
+    assert.equal(res.headers['x-wondersis-cache'], 'js-lib-7d');
+    assert.equal(res.headers.pragma, undefined);
+    assert.equal(res.headers.expires, undefined);
+  }
+
+  // Standard business JS -> 24h
+  for (const url of [
+    'https://m.aia.com.cn/NewSIS/SIS/web/createRecommendation/createRecommendation.js',
+    'https://m.aia.com.cn/NewSIS/SIS/web/additionalRisks/js/additionalRisks.js?v=2'
+  ]) {
+    const res = evaluateDnrRules(rules, url, 'script');
+    assert.equal(res.modified, true);
+    assert.equal(res.headers['cache-control'], 'private, max-age=86400');
+    assert.equal(res.headers['x-wondersis-cache'], 'js-24h');
+  }
+
+  // Static CSS & fonts -> 7d
+  const cssRes = evaluateDnrRules(rules, 'https://m.aia.com.cn/NewSIS/SIS/css/staticMain.css?v=1', 'stylesheet');
+  assert.equal(cssRes.headers['cache-control'], 'private, max-age=604800');
+  assert.equal(cssRes.headers['x-wondersis-cache'], 'asset-7d');
+
+  const fontRes = evaluateDnrRules(rules, 'https://m.aia.com.cn/NewSIS/SIS/fonts/iconfont.woff2', 'font');
+  assert.equal(fontRes.headers['x-wondersis-cache'], 'asset-7d');
+
+  // Dynamic / auth / config scripts & API endpoints -> bypassed by priority 10 allow rule
+  for (const url of [
+    'https://m.aia.com.cn/NewSIS/SIS/js/config.js',
+    'https://m.aia.com.cn/NewSIS/SIS/js/sysConfig.min.js?v=1',
+    'https://m.aia.com.cn/NewSIS/SIS/js/env.js',
+    'https://m.aia.com.cn/NewSIS/SIS/js/app-env.js',
+    'https://m.aia.com.cn/NewSIS/SIS/js/version.js',
+    'https://m.aia.com.cn/NewSIS/SIS/js/token.js',
+    'https://m.aia.com.cn/NewSIS/SIS/js/auth.js',
+    'https://m.aia.com.cn/NewSIS/SIS/js/session.js',
+    'https://m.aia.com.cn/NewSIS/SIS/js/captcha.js',
+    'https://m.aia.com.cn/NewSIS/SIS/js/verifyCode.js',
+    'https://m.aia.com.cn/NewSIS/SIS/api/data.jsonp?callback=cb',
+    'https://m.aia.com.cn/NewSIS/SIS/api/calc.jsp?file=a.js',
+    'https://m.aia.com.cn/NewSIS/SIS/save.do',
+    'https://m.aia.com.cn/NewSIS/SIS/submit.action',
+    'https://m.aia.com.cn/NewSIS/SIS/data/rates.json'
+  ]) {
+    const res = evaluateDnrRules(rules, url, 'script');
+    assert.equal(res.modified, false, `expected allow bypass for ${url}`);
+  }
+
+  // External origins remain untouched
+  const extRes = evaluateDnrRules(rules, 'https://cdn.example.com/NewSIS/jquery.min.js', 'script');
+  assert.equal(extRes.modified, false);
+});
+
+test('AssetCache builds verified downstream /NewSIS/SIS/web/<subdir>/ URLs starting from login', () => {
+  const loginHref = 'https://m.aia.com.cn/NewSIS/SIS/web/login/login.html';
+  const urlsFromLogin = AssetCache.buildDownstreamHtmlUrls(loginHref, 'login', '');
+
+  assert.equal(urlsFromLogin[0], 'https://m.aia.com.cn/NewSIS/SIS/web/home/home.html');
+  assert.ok(urlsFromLogin.includes('https://m.aia.com.cn/NewSIS/SIS/web/myRecommendation/myRecommendationIndex.html'));
+  assert.ok(urlsFromLogin.includes('https://m.aia.com.cn/NewSIS/SIS/web/createRecommendation/createRecommendationIndex.html'));
+  assert.ok(urlsFromLogin.includes('https://m.aia.com.cn/NewSIS/SIS/web/productSelect/1_New_proposal_2_p2.html'));
+  assert.ok(urlsFromLogin.includes('https://m.aia.com.cn/NewSIS/SIS/web/additionalRisks/additionalRisks.html'));
+  assert.ok(urlsFromLogin.includes('https://m.aia.com.cn/NewSIS/SIS/web/calculaedPremium/calculaedPremium_1_multiple_all.html'));
+  assert.ok(urlsFromLogin.includes('https://m.aia.com.cn/NewSIS/SIS/web/profitShow/profitShowIndex.html'));
+  assert.ok(urlsFromLogin.includes('https://m.aia.com.cn/NewSIS/SIS/web/profitDemo/recommendation-new-multiple.html'));
+  assert.ok(!urlsFromLogin.includes(loginHref));
+
+  const customerHref = 'https://m.aia.com.cn/NewSIS/SIS/web/createRecommendation/createRecommendationIndex.html';
+  const urlsFromCustomer = AssetCache.buildDownstreamHtmlUrls(
+    customerHref,
+    'step-customer',
+    '<script>var next = "../productSelect/1_New_proposal_2_p2.html?from=s1";</script>'
+  );
+  assert.equal(urlsFromCustomer[0], 'https://m.aia.com.cn/NewSIS/SIS/web/productSelect/1_New_proposal_2_p2.html?from=s1');
+  assert.ok(!urlsFromCustomer.includes('https://m.aia.com.cn/NewSIS/SIS/web/home/home.html'));
+
+  assert.equal(AssetCache.buildDownstreamHtmlUrls(
+    'https://m.aia.com.cn/NewSIS/SIS/web/profitDemo/recommendation-new-multiple.html',
+    'proposal-view',
+    ''
+  ).length, 0);
+});
+
+test('AssetCache.extractPageAssets prioritizes large JS libs, parses document.write scripts, and filters excluded scripts', () => {
+  const htmlUrl = 'https://m.aia.com.cn/NewSIS/SIS/web/productSelect/1_New_proposal_2_p2.html';
+  const html = `
+    <!doctype html>
+    <html>
+      <head>
+        <link rel="stylesheet" href="../../css/staticMain.css?v=1">
+        <script src="../js/config.js"></script>
+        <script src="../js/pageLogic.js"></script>
+        <script src="../../libs/jquery-1.12.4.min.js"></script>
+        <script src="../../js/echarts.min.js"></script>
+        <script>
+          document.write('<script src="../../plugins/layer/layer.js?v=3.1.0"><\\/script>');
+          document.write('<script src="../../js/dynamic.js?t=' + Date.now() + '"><\\/script>');
+        </script>
+      </head>
+    </html>
+  `;
+
+  const loaded = new Set(['https://m.aia.com.cn/NewSIS/SIS/libs/jquery-1.12.4.min.js']);
+  const assets = AssetCache.extractPageAssets(html, htmlUrl, loaded);
+
+  assert.deepEqual(assets.map((a) => a.url), [
+    'https://m.aia.com.cn/NewSIS/SIS/js/echarts.min.js',
+    'https://m.aia.com.cn/NewSIS/SIS/plugins/layer/layer.js?v=3.1.0',
+    'https://m.aia.com.cn/NewSIS/SIS/web/js/pageLogic.js',
+    'https://m.aia.com.cn/NewSIS/SIS/css/staticMain.css?v=1'
+  ]);
+  assert.ok(assets[0].priority > assets[1].priority);
+  assert.ok(assets[1].priority > assets[2].priority);
+  assert.ok(assets[2].priority > assets[3].priority);
+});
+
+test('AssetCache validates URLs, cache-busters, byte formatting, and local preload tracking', () => {
+  assert.equal(AssetCache.isCacheableJsUrl('https://m.aia.com.cn/NewSIS/SIS/js/echarts.min.js'), true);
+  assert.equal(AssetCache.isCacheableJsUrl('https://m.aia.com.cn/NewSIS/SIS/js/token.js'), false);
+  assert.equal(AssetCache.isCacheableJsUrl('https://m.aia.com.cn/other/app.js'), false);
+  assert.equal(AssetCache.hasVolatileCacheBuster('https://m.aia.com.cn/NewSIS/a.js?_=1700000000000'), true);
+  assert.equal(AssetCache.hasVolatileCacheBuster('https://m.aia.com.cn/NewSIS/a.js?v=3.1.0'), false);
+
+  assert.equal(AssetCache.formatBytes(0), '0 KB');
+  assert.equal(AssetCache.formatBytes(512), '512 B');
+  assert.equal(AssetCache.formatBytes(65 * 1024), '65 KB');
+  assert.equal(AssetCache.formatBytes(1.5 * 1024 * 1024), '1.5 MB');
+
+  const store = new Map();
+  const mockStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, v)
+  };
+  const savedUrls = AssetCache.recordPageLargeJs(
+    '/NewSIS/SIS/web/productSelect/1_New_proposal_2_p2.html',
+    [
+      { url: 'https://m.aia.com.cn/NewSIS/SIS/js/echarts.min.js', size: 680000, initiatorType: 'script' },
+      { url: 'https://m.aia.com.cn/NewSIS/SIS/js/small.js', size: 12000, initiatorType: 'script' },
+      { url: 'https://m.aia.com.cn/NewSIS/SIS/js/volatile.js?t=1711111111000', size: 90000, initiatorType: 'script' }
+    ],
+    1000,
+    mockStorage
+  );
+  assert.deepEqual(savedUrls, ['https://m.aia.com.cn/NewSIS/SIS/js/echarts.min.js']);
+  assert.deepEqual(
+    AssetCache.getPageLargeJs('/NewSIS/SIS/web/productSelect/1_New_proposal_2_p2.html', 5000, mockStorage),
+    ['https://m.aia.com.cn/NewSIS/SIS/js/echarts.min.js']
+  );
+  assert.deepEqual(
+    AssetCache.getPageLargeJs('/NewSIS/SIS/web/productSelect/1_New_proposal_2_p2.html', 1000 + AssetCache.PAGE_PRELOAD_TTL_MS + 1, mockStorage),
+    []
+  );
+});
+
+test('ServiceWorker cache telemetry tracks webRequest hits, avoids 10s duplicate MemoryCache count, and prunes LRU entries', () => {
+  const stats = ServiceWorker.createEmptyStats(1000);
+  const echartsUrl = 'https://m.aia.com.cn/NewSIS/SIS/js/echarts.min.js';
+  const jqueryUrl = 'https://m.aia.com.cn/NewSIS/SIS/lib/jquery.min.js';
+
+  // Initial cold fetch with Content-Length
+  const recordedCold = ServiceWorker.recordWebRequestCompleted(stats, {
+    url: echartsUrl,
+    statusCode: 200,
+    fromCache: false,
+    responseHeaders: [{ name: 'Content-Length', value: '524288' }]
+  }, 2000);
+  assert.equal(recordedCold, true);
+
+  // Ignores dynamic config & non-200 responses
+  assert.equal(ServiceWorker.recordWebRequestCompleted(stats, {
+    url: 'https://m.aia.com.cn/NewSIS/SIS/js/config.js',
+    statusCode: 200,
+    fromCache: true
+  }, 2100), false);
+  assert.equal(ServiceWorker.recordWebRequestCompleted(stats, {
+    url: jqueryUrl,
+    statusCode: 404,
+    fromCache: false
+  }, 2200), false);
+
+  // Subsequent disk cache hit via webRequest
+  assert.equal(ServiceWorker.recordWebRequestCompleted(stats, {
+    url: echartsUrl,
+    statusCode: 200,
+    fromCache: true
+  }, 5000), true);
+
+  // Page PerformanceResourceTiming within 10s dedup window must NOT double-count disk cache hit, but can refine size
+  ServiceWorker.recordPageScriptMetrics(stats, [
+    { url: echartsUrl, size: 600000, cached: true },
+    { url: jqueryUrl, size: 95000, cached: true } // MemoryCache / unrecorded hit counts cleanly
+  ], 8000);
+
+  // Subsequent MemoryCache hit AFTER 10s window DOES count
+  ServiceWorker.recordPageScriptMetrics(stats, [
+    { url: echartsUrl, size: 600000, cached: true }
+  ], 20000);
+
+  const snap = ServiceWorker.buildStatsSnapshot(stats);
+  assert.equal(snap.largeJsCount, 2);
+  assert.equal(snap.cacheHits, 3);
+  assert.equal(snap.bytesSaved, 524288 + 95000 + 600000);
+  assert.equal(snap.topLargeJs[0].name, 'echarts.min.js');
+  assert.equal(snap.topLargeJs[0].size, 600000);
+  assert.equal(snap.topLargeJs[0].hits, 2);
+
+  // Verify LRU pruning cap
+  for (let i = 0; i < ServiceWorker.MAX_ENTRIES + 15; i++) {
+    ServiceWorker.recordWebRequestCompleted(stats, {
+      url: `https://m.aia.com.cn/NewSIS/SIS/js/chunk_${i}.js`,
+      statusCode: 200,
+      fromCache: false
+    }, 30000 + i);
+  }
+  assert.equal(Object.keys(stats.entries).length, ServiceWorker.MAX_ENTRIES);
+});

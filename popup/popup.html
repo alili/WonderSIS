@@ -14,7 +14,7 @@
         <div class="brand-meta">
           <div class="brand-title-row">
             <h1 class="brand-title">WonderSIS</h1>
-            <span class="version-pill">v1.0.0</span>
+            <span id="versionPill" class="version-pill">v1.0.2</span>
           </div>
           <p class="brand-subtitle">友邦 NewSIS 计划书增强助手</p>
         </div>
@@ -95,6 +95,41 @@
             <input type="checkbox" id="opt-injectTableIrrCols">
             <span class="slider"></span>
           </label>
+        </div>
+
+        <div class="toggle-row">
+          <div class="toggle-info">
+            <div class="toggle-title">大 JS 文件缓存加速</div>
+            <div class="toggle-desc">强制缓存与空闲预热静态大脚本，加快页面打开</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="opt-assetCache">
+            <span class="slider"></span>
+          </label>
+        </div>
+      </section>
+
+      <section class="card cache-card" id="cacheStatsCard">
+        <div class="cache-card-header">
+          <span class="section-label">大 JS 缓存加速状态</span>
+          <button type="button" id="clearCacheBtn" class="btn-mini">清空缓存</button>
+        </div>
+        <div class="cache-kpi-grid">
+          <div class="cache-kpi-tile">
+            <div class="cache-kpi-label">已缓存大脚本</div>
+            <div class="cache-kpi-value" id="statLargeJsCount">0</div>
+          </div>
+          <div class="cache-kpi-tile">
+            <div class="cache-kpi-label">缓存命中</div>
+            <div class="cache-kpi-value" id="statCacheHits">0</div>
+          </div>
+          <div class="cache-kpi-tile">
+            <div class="cache-kpi-label">节省流量</div>
+            <div class="cache-kpi-value" id="statBytesSaved">0 KB</div>
+          </div>
+        </div>
+        <div id="cacheTopList" class="cache-top-list">
+          <div class="cache-empty">访问 NewSIS 页面后自动缓存大 JS</div>
         </div>
       </section>
 

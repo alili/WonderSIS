@@ -1588,7 +1588,10 @@
     return loaded;
   }
 
-  function scheduleNextStepsPreload(page) {
+  function scheduleNextStepsPreload(page, settings) {
+    if (root.WonderSIS && root.WonderSIS.AssetCache && (!settings || settings.assetCache !== false)) {
+      return;
+    }
     if (getDownstreamStartIndex(page) < 0) return;
     if (typeof window === 'undefined' || !window.location) return;
     if (window.location.protocol !== 'http:' && window.location.protocol !== 'https:') return;
@@ -1686,7 +1689,7 @@
     }
   }
 
-  function init(page) {
+  function init(page, settings) {
     // Keep .ws-has-steps synced on .left_bar for environments without :has()
     var leftBar = document.querySelector('.left_bar');
     if (leftBar && leftBar.querySelector('.left_bar_rig')) {
@@ -1701,7 +1704,7 @@
     else if (page === 'step-riders') enhanceRidersStep();
     else if (page === 'step-premium') enhancePremiumStep();
 
-    scheduleNextStepsPreload(page);
+    scheduleNextStepsPreload(page, settings);
   }
 
   var api = {

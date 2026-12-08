@@ -7,8 +7,12 @@
     loginEnhance: true,
     creationEnhance: true,
     tableAnalytics: true,
-    injectTableIrrCols: true
+    injectTableIrrCols: true,
+    assetCache: true
   };
+
+  var PAGE_LARGE_JS_KEY = 'ws_page_large_js_v1';
+  var PAGE_PRELOAD_TTL_MS = 24 * 60 * 60 * 1000;
 
   function detectPage(pathname) {
     var p = String(pathname || window.location.pathname || '').toLowerCase();
@@ -34,6 +38,55 @@
     html.classList.toggle('ws-theme-on', Boolean(settings.enabled && settings.modernTheme));
   }
 
+  function injectEarlyLargeJsPreloads(settings) {
+    if (!settings || !settings.enabled || settings.assetCache === false) return;
+    if (!window.location || (window.location.protocol !== 'http:' && window.location.protocol !== 'https:')) return;
+
+    var urls = [];
+    try {
+      var raw = localStorage.getItem(PAGE_LARGE_JS_KEY);
+      if (!raw) return;
+      var store = JSON.parse(raw);
+      var rec = store && store[window.location.pathname];
+      if (!rec || !Array.isArray(rec.urls) || !rec.urls.length) return;
+      if (Date.now() - (Number(rec.updatedAt) || 0) > PAGE_PRELOAD_TTL_MS) return;
+      urls = rec.urls.slice(0, 6);
+    } catch (e) {
+      return;
+    }
+
+    if (!urls.length) return;
+
+    function appendHints(headEl) {
+      if (!headEl) return;
+      urls.forEach(function (url) {
+        if (!url || typeof url !== 'string') return;
+        var escaped = url.replace(/"/g, '\\"');
+        if (headEl.querySelector('link[rel="preload"][href="' + escaped + '"]')) return;
+        var link = document.createElement('link');
+        link.rel = 'preload';
+        link.as = 'script';
+        link.href = url;
+        headEl.appendChild(link);
+      });
+    }
+
+    if (document.head) {
+      appendHints(document.head);
+      return;
+    }
+
+    var root = document.documentElement;
+    if (!root || typeof MutationObserver !== 'function') return;
+    var observer = new MutationObserver(function () {
+      if (document.head) {
+        observer.disconnect();
+        appendHints(document.head);
+      }
+    });
+    observer.observe(root, { childList: true });
+  }
+
   var initial = Object.assign({}, DEFAULT_SETTINGS);
   try {
     var cached = localStorage.getItem('ws_settings_cache');
@@ -48,6 +101,7 @@
   }
 
   applyEarlyFlags(initial);
+  injectEarlyLargeJsPreloads(initial);
 
   try {
     if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {

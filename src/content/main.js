@@ -3,6 +3,7 @@
 
   var WS = root.WonderSIS || {};
   var Settings = WS.Settings;
+  var AssetCache = WS.AssetCache;
   var LoginEnhancer = WS.LoginEnhancer;
   var CreationEnhancer = WS.CreationEnhancer;
   var BenefitTableEnhancer = WS.BenefitTableEnhancer;
@@ -15,8 +16,13 @@
     Settings.applyHtmlFlags(settings, page);
 
     if (!settings.enabled) {
+      if (AssetCache) AssetCache.init(page, settings);
       if (BenefitTableEnhancer) BenefitTableEnhancer.updateSettings(settings);
       return;
+    }
+
+    if (AssetCache) {
+      AssetCache.init(page, settings);
     }
 
     if (page === 'login' && settings.loginEnhance && LoginEnhancer) {

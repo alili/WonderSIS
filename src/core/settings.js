@@ -7,7 +7,8 @@
     loginEnhance: true,
     creationEnhance: true,
     tableAnalytics: true,
-    injectTableIrrCols: true
+    injectTableIrrCols: true,
+    assetCache: true
   };
 
   var STORAGE_KEY = 'ws_settings';

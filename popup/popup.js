@@ -7,7 +7,8 @@
     loginEnhance: true,
     creationEnhance: true,
     tableAnalytics: true,
-    injectTableIrrCols: true
+    injectTableIrrCols: true,
+    assetCache: true
   };
 
   const SETTING_KEYS = Object.keys(DEFAULT_SETTINGS);
@@ -16,6 +17,32 @@
 
   function getEl(id) {
     return document.getElementById(id);
+  }
+
+  function formatBytes(bytes) {
+    const val = Number(bytes);
+    if (!Number.isFinite(val) || val <= 0) return '0 KB';
+    if (val < 1024) return Math.round(val) + ' B';
+    const kb = val / 1024;
+    if (kb < 100) return kb.toFixed(1).replace(/\.0$/, '') + ' KB';
+    if (kb < 1024) return Math.round(kb) + ' KB';
+    const mb = kb / 1024;
+    return mb.toFixed(2).replace(/0$/, '').replace(/\.0$/, '') + ' MB';
+  }
+
+  function applyVersionPill() {
+    const pill = getEl('versionPill');
+    if (!pill) return;
+    if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.getManifest === 'function') {
+      try {
+        const manifest = chrome.runtime.getManifest();
+        if (manifest && manifest.version) {
+          pill.textContent = 'v' + manifest.version;
+        }
+      } catch (e) {
+        // Keep static fallback text
+      }
+    }
   }
 
   function applyFormState(settings) {
@@ -29,6 +56,74 @@
     if (subCard) {
       subCard.classList.toggle('disabled', !settings.enabled);
     }
+    const cacheCard = getEl('cacheStatsCard');
+    if (cacheCard) {
+      cacheCard.classList.toggle('disabled', !settings.enabled || !settings.assetCache);
+    }
+  }
+
+  function renderCacheStats(stats) {
+    const safe = stats || {};
+    const largeJsEl = getEl('statLargeJsCount');
+    const hitsEl = getEl('statCacheHits');
+    const savedEl = getEl('statBytesSaved');
+    const topListEl = getEl('cacheTopList');
+
+    if (largeJsEl) largeJsEl.textContent = String(Number(safe.largeJsCount) || 0);
+    if (hitsEl) hitsEl.textContent = String(Number(safe.cacheHits) || 0);
+    if (savedEl) savedEl.textContent = formatBytes(Number(safe.bytesSaved) || 0);
+
+    if (!topListEl) return;
+    while (topListEl.firstChild) {
+      topListEl.removeChild(topListEl.firstChild);
+    }
+
+    const files = Array.isArray(safe.topLargeJs) ? safe.topLargeJs.slice(0, 3) : [];
+    if (!files.length) {
+      const empty = document.createElement('div');
+      empty.className = 'cache-empty';
+      empty.textContent = '访问 NewSIS 页面后自动缓存大 JS';
+      topListEl.appendChild(empty);
+      return;
+    }
+
+    files.forEach(function (item) {
+      const row = document.createElement('div');
+      row.className = 'cache-file-row';
+
+      const name = document.createElement('span');
+      name.className = 'cache-file-name';
+      name.textContent = item.name || 'script.js';
+      name.title = item.url || item.name || '';
+
+      const meta = document.createElement('span');
+      meta.className = 'cache-file-meta';
+      const sizeText = formatBytes(item.size || 0);
+      const hits = Number(item.hits) || 0;
+      meta.textContent = hits > 0 ? sizeText + ' · ' + hits + '次' : sizeText;
+
+      row.appendChild(name);
+      row.appendChild(meta);
+      topListEl.appendChild(row);
+    });
+  }
+
+  function loadCacheStats() {
+    if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+      try {
+        chrome.runtime.sendMessage({ type: 'WS_GET_CACHE_STATS' }, function (res) {
+          if (chrome.runtime.lastError || !res || !res.ok) {
+            renderCacheStats(null);
+            return;
+          }
+          renderCacheStats(res.stats);
+        });
+        return;
+      } catch (e) {
+        // Fallback below
+      }
+    }
+    renderCacheStats(null);
   }
 
   function readSettings(callback) {
@@ -76,7 +171,9 @@
   }
 
   document.addEventListener('DOMContentLoaded', function () {
+    applyVersionPill();
     detectActiveTab();
+    loadCacheStats();
 
     let currentSettings = Object.assign({}, DEFAULT_SETTINGS);
     readSettings(function (loaded) {
@@ -93,6 +190,37 @@
         writeSettings(currentSettings);
       });
     });
+
+    const clearBtn = getEl('clearCacheBtn');
+    if (clearBtn) {
+      clearBtn.addEventListener('click', function () {
+        const originalText = '清空缓存';
+        clearBtn.disabled = true;
+        clearBtn.textContent = '清空中...';
+
+        function finishReset(stats) {
+          renderCacheStats(stats || null);
+          clearBtn.textContent = '已清空';
+          setTimeout(function () {
+            clearBtn.textContent = originalText;
+            clearBtn.disabled = false;
+          }, 1600);
+        }
+
+        if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+          try {
+            chrome.runtime.sendMessage({ type: 'WS_CLEAR_ASSET_CACHE' }, function (res) {
+              void chrome.runtime.lastError;
+              finishReset(res && res.stats);
+            });
+            return;
+          } catch (e) {
+            // Fallback below
+          }
+        }
+        finishReset(null);
+      });
+    }
 
     const openBtn = getEl('openNewSisBtn');
     if (openBtn) {
