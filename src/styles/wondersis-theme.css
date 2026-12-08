@@ -2795,7 +2795,7 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.prod
   margin: 0 !important;
   border-collapse: collapse !important;
   background: var(--ws-surface) !important;
-  table-layout: auto !important;
+  table-layout: fixed !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table thead tr,
@@ -2818,18 +2818,46 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.prod
   background: transparent !important;
   border: none !important;
   white-space: nowrap !important;
+  box-sizing: border-box !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table thead th:nth-child(1),
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table tbody td:nth-child(1),
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.product_table:not(:has(#echartsDivId)) thead th:nth-child(1),
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.product_table:not(:has(#echartsDivId)) tbody td:nth-child(1) {
+  width: 13% !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table thead th:nth-child(2),
-html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.product_table:not(:has(#echartsDivId)) thead th:nth-child(2) {
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table tbody td:nth-child(2),
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.product_table:not(:has(#echartsDivId)) thead th:nth-child(2),
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.product_table:not(:has(#echartsDivId)) tbody td:nth-child(2) {
+  width: 33% !important;
   text-align: left !important;
   padding-left: 14px !important;
 }
 
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table thead th:nth-child(3),
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table tbody td:nth-child(3),
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.product_table:not(:has(#echartsDivId)) thead th:nth-child(3),
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.product_table:not(:has(#echartsDivId)) tbody td:nth-child(3) {
+  width: 8% !important;
+}
+
 html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table thead th:nth-child(4),
-html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table thead th:nth-child(5),
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table tbody td:nth-child(4),
 html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.product_table:not(:has(#echartsDivId)) thead th:nth-child(4),
-html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.product_table:not(:has(#echartsDivId)) thead th:nth-child(5) {
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.product_table:not(:has(#echartsDivId)) tbody td:nth-child(4) {
+  width: 23% !important;
+  text-align: right !important;
+  padding-right: 16px !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table thead th:nth-child(5),
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table tbody td:nth-child(5),
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.product_table:not(:has(#echartsDivId)) thead th:nth-child(5),
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.product_table:not(:has(#echartsDivId)) tbody td:nth-child(5) {
+  width: 23% !important;
   text-align: right !important;
   padding-right: 16px !important;
 }
@@ -2856,6 +2884,7 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.prod
   text-align: center !important;
   border: none !important;
   background: transparent !important;
+  box-sizing: border-box !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table tbody td[rel="mainRisksCode"],
@@ -2865,7 +2894,6 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.prod
   font-weight: 700 !important;
   font-variant-numeric: tabular-nums !important;
   white-space: nowrap !important;
-  width: 1% !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table tbody td[rel="mainRisksName"],
@@ -2887,7 +2915,6 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.prod
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table tbody td[rel="mainRisksunitEnable"],
 html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table tbody td:nth-child(3) {
-  width: 1% !important;
   white-space: nowrap !important;
 }
 
@@ -2898,7 +2925,6 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_
 html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table tbody td:nth-child(5),
 html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.product_table:not(:has(#echartsDivId)) tbody td:nth-child(5) {
   white-space: nowrap !important;
-  width: auto !important;
   text-align: right !important;
   padding-right: 16px !important;
   font-variant-numeric: tabular-nums !important;
