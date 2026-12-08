@@ -11,25 +11,21 @@
   var BUILTIN_PRESETS = [
     {
       id: 'builtin_m30',
-      label: '30岁男・本人・AA1内勤',
+      label: '30岁男・本人',
       builtin: true,
       relation: 0, // 本人
       tName: '王先生',
       tAge: 30,
-      tGender: 'M',
-      tJobName: '企业内勤人员(不从事危险工作)',
-      tJobCode: 'AA1'
+      tGender: 'M'
     },
     {
       id: 'builtin_f35',
-      label: '35岁女・本人・AA1内勤',
+      label: '35岁女・本人',
       builtin: true,
       relation: 0,
       tName: '李女士',
       tAge: 35,
-      tGender: 'F',
-      tJobName: '企业内勤人员(不从事危险工作)',
-      tJobCode: 'AA1'
+      tGender: 'F'
     },
     {
       id: 'builtin_child0',
@@ -39,24 +35,18 @@
       tName: '张先生',
       tAge: 32,
       tGender: 'M',
-      tJobName: '企业内勤人员(不从事危险工作)',
-      tJobCode: 'AA1',
       bName: '张宝宝',
       bAge: 0,
-      bGender: 'M',
-      bJobName: '学龄前儿童',
-      bJobCode: '000'
+      bGender: 'M'
     },
     {
       id: 'builtin_m45',
-      label: '45岁男・本人・AA1内勤',
+      label: '45岁男・本人',
       builtin: true,
       relation: 0,
       tName: '陈先生',
       tAge: 45,
-      tGender: 'M',
-      tJobName: '企业内勤人员(不从事危险工作)',
-      tJobCode: 'AA1'
+      tGender: 'M'
     }
   ];
 
@@ -378,8 +368,8 @@
         var tName = (document.getElementById('userNameId') && document.getElementById('userNameId').value.trim()) || '自定义客户';
         var tAge = parseInt((document.getElementById('userAgeId') && document.getElementById('userAgeId').value) || '30', 10);
         var tFemale = document.getElementById('t_f') && document.getElementById('t_f').checked;
-        var tJobName = (document.getElementById('jobId1') && document.getElementById('jobId1').value) || '企业内勤人员(不从事危险工作)';
-        var tJobCode = (document.getElementById('jobId') && document.getElementById('jobId').value) || 'AA1';
+        var tJobName = (document.getElementById('jobId1') && document.getElementById('jobId1').value) || '';
+        var tJobCode = (document.getElementById('jobId') && document.getElementById('jobId').value) || '';
 
         var relIdx = 0;
         for (var i = 0; i <= 4; i++) {
@@ -1033,6 +1023,61 @@
     });
   }
 
+  function syncRidersCollapse() {
+    var fujiaContain = document.querySelector('.fujiaContain');
+    if (!fujiaContain) return;
+    var fujiaTips = document.querySelector('.fujiaTips');
+    if (!fujiaTips) return;
+
+    var items = fujiaContain.querySelectorAll('.fujiaItem');
+    var checkedCount = fujiaContain.querySelectorAll('.fujiaItem input[type="checkbox"]:checked').length;
+
+    isMutatingRidersDom = true;
+    try {
+      if (!fujiaTips.dataset.wsRidersCollapseInit) {
+        fujiaTips.dataset.wsRidersCollapseInit = '1';
+        fujiaTips.classList.add('ws-fujia-toggle', 'ws-collapsed');
+        fujiaContain.classList.add('ws-collapsed');
+        fujiaTips.setAttribute('role', 'button');
+        fujiaTips.setAttribute('tabindex', '0');
+        fujiaTips.setAttribute('aria-expanded', 'false');
+
+        var toggleFn = function () {
+          var nextCollapsed = !fujiaContain.classList.contains('ws-collapsed');
+          fujiaContain.classList.toggle('ws-collapsed', nextCollapsed);
+          fujiaTips.classList.toggle('ws-collapsed', nextCollapsed);
+          fujiaTips.setAttribute('aria-expanded', nextCollapsed ? 'false' : 'true');
+          syncRidersCollapse();
+        };
+
+        fujiaTips.addEventListener('click', toggleFn);
+        fujiaTips.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            toggleFn();
+          }
+        });
+      } else {
+        var isCollapsed = fujiaTips.classList.contains('ws-collapsed');
+        fujiaContain.classList.toggle('ws-collapsed', isCollapsed);
+        fujiaTips.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
+      }
+
+      var meta = fujiaTips.querySelector('.ws-fujia-meta');
+      if (!meta) {
+        meta = createEl('span', { className: 'ws-fujia-meta' });
+        fujiaTips.appendChild(meta);
+      }
+      var collapsedNow = fujiaContain.classList.contains('ws-collapsed');
+      var countText = items.length
+        ? (checkedCount > 0 ? '已选 ' + checkedCount + ' / ' + items.length + ' 项' : '共 ' + items.length + ' 项')
+        : '';
+      meta.textContent = (countText ? countText + ' · ' : '') + (collapsedNow ? '点击展开 ▸' : '点击收起 ▾');
+    } finally {
+      isMutatingRidersDom = false;
+    }
+  }
+
   function enhanceRidersStep() {
     var rootEl = document.querySelector('.contain2') || document.querySelector('.select_contain') || document.body;
     if (!rootEl) return;
@@ -1062,6 +1107,7 @@
       var matrixRoot = document.getElementById('select_condition_lists');
       if (matrixRoot) syncAttrMatrixToolbar(matrixRoot);
       injectCoverageChips();
+      syncRidersCollapse();
     }
 
     activeRidersScanFn = scanRidersDom;
@@ -1170,7 +1216,79 @@
       rootEl.insertBefore(stepHeader, rootEl.firstChild);
     }
 
+    var lastToolAnchor = null;
+
+    function tagPremiumToolButtons(scope) {
+      var container = scope || rootEl;
+      if (!container) return;
+      var candidates = container.querySelectorAll('a, button, input[type="button"], span, div');
+      candidates.forEach(function (el) {
+        if ((el.tagName === 'SPAN' || el.tagName === 'DIV') && el.children.length > 0) return;
+        var txt = (el.tagName === 'INPUT' ? el.value : el.textContent) || '';
+        txt = txt.replace(/\s+/g, '');
+        if (!txt) return;
+        if (txt.indexOf('领取模') !== -1) {
+          el.classList.add('ws-prem-tool-btn', 'ws-prem-template-btn');
+        } else if (txt.indexOf('保额试算') !== -1) {
+          el.classList.add('ws-prem-tool-btn', 'ws-prem-calc-btn');
+        } else {
+          return;
+        }
+        if (!el.dataset.wsAnchorBound) {
+          el.dataset.wsAnchorBound = '1';
+          el.addEventListener('click', function () {
+            lastToolAnchor = { el: el, ts: Date.now() };
+          }, true);
+        }
+      });
+    }
+
+    function positionAnchoredPopup(modalEl, anchorEl) {
+      if (!modalEl || !anchorEl || !document.body.contains(anchorEl)) return;
+      var rect = anchorEl.getBoundingClientRect();
+      var vw = window.innerWidth || document.documentElement.clientWidth || 1200;
+      var vh = window.innerHeight || document.documentElement.clientHeight || 800;
+      var popW = modalEl.offsetWidth || 420;
+      var popH = modalEl.offsetHeight || 280;
+      var margin = 12;
+      var gap = 8;
+
+      // Prefer opening above if button is in lower half and there's more room above; otherwise below
+      var spaceBelow = vh - rect.bottom - margin;
+      var spaceAbove = rect.top - margin;
+      var top;
+      if (spaceBelow >= popH + gap || spaceBelow >= spaceAbove) {
+        top = Math.min(rect.bottom + gap, vh - popH - margin);
+      } else {
+        top = Math.max(margin, rect.top - popH - gap);
+      }
+      top = Math.max(margin, Math.min(top, vh - popH - margin));
+
+      // Align right edge with button, clamped inside viewport
+      var left = rect.right - popW;
+      if (left < margin) left = rect.left;
+      left = Math.max(margin, Math.min(left, vw - popW - margin));
+
+      modalEl.style.setProperty('position', 'fixed', 'important');
+      modalEl.style.setProperty('top', Math.round(top) + 'px', 'important');
+      modalEl.style.setProperty('left', Math.round(left) + 'px', 'important');
+      modalEl.style.setProperty('margin', '0', 'important');
+    }
+
+    function hideLayerShadeFor(modalEl) {
+      var times = modalEl.getAttribute('times');
+      if (times) {
+        var shade = document.getElementById('layui-layer-shade' + times);
+        if (shade) shade.classList.add('ws-popup-no-mask');
+      }
+      var prev = modalEl.previousElementSibling;
+      if (prev && prev.classList && prev.classList.contains('layui-layer-shade')) {
+        prev.classList.add('ws-popup-no-mask');
+      }
+    }
+
     function bindPlanCards() {
+      tagPremiumToolButtons(rootEl);
       var cards = document.querySelectorAll('#multipleJsbf .panel.product_table, .contain2 > .panel.product_table');
       var badgeIdx = 0;
       cards.forEach(function (card) {
@@ -1214,6 +1332,65 @@
       });
     }
 
+    function enhancePremiumPopup(modalEl) {
+      if (!modalEl || modalEl.dataset.wsPopupEnhanced) return;
+      if (modalEl.classList.contains('layui-layer-loading')) return;
+      modalEl.dataset.wsPopupEnhanced = '1';
+      modalEl.classList.add('ws-premium-popup');
+
+      var useAnchored = lastToolAnchor && (Date.now() - lastToolAnchor.ts < 2000) && document.body.contains(lastToolAnchor.el);
+      if (useAnchored) {
+        var anchorEl = lastToolAnchor.el;
+        modalEl.classList.add('ws-anchored-popup');
+        hideLayerShadeFor(modalEl);
+        requestAnimationFrame(function () {
+          positionAnchoredPopup(modalEl, anchorEl);
+        });
+        setTimeout(function () {
+          positionAnchoredPopup(modalEl, anchorEl);
+        }, 60);
+
+        var onDocClick = function (ev) {
+          if (!document.body.contains(modalEl)) {
+            document.removeEventListener('mousedown', onDocClick, true);
+            return;
+          }
+          if (modalEl.contains(ev.target) || anchorEl.contains(ev.target)) return;
+          var closeBtn = modalEl.querySelector('.layui-layer-close, .layui-layer-btn1');
+          if (closeBtn) closeBtn.click();
+          document.removeEventListener('mousedown', onDocClick, true);
+        };
+        document.addEventListener('mousedown', onDocClick, true);
+      }
+
+      var inputs = modalEl.querySelectorAll('input:not([type="hidden"]):not([type="radio"]):not([type="checkbox"]):not([disabled]):not([readonly])');
+      if (inputs.length > 0) {
+        setTimeout(function () {
+          try { inputs[0].focus(); inputs[0].select && inputs[0].select(); } catch (e) {}
+        }, 50);
+      }
+
+      modalEl.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && e.target && e.target.tagName === 'INPUT') {
+          var primaryBtn = modalEl.querySelector('.layui-layer-btn0') ||
+            Array.prototype.find.call(modalEl.querySelectorAll('a, button, input[type="button"]'), function (btn) {
+              var t = ((btn.tagName === 'INPUT' ? btn.value : btn.textContent) || '').replace(/\s+/g, '');
+              return /试算|计算|确定|确认/.test(t);
+            });
+          if (primaryBtn) {
+            e.preventDefault();
+            primaryBtn.click();
+          }
+        } else if (e.key === 'Escape') {
+          var closeBtn = modalEl.querySelector('.layui-layer-close, .layui-layer-btn1');
+          if (closeBtn) {
+            e.preventDefault();
+            closeBtn.click();
+          }
+        }
+      });
+    }
+
     bindPlanCards();
 
     var multiContainer = document.getElementById('multipleJsbf');
@@ -1222,7 +1399,290 @@
       var obs = new MutationObserver(function () {
         bindPlanCards();
       });
-      obs.observe(multiContainer, { childList: true });
+      obs.observe(multiContainer, { childList: true, subtree: true });
+    }
+
+    if (!document.body.dataset.wsPremPopupObserver) {
+      document.body.dataset.wsPremPopupObserver = '1';
+      document.querySelectorAll('.layui-layer').forEach(enhancePremiumPopup);
+      var popupObs = new MutationObserver(function (mutations) {
+        mutations.forEach(function (m) {
+          m.addedNodes.forEach(function (node) {
+            if (node.nodeType !== 1) return;
+            if (node.classList && node.classList.contains('layui-layer')) {
+              enhancePremiumPopup(node);
+            } else if (node.querySelectorAll) {
+              node.querySelectorAll('.layui-layer').forEach(enhancePremiumPopup);
+            }
+          });
+        });
+      });
+      popupObs.observe(document.body, { childList: true, subtree: true });
+    }
+  }
+
+  var PREFETCH_CACHE_KEY = 'ws_prefetched_steps_v1';
+
+  var DOWNSTREAM_STEP_CANDIDATES = [
+    { page: 'step-product', files: ['productSelect.html', '1_new_proposal.html'] },
+    { page: 'step-riders', files: ['additionalRisks.html', 'additionalRisks_gz.html'] },
+    { page: 'step-premium', files: ['calculaedPremium_1_multiple_all.html'] },
+    { page: 'step-overview', files: ['profitShowIndex.html'] },
+    { page: 'proposal-view', files: ['recommendation-new.html', 'profitdemo.html'] }
+  ];
+
+  function getDownstreamStartIndex(page) {
+    if (page === 'step-customer') return 0;
+    if (page === 'step-product') return 1;
+    if (page === 'step-riders') return 2;
+    if (page === 'step-premium') return 3;
+    if (page === 'step-overview') return 4;
+    return -1;
+  }
+
+  function buildStepCandidateUrls(currentHref, page, pageText) {
+    var startIdx = getDownstreamStartIndex(page);
+    if (startIdx < 0 || !currentHref) return [];
+
+    var baseUrl;
+    try {
+      baseUrl = new URL(currentHref);
+    } catch (e) {
+      return [];
+    }
+
+    var results = [];
+    var seen = new Set();
+
+    function addUrl(raw) {
+      if (!raw) return;
+      try {
+        var resolved = new URL(raw, baseUrl.href);
+        if (resolved.protocol !== 'http:' && resolved.protocol !== 'https:') return;
+        if (resolved.origin !== baseUrl.origin) return;
+        if (resolved.pathname === baseUrl.pathname) return;
+        var clean = resolved.origin + resolved.pathname + resolved.search;
+        if (!seen.has(clean)) {
+          seen.add(clean);
+          results.push(clean);
+        }
+      } catch (e) {
+        // Ignore invalid URLs
+      }
+    }
+
+    // 1. Discover any explicit downstream .html references in current page markup/inline scripts
+    if (pageText) {
+      var htmlRefRe = /['"]([^'"\s<>]*?(?:productSelect|1_new_proposal|additionalRisks(?:_gz)?|calculaedPremium[^'"\s<>]*|calculatedPremium[^'"\s<>]*|profitShowIndex|recommendation-new|profitdemo)\.html(?:\?[^'"\s<>]*)?)['"]/gi;
+      var m;
+      while ((m = htmlRefRe.exec(pageText)) !== null) {
+        addUrl(m[1]);
+      }
+    }
+
+    // 2. Add prioritized same-directory candidates for subsequent steps
+    for (var i = startIdx; i < DOWNSTREAM_STEP_CANDIDATES.length; i++) {
+      var files = DOWNSTREAM_STEP_CANDIDATES[i].files;
+      for (var j = 0; j < files.length; j++) {
+        addUrl(files[j]);
+      }
+    }
+
+    return results;
+  }
+
+  function extractStaticAssetsFromHtml(htmlText, htmlUrl, alreadyLoadedSet) {
+    if (!htmlText || !htmlUrl) return [];
+    var assets = [];
+    var seen = new Set();
+    var loaded = alreadyLoadedSet || new Set();
+
+    function addAsset(raw, asType) {
+      if (!raw) return;
+      var trimmed = String(raw).trim();
+      if (!trimmed || trimmed.indexOf('javascript:') === 0 || trimmed.indexOf('data:') === 0) return;
+      try {
+        var resolved = new URL(trimmed, htmlUrl);
+        if (resolved.protocol !== 'http:' && resolved.protocol !== 'https:') return;
+        var href = resolved.href;
+        if (loaded.has(href) || seen.has(href)) return;
+        seen.add(href);
+        assets.push({ url: href, as: asType });
+      } catch (e) {
+        // Ignore invalid asset URLs
+      }
+    }
+
+    if (typeof DOMParser !== 'undefined') {
+      try {
+        var doc = new DOMParser().parseFromString(htmlText, 'text/html');
+        doc.querySelectorAll('link[rel="stylesheet"][href]').forEach(function (el) {
+          addAsset(el.getAttribute('href'), 'style');
+        });
+        doc.querySelectorAll('script[src]').forEach(function (el) {
+          addAsset(el.getAttribute('src'), 'script');
+        });
+        return assets;
+      } catch (e) {
+        // Fallback to regex parser below
+      }
+    }
+
+    var linkRe = /<link\b[^>]*\brel\s*=\s*["']stylesheet["'][^>]*\bhref\s*=\s*["']([^"']+)["'][^>]*>|<link\b[^>]*\bhref\s*=\s*["']([^"']+)["'][^>]*\brel\s*=\s*["']stylesheet["'][^>]*>/gi;
+    var lm;
+    while ((lm = linkRe.exec(htmlText)) !== null) {
+      addAsset(lm[1] || lm[2], 'style');
+    }
+
+    var scriptRe = /<script\b[^>]*\bsrc\s*=\s*["']([^"']+)["'][^>]*>/gi;
+    var sm;
+    while ((sm = scriptRe.exec(htmlText)) !== null) {
+      addAsset(sm[1], 'script');
+    }
+
+    return assets;
+  }
+
+  function readPrefetchState() {
+    var empty = { done: {}, miss: {}, assets: {} };
+    try {
+      var raw = sessionStorage.getItem(PREFETCH_CACHE_KEY);
+      if (!raw) return empty;
+      var parsed = JSON.parse(raw);
+      return {
+        done: (parsed && parsed.done) || {},
+        miss: (parsed && parsed.miss) || {},
+        assets: (parsed && parsed.assets) || {}
+      };
+    } catch (e) {
+      return empty;
+    }
+  }
+
+  function writePrefetchState(state) {
+    try {
+      sessionStorage.setItem(PREFETCH_CACHE_KEY, JSON.stringify(state));
+    } catch (e) {
+      // Ignore storage quota or private mode failures
+    }
+  }
+
+  function injectPrefetchLink(url, asType) {
+    if (!document.head || !url) return;
+    if (document.head.querySelector('link[rel="prefetch"][href="' + url.replace(/"/g, '\\"') + '"]')) return;
+    var link = document.createElement('link');
+    link.rel = 'prefetch';
+    if (asType) link.as = asType;
+    link.href = url;
+    document.head.appendChild(link);
+  }
+
+  function collectAlreadyLoadedAssets() {
+    var loaded = new Set();
+    document.querySelectorAll('script[src]').forEach(function (s) {
+      if (s.src) loaded.add(s.src);
+    });
+    document.querySelectorAll('link[rel="stylesheet"][href]').forEach(function (l) {
+      if (l.href) loaded.add(l.href);
+    });
+    return loaded;
+  }
+
+  function scheduleNextStepsPreload(page) {
+    if (getDownstreamStartIndex(page) < 0) return;
+    if (typeof window === 'undefined' || !window.location) return;
+    if (window.location.protocol !== 'http:' && window.location.protocol !== 'https:') return;
+    if (typeof fetch !== 'function') return;
+
+    var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    if (conn && (conn.saveData || conn.effectiveType === '2g' || conn.effectiveType === 'slow-2g')) {
+      return;
+    }
+
+    if (document.documentElement.dataset.wsPreloadScheduled === '1') return;
+    document.documentElement.dataset.wsPreloadScheduled = '1';
+
+    function runPreload() {
+      var inlineText = '';
+      try {
+        var parts = [];
+        document.querySelectorAll('script:not([src])').forEach(function (s) {
+          if (s.textContent) parts.push(s.textContent);
+        });
+        document.querySelectorAll('a[href]').forEach(function (a) {
+          var h = a.getAttribute('href');
+          if (h) parts.push('"' + h + '"');
+        });
+        inlineText = parts.join('\n');
+      } catch (e) {
+        // Ignore DOM scan errors
+      }
+
+      var candidates = buildStepCandidateUrls(window.location.href, page, inlineText);
+      if (!candidates.length) return;
+
+      var state = readPrefetchState();
+      var loadedSet = collectAlreadyLoadedAssets();
+      var queue = candidates.filter(function (u) {
+        return !state.done[u] && !state.miss[u];
+      });
+      if (!queue.length) return;
+
+      var concurrency = 2;
+      var cursor = 0;
+
+      function worker() {
+        if (cursor >= queue.length) return Promise.resolve();
+        var htmlUrl = queue[cursor++];
+        return fetch(htmlUrl, { credentials: 'same-origin' })
+          .then(function (res) {
+            if (!res || !res.ok) {
+              state.miss[htmlUrl] = 1;
+              writePrefetchState(state);
+              return;
+            }
+            var ct = (res.headers && res.headers.get('content-type')) || '';
+            if (ct && ct.toLowerCase().indexOf('text/html') === -1) {
+              state.miss[htmlUrl] = 1;
+              writePrefetchState(state);
+              return;
+            }
+            return res.text().then(function (html) {
+              state.done[htmlUrl] = 1;
+              injectPrefetchLink(htmlUrl, 'document');
+              var assets = extractStaticAssetsFromHtml(html, htmlUrl, loadedSet);
+              assets.forEach(function (asset) {
+                if (!state.assets[asset.url]) {
+                  state.assets[asset.url] = 1;
+                  injectPrefetchLink(asset.url, asset.as);
+                }
+              });
+              writePrefetchState(state);
+            });
+          })
+          .catch(function () {
+            // Ignore transient network errors
+          })
+          .then(worker);
+      }
+
+      for (var w = 0; w < Math.min(concurrency, queue.length); w++) {
+        worker();
+      }
+    }
+
+    function scheduleIdle() {
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(runPreload, { timeout: 2500 });
+      } else {
+        setTimeout(runPreload, 300);
+      }
+    }
+
+    if (document.readyState === 'complete') {
+      scheduleIdle();
+    } else {
+      window.addEventListener('load', scheduleIdle, { once: true });
     }
   }
 
@@ -1240,11 +1700,15 @@
     else if (page === 'step-product') enhanceProductStep();
     else if (page === 'step-riders') enhanceRidersStep();
     else if (page === 'step-premium') enhancePremiumStep();
+
+    scheduleNextStepsPreload(page);
   }
 
   var api = {
     init: init,
-    BUILTIN_PRESETS: BUILTIN_PRESETS
+    BUILTIN_PRESETS: BUILTIN_PRESETS,
+    _buildStepCandidateUrls: buildStepCandidateUrls,
+    _extractStaticAssetsFromHtml: extractStaticAssetsFromHtml
   };
 
   if (typeof root !== 'undefined') {

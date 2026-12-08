@@ -39,18 +39,23 @@ html.ws-enabled.ws-theme-on body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Soften AIA blocking loading mask (crisp non-blurred overlay) */
+/* Soften AIA blocking loading mask & remove redundant translucent box around loading spinner */
 html.ws-enabled.ws-theme-on #cpic_ui_mask1,
 html.ws-enabled.ws-theme-on .cpic_ui_mask {
-  background: rgba(20, 24, 33, 0.18) !important;
+  background: rgba(20, 24, 33, 0.14) !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
 
 html.ws-enabled.ws-theme-on #cpic_ui_loading1,
-html.ws-enabled.ws-theme-on .cpic_ui_loading1 {
-  border-radius: 14px !important;
-  box-shadow: 0 20px 44px rgba(20, 24, 33, 0.20) !important;
+html.ws-enabled.ws-theme-on .cpic_ui_loading1,
+html.ws-enabled.ws-theme-on #cpic_ui_loading1 > div,
+html.ws-enabled.ws-theme-on .cpic_ui_loading1 > div {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
 }
 
 /* ==========================================================================
@@ -1193,7 +1198,9 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table.toubao
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table.toubao_man > tbody > tr:not([style*="display: none"]):not([style*="display:none"]):has(> td:nth-child(2):last-child),
-html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table.toubao_man1 > tbody > tr:not([style*="display: none"]):not([style*="display:none"]):has(> td:nth-child(2):last-child) {
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table.toubao_man1 > tbody > tr:not([style*="display: none"]):not([style*="display:none"]):has(> td:nth-child(2):last-child),
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table.toubao_man > tbody > tr:not([style*="display: none"]):not([style*="display:none"]):has(> td#customerRelationId),
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table.toubao_man1 > tbody > tr:not([style*="display: none"]):not([style*="display:none"]):has(> td#customerRelationId) {
   grid-template-columns: max-content minmax(0, 1fr) !important;
   column-gap: 14px !important;
 }
@@ -1246,6 +1253,7 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table tr > t
   min-width: 0 !important;
 }
 
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table tr:has(> td#customerRelationId) > td:first-child,
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table tr > td:nth-child(1):nth-last-child(2) {
   grid-column: 1 !important;
   grid-row: 1 !important;
@@ -1253,12 +1261,18 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table tr > t
   font-weight: 600 !important;
   color: var(--ws-text-secondary) !important;
   white-space: nowrap !important;
+  line-height: 1.25 !important;
 }
 
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table tr:has(> td#customerRelationId) > td#customerRelationId,
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table tr > td:nth-child(2):nth-last-child(1) {
-  grid-column: 2 !important;
+  grid-column: 2 / -1 !important;
   grid-row: 1 !important;
   min-width: 0 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table tr:has(> td#customerRelationId) > td:not(:first-child):not(#customerRelationId) {
+  display: none !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news .color_red {
@@ -1741,9 +1755,12 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] a.next_tap.next_tap_bg
   html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table.toubao_man > tbody > tr:not([style*="display: none"]):not([style*="display:none"]),
   html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table.toubao_man1 > tbody > tr:not([style*="display: none"]):not([style*="display:none"]),
   html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table.toubao_man > tbody > tr:not([style*="display: none"]):not([style*="display:none"]):has(> td:nth-child(2):last-child),
-  html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table.toubao_man1 > tbody > tr:not([style*="display: none"]):not([style*="display:none"]):has(> td:nth-child(2):last-child) {
+  html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table.toubao_man1 > tbody > tr:not([style*="display: none"]):not([style*="display:none"]):has(> td:nth-child(2):last-child),
+  html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table.toubao_man > tbody > tr:not([style*="display: none"]):not([style*="display:none"]):has(> td#customerRelationId),
+  html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table.toubao_man1 > tbody > tr:not([style*="display: none"]):not([style*="display:none"]):has(> td#customerRelationId) {
     grid-template-columns: 1fr !important;
   }
+  html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table tr:has(> td#customerRelationId) > td#customerRelationId,
   html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table tr > td:nth-child(n) {
     grid-column: 1 !important;
     grid-row: auto !important;
@@ -2684,6 +2701,12 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] ul.select_info.paymentM
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] ul.select_info.paymentMethod .prev_next_btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  flex-wrap: wrap !important;
+  gap: 8px !important;
+  float: none !important;
   margin: 0 0 0 auto !important;
   padding: 0 !important;
   width: auto !important;
@@ -2696,10 +2719,74 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] ul.select_info.paymentM
   display: none !important;
 }
 
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] ul.select_info.paymentMethod .prev_next_btn > a,
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] ul.select_info.paymentMethod .prev_next_btn > button,
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] ul.select_info.paymentMethod .prev_next_btn > input[type="button"],
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .count_sum .resultBox a:not([onclick*="stepOneEventMoney"]),
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .count_sum .resultBox a:not([onclick*="stepOneEventMoney"]),
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .count_sum .resultBox button,
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .ws-prem-tool-btn,
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .ws-prem-tool-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  float: none !important;
+  width: auto !important;
+  min-width: 0 !important;
+  height: 32px !important;
+  line-height: 1 !important;
+  padding: 0 14px !important;
+  margin: 0 !important;
+  border-radius: 8px !important;
+  border: 1px solid var(--ws-border) !important;
+  background: var(--ws-surface) !important;
+  background-color: var(--ws-surface) !important;
+  background-image: none !important;
+  color: var(--ws-text) !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  text-decoration: none !important;
+  white-space: nowrap !important;
+  cursor: pointer !important;
+  box-shadow: var(--ws-shadow-sm) !important;
+  box-sizing: border-box !important;
+  transition: all 0.14s ease !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .count_sum .resultBox a:not([onclick*="stepOneEventMoney"]),
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .count_sum .resultBox a:not([onclick*="stepOneEventMoney"]),
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .count_sum .resultBox button,
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .ws-prem-tool-btn.ws-prem-calc-btn,
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .ws-prem-tool-btn.ws-prem-calc-btn {
+  height: 34px !important;
+  padding: 0 16px !important;
+  font-size: 13px !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] ul.select_info.paymentMethod .prev_next_btn > a:hover,
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] ul.select_info.paymentMethod .prev_next_btn > button:hover,
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] ul.select_info.paymentMethod .prev_next_btn > input[type="button"]:hover,
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .count_sum .resultBox a:not([onclick*="stepOneEventMoney"]):hover,
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .count_sum .resultBox a:not([onclick*="stepOneEventMoney"]):hover,
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .count_sum .resultBox button:hover,
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .ws-prem-tool-btn:hover,
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .ws-prem-tool-btn:hover {
+  border-color: var(--ws-crimson-border) !important;
+  background: var(--ws-crimson-soft) !important;
+  background-color: var(--ws-crimson-soft) !important;
+  color: var(--ws-crimson) !important;
+  transform: translateY(-0.5px);
+}
+
 /* Calculation Table */
 html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table .title-use:empty,
 html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.product_table:not(:has(#echartsDivId)) .title-use:empty {
   display: none !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table > div[id^="allProductInfoDiv"] {
+  overflow-x: auto !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table table,
@@ -2739,6 +2826,14 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.prod
   padding-left: 14px !important;
 }
 
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table thead th:nth-child(4),
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table thead th:nth-child(5),
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.product_table:not(:has(#echartsDivId)) thead th:nth-child(4),
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.product_table:not(:has(#echartsDivId)) thead th:nth-child(5) {
+  text-align: right !important;
+  padding-right: 16px !important;
+}
+
 html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table tbody tr,
 html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.product_table:not(:has(#echartsDivId)) tbody tr {
   background: var(--ws-surface) !important;
@@ -2770,63 +2865,97 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.prod
   font-weight: 700 !important;
   font-variant-numeric: tabular-nums !important;
   white-space: nowrap !important;
-  width: 13% !important;
+  width: 1% !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table tbody td[rel="mainRisksName"],
-html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.product_table:not(:has(#echartsDivId)) tbody td[rel="mainRisksName"] {
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table tbody td:nth-child(2),
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.product_table:not(:has(#echartsDivId)) tbody td[rel="mainRisksName"],
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.product_table:not(:has(#echartsDivId)) tbody td:nth-child(2) {
   color: var(--ws-text) !important;
   font-weight: 600 !important;
   text-align: left !important;
   padding-left: 14px !important;
-}
-
-html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table tbody td[rel="mainRisksunitEnable"] {
-  width: 8% !important;
   white-space: nowrap !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table tbody td[rel="mainRiskscoverageEnable"] {
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table tbody td[rel="mainRisksName"] *,
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table tbody td:nth-child(2) *,
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.product_table:not(:has(#echartsDivId)) tbody td:nth-child(2) * {
   white-space: nowrap !important;
-  width: 18% !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table tbody td[rel="mainRiskscoverageEnable"] > div {
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table tbody td[rel="mainRisksunitEnable"],
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table tbody td:nth-child(3) {
+  width: 1% !important;
+  white-space: nowrap !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table tbody td[rel="mainRiskscoverageEnable"],
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table tbody td:nth-child(4),
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.product_table:not(:has(#echartsDivId)) tbody td:nth-child(4),
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table tbody td[rel="mainRiskspreniumEnable"],
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table tbody td:nth-child(5),
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.product_table:not(:has(#echartsDivId)) tbody td:nth-child(5) {
+  white-space: nowrap !important;
+  width: auto !important;
+  text-align: right !important;
+  padding-right: 16px !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table tbody td[rel="mainRiskscoverageEnable"] > div,
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table tbody td:nth-child(4) > div,
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table tbody td[rel="mainRiskspreniumEnable"] > div,
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table tbody td:nth-child(5) > div,
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.product_table:not(:has(#echartsDivId)) tbody td:nth-child(4) > div,
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.product_table:not(:has(#echartsDivId)) tbody td:nth-child(5) > div {
   display: inline-flex !important;
   align-items: center !important;
-  justify-content: center !important;
-  gap: 5px !important;
+  justify-content: flex-end !important;
+  gap: 4px !important;
   width: auto !important;
+  max-width: 100% !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table tbody td[rel="mainRiskscoverageEnable"] > div > p {
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table tbody td[rel="mainRiskscoverageEnable"] > div > p,
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table tbody td:nth-child(4) > div > p,
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table tbody td[rel="mainRiskspreniumEnable"] > div > p,
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table tbody td:nth-child(5) > div > p,
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.product_table:not(:has(#echartsDivId)) tbody td:nth-child(4) > div > p,
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.product_table:not(:has(#echartsDivId)) tbody td:nth-child(5) > div > p {
   flex: 0 0 auto !important;
+  width: auto !important;
   margin: 0 !important;
   padding: 0 !important;
   font-size: 13.5px !important;
   font-weight: 600 !important;
   color: var(--ws-text) !important;
   font-variant-numeric: tabular-nums !important;
+  text-align: right !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table tbody td[rel="mainRiskscoverageEnable"] > div > font {
-  margin: 0 !important;
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table tbody td[rel="mainRiskscoverageEnable"] > div > font,
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table tbody td:nth-child(4) > div > font,
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table tbody td[rel="mainRiskspreniumEnable"] > div > font,
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table tbody td:nth-child(5) > div > font,
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.product_table:not(:has(#echartsDivId)) tbody td:nth-child(4) > div > font,
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.product_table:not(:has(#echartsDivId)) tbody td:nth-child(5) > div > font {
+  flex: 0 0 auto !important;
+  margin: 0 0 0 2px !important;
   font-size: 12px !important;
   color: var(--ws-muted) !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table tbody td[rel="mainRiskspreniumEnable"] {
-  white-space: nowrap !important;
-  width: 26% !important;
-}
-
-html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table table td:nth-child(n) input:not([type="radio"]):not([type="checkbox"]),
-html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.product_table:not(:has(#echartsDivId)) table td:nth-child(n) input:not([type="radio"]):not([type="checkbox"]) {
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table input:not([type="radio"]):not([type="checkbox"]),
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table select,
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.product_table:not(:has(#echartsDivId)) input:not([type="radio"]):not([type="checkbox"]),
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.product_table:not(:has(#echartsDivId)) select {
   width: 112px !important;
   height: 32px !important;
   line-height: 30px !important;
   padding: 0 10px !important;
-  margin: 0 6px !important;
+  margin: 0 4px !important;
   border: 1px solid var(--ws-border) !important;
   border-radius: 7px !important;
   background: var(--ws-surface) !important;
@@ -2841,8 +2970,10 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.prod
   transition: border-color 0.14s ease, box-shadow 0.14s ease;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table table td:nth-child(n) input:not([type="radio"]):not([type="checkbox"]):focus,
-html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.product_table:not(:has(#echartsDivId)) table td:nth-child(n) input:not([type="radio"]):not([type="checkbox"]):focus {
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table input:not([type="radio"]):not([type="checkbox"]):focus,
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] #multipleJsbf .product_table select:focus,
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.product_table:not(:has(#echartsDivId)) input:not([type="radio"]):not([type="checkbox"]):focus,
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.product_table:not(:has(#echartsDivId)) select:focus {
   border-color: var(--ws-crimson) !important;
   box-shadow: 0 0 0 3px rgba(200, 16, 46, 0.12) !important;
   outline: none !important;
@@ -2860,7 +2991,7 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.prod
   width: 24px !important;
   height: 24px !important;
   line-height: 1 !important;
-  margin: 0 !important;
+  margin: 0 2px !important;
   padding: 0 !important;
   border-radius: 999px !important;
   background: var(--ws-crimson-soft) !important;
@@ -2889,7 +3020,7 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .panel.prod
   display: inline-block !important;
   vertical-align: middle !important;
   line-height: 32px !important;
-  margin: 0 6px 0 0 !important;
+  margin: 0 4px 0 2px !important;
   font-size: 12px !important;
   color: var(--ws-muted) !important;
 }
@@ -3349,7 +3480,7 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .prev_next_
   color: var(--ws-text) !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .prev_next_btn > a:not(.set_btn):not(.lastStep) {
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .prev_next_btn > a:not(.set_btn):not(.lastStep):not(.ws-prem-tool-btn) {
   margin: 0 !important;
   min-width: 112px !important;
   background: var(--ws-crimson) !important;
@@ -3358,11 +3489,207 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .prev_next_
   box-shadow: 0 4px 10px rgba(200, 16, 46, 0.22) !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .prev_next_btn > a:not(.set_btn):not(.lastStep):hover {
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .prev_next_btn > a:not(.set_btn):not(.lastStep):not(.ws-prem-tool-btn):hover {
   background: var(--ws-crimson-dark) !important;
   border-color: var(--ws-crimson-dark) !important;
   color: #FFFFFF !important;
   transform: translateY(-1px);
+}
+
+/* Modernize AIA layer.js modals & step-premium popups (设置领取模版 / 保额试算 / 预览设置) */
+html.ws-enabled.ws-theme-on .layui-layer-shade {
+  background-color: rgba(20, 24, 33, 0.42) !important;
+  opacity: 1 !important;
+}
+
+html.ws-enabled.ws-theme-on .layui-layer:not(.layui-layer-loading) {
+  border-radius: 14px !important;
+  overflow: hidden !important;
+  border: 1px solid var(--ws-border) !important;
+  background: var(--ws-surface) !important;
+  box-shadow: 0 24px 56px rgba(20, 24, 33, 0.22), 0 4px 14px rgba(20, 24, 33, 0.08) !important;
+  font-family: inherit !important;
+}
+
+html.ws-enabled.ws-theme-on .layui-layer.layui-layer-loading,
+html.ws-enabled.ws-theme-on .layui-layer.layui-layer-loading .layui-layer-content {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+
+@keyframes wsPopupIn {
+  from { opacity: 0; transform: translateY(6px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+html.ws-enabled.ws-theme-on .layui-layer-shade.ws-popup-no-mask {
+  display: none !important;
+  pointer-events: none !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .layui-layer.ws-premium-popup:not(.layui-layer-loading):not(:has(.job_tankuang)) {
+  display: flex !important;
+  flex-direction: column !important;
+  max-width: min(560px, 92vw) !important;
+  max-height: 85vh !important;
+  height: auto !important;
+  animation: wsPopupIn 0.16s ease-out;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .layui-layer.ws-anchored-popup:not(.layui-layer-loading):not(:has(.job_tankuang)) {
+  position: fixed !important;
+  margin: 0 !important;
+  border-radius: 12px !important;
+  box-shadow: 0 12px 32px rgba(20, 24, 33, 0.16), 0 2px 8px rgba(20, 24, 33, 0.06) !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .layui-layer.ws-premium-popup:not(.layui-layer-loading):not(:has(.job_tankuang)) .layui-layer-content {
+  flex: 1 1 auto !important;
+  height: auto !important;
+  max-height: calc(85vh - 102px) !important;
+  overflow-y: auto !important;
+  padding: 16px 18px !important;
+}
+
+html.ws-enabled.ws-theme-on .layui-layer .layui-layer-title {
+  height: 46px !important;
+  line-height: 46px !important;
+  padding: 0 48px 0 18px !important;
+  background: var(--ws-surface-subtle) !important;
+  border-bottom: 1px solid var(--ws-border-subtle) !important;
+  color: var(--ws-text) !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+}
+
+html.ws-enabled.ws-theme-on .layui-layer .layui-layer-setwin {
+  top: 15px !important;
+  right: 16px !important;
+}
+
+html.ws-enabled.ws-theme-on .layui-layer .layui-layer-content {
+  background: var(--ws-surface) !important;
+  color: var(--ws-text) !important;
+  font-family: inherit !important;
+  font-size: 13px !important;
+  box-sizing: border-box !important;
+}
+
+html.ws-enabled.ws-theme-on .layui-layer .layui-layer-btn {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: 8px !important;
+  padding: 10px 18px !important;
+  background: var(--ws-surface-subtle) !important;
+  border-top: 1px solid var(--ws-border-subtle) !important;
+  text-align: right !important;
+}
+
+html.ws-enabled.ws-theme-on .layui-layer .layui-layer-btn a {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 32px !important;
+  line-height: 1 !important;
+  padding: 0 16px !important;
+  margin: 0 !important;
+  border-radius: 8px !important;
+  border: 1px solid var(--ws-border) !important;
+  background: var(--ws-surface) !important;
+  color: var(--ws-text-secondary) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  text-decoration: none !important;
+  transition: all 0.14s ease !important;
+}
+
+html.ws-enabled.ws-theme-on .layui-layer .layui-layer-btn a:hover {
+  border-color: #C9C5BE !important;
+  background: var(--ws-surface-subtle) !important;
+  color: var(--ws-text) !important;
+}
+
+html.ws-enabled.ws-theme-on .layui-layer .layui-layer-btn a.layui-layer-btn0 {
+  background: var(--ws-crimson) !important;
+  border-color: var(--ws-crimson) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 2px 8px rgba(200, 16, 46, 0.2) !important;
+}
+
+html.ws-enabled.ws-theme-on .layui-layer .layui-layer-btn a.layui-layer-btn0:hover {
+  background: var(--ws-crimson-dark) !important;
+  border-color: var(--ws-crimson-dark) !important;
+  color: #FFFFFF !important;
+}
+
+html.ws-enabled.ws-theme-on .layui-layer .layui-layer-content input[type="text"],
+html.ws-enabled.ws-theme-on .layui-layer .layui-layer-content input[type="tel"],
+html.ws-enabled.ws-theme-on .layui-layer .layui-layer-content input[type="number"],
+html.ws-enabled.ws-theme-on .layui-layer .layui-layer-content select {
+  height: 32px !important;
+  line-height: 30px !important;
+  padding: 0 10px !important;
+  border: 1px solid var(--ws-border) !important;
+  border-radius: 7px !important;
+  background: var(--ws-surface) !important;
+  color: var(--ws-text) !important;
+  font-size: 13px !important;
+  box-sizing: border-box !important;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease !important;
+}
+
+html.ws-enabled.ws-theme-on .layui-layer .layui-layer-content input[type="text"]:focus,
+html.ws-enabled.ws-theme-on .layui-layer .layui-layer-content input[type="tel"]:focus,
+html.ws-enabled.ws-theme-on .layui-layer .layui-layer-content input[type="number"]:focus,
+html.ws-enabled.ws-theme-on .layui-layer .layui-layer-content select:focus {
+  border-color: var(--ws-crimson) !important;
+  box-shadow: 0 0 0 3px rgba(200, 16, 46, 0.1) !important;
+  outline: none !important;
+}
+
+html.ws-enabled.ws-theme-on .layui-layer .layui-layer-content table {
+  width: 100% !important;
+  border-collapse: collapse !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+html.ws-enabled.ws-theme-on .layui-layer .layui-layer-content table th {
+  background: var(--ws-surface-tray) !important;
+  color: var(--ws-text-secondary) !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  padding: 8px 10px !important;
+  border-bottom: 1px solid var(--ws-border) !important;
+}
+
+html.ws-enabled.ws-theme-on .layui-layer .layui-layer-content table td {
+  padding: 8px 10px !important;
+  border-bottom: 1px solid var(--ws-border-subtle) !important;
+  color: var(--ws-text) !important;
+  font-size: 12.5px !important;
+}
+
+html.ws-enabled.ws-theme-on .layui-layer .layui-layer-content .prev_next_btn a,
+html.ws-enabled.ws-theme-on .layui-layer .layui-layer-content a.tran_btn,
+html.ws-enabled.ws-theme-on .layui-layer .layui-layer-content button:not(.ws-chip-btn) {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 32px !important;
+  line-height: 1 !important;
+  padding: 0 14px !important;
+  border-radius: 8px !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  text-decoration: none !important;
+  cursor: pointer !important;
+  box-sizing: border-box !important;
+  transition: all 0.14s ease !important;
 }
 
 @media (max-width: 900px) {
@@ -3432,6 +3759,38 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .fujiaTips {
   font-size: 12.5px !important;
   font-weight: 700 !important;
   color: var(--ws-text) !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .fujiaTips.ws-fujia-toggle {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  padding: 10px 16px !important;
+  margin: 0 auto 8px !important;
+  background: var(--ws-surface) !important;
+  border: 1px solid var(--ws-border) !important;
+  border-radius: 12px !important;
+  box-shadow: var(--ws-shadow-sm) !important;
+  cursor: pointer !important;
+  user-select: none !important;
+  transition: border-color 0.14s ease, background-color 0.14s ease !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .fujiaTips.ws-fujia-toggle:hover {
+  border-color: var(--ws-crimson-border) !important;
+  background: var(--ws-surface-subtle) !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .fujiaTips.ws-fujia-toggle .ws-fujia-meta {
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  color: var(--ws-crimson) !important;
+  white-space: nowrap !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .fujiaContain.ws-collapsed {
+  display: none !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .tipsTitle {
