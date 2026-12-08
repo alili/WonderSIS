@@ -16,7 +16,9 @@
       relation: 0, // 本人
       tName: '王先生',
       tAge: 30,
-      tGender: 'M'
+      tGender: 'M',
+      tJobName: '企业内勤人员(不从事危险工作)',
+      tJobCode: 'AA1'
     },
     {
       id: 'builtin_f35',
@@ -25,7 +27,9 @@
       relation: 0,
       tName: '李女士',
       tAge: 35,
-      tGender: 'F'
+      tGender: 'F',
+      tJobName: '企业内勤人员(不从事危险工作)',
+      tJobCode: 'AA1'
     },
     {
       id: 'builtin_child0',
@@ -35,9 +39,13 @@
       tName: '张先生',
       tAge: 32,
       tGender: 'M',
+      tJobName: '企业内勤人员(不从事危险工作)',
+      tJobCode: 'AA1',
       bName: '张宝宝',
       bAge: 0,
-      bGender: 'M'
+      bGender: 'M',
+      bJobName: '儿童',
+      bJobCode: 'RE3'
     },
     {
       id: 'builtin_m45',
@@ -46,7 +54,9 @@
       relation: 0,
       tName: '陈先生',
       tAge: 45,
-      tGender: 'M'
+      tGender: 'M',
+      tJobName: '企业内勤人员(不从事危险工作)',
+      tJobCode: 'AA1'
     }
   ];
 
@@ -183,6 +193,24 @@
     badge.textContent = '当前关系：' + relText;
   }
 
+  function setOccupationFields(nameEl, codeEl, jobName, jobCode, dropdownSelector) {
+    if (codeEl) {
+      codeEl.value = jobCode || '';
+      if (codeEl.classList) codeEl.classList.remove('borr_red');
+    }
+    if (nameEl) {
+      // Do NOT dispatch input/blur on #jobId1/#bbrjobId1: AIA clears #jobId on input(setTimeout 0) and wipes both on blur.
+      nameEl.value = jobName || '';
+      if (nameEl.classList) nameEl.classList.remove('borr_red');
+    }
+    if (dropdownSelector && typeof document !== 'undefined' && document.querySelectorAll) {
+      document.querySelectorAll(dropdownSelector).forEach(function (dd) {
+        dd.innerHTML = '';
+        if (dd.style) dd.style.display = 'none';
+      });
+    }
+  }
+
   function applyCustomerPreset(preset) {
     // Policyholder
     setInputValue(document.getElementById('userNameId'), preset.tName || '');
@@ -192,16 +220,29 @@
     var tGenderEl = document.getElementById(preset.tGender === 'F' ? 't_f' : 't_m');
     if (tGenderEl) tGenderEl.click();
 
-    if (preset.tJobName) setInputValue(document.getElementById('jobId1'), preset.tJobName);
-    if (preset.tJobCode) setInputValue(document.getElementById('jobId'), preset.tJobCode);
+    if (preset.tJobName || preset.tJobCode) {
+      setOccupationFields(
+        document.getElementById('jobId1'),
+        document.getElementById('jobId'),
+        preset.tJobName,
+        preset.tJobCode,
+        '.careerName'
+      );
+    }
 
     // Relation
     var relIdx = typeof preset.relation === 'number' ? preset.relation : 0;
     var relEl = document.getElementById('relatin_b_' + relIdx);
-    if (relEl) relEl.click();
+    var wasChecked = Boolean(relEl && relEl.checked);
+    if (relEl) {
+      relEl.click();
+      if (wasChecked) {
+        relEl.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    }
     updateRelationStatus();
 
-    // If not self, fill insured fields
+    // Sync/fill insured fields
     if (relIdx !== 0) {
       setTimeout(function () {
         setInputValue(document.getElementById('bbrNameId'), preset.bName || '');
@@ -211,19 +252,38 @@
         }
         var bGenderEl = document.getElementById(preset.bGender === 'F' ? 'b_f' : 'b_m');
         if (bGenderEl) bGenderEl.click();
-        if (preset.bJobName) setInputValue(document.getElementById('bbrjobId1'), preset.bJobName);
-        if (preset.bJobCode) setInputValue(document.getElementById('bbrjobId'), preset.bJobCode);
+        if (preset.bJobName || preset.bJobCode) {
+          setOccupationFields(
+            document.getElementById('bbrjobId1'),
+            document.getElementById('bbrjobId'),
+            preset.bJobName,
+            preset.bJobCode,
+            '.careerName1'
+          );
+        }
         updateRelationStatus();
-      }, 60);
+      }, 80);
     } else {
-      setTimeout(updateRelationStatus, 80);
+      setTimeout(function () {
+        if (preset.tJobName || preset.tJobCode) {
+          setOccupationFields(
+            document.getElementById('bbrjobId1'),
+            document.getElementById('bbrjobId'),
+            preset.tJobName,
+            preset.tJobCode,
+            '.careerName1'
+          );
+        }
+        updateRelationStatus();
+      }, 80);
     }
 
     // Remark
     var remarkEl = document.getElementById('bbrRemarkId');
-    if (remarkEl && !remarkEl.value) {
+    if (remarkEl && (!remarkEl.value || (remarkEl.dataset && remarkEl.dataset.wsAutoRemark === '1'))) {
       var targetAge = relIdx === 0 ? preset.tAge : preset.bAge;
       var targetName = relIdx === 0 ? preset.tName : (preset.bName || preset.tName);
+      if (remarkEl.dataset) remarkEl.dataset.wsAutoRemark = '1';
       setInputValue(remarkEl, targetName + '_' + targetAge + '岁计划书');
     }
 
@@ -1710,6 +1770,8 @@
   var api = {
     init: init,
     BUILTIN_PRESETS: BUILTIN_PRESETS,
+    _setOccupationFields: setOccupationFields,
+    _applyCustomerPreset: applyCustomerPreset,
     _buildStepCandidateUrls: buildStepCandidateUrls,
     _extractStaticAssetsFromHtml: extractStaticAssetsFromHtml
   };

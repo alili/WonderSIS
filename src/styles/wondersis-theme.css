@@ -234,8 +234,17 @@ html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_right 
   padding: 0 !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_right p input:not([type="checkbox"]),
-html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_right p select {
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_right > p:not(:has(#userNumberId)):not(:has(#userPasswordId)):not(:has(#userCompanyId)),
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_right #verificationCode,
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_right #login_vercode,
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_right .login_vercode,
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_right .ws-hidden {
+  display: none !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_right p input#userNumberId,
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_right p input#userPasswordId,
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_right p select#userCompanyId {
   text-indent: 0 !important;
   display: block !important;
   width: 100% !important;
@@ -254,18 +263,20 @@ html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_right 
   transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_right p.ws-login-input-row input:not([type="checkbox"]),
-html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_right p.ws-login-input-row select {
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_right p.ws-login-input-row input#userNumberId,
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_right p.ws-login-input-row input#userPasswordId,
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_right p.ws-login-input-row select#userCompanyId {
   padding-left: 38px !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_right p.ws-login-has-right input:not([type="checkbox"]),
-html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_right p.ws-login-has-right select {
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_right p.ws-login-has-right input#userPasswordId,
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_right p.ws-login-has-right select#userCompanyId {
   padding-right: 38px !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_right p input:not([type="checkbox"]):focus,
-html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_right p select:focus {
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_right p input#userNumberId:focus,
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_right p input#userPasswordId:focus,
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_right p select#userCompanyId:focus {
   border-color: var(--ws-text) !important;
   box-shadow: 0 0 0 3px rgba(20, 24, 33, 0.08) !important;
 }

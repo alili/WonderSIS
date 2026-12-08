@@ -124,13 +124,20 @@
       hdr.appendChild(sub);
       rightPanel.insertBefore(hdr, rightPanel.firstChild);
 
-      // Hide empty AIA spacer <p style="height: 45px;"></p>
+      // Hide non-credential rows (including AIA's 45px spacer & captcha row) and verification controls
       Array.prototype.slice.call(rightPanel.children).forEach(function (child) {
-        if (child.tagName === 'P' &&
-            !child.querySelector('input, select, button, textarea') &&
-            !child.textContent.trim()) {
-          child.classList.add('ws-hidden');
+        if (child.tagName === 'P') {
+          var hasMainControl = (userInput && child.contains(userInput)) ||
+            (passInput && child.contains(passInput)) ||
+            (compSelect && child.contains(compSelect));
+          if (!hasMainControl) {
+            child.classList.add('ws-hidden');
+          }
         }
+      });
+      rightPanel.querySelectorAll('#verificationCode, #login_vercode, .login_vercode').forEach(function (el) {
+        el.classList.add('ws-hidden');
+        if (el.style) el.style.display = 'none';
       });
 
       var fields = [
@@ -295,7 +302,8 @@
   }
 
   var api = {
-    init: init
+    init: init,
+    _enhanceStitchLayout: enhanceStitchLayout
   };
 
   if (typeof root !== 'undefined') {

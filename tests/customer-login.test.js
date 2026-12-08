@@ -1,0 +1,342 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const CreationEnhancer = require('../src/features/creation-enhancer.js');
+const LoginEnhancer = require('../src/features/login-enhancer.js');
+
+const ROOT = path.resolve(__dirname, '..');
+
+function createClassList(initial = []) {
+  const set = new Set(initial);
+  return {
+    add: (...cls) => cls.forEach((c) => set.add(c)),
+    remove: (...cls) => cls.forEach((c) => set.delete(c)),
+    contains: (c) => set.has(c),
+    toggle: (c, force) => {
+      if (force === undefined) {
+        if (set.has(c)) {
+          set.delete(c);
+          return false;
+        }
+        set.add(c);
+        return true;
+      }
+      if (force) set.add(c);
+      else set.delete(c);
+      return Boolean(force);
+    }
+  };
+}
+
+function createMockElement(tagName, opts = {}) {
+  const el = {
+    tagName: String(tagName || 'DIV').toUpperCase(),
+    id: opts.id || '',
+    type: opts.type || '',
+    value: opts.value || '',
+    checked: Boolean(opts.checked),
+    disabled: Boolean(opts.disabled),
+    innerHTML: opts.innerHTML || '',
+    textContent: opts.textContent || '',
+    style: Object.assign({}, opts.style || {}),
+    dataset: Object.assign({}, opts.dataset || {}),
+    attributes: Object.assign({}, opts.attributes || {}),
+    children: [],
+    parentNode: null,
+    parentElement: null,
+    listeners: new Map(),
+    classList: createClassList(opts.classes || [])
+  };
+
+  Object.defineProperty(el, 'className', {
+    get: () => '',
+    set: (val) => {
+      String(val || '')
+        .split(/\s+/)
+        .filter(Boolean)
+        .forEach((c) => el.classList.add(c));
+    }
+  });
+
+  Object.defineProperty(el, 'firstChild', {
+    get: () => el.children[0] || null
+  });
+
+  el.setAttribute = (k, v) => {
+    if (k === 'id') el.id = v;
+    else el.attributes[k] = String(v);
+  };
+  el.getAttribute = (k) => (k === 'id' ? el.id : (el.attributes[k] ?? null));
+  el.appendChild = (child) => {
+    if (typeof child === 'string') return child;
+    child.parentNode = el;
+    child.parentElement = el;
+    el.children.push(child);
+    return child;
+  };
+  el.insertBefore = (newNode, refNode) => {
+    newNode.parentNode = el;
+    newNode.parentElement = el;
+    const idx = refNode ? el.children.indexOf(refNode) : -1;
+    if (idx === -1) el.children.push(newNode);
+    else el.children.splice(idx, 0, newNode);
+    return newNode;
+  };
+  el.insertAdjacentElement = (pos, newNode) => {
+    if (pos === 'afterend' && el.parentNode) {
+      const idx = el.parentNode.children.indexOf(el);
+      newNode.parentNode = el.parentNode;
+      newNode.parentElement = el.parentNode;
+      el.parentNode.children.splice(idx + 1, 0, newNode);
+    }
+    return newNode;
+  };
+  el.contains = (target) => {
+    let cur = target;
+    while (cur) {
+      if (cur === el) return true;
+      cur = cur.parentNode;
+    }
+    return false;
+  };
+  el.closest = (selector) => {
+    const tagTarget = selector.toUpperCase();
+    let cur = el;
+    while (cur) {
+      if (cur.tagName === tagTarget) return cur;
+      cur = cur.parentNode;
+    }
+    return null;
+  };
+  el.addEventListener = (type, fn) => {
+    if (!el.listeners.has(type)) el.listeners.set(type, []);
+    el.listeners.get(type).push(fn);
+  };
+  el.dispatchEvent = (evt) => {
+    const handlers = el.listeners.get(evt.type) || [];
+    handlers.forEach((fn) => fn.call(el, evt));
+  };
+  el.click = () => {
+    if (el.type === 'radio') el.checked = true;
+    el.dispatchEvent({ type: 'click', target: el });
+    el.dispatchEvent({ type: 'change', target: el });
+  };
+  el.querySelectorAll = (selector) => {
+    const tokens = String(selector)
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const out = [];
+    const walk = (node) => {
+      for (const child of node.children || []) {
+        const matches = tokens.some((tok) => {
+          if (tok.startsWith('#')) return child.id === tok.slice(1);
+          if (tok.startsWith('.')) return child.classList.contains(tok.slice(1));
+          return child.tagName === tok.toUpperCase();
+        });
+        if (matches) out.push(child);
+        walk(child);
+      }
+    };
+    walk(el);
+    return out;
+  };
+  el.querySelector = (selector) => el.querySelectorAll(selector)[0] || null;
+  return el;
+}
+
+test('CreationEnhancer.BUILTIN_PRESETS include valid official AIA occupation names and codes', () => {
+  const presets = CreationEnhancer.BUILTIN_PRESETS;
+  assert.ok(presets.length >= 4);
+
+  const adultOffice = presets.filter((p) => p.relation === 0);
+  assert.ok(adultOffice.length >= 3);
+  for (const p of adultOffice) {
+    assert.equal(p.tJobName, '企业内勤人员(不从事危险工作)');
+    assert.equal(p.tJobCode, 'AA1');
+  }
+
+  const childPreset = presets.find((p) => p.id === 'builtin_child0');
+  assert.ok(childPreset);
+  assert.equal(childPreset.tJobName, '企业内勤人员(不从事危险工作)');
+  assert.equal(childPreset.tJobCode, 'AA1');
+  assert.equal(childPreset.bJobName, '儿童');
+  assert.equal(childPreset.bJobCode, 'RE3');
+});
+
+test('CreationEnhancer._applyCustomerPreset fills occupation fields cleanly without triggering AIA input/blur wipers', async () => {
+  const origDocument = global.document;
+  const origEvent = global.Event;
+  try {
+    const byId = new Map();
+    const byClass = {
+      '.careerName': [createMockElement('div', { classes: ['careerName'], style: { display: 'block' }, innerHTML: '<p>old</p>' })],
+      '.careerName1': [createMockElement('div', { classes: ['careerName1'], style: { display: 'block' }, innerHTML: '<p>old</p>' })]
+    };
+
+    const makeIdEl = (id, tag = 'input', opts = {}) => {
+      const el = createMockElement(tag, Object.assign({ id }, opts));
+      byId.set(id, el);
+      return el;
+    };
+
+    const userName = makeIdEl('userNameId');
+    makeIdEl('test1');
+    makeIdEl('userAgeId');
+    makeIdEl('t_m', 'input', { type: 'radio' });
+    makeIdEl('t_f', 'input', { type: 'radio' });
+    const jobId1 = makeIdEl('jobId1', 'input', { classes: ['borr_red'] });
+    const jobId = makeIdEl('jobId', 'input', { classes: ['borr_red'] });
+
+    const rel0 = makeIdEl('relatin_b_0', 'input', { type: 'radio', checked: true });
+    const rel3 = makeIdEl('relatin_b_3', 'input', { type: 'radio' });
+
+    const bbrName = makeIdEl('bbrNameId');
+    makeIdEl('test2');
+    makeIdEl('bbrAgeId');
+    makeIdEl('b_m', 'input', { type: 'radio' });
+    makeIdEl('b_f', 'input', { type: 'radio' });
+    const bbrjobId1 = makeIdEl('bbrjobId1', 'input', { classes: ['borr_red'] });
+    const bbrjobId = makeIdEl('bbrjobId', 'input', { classes: ['borr_red'] });
+    makeIdEl('bbrRemarkId');
+
+    // Replicate AIA createRecommendationIndex.js exact occupation wipers & 本人 sync
+    function bindAiaJobWipers(nameEl, codeEl) {
+      nameEl.addEventListener('input', () => {
+        setTimeout(() => {
+          codeEl.value = '';
+        }, 0);
+      });
+      nameEl.addEventListener('blur', () => {
+        if (codeEl.value === '' && nameEl.value) {
+          nameEl.value = '';
+          codeEl.value = '';
+        }
+      });
+    }
+    bindAiaJobWipers(jobId1, jobId);
+    bindAiaJobWipers(bbrjobId1, bbrjobId);
+
+    rel0.addEventListener('change', () => {
+      rel3.checked = false;
+      rel0.checked = true;
+      bbrName.value = userName.value;
+      bbrjobId.value = jobId.value;
+      bbrjobId1.value = jobId1.value;
+    });
+    rel3.addEventListener('change', () => {
+      rel0.checked = false;
+      rel3.checked = true;
+      bbrjobId.value = '';
+      bbrjobId1.value = '';
+    });
+
+    global.Event = function MockEvent(type) {
+      return { type };
+    };
+    global.document = {
+      getElementById: (id) => byId.get(id) || null,
+      querySelector: () => null,
+      querySelectorAll: (sel) => byClass[sel] || []
+    };
+
+    // 1. Apply adult 本人 preset EVEN WHEN relatin_b_0 was already checked
+    const m30 = CreationEnhancer.BUILTIN_PRESETS.find((p) => p.id === 'builtin_m30');
+    CreationEnhancer._applyCustomerPreset(m30);
+    await new Promise((r) => setTimeout(r, 120));
+
+    assert.equal(jobId1.value, '企业内勤人员(不从事危险工作)');
+    assert.equal(jobId.value, 'AA1');
+    assert.equal(bbrjobId1.value, '企业内勤人员(不从事危险工作)');
+    assert.equal(bbrjobId.value, 'AA1');
+    assert.equal(jobId1.classList.contains('borr_red'), false);
+    assert.equal(jobId.classList.contains('borr_red'), false);
+    assert.equal(byClass['.careerName'][0].style.display, 'none');
+
+    // 2. Apply child preset (关系 = 子女) -> policyholder AA1, insured RE3
+    const child0 = CreationEnhancer.BUILTIN_PRESETS.find((p) => p.id === 'builtin_child0');
+    CreationEnhancer._applyCustomerPreset(child0);
+    await new Promise((r) => setTimeout(r, 120));
+
+    assert.equal(jobId1.value, '企业内勤人员(不从事危险工作)');
+    assert.equal(jobId.value, 'AA1');
+    assert.equal(bbrjobId1.value, '儿童');
+    assert.equal(bbrjobId.value, 'RE3');
+    assert.equal(bbrjobId1.classList.contains('borr_red'), false);
+    assert.equal(bbrjobId.classList.contains('borr_red'), false);
+    assert.equal(byClass['.careerName1'][0].style.display, 'none');
+  } finally {
+    global.document = origDocument;
+    global.Event = origEvent;
+  }
+});
+
+test('LoginEnhancer._enhanceStitchLayout and wondersis-theme.css hide captcha row & #verificationCode input', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'src/styles/wondersis-theme.css'), 'utf8');
+  assert.ok(
+    !css.includes('.login_cont_right p input:not([type="checkbox"])'),
+    'must not force display:block on arbitrary .login_cont_right inputs'
+  );
+  assert.ok(css.includes('#verificationCode'));
+  assert.ok(css.includes('#login_vercode'));
+
+  const origDocument = global.document;
+  try {
+    const loginCont = createMockElement('div', { classes: ['login_cont'] });
+    const leftPanel = createMockElement('div', { classes: ['login_cont_left'] });
+    leftPanel.appendChild(createMockElement('p', { textContent: '欢迎来到' }));
+
+    const rightPanel = createMockElement('div', { classes: ['login_cont_right'] });
+    const pUser = createMockElement('p');
+    const userInput = createMockElement('input', { id: 'userNumberId', type: 'text' });
+    pUser.appendChild(userInput);
+
+    const pPass = createMockElement('p');
+    const passInput = createMockElement('input', { id: 'userPasswordId', type: 'password' });
+    pPass.appendChild(passInput);
+
+    const pComp = createMockElement('p');
+    const compSelect = createMockElement('select', { id: 'userCompanyId' });
+    pComp.appendChild(compSelect);
+
+    const pCaptcha = createMockElement('p', { style: { height: '45px' } });
+    const verBtn = createMockElement('button', { id: 'login_vercode', classes: ['login_vercode'] });
+    const verInput = createMockElement('input', { id: 'verificationCode', type: 'text' });
+    pCaptcha.appendChild(verBtn);
+    pCaptcha.appendChild(verInput);
+
+    rightPanel.appendChild(pUser);
+    rightPanel.appendChild(pPass);
+    rightPanel.appendChild(pComp);
+    rightPanel.appendChild(pCaptcha);
+
+    loginCont.appendChild(leftPanel);
+    loginCont.appendChild(rightPanel);
+
+    global.document = {
+      createElement: (tag) => createMockElement(tag),
+      createElementNS: (_ns, tag) => createMockElement(tag),
+      querySelector: (sel) => {
+        if (sel === '.login_cont') return loginCont;
+        if (sel === '.login_cont_left') return leftPanel;
+        if (sel === '.login_cont_right') return rightPanel;
+        return null;
+      }
+    };
+
+    LoginEnhancer._enhanceStitchLayout(userInput, passInput, compSelect);
+
+    assert.equal(pUser.classList.contains('ws-hidden'), false);
+    assert.equal(pPass.classList.contains('ws-hidden'), false);
+    assert.equal(pComp.classList.contains('ws-hidden'), false);
+    assert.equal(pCaptcha.classList.contains('ws-hidden'), true);
+    assert.equal(verInput.classList.contains('ws-hidden'), true);
+    assert.equal(verBtn.classList.contains('ws-hidden'), true);
+    assert.equal(verInput.style.display, 'none');
+    assert.equal(verBtn.style.display, 'none');
+  } finally {
+    global.document = origDocument;
+  }
+});

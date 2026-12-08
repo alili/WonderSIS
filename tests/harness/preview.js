@@ -196,9 +196,9 @@
       '<div class="login_cont_left"><p>欢迎来到</p><p class="en_word">SIS</p><p>全面建议书系统</p></div>' +
       '<div class="login_cont_right">' +
       '<p><input autocomplete="off" id="userNumberId" type="text" placeholder="用户代码"></p>' +
-      '<p style="height: 45px;"></p>' +
       '<p><input autocomplete="off" id="userPasswordId" type="password" placeholder="请输入密码"></p>' +
       '<p><select id="userCompanyId" class="rowNone"><option value="">请选择分公司</option><option value="1186">北京</option><option value="0986">上海</option><option value="1086">深圳</option></select><img alt="" src="../../icons/icon16.png"></p>' +
+      '<p style="height: 45px;"><button id="login_vercode" type="button" class="login_vercode" style="display: none;"></button><input autocomplete="" id="verificationCode" type="text" placeholder="请输入验证码" style="display: none;"></p>' +
       '</div>' +
       '<div class="login_cont_box"><div class="login_btn cursor">登录</div><div class="staffLogin cursor">NT账号登录</div></div>' +
       '<div style="width:500px;margin:55% auto;padding:20px 0;text-align: center;">' +
@@ -357,6 +357,25 @@
         }
       });
     });
+
+    function attachOccupationGuard(nameId, codeId) {
+      var nameEl = document.getElementById(nameId);
+      var codeEl = document.getElementById(codeId);
+      if (!nameEl || !codeEl) return;
+      nameEl.addEventListener('input', function () {
+        setTimeout(function () {
+          codeEl.value = '';
+        }, 0);
+      });
+      nameEl.addEventListener('blur', function () {
+        if (!codeEl.value && nameEl.value) {
+          nameEl.value = '';
+          codeEl.value = '';
+        }
+      });
+    }
+    attachOccupationGuard('jobId1', 'jobId');
+    attachOccupationGuard('bbrjobId1', 'bbrjobId');
 
     WS.CreationEnhancer.init('step-customer');
   }
