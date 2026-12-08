@@ -780,11 +780,11 @@
       '        <div class="jsbfTitle"><span class="planName">&gt;利享年年2026年金保险（分红型）</span></div>' +
       '        <div class="textTips">' +
       '          <span class="toggleMain toggleMainBot"><span>收起</span><img src="' + arrowIconSvg + '" alt=""></span>' +
-      '          <span class="toggleMain toggleMainTop"><span>展开</span><img src="' + arrowIconSvg + '" alt=""></span>' +
+      '          <span class="toggleMain toggleMainRig"><span>展开</span><img src="' + arrowIconSvg + '" alt=""></span>' +
       '        </div>' +
       '      </div>' +
       '      <div>' +
-      '        <ul id="multiplePayMethod_0" class="select_info paymentMethod">' +
+      '        <ul id="multiplePayMethod_0" class="select_info">' +
       '          <li><span>缴费方式：</span></li>' +
       '          <li name="listPayMode_0"><input id="p_m_a_0" type="radio" checked name="0"><label for="p_m_a_0">年缴</label></li>' +
       '          <li name="listPayMode_0"><input id="p_m_h_0" type="radio" name="0"><label for="p_m_h_0">半年缴</label></li>' +
@@ -875,17 +875,17 @@
     };
 
     var botToggle = mount.querySelector('.toggleMainBot');
-    var topToggle = mount.querySelector('.toggleMainTop');
+    var rigToggle = mount.querySelector('.toggleMainRig');
     var infoDiv = document.getElementById('allProductInfoDiv_0');
-    if (botToggle && topToggle && infoDiv) {
+    if (botToggle && rigToggle && infoDiv) {
       botToggle.addEventListener('click', function () {
         infoDiv.style.display = 'none';
         botToggle.style.display = 'none';
-        topToggle.style.display = 'inline-flex';
+        rigToggle.style.display = 'inline-flex';
       });
-      topToggle.addEventListener('click', function () {
+      rigToggle.addEventListener('click', function () {
         infoDiv.style.display = '';
-        topToggle.style.display = 'none';
+        rigToggle.style.display = 'none';
         botToggle.style.display = 'inline-flex';
       });
     }
