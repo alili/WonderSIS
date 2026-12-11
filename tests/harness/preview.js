@@ -303,7 +303,7 @@
       '</tr></tbody></table></div>' +
       '<div class="man_news marbot10"><h4 class="marbot10">被保人信息</h4>' +
       '<table class="td_pad20_0 pad0_20 toubao_man1 bor_bot"><tbody>' +
-      '<tr><td width="12%">被保人与投保人关系<span class="color_red">*</span></td><td id="customerRelationId" colspan="3">' +
+      '<tr><td width="12%">被保人与<br/>投保人关系<span class="color_red">*</span></td><td id="customerRelationId" colspan="3">' +
       '<input id="relatin_b_0" type="radio" datacname="本人" class="marlef10" name="4"><label for="relatin_b_0" class="mar0_10">本人</label>' +
       '<input id="relatin_b_1" type="radio" datacname="父母" class="marlef10" name="4"><label for="relatin_b_1" class="mar0_10">父母</label>' +
       '<input id="relatin_b_2" type="radio" datacname="配偶" class="marlef10" name="4"><label for="relatin_b_2" class="mar0_10">配偶</label>' +

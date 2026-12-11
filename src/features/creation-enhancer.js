@@ -21,12 +21,12 @@
       tJobCode: 'AA1'
     },
     {
-      id: 'builtin_f35',
-      label: '35岁女・本人',
+      id: 'builtin_f30',
+      label: '30岁女・本人',
       builtin: true,
       relation: 0,
       tName: '李女士',
-      tAge: 35,
+      tAge: 30,
       tGender: 'F',
       tJobName: '企业内勤人员(不从事危险工作)',
       tJobCode: 'AA1'

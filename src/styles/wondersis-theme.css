@@ -1275,6 +1275,11 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table tr > t
   line-height: 1.25 !important;
 }
 
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table tr:has(> td#customerRelationId) > td:first-child br,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table tr > td:nth-child(1):nth-last-child(2) br {
+  display: none !important;
+}
+
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table tr:has(> td#customerRelationId) > td#customerRelationId,
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table tr > td:nth-child(2):nth-last-child(1) {
   grid-column: 2 / -1 !important;

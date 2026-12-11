@@ -158,6 +158,13 @@ test('CreationEnhancer.BUILTIN_PRESETS include valid official AIA occupation nam
     assert.equal(p.tJobCode, 'AA1');
   }
 
+  const secondPreset = presets[1];
+  assert.equal(secondPreset.id, 'builtin_f30');
+  assert.equal(secondPreset.label, '30岁女・本人');
+  assert.equal(secondPreset.tAge, 30);
+  assert.equal(secondPreset.tGender, 'F');
+  assert.equal(secondPreset.relation, 0);
+
   const childPreset = presets.find((p) => p.id === 'builtin_child0');
   assert.ok(childPreset);
   assert.equal(childPreset.tJobName, '企业内勤人员(不从事危险工作)');
@@ -184,9 +191,9 @@ test('CreationEnhancer._applyCustomerPreset fills occupation fields cleanly with
 
     const userName = makeIdEl('userNameId');
     makeIdEl('test1');
-    makeIdEl('userAgeId');
-    makeIdEl('t_m', 'input', { type: 'radio' });
-    makeIdEl('t_f', 'input', { type: 'radio' });
+    const userAge = makeIdEl('userAgeId');
+    const tM = makeIdEl('t_m', 'input', { type: 'radio' });
+    const tF = makeIdEl('t_f', 'input', { type: 'radio' });
     const jobId1 = makeIdEl('jobId1', 'input', { classes: ['borr_red'] });
     const jobId = makeIdEl('jobId', 'input', { classes: ['borr_red'] });
 
@@ -200,7 +207,16 @@ test('CreationEnhancer._applyCustomerPreset fills occupation fields cleanly with
     makeIdEl('b_f', 'input', { type: 'radio' });
     const bbrjobId1 = makeIdEl('bbrjobId1', 'input', { classes: ['borr_red'] });
     const bbrjobId = makeIdEl('bbrjobId', 'input', { classes: ['borr_red'] });
-    makeIdEl('bbrRemarkId');
+    const remark = makeIdEl('bbrRemarkId');
+
+    tM.addEventListener('change', () => {
+      tF.checked = false;
+      tM.checked = true;
+    });
+    tF.addEventListener('change', () => {
+      tM.checked = false;
+      tF.checked = true;
+    });
 
     // Replicate AIA createRecommendationIndex.js exact occupation wipers & 本人 sync
     function bindAiaJobWipers(nameEl, codeEl) {
@@ -267,10 +283,35 @@ test('CreationEnhancer._applyCustomerPreset fills occupation fields cleanly with
     assert.equal(bbrjobId1.classList.contains('borr_red'), false);
     assert.equal(bbrjobId.classList.contains('borr_red'), false);
     assert.equal(byClass['.careerName1'][0].style.display, 'none');
+
+    // 3. Apply second preset (30岁女・本人) -> age 30, female, remark updated, AA1 occupation
+    const f30 = CreationEnhancer.BUILTIN_PRESETS[1];
+    CreationEnhancer._applyCustomerPreset(f30);
+    await new Promise((r) => setTimeout(r, 120));
+
+    assert.equal(userName.value, '李女士');
+    assert.equal(userAge.value, '30');
+    assert.equal(tF.checked, true);
+    assert.equal(tM.checked, false);
+    assert.equal(remark.value, '李女士_30岁计划书');
+    assert.equal(jobId1.value, '企业内勤人员(不从事危险工作)');
+    assert.equal(jobId.value, 'AA1');
+    assert.equal(bbrjobId1.value, '企业内勤人员(不从事危险工作)');
+    assert.equal(bbrjobId.value, 'AA1');
   } finally {
     global.document = origDocument;
     global.Event = origEvent;
   }
+});
+
+test('wondersis-theme.css keeps customer relation label single-line by hiding forced <br> and preview matches live DOM', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'src/styles/wondersis-theme.css'), 'utf8');
+  const brRuleMatch = css.match(/tr:has\(>\s*td#customerRelationId\)\s*>\s*td:first-child\s+br[\s\S]*?\{([\s\S]*?)\}/);
+  assert.ok(brRuleMatch, 'must target <br> inside customer relation label cell');
+  assert.ok(brRuleMatch[1].includes('display: none !important;'), 'must hide forced <br> with display: none !important');
+
+  const previewJs = fs.readFileSync(path.join(ROOT, 'tests/harness/preview.js'), 'utf8');
+  assert.ok(previewJs.includes('被保人与<br/>投保人关系'), 'preview harness must mirror live AIA <br/> markup');
 });
 
 test('LoginEnhancer._enhanceStitchLayout and wondersis-theme.css hide captcha row & #verificationCode input', () => {
