@@ -1,0 +1,486 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const Settings = require('../src/core/settings.js');
+const CreationEnhancer = require('../src/features/creation-enhancer.js');
+
+const ROOT = path.resolve(__dirname, '..');
+
+function createClassList(initial = []) {
+  const set = new Set(initial);
+  return {
+    add: (...cls) => cls.forEach((c) => c && set.add(c)),
+    remove: (...cls) => cls.forEach((c) => set.delete(c)),
+    contains: (c) => set.has(c),
+    toggle: (c, force) => {
+      if (force === undefined) {
+        if (set.has(c)) {
+          set.delete(c);
+          return false;
+        }
+        set.add(c);
+        return true;
+      }
+      if (force) set.add(c);
+      else set.delete(c);
+      return Boolean(force);
+    }
+  };
+}
+
+function matchesSelectorPart(el, part) {
+  if (!el || !part || el.nodeType !== 1 || !el.classList) return false;
+  let rest = part.trim();
+  const tagMatch = /^([a-zA-Z0-9_-]+)/.exec(rest);
+  if (tagMatch) {
+    if (el.tagName !== tagMatch[1].toUpperCase()) return false;
+    rest = rest.slice(tagMatch[0].length);
+  }
+
+  const idMatches = rest.match(/#[a-zA-Z0-9_-]+/g) || [];
+  for (const idTok of idMatches) {
+    if (el.id !== idTok.slice(1)) return false;
+    rest = rest.replace(idTok, '');
+  }
+
+  const attrMatches = rest.match(/\[[^\]]+\]/g) || [];
+  for (const attrTok of attrMatches) {
+    const inner = attrTok.slice(1, -1);
+    const eqIdx = inner.indexOf('=');
+    if (eqIdx === -1) {
+      if (!el.hasAttribute(inner)) return false;
+    } else {
+      const attrName = inner.slice(0, eqIdx).trim();
+      const attrVal = inner.slice(eqIdx + 1).trim().replace(/^['"]|['"]$/g, '');
+      if (el.getAttribute(attrName) !== attrVal) return false;
+    }
+    rest = rest.replace(attrTok, '');
+  }
+
+  const clsMatches = rest.match(/\.[a-zA-Z0-9_-]+/g) || [];
+  for (const clsTok of clsMatches) {
+    if (!el.classList.contains(clsTok.slice(1))) return false;
+  }
+  return true;
+}
+
+function matchesSelector(el, selector) {
+  const parts = selector.trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return false;
+  if (parts[0] === ':scope') parts.shift();
+  const direct = parts.includes('>');
+  const cleanParts = parts.filter((p) => p !== '>');
+  if (!matchesSelectorPart(el, cleanParts[cleanParts.length - 1])) return false;
+  if (cleanParts.length === 1) return true;
+
+  let cur = el.parentNode;
+  for (let i = cleanParts.length - 2; i >= 0; i--) {
+    if (direct && i === cleanParts.length - 2) {
+      if (!cur || !matchesSelectorPart(cur, cleanParts[i])) return false;
+      cur = cur.parentNode;
+      continue;
+    }
+    while (cur && !matchesSelectorPart(cur, cleanParts[i])) {
+      cur = cur.parentNode;
+    }
+    if (!cur) return false;
+    cur = cur.parentNode;
+  }
+  return true;
+}
+
+function createProductDom() {
+  const observers = [];
+
+  let pendingMicrotask = false;
+  const dirtyTargets = new Set();
+
+  function notifyObservers(target) {
+    dirtyTargets.add(target);
+    if (pendingMicrotask) return;
+    pendingMicrotask = true;
+    queueMicrotask(() => {
+      pendingMicrotask = false;
+      const targets = Array.from(dirtyTargets);
+      dirtyTargets.clear();
+      targets.forEach((t) => {
+        observers.forEach((obs) => {
+          if (obs.target === t) {
+            obs.callback([{ type: 'childList', target: t }]);
+          }
+        });
+      });
+    });
+  }
+
+  class MockMutationObserver {
+    constructor(callback) {
+      this.callback = callback;
+      this.target = null;
+    }
+    observe(target) {
+      this.target = target;
+      observers.push(this);
+    }
+    disconnect() {
+      this.target = null;
+    }
+  }
+
+  function makeNode(tagName, attrs = {}) {
+    const attrMap = {};
+    const listeners = {};
+    const styleObj = { display: '', background: '', backgroundImage: '', backgroundSize: '' };
+    const classList = createClassList(attrs.className ? attrs.className.split(/\s+/) : []);
+
+    const el = {
+      nodeType: 1,
+      tagName: tagName.toUpperCase(),
+      id: attrs.id || '',
+      classList,
+      dataset: {},
+      style: styleObj,
+      hidden: false,
+      children: [],
+      childNodes: [],
+      parentNode: null,
+      _text: attrs.textContent || '',
+      get className() {
+        return '';
+      },
+      set className(val) {
+        String(val || '').split(/\s+/).filter(Boolean).forEach((c) => classList.add(c));
+      },
+      get nextSibling() {
+        if (!this.parentNode) return null;
+        const idx = this.parentNode.children.indexOf(this);
+        return idx >= 0 && idx + 1 < this.parentNode.children.length
+          ? this.parentNode.children[idx + 1]
+          : null;
+      },
+      get textContent() {
+        if (this.children.length === 0 && this.childNodes.length === 0) return this._text;
+        return this.childNodes.map((c) => c.textContent || '').join('');
+      },
+      set textContent(val) {
+        this._text = String(val || '');
+        this.children = [];
+        this.childNodes = [];
+      },
+      set innerHTML(val) {
+        this.children = [];
+        this.childNodes = [];
+        this._text = '';
+        if (val === '') notifyObservers(this);
+      },
+      setAttribute(k, v) {
+        if (k === 'id') this.id = String(v);
+        else if (k === 'class') this.className = String(v);
+        else if (k === 'style') {
+          attrMap.style = String(v);
+          const dispMatch = /display\s*:\s*([^;]+)/i.exec(String(v));
+          if (dispMatch) styleObj.display = dispMatch[1].trim();
+        } else {
+          attrMap[k] = String(v);
+        }
+      },
+      getAttribute(k) {
+        if (k === 'id') return this.id || null;
+        if (k === 'style') return attrMap.style || null;
+        return Object.prototype.hasOwnProperty.call(attrMap, k) ? attrMap[k] : null;
+      },
+      hasAttribute(k) {
+        return Object.prototype.hasOwnProperty.call(attrMap, k);
+      },
+      appendChild(child) {
+        if (child.parentNode && child.parentNode !== this) {
+          const prevIdx = child.parentNode.children.indexOf(child);
+          if (prevIdx !== -1) child.parentNode.children.splice(prevIdx, 1);
+          const prevNodeIdx = child.parentNode.childNodes.indexOf(child);
+          if (prevNodeIdx !== -1) child.parentNode.childNodes.splice(prevNodeIdx, 1);
+        }
+        child.parentNode = this;
+        this.childNodes.push(child);
+        if (child.nodeType === 1) this.children.push(child);
+        notifyObservers(this);
+        return child;
+      },
+      insertBefore(newChild, refChild) {
+        if (!refChild) return this.appendChild(newChild);
+        if (newChild.parentNode) {
+          const prevIdx = newChild.parentNode.children.indexOf(newChild);
+          if (prevIdx !== -1) newChild.parentNode.children.splice(prevIdx, 1);
+          const prevNodeIdx = newChild.parentNode.childNodes.indexOf(newChild);
+          if (prevNodeIdx !== -1) newChild.parentNode.childNodes.splice(prevNodeIdx, 1);
+        }
+        newChild.parentNode = this;
+        const idx = this.children.indexOf(refChild);
+        if (idx === -1) this.children.push(newChild);
+        else this.children.splice(idx, 0, newChild);
+        const nodeIdx = this.childNodes.indexOf(refChild);
+        if (nodeIdx === -1) this.childNodes.push(newChild);
+        else this.childNodes.splice(nodeIdx, 0, newChild);
+        notifyObservers(this);
+        return newChild;
+      },
+      removeChild(child) {
+        const idx = this.children.indexOf(child);
+        if (idx !== -1) this.children.splice(idx, 1);
+        const nodeIdx = this.childNodes.indexOf(child);
+        if (nodeIdx !== -1) this.childNodes.splice(nodeIdx, 1);
+        child.parentNode = null;
+        notifyObservers(this);
+        return child;
+      },
+      cloneNode(deep) {
+        const cloned = makeNode(this.tagName);
+        cloned.id = this.id;
+        Object.keys(attrMap).forEach((k) => cloned.setAttribute(k, attrMap[k]));
+        cloned.style.display = this.style.display;
+        cloned.style.background = this.style.background;
+        cloned.style.backgroundImage = this.style.backgroundImage;
+        // Copy classes via reflection on known classes
+        ['active', 'bg_gray', 'ws-hidden', 'product_txt', 'borrr', 'ws-fav-btn'].forEach((c) => {
+          if (this.classList.contains(c)) cloned.classList.add(c);
+        });
+        cloned._text = this._text;
+        if (deep) {
+          this.childNodes.forEach((child) => {
+            if (child.nodeType === 3) {
+              cloned.appendChild({ nodeType: 3, textContent: child.textContent, parentNode: null });
+            } else {
+              cloned.appendChild(child.cloneNode(true));
+            }
+          });
+        }
+        return cloned;
+      },
+      addEventListener(type, fn) {
+        listeners[type] = listeners[type] || [];
+        listeners[type].push(fn);
+      },
+      dispatchEvent(evt) {
+        const fns = listeners[evt.type] || [];
+        fns.forEach((fn) => fn.call(this, evt));
+      },
+      click() {
+        this.dispatchEvent({
+          type: 'click',
+          target: this,
+          preventDefault() {},
+          stopPropagation() {}
+        });
+      },
+      closest(sel) {
+        let cur = this;
+        while (cur && cur.nodeType === 1) {
+          if (matchesSelector(cur, sel)) return cur;
+          cur = cur.parentNode;
+        }
+        return null;
+      },
+      querySelectorAll(sel) {
+        const out = [];
+        const walk = (node) => {
+          node.children.forEach((child) => {
+            const isDirectScope = sel.trim().startsWith(':scope >');
+            if (isDirectScope) {
+              const subSel = sel.trim().replace(/^:scope\s*>\s*/, '');
+              if (child.parentNode === this && matchesSelector(child, subSel)) out.push(child);
+            } else if (matchesSelector(child, sel)) {
+              out.push(child);
+            }
+            walk(child);
+          });
+        };
+        walk(this);
+        return out;
+      },
+      querySelector(sel) {
+        return this.querySelectorAll(sel)[0] || null;
+      }
+    };
+    return el;
+  }
+
+  const doc = {
+    body: makeNode('body'),
+    createElement: (tag) => makeNode(tag),
+    getElementById: (id) => doc.body.querySelector('#' + id),
+    querySelector: (sel) => doc.body.querySelector(sel),
+    querySelectorAll: (sel) => doc.body.querySelectorAll(sel)
+  };
+
+  const contain2 = makeNode('div', { className: 'contain2 allContain' });
+  const productContain = makeNode('div', { className: 'product_contain' });
+  const productShow = makeNode('div', { className: 'product_show' });
+  const tagsEl = makeNode('ul', { className: 'product_sub_tags' });
+  const listsWrap = makeNode('div');
+  const listsEl = makeNode('ul', { className: 'product_lists product_lists1' });
+
+  const categories = {
+    CATEG_0007: {
+      name: '税优',
+      badge: 'TAX',
+      items: [
+        { code: 'G_TAX1', name: '友邦税优健康保险' }
+      ]
+    },
+    CATEG_0008: {
+      name: '保障',
+      items: [
+        { code: 'G_YYRYS', name: '友邦友如意顺心版' },
+        { code: 'G_CSYJ', name: '友邦传世盈佳' }
+      ]
+    },
+    CATEG_0009: {
+      name: '财富',
+      items: [
+        { code: 'G_CSXX', name: '友邦传世鑫选' },
+        { code: 'G_SSJD', name: '友邦盛世经典' },
+        { code: 'G_CSRL', name: '友邦传世荣耀' },
+        { code: 'G_YCAX', name: '友邦盈彩安心' }
+      ]
+    },
+    CATEG_0010: {
+      name: '医疗意外',
+      items: [
+        { code: 'G_YL01', name: '友邦康惠医疗' }
+      ]
+    },
+    CATEG_HIDDEN: {
+      name: '隐藏分类',
+      hidden: true,
+      items: [{ code: 'G_HID', name: '不应显示' }]
+    }
+  };
+
+  function renderNativeCategory(catCode) {
+    listsEl.innerHTML = '';
+    const cat = categories[catCode];
+    cat.items.forEach((item) => {
+      const li = makeNode('li');
+      li.setAttribute('data-code', item.code);
+      const txt = makeNode('div', { className: 'product_txt', textContent: item.name });
+      li.appendChild(txt);
+      li.addEventListener('click', () => {
+        listsEl.querySelectorAll('li[data-code]').forEach((n) => n.classList.remove('active'));
+        li.classList.add('active');
+        const sub = makeNode('div', { className: 'product_sub_list product_sub_list_tab' });
+        sub.appendChild(makeNode('div', { className: 'product-item-info', textContent: item.name + ' 子产品' }));
+        listsEl.appendChild(sub);
+      });
+      listsEl.appendChild(li);
+    });
+  }
+
+  Object.keys(categories).forEach((code, idx) => {
+    const cat = categories[code];
+    const tabLi = makeNode('li');
+    tabLi.setAttribute('data-categorycode', code);
+    if (cat.hidden) tabLi.setAttribute('style', 'display:none');
+    if (idx === 0) tabLi.classList.add('active');
+    const a = makeNode('a');
+    const span = makeNode('span', { textContent: cat.badge || '' });
+    if (!cat.badge) span.setAttribute('style', 'background:url(icon.png)');
+    a.appendChild(span);
+    a.appendChild({ nodeType: 3, textContent: cat.name, parentNode: null });
+    tabLi.appendChild(a);
+
+    tabLi.addEventListener('click', () => {
+      tagsEl.querySelectorAll('li[data-categorycode]').forEach((t) => t.classList.remove('active'));
+      tabLi.classList.add('active');
+      renderNativeCategory(code);
+    });
+
+    tagsEl.appendChild(tabLi);
+  });
+
+  renderNativeCategory('CATEG_0007');
+
+  listsWrap.appendChild(listsEl);
+  productShow.appendChild(tagsEl);
+  productShow.appendChild(listsWrap);
+  productContain.appendChild(productShow);
+  contain2.appendChild(productContain);
+  doc.body.appendChild(contain2);
+
+  return { doc, productShow, tagsEl, listsEl, MockMutationObserver };
+}
+
+test('Settings.detectPage maps 1_New_proposal_2_p2.html to step-product', () => {
+  assert.equal(Settings.detectPage('/NewSIS/SIS/web/productSelect/1_New_proposal_2_p2.html'), 'step-product');
+});
+
+test('CreationEnhancer expands all 4 visible category tabs, supports cross-category search/favorites, and mounts sub-list on click', async () => {
+  const dom = createProductDom();
+  const prevDoc = global.document;
+  const prevMO = global.MutationObserver;
+  global.document = dom.doc;
+  global.MutationObserver = dom.MockMutationObserver;
+
+  try {
+    CreationEnhancer.init('step-product');
+    // Allow microtask queue to finish sequential tab loading
+    for (let i = 0; i < 10; i++) {
+      await Promise.resolve();
+    }
+
+    assert.equal(dom.productShow.classList.contains('ws-tabs-expanded'), true);
+    const sectionsRoot = dom.doc.getElementById('wsProductSections');
+    assert.ok(sectionsRoot);
+
+    const sections = sectionsRoot.querySelectorAll('.ws-category-section');
+    assert.equal(sections.length, 4);
+    assert.deepEqual(
+      sections.map((s) => s.getAttribute('data-categorycode')),
+      ['CATEG_0007', 'CATEG_0008', 'CATEG_0009', 'CATEG_0010']
+    );
+
+    const totalBadge = dom.doc.querySelector('#wsProductToolbar .ws-kpi-sub');
+    assert.equal(totalBadge.textContent, '显示 8 / 8 款产品');
+
+    // Cross-category search: "传世" matches 1 in CATEG_0008 and 2 in CATEG_0009
+    const searchInput = dom.doc.querySelector('#wsProductToolbar .ws-product-search-input');
+    searchInput.value = '传世';
+    searchInput.dispatchEvent({ type: 'input' });
+    assert.equal(totalBadge.textContent, '显示 3 / 8 款产品');
+    assert.equal(sections[0].classList.contains('ws-hidden'), true);
+    assert.equal(sections[1].classList.contains('ws-hidden'), false);
+    assert.equal(sections[2].classList.contains('ws-hidden'), false);
+    assert.equal(sections[3].classList.contains('ws-hidden'), true);
+
+    // Clear search
+    searchInput.value = '';
+    searchInput.dispatchEvent({ type: 'input' });
+    assert.equal(totalBadge.textContent, '显示 8 / 8 款产品');
+
+    // Click product in CATEG_0009 (first card in 4-card grid -> sub-list mounts after 3rd card)
+    const wealthGrid = sections[2].querySelector('ul.ws-category-grid');
+    const firstWealthCard = wealthGrid.querySelector('li[data-code="G_CSXX"]');
+    firstWealthCard.click();
+
+    for (let i = 0; i < 10; i++) {
+      await Promise.resolve();
+    }
+
+    assert.equal(firstWealthCard.classList.contains('active'), true);
+    const mountedSubList = wealthGrid.querySelector('.product_sub_list_tab');
+    assert.ok(mountedSubList, 'Sub-list should mount inside the clicked category grid');
+    const gridChildren = wealthGrid.children;
+    assert.equal(gridChildren[3], mountedSubList, 'Sub-list should mount right after row 1 (3rd card)');
+  } finally {
+    global.document = prevDoc;
+    global.MutationObserver = prevMO;
+  }
+});
+
+test('wondersis-theme.css styles expanded product sections and ws-category-grid', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'src/styles/wondersis-theme.css'), 'utf8');
+  assert.match(css, /\.product_show\.ws-tabs-expanded ul\.product_sub_tags/);
+  assert.match(css, /\.product_show\.ws-tabs-expanded ul\.product_lists/);
+  assert.match(css, /#wsProductSections/);
+  assert.match(css, /ul\.ws-category-grid/);
+});
