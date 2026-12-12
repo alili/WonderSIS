@@ -334,7 +334,9 @@
           group.cols.forEach(function (c) {
             var scen = aRow[c.scenario];
             var val = scen ? scen[c.field] : null;
-            var txt = val !== null && Number.isFinite(val) ? Settings.formatPercent(val, 2) : '—';
+            var txt = val !== null && Number.isFinite(val)
+              ? (val < 0 ? '-' : Settings.formatPercent(val, 2))
+              : '—';
             var td = createEl('td', {
               className: 'ws-injected-col',
               textContent: txt

@@ -299,6 +299,15 @@ test('BenefitTableEnhancer injects IRR/单利 immediately right of total column 
   assert.ok(firstBodyRow.children[25].classList.contains('ws-injected-col'));
   assert.ok(firstBodyRow.children[26].classList.contains('ws-injected-col'));
 
+  // Negative IRR / simpleRate in injected table columns must render '-' without digits, while positive values show %
+  assert.equal(firstBodyRow.children[14].textContent, '-');
+  assert.equal(firstBodyRow.children[15].textContent, '-');
+  assert.equal(firstBodyRow.children[25].textContent, '-');
+  assert.equal(firstBodyRow.children[26].textContent, '-');
+  var lastBodyRow = tableEl.tBodies[0].rows[tableEl.tBodies[0].rows.length - 1];
+  assert.match(lastBodyRow.children[14].textContent, /^\d+\.\d{2}%$/);
+  assert.match(lastBodyRow.children[15].textContent, /^\d+\.\d{2}%$/);
+
   // Breakeven row must use ws-row-breakeven color class ONLY, with NO .ws-be-badge or '回本' text
   var beRows = tableEl.querySelectorAll('tr.ws-row-breakeven');
   assert.ok(beRows.length >= 1, 'Expected at least one breakeven row');
