@@ -92,10 +92,10 @@ function evaluateDnrRules(rules, url, resourceType = 'script') {
   return { modified: true, headers };
 }
 
-test('manifest.json declares v1.0.31, DNR ruleset, origin-wide host_permissions, and background worker', () => {
+test('manifest.json declares v1.0.32, DNR ruleset, origin-wide host_permissions, and background worker', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
 
-  assert.equal(manifest.version, '1.0.31');
+  assert.equal(manifest.version, '1.0.32');
   assert.ok(manifest.permissions.includes('declarativeNetRequest'));
   assert.ok(manifest.permissions.includes('webRequest'));
   assert.ok(manifest.permissions.includes('browsingData'));
@@ -404,6 +404,20 @@ test('ServiceWorker cache telemetry tracks webRequest hits, avoids 10s duplicate
   const snapAfterPng = ServiceWorker.buildStatsSnapshot(stats);
   assert.equal(snapAfterPng.cacheHits, 4);
   assert.equal(snapAfterPng.bytesSaved, 524288 + 95000 + 600000 + 120000);
+  assert.equal(snapAfterPng.imageCount, 1);
+  assert.ok(Array.isArray(snapAfterPng.cachedFiles));
+  assert.equal(snapAfterPng.cachedFiles.length, 3);
+  assert.equal(snapAfterPng.cachedFiles[0].name, 'echarts.min.js');
+  assert.equal(snapAfterPng.cachedFiles[1].name, 'banner.png');
+  assert.equal(snapAfterPng.cachedFiles[1].type, 'image');
+  assert.equal(snapAfterPng.cachedFiles[2].name, 'jquery.min.js');
+
+  const popupHtml = fs.readFileSync(path.join(ROOT, 'popup/popup.html'), 'utf8');
+  const popupJs = fs.readFileSync(path.join(ROOT, 'popup/popup.js'), 'utf8');
+  assert.ok(popupHtml.includes('id="toggleCacheListBtn"'));
+  assert.ok(popupHtml.includes('id="cacheAllPanel"'));
+  assert.ok(popupHtml.includes('id="cacheAllList"'));
+  assert.ok(popupJs.includes('cachedFiles'));
 
   // Verify LRU pruning cap
   for (let i = 0; i < ServiceWorker.MAX_ENTRIES + 15; i++) {

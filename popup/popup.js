@@ -116,8 +116,106 @@
     }
   }
 
+  const cacheViewState = {
+    stats: null,
+    expanded: false,
+    filterType: 'all',
+    query: ''
+  };
+
+  function getTypeBadgeInfo(type) {
+    if (type === 'js') return { label: 'JS', cls: 'type-js' };
+    if (type === 'image') return { label: 'PNG', cls: 'type-image' };
+    if (type === 'css') return { label: 'CSS', cls: 'type-css' };
+    if (type === 'font') return { label: '字体', cls: 'type-font' };
+    return { label: '其他', cls: '' };
+  }
+
+  function formatCacheFileMeta(item) {
+    const sizeVal = Number(item && item.size) || 0;
+    const hits = Number(item && item.hits) || 0;
+    if (sizeVal > 0) {
+      const sizeText = formatBytes(sizeVal);
+      return hits > 0 ? sizeText + ' · ' + hits + '次' : sizeText;
+    }
+    return hits > 0 ? hits + '次' : '已缓存';
+  }
+
+  function renderCacheAllList() {
+    const panel = getEl('cacheAllPanel');
+    const listEl = getEl('cacheAllList');
+    const toggleBtn = getEl('toggleCacheListBtn');
+    const safe = cacheViewState.stats || {};
+    const allFiles = Array.isArray(safe.cachedFiles) ? safe.cachedFiles : [];
+
+    if (toggleBtn) {
+      if (!allFiles.length) {
+        toggleBtn.disabled = true;
+        toggleBtn.textContent = '查看名单';
+        cacheViewState.expanded = false;
+      } else {
+        toggleBtn.disabled = false;
+        toggleBtn.textContent = cacheViewState.expanded ? '收起名单' : '查看名单 (' + allFiles.length + ')';
+      }
+    }
+
+    if (!panel || !listEl) return;
+    panel.hidden = !cacheViewState.expanded || !allFiles.length;
+    if (panel.hidden) return;
+
+    while (listEl.firstChild) {
+      listEl.removeChild(listEl.firstChild);
+    }
+
+    const filterType = cacheViewState.filterType || 'all';
+    const q = String(cacheViewState.query || '').trim().toLowerCase();
+    const filtered = allFiles.filter(function (item) {
+      if (!item) return false;
+      const t = item.type || 'other';
+      if (filterType === 'js' && t !== 'js') return false;
+      if (filterType === 'image' && t !== 'image') return false;
+      if (filterType === 'other' && t !== 'css' && t !== 'font' && t !== 'other') return false;
+      if (!q) return true;
+      const hay = ((item.name || '') + ' ' + (item.url || '')).toLowerCase();
+      return hay.indexOf(q) !== -1;
+    });
+
+    if (!filtered.length) {
+      const empty = document.createElement('div');
+      empty.className = 'cache-empty';
+      empty.textContent = '当前筛选条件下无匹配文件';
+      listEl.appendChild(empty);
+      return;
+    }
+
+    filtered.forEach(function (item) {
+      const row = document.createElement('div');
+      row.className = 'cache-file-row';
+
+      const badgeInfo = getTypeBadgeInfo(item.type);
+      const badge = document.createElement('span');
+      badge.className = 'cache-type-badge' + (badgeInfo.cls ? ' ' + badgeInfo.cls : '');
+      badge.textContent = badgeInfo.label;
+
+      const name = document.createElement('span');
+      name.className = 'cache-file-name';
+      name.textContent = item.name || 'asset';
+      name.title = item.url || item.name || '';
+
+      const meta = document.createElement('span');
+      meta.className = 'cache-file-meta';
+      meta.textContent = formatCacheFileMeta(item);
+
+      row.appendChild(badge);
+      row.appendChild(name);
+      row.appendChild(meta);
+      listEl.appendChild(row);
+    });
+  }
+
   function renderCacheStats(stats) {
     const safe = stats || {};
+    cacheViewState.stats = safe;
     const largeJsEl = getEl('statLargeJsCount');
     const hitsEl = getEl('statCacheHits');
     const savedEl = getEl('statBytesSaved');
@@ -127,39 +225,42 @@
     if (hitsEl) hitsEl.textContent = String(Number(safe.cacheHits) || 0);
     if (savedEl) savedEl.textContent = formatBytes(Number(safe.bytesSaved) || 0);
 
-    if (!topListEl) return;
-    while (topListEl.firstChild) {
-      topListEl.removeChild(topListEl.firstChild);
+    if (topListEl) {
+      while (topListEl.firstChild) {
+        topListEl.removeChild(topListEl.firstChild);
+      }
+
+      const topSource = Array.isArray(safe.topLargeJs) && safe.topLargeJs.length
+        ? safe.topLargeJs
+        : (Array.isArray(safe.cachedFiles) ? safe.cachedFiles : []);
+      const files = topSource.slice(0, 3);
+      if (!files.length) {
+        const empty = document.createElement('div');
+        empty.className = 'cache-empty';
+        empty.textContent = '访问 NewSIS 页面后自动缓存静态资源';
+        topListEl.appendChild(empty);
+      } else {
+        files.forEach(function (item) {
+          const row = document.createElement('div');
+          row.className = 'cache-file-row';
+
+          const name = document.createElement('span');
+          name.className = 'cache-file-name';
+          name.textContent = item.name || 'script.js';
+          name.title = item.url || item.name || '';
+
+          const meta = document.createElement('span');
+          meta.className = 'cache-file-meta';
+          meta.textContent = formatCacheFileMeta(item);
+
+          row.appendChild(name);
+          row.appendChild(meta);
+          topListEl.appendChild(row);
+        });
+      }
     }
 
-    const files = Array.isArray(safe.topLargeJs) ? safe.topLargeJs.slice(0, 3) : [];
-    if (!files.length) {
-      const empty = document.createElement('div');
-      empty.className = 'cache-empty';
-      empty.textContent = '访问 NewSIS 页面后自动缓存大 JS';
-      topListEl.appendChild(empty);
-      return;
-    }
-
-    files.forEach(function (item) {
-      const row = document.createElement('div');
-      row.className = 'cache-file-row';
-
-      const name = document.createElement('span');
-      name.className = 'cache-file-name';
-      name.textContent = item.name || 'script.js';
-      name.title = item.url || item.name || '';
-
-      const meta = document.createElement('span');
-      meta.className = 'cache-file-meta';
-      const sizeText = formatBytes(item.size || 0);
-      const hits = Number(item.hits) || 0;
-      meta.textContent = hits > 0 ? sizeText + ' · ' + hits + '次' : sizeText;
-
-      row.appendChild(name);
-      row.appendChild(meta);
-      topListEl.appendChild(row);
-    });
+    renderCacheAllList();
   }
 
   function loadCacheStats() {
@@ -282,6 +383,36 @@
         if (areaName === 'local' && changes && changes[CREDS_STORAGE_KEY]) {
           renderSavedCredsStatus(changes[CREDS_STORAGE_KEY].newValue || null);
         }
+      });
+    }
+
+    const toggleCacheListBtn = getEl('toggleCacheListBtn');
+    if (toggleCacheListBtn) {
+      toggleCacheListBtn.addEventListener('click', function () {
+        cacheViewState.expanded = !cacheViewState.expanded;
+        renderCacheAllList();
+      });
+    }
+
+    const cacheFilterTabs = getEl('cacheFilterTabs');
+    if (cacheFilterTabs) {
+      cacheFilterTabs.addEventListener('click', function (e) {
+        const btn = e.target && e.target.closest ? e.target.closest('.cache-filter-tab') : null;
+        if (!btn) return;
+        const type = btn.getAttribute('data-type') || 'all';
+        cacheViewState.filterType = type;
+        cacheFilterTabs.querySelectorAll('.cache-filter-tab').forEach(function (tab) {
+          tab.classList.toggle('active', tab === btn);
+        });
+        renderCacheAllList();
+      });
+    }
+
+    const cacheSearchInput = getEl('cacheSearchInput');
+    if (cacheSearchInput) {
+      cacheSearchInput.addEventListener('input', function () {
+        cacheViewState.query = cacheSearchInput.value || '';
+        renderCacheAllList();
       });
     }
 

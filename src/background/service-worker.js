@@ -234,13 +234,16 @@
 
     var totalTracked = keys.length;
     var jsCount = 0;
+    var imageCount = 0;
     var largeJsCount = 0;
     var largeJsEntries = [];
     var sizedJsEntries = [];
+    var allEntries = [];
 
     for (var i = 0; i < keys.length; i++) {
       var entry = entriesObj[keys[i]];
       if (!entry) continue;
+      allEntries.push(entry);
       if (entry.type === 'js') {
         jsCount++;
         var size = Number(entry.size) || 0;
@@ -251,17 +254,22 @@
         if (size > 0) {
           sizedJsEntries.push(entry);
         }
+      } else if (entry.type === 'image') {
+        imageCount++;
       }
     }
 
     function sortBySizeDesc(a, b) {
       var diff = (Number(b.size) || 0) - (Number(a.size) || 0);
       if (diff !== 0) return diff;
-      return (Number(b.hits) || 0) - (Number(a.hits) || 0);
+      var hitsDiff = (Number(b.hits) || 0) - (Number(a.hits) || 0);
+      if (hitsDiff !== 0) return hitsDiff;
+      return (Number(b.lastSeen) || 0) - (Number(a.lastSeen) || 0);
     }
 
     largeJsEntries.sort(sortBySizeDesc);
     sizedJsEntries.sort(sortBySizeDesc);
+    allEntries.sort(sortBySizeDesc);
 
     var sourceList = largeJsEntries.length > 0 ? largeJsEntries : sizedJsEntries;
     var topLargeJs = sourceList.slice(0, 5).map(function (item) {
@@ -273,14 +281,27 @@
       };
     });
 
+    var cachedFiles = allEntries.map(function (item) {
+      return {
+        name: item.name || extractAssetName(item.url),
+        url: item.url,
+        type: item.type || classifyAssetType(item.url),
+        size: Number(item.size) || 0,
+        hits: Number(item.hits) || 0,
+        lastSeen: Number(item.lastSeen) || 0
+      };
+    });
+
     return {
       totalTracked: totalTracked,
       jsCount: jsCount,
+      imageCount: imageCount,
       largeJsCount: largeJsCount,
       cacheHits: Number(safeStats.cacheHits) || 0,
       bytesSaved: Number(safeStats.bytesSaved) || 0,
       updatedAt: Number(safeStats.updatedAt) || 0,
-      topLargeJs: topLargeJs
+      topLargeJs: topLargeJs,
+      cachedFiles: cachedFiles
     };
   }
 
