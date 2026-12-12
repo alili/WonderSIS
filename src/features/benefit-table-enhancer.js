@@ -12,6 +12,11 @@
   var mainObserver = null;
   var tabObserver = null;
 
+  function formatNonNegativePercent(val) {
+    if (val === null || val === undefined || !Number.isFinite(val)) return '—';
+    return val < 0 ? '-' : Settings.formatPercent(val, 2);
+  }
+
   function createEl(tag, attrs, children) {
     return Settings.createEl(tag, attrs, children);
   }
@@ -346,9 +351,7 @@
           group.cols.forEach(function (c) {
             var scen = aRow[c.scenario];
             var val = scen ? scen[c.field] : null;
-            var txt = val !== null && Number.isFinite(val)
-              ? (val < 0 ? '-' : Settings.formatPercent(val, 2))
-              : '—';
+            var txt = formatNonNegativePercent(val);
             var td = createEl('td', {
               className: 'ws-injected-col',
               textContent: txt
@@ -1127,10 +1130,10 @@
         var simSuffix = analysis.hasSimulated ? ' (按' + Math.round(state.calcOptions.realizationRate * 100) + '%实现率)' : '';
         kpiGrid.appendChild(createEl('div', { className: 'ws-kpi-card ws-kpi-accent' }, [
           createEl('div', { className: 'ws-kpi-label', textContent: curRow.age + '岁 · 红利 IRR (复利)' + simSuffix }),
-          createEl('div', { className: 'ws-kpi-value', textContent: Settings.formatPercent(activeDiv.irr, 2) }),
+          createEl('div', { className: 'ws-kpi-value', textContent: formatNonNegativePercent(activeDiv.irr) }),
           createEl('div', {
             className: 'ws-kpi-sub',
-            textContent: '折合单利 ' + Settings.formatPercent(activeDiv.simpleRate, 2) + ' · 回报 ' + Settings.formatMultiple(activeDiv.multiple)
+            textContent: '折合单利 ' + formatNonNegativePercent(activeDiv.simpleRate) + ' · 回报 ' + Settings.formatMultiple(activeDiv.multiple)
           })
         ]));
       }
@@ -1138,10 +1141,10 @@
       // Card 4: Guaranteed IRR
       kpiGrid.appendChild(createEl('div', { className: 'ws-kpi-card ws-kpi-amber' }, [
         createEl('div', { className: 'ws-kpi-label', textContent: curRow.age + '岁 · 保证利益 IRR (复利)' }),
-        createEl('div', { className: 'ws-kpi-value', textContent: Settings.formatPercent(curRow.guaranteed.irr, 2) }),
+        createEl('div', { className: 'ws-kpi-value', textContent: formatNonNegativePercent(curRow.guaranteed.irr) }),
         createEl('div', {
           className: 'ws-kpi-sub',
-          textContent: '折合单利 ' + Settings.formatPercent(curRow.guaranteed.simpleRate, 2) + ' · 回报 ' + Settings.formatMultiple(curRow.guaranteed.multiple)
+          textContent: '折合单利 ' + formatNonNegativePercent(curRow.guaranteed.simpleRate) + ' · 回报 ' + Settings.formatMultiple(curRow.guaranteed.multiple)
         })
       ]));
 
@@ -1151,7 +1154,9 @@
         : curRow.guaranteed.totalLiving;
       var subLiving = analysis.hasDividend && curRow.dividend
         ? ('保证总利益 ' + Settings.formatCurrency(curRow.guaranteed.totalLiving, 0) + ' 元')
-        : ('净收益 +' + Settings.formatCurrency(curRow.guaranteed.netProfit, 0) + ' 元');
+        : (curRow.guaranteed.netProfit >= 0
+            ? ('净收益 +' + Settings.formatCurrency(curRow.guaranteed.netProfit, 0) + ' 元')
+            : '累计总利益暂低于累计保费');
 
       kpiGrid.appendChild(createEl('div', { className: 'ws-kpi-card' }, [
         createEl('div', { className: 'ws-kpi-label', textContent: curRow.age + '岁 · ' + (analysis.hasDividend ? '红利生存总利益' : '保证生存总利益') }),
@@ -1422,6 +1427,7 @@
     updateSettings: updateSettings,
     destroyAllSuites: destroyAllSuites,
     _computeTableSignature: computeTableSignature,
+    _formatNonNegativePercent: formatNonNegativePercent,
     _annotateTableCells: annotateTableCells,
     _syncInjectedTableColumns: syncInjectedTableColumns,
     _applyTableColumnView: applyTableColumnView,

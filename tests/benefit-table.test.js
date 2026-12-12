@@ -413,4 +413,12 @@ test('wondersis-theme.css constrains .print_div floating dock on narrow viewport
   var css = fs.readFileSync(path.join(ROOT, 'src/styles/wondersis-theme.css'), 'utf8');
   assert.ok(css.includes('max-width: calc(100vw - 116px) !important'), '.print_div must bound width within viewport');
   assert.ok(css.includes('flex-wrap: wrap !important'), '.print_div must wrap buttons cleanly on narrow screens');
+  assert.ok(css.includes('white-space: normal !important'), 'thead th must allow wrapping long header text');
+  assert.ok(css.includes('max-width: 108px !important'), 'leaf thead th must constrain width');
+});
+
+test('formatNonNegativePercent hides negative IRR/simpleRate as - for KPI cards and table cells', function () {
+  assert.equal(BenefitTableEnhancer._formatNonNegativePercent(-0.1234), '-');
+  assert.equal(BenefitTableEnhancer._formatNonNegativePercent(null), '—');
+  assert.equal(BenefitTableEnhancer._formatNonNegativePercent(0.0325), '3.25%');
 });
