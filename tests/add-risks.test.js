@@ -31,7 +31,7 @@ function createClassList(initial = []) {
 }
 
 function matchesSimpleSelector(el, selector) {
-  if (!el || !selector) return false;
+  if (!el || !selector || el.nodeType === 3 || !el.classList) return false;
   let rest = selector.trim();
   let expectedTag = null;
   const tagMatch = /^([a-zA-Z0-9_-]+)/.exec(rest);
@@ -644,4 +644,174 @@ test('wondersis-theme.css overrides AIA addRisks magenta descendant bars, layer 
   assert.ok(css.includes('.select_add.ws-select-add-inline > p.title'));
   assert.ok(css.includes('.ws-add-risks-trigger-box'));
   assert.ok(css.includes('display: none !important;'));
+});
+
+function buildGzMockDocument() {
+  const doc = createMockElement('document');
+  const html = createMockElement('html');
+  const body = createMockElement('body');
+  const contain2 = createMockElement('div', { classes: ['contain2', 'allContain'] });
+  const selectContain = createMockElement('div', { classes: ['select_contain'] });
+  const fujiaTips = createMockElement('div', { classes: ['fujiaTips'], textContent: '可添加附加险（可多选）' });
+  const fujiaContain = createMockElement('div', { classes: ['fujiaContain'] });
+  const fujiaBox = createMockElement('div', { classes: ['fujiaBox', 'select_contain'] });
+
+  doc.documentElement = html;
+  doc.body = body;
+  doc.appendChild(html);
+  html.appendChild(body);
+  body.appendChild(contain2);
+  contain2.appendChild(selectContain);
+  selectContain.appendChild(fujiaTips);
+  selectContain.appendChild(fujiaContain);
+  fujiaContain.appendChild(fujiaBox);
+
+  doc.createElement = (tag) => createMockElement(tag);
+  doc.createTextNode = (txt) => ({ nodeType: 3, nodeValue: String(txt || '') });
+  doc.getElementById = (id) => doc.querySelector('#' + id);
+
+  function addGzRider({ id, cls = 'fujiaItem_0', title, boundMain = false, checked = false, disabled = false, payTerm = '', insTerm = '' }) {
+    const item = createMockElement('div', { id, classes: [cls] });
+    let cb = null;
+    if (!boundMain) {
+      const checkBoxBox = createMockElement('div', { classes: ['checkBoxBox'] });
+      cb = createMockElement('input', { type: 'checkbox', checked, disabled });
+      cb.addEventListener('click', () => {
+        if (!cb.disabled) cb.checked = !cb.checked;
+      });
+      checkBoxBox.appendChild(cb);
+      item.appendChild(checkBoxBox);
+    }
+
+    const bgBox = createMockElement('div', { classes: ['bgBox'] });
+    const tipsTitle = createMockElement('div', { classes: ['tipsTitle'] });
+    const titleText = createMockElement('div', { classes: ['titleText'], textContent: title });
+    tipsTitle.appendChild(titleText);
+    bgBox.appendChild(tipsTitle);
+
+    const ul = createMockElement('ul', { classes: ['select_lists'] });
+    if (payTerm) {
+      const liPay = createMockElement('li', { classes: ['select_condition_newLi_0'] });
+      const pPay = createMockElement('p', { classes: ['select_condition'], textContent: '交费期间' });
+      const selDivPay = createMockElement('div', { classes: ['select_div'] });
+      const inpPay = createMockElement('input', { classes: ['test1Tip'], value: payTerm });
+      selDivPay.appendChild(inpPay);
+      liPay.appendChild(pPay);
+      liPay.appendChild(selDivPay);
+      ul.appendChild(liPay);
+    }
+    if (insTerm) {
+      const liIns = createMockElement('li', { classes: ['select_condition_newLi_1'] });
+      const pIns = createMockElement('p', { classes: ['select_condition'], textContent: '保险期间' });
+      const selDivIns = createMockElement('div', { classes: ['select_div'] });
+      const inpIns = createMockElement('input', { classes: ['test1Tip'], value: insTerm });
+      selDivIns.appendChild(inpIns);
+      liIns.appendChild(pIns);
+      liIns.appendChild(selDivIns);
+      ul.appendChild(liIns);
+    }
+    bgBox.appendChild(ul);
+    item.appendChild(bgBox);
+    fujiaBox.appendChild(item);
+
+    return { item, cb };
+  }
+
+  return { doc, fujiaTips, fujiaContain, fujiaBox, addGzRider };
+}
+
+test('CreationEnhancer builds two-column layout for additionalRisks_gz.html with left list and right term config', () => {
+  const m = buildGzMockDocument();
+  const ulap = m.addGzRider({
+    id: 'ULAP',
+    cls: 'fujiaItem_0',
+    title: '友邦增利宝（2025）终身寿险（万能型）',
+    boundMain: true,
+    payTerm: '3年交',
+    insTerm: '终身'
+  });
+  const y23 = m.addGzRider({
+    id: 'Y23LHR',
+    cls: 'fujiaItem_1',
+    title: '友邦附加添益(2023)医疗保险',
+    checked: true,
+    payTerm: '1年交',
+    insTerm: '1年'
+  });
+  const prwp = m.addGzRider({
+    id: 'PRWP',
+    cls: 'fujiaItem_2',
+    title: '友邦附加豁免保费定期寿险',
+    checked: false,
+    payTerm: '10年交',
+    insTerm: '20年'
+  });
+
+  withMockBrowser(m.doc, () => {
+    CreationEnhancer.init('step-riders');
+
+    // 1. Default expanded and two-column shell constructed without moving items out of .fujiaBox
+    assert.equal(m.fujiaContain.classList.contains('ws-collapsed'), false);
+    assert.equal(m.fujiaContain.classList.contains('ws-gz-riders-shell'), true);
+    const leftPane = m.fujiaContain.querySelector('.ws-gz-riders-left');
+    const rightPane = m.fujiaContain.querySelector('.ws-gz-riders-right');
+    assert.ok(leftPane);
+    assert.ok(rightPane);
+    assert.equal(m.fujiaBox.parentNode, rightPane);
+    assert.equal(ulap.item.parentNode, m.fujiaBox);
+    assert.equal(y23.item.parentNode, m.fujiaBox);
+    assert.equal(prwp.item.parentNode, m.fujiaBox);
+
+    // 2. Left list renders all 3 riders with summaries & counts
+    const rows = leftPane.querySelectorAll('.ws-gz-rider-row');
+    assert.equal(rows.length, 3);
+    assert.equal(m.doc.getElementById('wsGzCountAll').textContent, '3');
+    assert.equal(m.doc.getElementById('wsGzCountChecked').textContent, '2');
+    assert.equal(rows[0].querySelector('.ws-gz-row-sub').textContent, '3年交 · 终身');
+    assert.equal(rows[1].querySelector('.ws-gz-row-sub').textContent, '1年交 · 1年');
+
+    // 3. First checked checkbox rider (Y23LHR) is active by default, others hidden
+    assert.equal(y23.item.classList.contains('ws-gz-item-active'), true);
+    assert.equal(y23.item.classList.contains('ws-gz-item-hidden'), false);
+    assert.equal(ulap.item.classList.contains('ws-gz-item-hidden'), true);
+    assert.equal(prwp.item.classList.contains('ws-gz-item-hidden'), true);
+
+    // 4. Clicking left row for PRWP activates PRWP in right pane & shows unselected hint
+    rows[2].click();
+    assert.equal(prwp.item.classList.contains('ws-gz-item-active'), true);
+    assert.equal(y23.item.classList.contains('ws-gz-item-hidden'), true);
+    const prwpHint = prwp.item.querySelector('.ws-gz-unselected-hint');
+    assert.ok(prwpHint);
+    assert.equal(prwpHint.classList.contains('ws-hidden'), false);
+
+    // 5. Clicking check button on PRWP toggles native checkbox and activates configuration
+    const prwpCheckBtn = leftPane.querySelectorAll('.ws-gz-rider-row')[2].querySelector('.ws-gz-check-btn');
+    prwpCheckBtn.click();
+    assert.equal(prwp.cb.checked, true);
+    CreationEnhancer._syncGzRidersSplitLayout(m.fujiaContain, m.fujiaBox);
+    assert.equal(m.doc.getElementById('wsGzCountChecked').textContent, '3');
+    assert.equal(prwp.item.classList.contains('ws-gz-item-checked'), true);
+    assert.equal(prwp.item.querySelector('.ws-gz-unselected-hint').classList.contains('ws-hidden'), true);
+
+    // 6. Search filters left list
+    const searchInp = m.doc.getElementById('wsGzRiderSearch');
+    searchInp.value = 'PRWP';
+    searchInp.dispatchEvent({ type: 'input' });
+    assert.equal(leftPane.querySelectorAll('.ws-gz-rider-row').length, 1);
+    assert.equal(leftPane.querySelector('.ws-gz-rider-row').getAttribute('data-ws-rider-key'), 'PRWP');
+
+    // 7. Idempotency
+    CreationEnhancer.init('step-riders');
+    assert.equal(m.fujiaContain.querySelectorAll('.ws-gz-riders-left').length, 1);
+    assert.equal(m.fujiaContain.querySelectorAll('.ws-gz-riders-right').length, 1);
+  });
+});
+
+test('wondersis-theme.css defines two-column split layout styles for additionalRisks_gz.html', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'src/styles/wondersis-theme.css'), 'utf8');
+  assert.ok(css.includes('.fujiaContain.ws-gz-riders-shell:not(.ws-collapsed)'));
+  assert.ok(css.includes('.ws-gz-riders-left'));
+  assert.ok(css.includes('.ws-gz-riders-right'));
+  assert.ok(css.includes('.ws-gz-item-hidden'));
+  assert.ok(css.includes('.ws-gz-item-active'));
 });

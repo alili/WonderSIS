@@ -2653,24 +2653,522 @@
     });
   }
 
+  function getGzRiderItems(fujiaBox) {
+    if (!fujiaBox || !fujiaBox.children) return [];
+    return Array.prototype.slice.call(fujiaBox.children).filter(function (el) {
+      if (!el || el.tagName !== 'DIV') return false;
+      if (el.classList.contains('ws-gz-detail-empty')) return false;
+      if (el.classList.contains('fujiaItem') || el.classList.contains('education-parent-group')) return true;
+      var cls = (el.getAttribute && el.getAttribute('class')) || '';
+      if (/\bfujiaItem_\d+\b/.test(cls)) return true;
+      return Boolean(el.querySelector && el.querySelector('.tipsTitle, .bgBox'));
+    });
+  }
+
+  function getGzRiderKey(item, idx) {
+    if (item && item.id) return String(item.id);
+    return 'idx_' + idx;
+  }
+
+  function getGzRiderCheckbox(item) {
+    if (!item || !item.querySelector) return null;
+    var box = item.querySelector('.checkBoxBox');
+    if (box && box.querySelectorAll) {
+      var inputs = box.querySelectorAll('input');
+      for (var i = 0; i < inputs.length; i++) {
+        if (!inputs[i].type || inputs[i].type === 'checkbox') return inputs[i];
+      }
+    }
+    return item.querySelector('input.education-parent-checkbox') || null;
+  }
+
+  function getGzRiderTitle(item) {
+    if (!item || !item.querySelector) return '';
+    var tipsTitle = item.querySelector('.tipsTitle');
+    var titleTextEl = tipsTitle && tipsTitle.querySelector ? tipsTitle.querySelector('.titleText') : null;
+    if (titleTextEl) {
+      if (titleTextEl.childNodes && titleTextEl.childNodes.length > 0) {
+        var directParts = [];
+        for (var i = 0; i < titleTextEl.childNodes.length; i++) {
+          var node = titleTextEl.childNodes[i];
+          if (node.nodeType === 3) {
+            directParts.push(node.nodeValue || '');
+          } else if (node.nodeType === 1 && node.classList && !node.classList.contains('selectTips')) {
+            directParts.push(node.textContent || '');
+          }
+        }
+        var joined = directParts.join(' ').replace(/\s+/g, ' ').trim();
+        if (joined) return joined;
+      }
+      return (titleTextEl.textContent || '').replace(/\s+/g, ' ').trim();
+    }
+    if (!tipsTitle) return item.id || '未命名附加险';
+    var parts = [];
+    if (tipsTitle.childNodes && tipsTitle.childNodes.length > 0) {
+      for (var j = 0; j < tipsTitle.childNodes.length; j++) {
+        var cn = tipsTitle.childNodes[j];
+        if (cn.nodeType === 3) {
+          parts.push(cn.nodeValue || '');
+        } else if (cn.nodeType === 1 && cn.classList &&
+          !cn.classList.contains('toggleImg') &&
+          !cn.classList.contains('ws-gz-detail-action') &&
+          !cn.classList.contains('selectTips')) {
+          parts.push(cn.textContent || '');
+        }
+      }
+      var titleStr = parts.join(' ').replace(/\s+/g, ' ').trim();
+      if (titleStr) return titleStr;
+    }
+    return (tipsTitle.textContent || '').replace(/\s+/g, ' ').trim() || item.id || '未命名附加险';
+  }
+
+  function getGzRiderTips(item) {
+    if (!item || !item.querySelector) return '';
+    var tipEl = item.querySelector('.selectTips');
+    return tipEl ? (tipEl.textContent || '').replace(/\s+/g, ' ').trim() : '';
+  }
+
+  function getGzRiderSummary(item) {
+    if (!item || !item.querySelectorAll) return '';
+    var lists = item.querySelectorAll('ul.select_lists');
+    var rows = [];
+    lists.forEach(function (ul) {
+      Array.prototype.slice.call(ul.children || []).forEach(function (child) {
+        if (child && child.tagName === 'LI') rows.push(child);
+      });
+    });
+    var payVal = '';
+    var termVal = '';
+    var extraVals = [];
+    rows.forEach(function (li) {
+      if (li.style && li.style.display === 'none') return;
+      var labelEl = li.querySelector('p.select_condition');
+      var label = labelEl ? (labelEl.textContent || '').replace(/\s+/g, ' ').trim() : '';
+      var inp = li.querySelector('input.test1Tip');
+      var sel = li.querySelector('select');
+      var val = '';
+      if (inp && inp.value) val = String(inp.value).trim();
+      else if (sel && sel.value) val = String(sel.value).trim();
+      if (!val) return;
+      if (label.indexOf('交费') !== -1 || label.indexOf('缴费') !== -1) {
+        payVal = val;
+      } else if (label.indexOf('保险期间') !== -1 || label.indexOf('保障期间') !== -1) {
+        termVal = val;
+      } else if (extraVals.length < 2) {
+        extraVals.push(val);
+      }
+    });
+    var summary = [];
+    if (payVal) summary.push(payVal);
+    if (termVal) summary.push(termVal);
+    if (summary.length === 0 && extraVals.length > 0) summary = extraVals;
+    return summary.join(' · ');
+  }
+
+  function toggleGzRiderSelection(item) {
+    var cb = getGzRiderCheckbox(item);
+    if (!cb) return false;
+    if (cb.disabled) {
+      var mask = item.querySelector('.checkBoxMask');
+      if (mask && mask.click) mask.click();
+      return false;
+    }
+    if (cb.click) {
+      cb.click();
+    } else {
+      cb.checked = !cb.checked;
+      triggerNativeInput(cb);
+    }
+    scheduleRidersRescan();
+    return true;
+  }
+
+  function ensureGzRidersShell(fujiaContain, fujiaBox) {
+    if (!fujiaContain || !fujiaBox) return null;
+    fujiaContain.classList.add('ws-gz-riders-shell');
+
+    var rightPane = fujiaContain.querySelector('.ws-gz-riders-right');
+    if (!rightPane) {
+      rightPane = createEl('div', { className: 'ws-gz-riders-right' });
+      if (fujiaBox.parentNode === fujiaContain) {
+        fujiaContain.insertBefore(rightPane, fujiaBox);
+      } else {
+        fujiaContain.appendChild(rightPane);
+      }
+      rightPane.appendChild(fujiaBox);
+    } else if (fujiaBox.parentNode !== rightPane) {
+      rightPane.appendChild(fujiaBox);
+    }
+
+    var leftPane = fujiaContain.querySelector('.ws-gz-riders-left');
+    if (!leftPane) {
+      leftPane = createEl('div', { className: 'ws-gz-riders-left' }, [
+        createEl('div', { className: 'ws-gz-left-header' }, [
+          createEl('div', { className: 'ws-gz-left-search-wrap' }, [
+            createEl('input', {
+              type: 'text',
+              id: 'wsGzRiderSearch',
+              className: 'ws-gz-search-input',
+              placeholder: '搜索附加险名称或代码...',
+              autocomplete: 'off'
+            }),
+            createEl('button', {
+              type: 'button',
+              id: 'wsGzRiderSearchClear',
+              className: 'ws-gz-search-clear ws-hidden',
+              title: '清空搜索',
+              textContent: '×'
+            })
+          ]),
+          createEl('div', { className: 'ws-gz-filter-tabs', role: 'tablist' }, [
+            createEl('button', {
+              type: 'button',
+              className: 'ws-gz-filter-tab ws-active',
+              'data-ws-filter': 'all'
+            }, [
+              '全部 ',
+              createEl('span', { id: 'wsGzCountAll', className: 'ws-gz-tab-count', textContent: '0' })
+            ]),
+            createEl('button', {
+              type: 'button',
+              className: 'ws-gz-filter-tab',
+              'data-ws-filter': 'checked'
+            }, [
+              '已选 ',
+              createEl('span', { id: 'wsGzCountChecked', className: 'ws-gz-tab-count', textContent: '0' })
+            ])
+          ])
+        ]),
+        createEl('ul', { id: 'wsGzRiderList', className: 'ws-gz-rider-list' }),
+        createEl('div', {
+          id: 'wsGzRiderListEmpty',
+          className: 'ws-gz-empty ws-hidden',
+          textContent: '暂无匹配的附加险'
+        })
+      ]);
+      fujiaContain.insertBefore(leftPane, rightPane);
+
+      var searchInp = leftPane.querySelector('#wsGzRiderSearch');
+      var searchClear = leftPane.querySelector('#wsGzRiderSearchClear');
+      if (searchInp) {
+        searchInp.addEventListener('input', function () {
+          syncGzRidersSplitLayout(fujiaContain, fujiaBox);
+        });
+      }
+      if (searchClear) {
+        searchClear.addEventListener('click', function () {
+          if (searchInp) {
+            searchInp.value = '';
+            if (searchInp.focus) searchInp.focus();
+          }
+          syncGzRidersSplitLayout(fujiaContain, fujiaBox);
+        });
+      }
+      leftPane.querySelectorAll('.ws-gz-filter-tab').forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          var mode = tab.getAttribute('data-ws-filter') || 'all';
+          fujiaBox.dataset.wsFilterMode = mode;
+          leftPane.querySelectorAll('.ws-gz-filter-tab').forEach(function (t) {
+            t.classList.toggle('ws-active', t === tab);
+          });
+          syncGzRidersSplitLayout(fujiaContain, fujiaBox);
+        });
+      });
+    }
+
+    var detailEmpty = rightPane.querySelector('#wsGzRiderDetailEmpty');
+    if (!detailEmpty) {
+      detailEmpty = createEl('div', {
+        id: 'wsGzRiderDetailEmpty',
+        className: 'ws-gz-detail-empty ws-hidden',
+        textContent: '请从左侧列表选择一项附加险，即可在右侧配置交费期间和保险期间'
+      });
+      rightPane.appendChild(detailEmpty);
+    }
+
+    return { leftPane: leftPane, rightPane: rightPane, detailEmpty: detailEmpty };
+  }
+
+  function syncGzDetailItemChrome(item, meta) {
+    if (!item) return;
+    var bgBox = item.querySelector('.bgBox');
+    var tipsTitle = bgBox && bgBox.querySelector('.tipsTitle');
+    if (tipsTitle) {
+      var actionBtn = tipsTitle.querySelector('.ws-gz-detail-action');
+      if (!actionBtn) {
+        actionBtn = createEl('button', {
+          type: 'button',
+          className: 'ws-gz-detail-action'
+        });
+        actionBtn.addEventListener('click', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          toggleGzRiderSelection(item);
+        });
+        tipsTitle.appendChild(actionBtn);
+      }
+
+      actionBtn.classList.remove('ws-is-bound', 'ws-is-checked', 'ws-is-disabled', 'ws-is-available');
+      if (meta.isBoundMain) {
+        actionBtn.textContent = '主险绑定 · 必选';
+        actionBtn.classList.add('ws-is-bound');
+        actionBtn.disabled = true;
+      } else if (meta.isChecked) {
+        actionBtn.textContent = '✓ 已添加（点击取消）';
+        actionBtn.classList.add('ws-is-checked');
+        actionBtn.disabled = false;
+      } else if (meta.isDisabled) {
+        actionBtn.textContent = '暂不可选';
+        actionBtn.classList.add('ws-is-disabled');
+        actionBtn.disabled = false;
+      } else {
+        actionBtn.textContent = '+ 添加此附加险';
+        actionBtn.classList.add('ws-is-available');
+        actionBtn.disabled = false;
+      }
+    }
+
+    if (bgBox) {
+      var hint = bgBox.querySelector('.ws-gz-unselected-hint');
+      var showHint = !meta.isBoundMain && !meta.isChecked;
+      if (showHint) {
+        if (!hint) {
+          hint = createEl('div', { className: 'ws-gz-unselected-hint' }, [
+            createEl('div', {
+              className: 'ws-gz-unselected-text',
+              textContent: meta.isDisabled
+                ? (meta.tips || '当前主险配置下暂不可选择此附加险')
+                : '勾选启用此附加险后，即可配置交费期间、保险期间与保额等参数'
+            }),
+            createEl('button', {
+              type: 'button',
+              className: 'ws-gz-unselected-btn',
+              textContent: '+ 添加并配置参数'
+            })
+          ]);
+          var btn = hint.querySelector('.ws-gz-unselected-btn');
+          if (btn) {
+            btn.addEventListener('click', function (e) {
+              e.preventDefault();
+              e.stopPropagation();
+              toggleGzRiderSelection(item);
+            });
+          }
+          bgBox.appendChild(hint);
+        }
+        var txtEl = hint.querySelector('.ws-gz-unselected-text');
+        var actBtn = hint.querySelector('.ws-gz-unselected-btn');
+        if (txtEl) {
+          txtEl.textContent = meta.isDisabled
+            ? (meta.tips || '当前主险配置下暂不可选择此附加险')
+            : '勾选启用此附加险后，即可配置交费期间、保险期间与保额等参数';
+        }
+        if (actBtn) {
+          actBtn.classList.toggle('ws-hidden', meta.isDisabled);
+        }
+        hint.classList.remove('ws-hidden');
+      } else if (hint) {
+        hint.classList.add('ws-hidden');
+      }
+    }
+  }
+
+  function syncGzRidersSplitLayout(fujiaContain, fujiaBox) {
+    if (!fujiaContain || !fujiaBox) return;
+
+    isMutatingRidersDom = true;
+    try {
+      var shell = ensureGzRidersShell(fujiaContain, fujiaBox);
+      if (!shell) return;
+
+      var items = getGzRiderItems(fujiaBox);
+      var records = items.map(function (item, idx) {
+        var cb = getGzRiderCheckbox(item);
+        var hasCheckbox = Boolean(cb);
+        var isBoundMain = !hasCheckbox;
+        var isChecked = hasCheckbox ? Boolean(cb.checked) : true;
+        var isDisabled = hasCheckbox ? Boolean(cb.disabled) : false;
+        return {
+          item: item,
+          key: getGzRiderKey(item, idx),
+          code: item.id || '',
+          title: getGzRiderTitle(item),
+          tips: getGzRiderTips(item),
+          summary: getGzRiderSummary(item),
+          hasCheckbox: hasCheckbox,
+          isBoundMain: isBoundMain,
+          isChecked: isChecked,
+          isDisabled: isDisabled
+        };
+      });
+
+      var activeKey = (fujiaBox.dataset && fujiaBox.dataset.wsActiveRiderKey) || '';
+      var hasActive = records.some(function (r) { return r.key === activeKey; });
+      if (!hasActive && records.length > 0) {
+        var firstChecked = null;
+        for (var i = 0; i < records.length; i++) {
+          if (records[i].hasCheckbox && records[i].isChecked) {
+            firstChecked = records[i];
+            break;
+          }
+        }
+        activeKey = (firstChecked || records[0]).key;
+        fujiaBox.dataset.wsActiveRiderKey = activeKey;
+      }
+
+      records.forEach(function (rec) {
+        var isActive = rec.key === activeKey;
+        rec.item.classList.toggle('ws-gz-item-active', isActive);
+        rec.item.classList.toggle('ws-gz-item-hidden', !isActive);
+        rec.item.classList.toggle('ws-gz-item-checked', rec.isChecked);
+        rec.item.classList.toggle('ws-gz-item-disabled', rec.isDisabled && !rec.isChecked);
+        syncGzDetailItemChrome(rec.item, rec);
+      });
+
+      if (shell.detailEmpty) {
+        shell.detailEmpty.classList.toggle('ws-hidden', records.length > 0);
+      }
+
+      var searchInp = shell.leftPane.querySelector('#wsGzRiderSearch');
+      var searchClear = shell.leftPane.querySelector('#wsGzRiderSearchClear');
+      var rawQuery = searchInp ? String(searchInp.value || '').trim() : '';
+      var query = rawQuery.toLowerCase();
+      if (searchClear) searchClear.classList.toggle('ws-hidden', !rawQuery);
+
+      var filterMode = (fujiaBox.dataset && fujiaBox.dataset.wsFilterMode) || 'all';
+      var checkedCount = records.filter(function (r) { return r.isChecked; }).length;
+      var countAllEl = shell.leftPane.querySelector('#wsGzCountAll');
+      var countCheckedEl = shell.leftPane.querySelector('#wsGzCountChecked');
+      if (countAllEl) countAllEl.textContent = String(records.length);
+      if (countCheckedEl) countCheckedEl.textContent = String(checkedCount);
+
+      var filtered = records.filter(function (rec) {
+        if (filterMode === 'checked' && !rec.isChecked) return false;
+        if (!query) return true;
+        var hay = (rec.title + ' ' + rec.code + ' ' + rec.summary).toLowerCase();
+        return hay.indexOf(query) !== -1;
+      });
+
+      var listEl = shell.leftPane.querySelector('#wsGzRiderList');
+      var emptyEl = shell.leftPane.querySelector('#wsGzRiderListEmpty');
+      if (listEl) {
+        var sig = activeKey + '||' + filterMode + '||' + query + '||' + filtered.map(function (r) {
+          return [r.key, r.title, r.code, r.isChecked ? '1' : '0', r.isDisabled ? '1' : '0', r.isBoundMain ? '1' : '0', r.summary, r.tips].join(':');
+        }).join('|');
+
+        if (listEl.dataset.wsRenderSig !== sig) {
+          listEl.dataset.wsRenderSig = sig;
+          while (listEl.firstChild) listEl.removeChild(listEl.firstChild);
+
+          filtered.forEach(function (rec) {
+            var isActive = rec.key === activeKey;
+            var checkNode;
+            if (rec.isBoundMain) {
+              checkNode = createEl('span', {
+                className: 'ws-gz-row-lock',
+                title: '与主险绑定必选',
+                textContent: '必选'
+              });
+            } else {
+              checkNode = createEl('button', {
+                type: 'button',
+                className: 'ws-gz-check-btn' + (rec.isChecked ? ' ws-checked' : '') + (rec.isDisabled && !rec.isChecked ? ' ws-disabled' : ''),
+                'aria-pressed': rec.isChecked ? 'true' : 'false',
+                title: rec.isChecked ? '取消勾选' : (rec.isDisabled ? '暂不可选' : '勾选此附加险'),
+                textContent: rec.isChecked ? '✓' : ''
+              });
+              checkNode.addEventListener('click', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                fujiaBox.dataset.wsActiveRiderKey = rec.key;
+                toggleGzRiderSelection(rec.item);
+              });
+            }
+
+            var subText = '';
+            if (rec.isChecked) {
+              subText = rec.summary || (rec.isBoundMain ? '主险绑定 · 已启用' : '已启用 · 无需额外参数');
+            } else if (rec.isDisabled) {
+              subText = rec.tips || '当前主险条件下不可选';
+            } else {
+              subText = rec.tips || '点击勾选并配置交费/保险期间';
+            }
+
+            var titleChildren = [
+              createEl('span', { className: 'ws-gz-row-name', textContent: rec.title })
+            ];
+            if (rec.code) {
+              titleChildren.push(createEl('span', { className: 'ws-gz-row-code', textContent: rec.code }));
+            }
+
+            var row = createEl('li', {
+              className: 'ws-gz-rider-row' +
+                (isActive ? ' ws-active' : '') +
+                (rec.isChecked ? ' ws-checked' : '') +
+                (rec.isDisabled && !rec.isChecked ? ' ws-disabled' : ''),
+              'data-ws-rider-key': rec.key
+            }, [
+              createEl('div', { className: 'ws-gz-row-check' }, [checkNode]),
+              createEl('div', { className: 'ws-gz-row-main' }, [
+                createEl('div', { className: 'ws-gz-row-title' }, titleChildren),
+                createEl('div', { className: 'ws-gz-row-sub', textContent: subText })
+              ]),
+              createEl('span', { className: 'ws-gz-row-arrow', textContent: '›' })
+            ]);
+
+            row.addEventListener('click', function () {
+              fujiaBox.dataset.wsActiveRiderKey = rec.key;
+              syncGzRidersSplitLayout(fujiaContain, fujiaBox);
+            });
+
+            listEl.appendChild(row);
+          });
+        }
+      }
+
+      if (emptyEl) {
+        if (filtered.length === 0) {
+          emptyEl.textContent = query
+            ? '未找到匹配「' + rawQuery + '」的附加险'
+            : (filterMode === 'checked' ? '暂未勾选任何附加险' : '当前主险暂无可选附加险');
+          emptyEl.classList.remove('ws-hidden');
+        } else {
+          emptyEl.classList.add('ws-hidden');
+        }
+      }
+    } finally {
+      isMutatingRidersDom = false;
+    }
+  }
+
   function syncRidersCollapse() {
     var fujiaContain = document.querySelector('.fujiaContain');
     if (!fujiaContain) return;
     var fujiaTips = document.querySelector('.fujiaTips');
+    var fujiaBox = fujiaContain.querySelector('.fujiaBox');
+
+    if (fujiaBox) {
+      syncGzRidersSplitLayout(fujiaContain, fujiaBox);
+    }
+
     if (!fujiaTips) return;
 
-    var items = fujiaContain.querySelectorAll('.fujiaItem');
-    var checkedCount = fujiaContain.querySelectorAll('.fujiaItem input[type="checkbox"]:checked').length;
+    var items = getGzRiderItems(fujiaBox || fujiaContain);
+    var checkedCount = items.filter(function (item) {
+      var cb = getGzRiderCheckbox(item);
+      return cb ? Boolean(cb.checked) : true;
+    }).length;
 
     isMutatingRidersDom = true;
     try {
       if (!fujiaTips.dataset.wsRidersCollapseInit) {
         fujiaTips.dataset.wsRidersCollapseInit = '1';
-        fujiaTips.classList.add('ws-fujia-toggle', 'ws-collapsed');
-        fujiaContain.classList.add('ws-collapsed');
+        fujiaTips.classList.add('ws-fujia-toggle');
+        fujiaTips.classList.remove('ws-collapsed');
+        fujiaContain.classList.remove('ws-collapsed');
         fujiaTips.setAttribute('role', 'button');
         fujiaTips.setAttribute('tabindex', '0');
-        fujiaTips.setAttribute('aria-expanded', 'false');
+        fujiaTips.setAttribute('aria-expanded', 'true');
 
         var toggleFn = function () {
           var nextCollapsed = !fujiaContain.classList.contains('ws-collapsed');
@@ -3095,6 +3593,129 @@
       attributes: true,
       attributeFilter: ['disabled', 'value', 'style', 'class']
     });
+  }
+
+  function makeRailSvgIcon(kind, clsName) {
+    var svgNS = 'http://www.w3.org/2000/svg';
+    var makeSvgEl = function (tag) {
+      return typeof document.createElementNS === 'function'
+        ? document.createElementNS(svgNS, tag)
+        : document.createElement(tag);
+    };
+    var svg = makeSvgEl('svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.75');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    if (clsName) svg.setAttribute('class', clsName);
+
+    var iconMap = {
+      'file-plus': [
+        ['path', { d: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z' }],
+        ['polyline', { points: '14 2 14 8 20 8' }],
+        ['line', { x1: '12', y1: '18', x2: '12', y2: '12' }],
+        ['line', { x1: '9', y1: '15', x2: '15', y2: '15' }]
+      ],
+      compass: [
+        ['circle', { cx: '12', cy: '12', r: '10' }],
+        ['polygon', { points: '16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76' }]
+      ],
+      'file-text': [
+        ['path', { d: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z' }],
+        ['polyline', { points: '14 2 14 8 20 8' }],
+        ['line', { x1: '16', y1: '13', x2: '8', y2: '13' }],
+        ['line', { x1: '16', y1: '17', x2: '8', y2: '17' }],
+        ['line', { x1: '10', y1: '9', x2: '8', y2: '9' }]
+      ],
+      users: [
+        ['path', { d: 'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2' }],
+        ['circle', { cx: '9', cy: '7', r: '4' }],
+        ['path', { d: 'M23 21v-2a4 4 0 0 0-3-3.87' }],
+        ['path', { d: 'M16 3.13a4 4 0 0 1 0 7.75' }]
+      ],
+      sliders: [
+        ['line', { x1: '4', y1: '21', x2: '4', y2: '14' }],
+        ['line', { x1: '4', y1: '10', x2: '4', y2: '3' }],
+        ['line', { x1: '12', y1: '21', x2: '12', y2: '12' }],
+        ['line', { x1: '12', y1: '8', x2: '12', y2: '3' }],
+        ['line', { x1: '20', y1: '21', x2: '20', y2: '16' }],
+        ['line', { x1: '20', y1: '12', x2: '20', y2: '3' }],
+        ['line', { x1: '1', y1: '14', x2: '7', y2: '14' }],
+        ['line', { x1: '9', y1: '8', x2: '15', y2: '8' }],
+        ['line', { x1: '17', y1: '16', x2: '23', y2: '16' }]
+      ],
+      'log-out': [
+        ['path', { d: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4' }],
+        ['polyline', { points: '16 17 21 12 16 7' }],
+        ['line', { x1: '21', y1: '12', x2: '9', y2: '12' }]
+      ],
+      grid: [
+        ['rect', { x: '3', y: '3', width: '7', height: '7', rx: '1.5' }],
+        ['rect', { x: '14', y: '3', width: '7', height: '7', rx: '1.5' }],
+        ['rect', { x: '14', y: '14', width: '7', height: '7', rx: '1.5' }],
+        ['rect', { x: '3', y: '14', width: '7', height: '7', rx: '1.5' }]
+      ]
+    };
+
+    var els = iconMap[kind] || iconMap.grid;
+    els.forEach(function (item) {
+      var node = makeSvgEl(item[0]);
+      Object.keys(item[1]).forEach(function (attr) {
+        node.setAttribute(attr, item[1][attr]);
+      });
+      svg.appendChild(node);
+    });
+    return svg;
+  }
+
+  function resolveLeftRailIconKind(li) {
+    var cls = li.className || '';
+    var txt = (li.textContent || '').replace(/\s+/g, '');
+    if (cls.indexOf('creatNewSis') !== -1 || txt.indexOf('新建建议书') !== -1) return 'file-plus';
+    if (cls.indexOf('remittanceExpress') !== -1 || txt.indexOf('产品直通车') !== -1) return 'compass';
+    if (cls.indexOf('myNewSis') !== -1 || txt.indexOf('我的建议书') !== -1) return 'file-text';
+    if (cls.indexOf('myCustomer1') !== -1 || txt.indexOf('我的客户') !== -1) return 'users';
+    if (cls.indexOf('commentSet') !== -1 || txt.indexOf('通用设置') !== -1) return 'sliders';
+    return 'grid';
+  }
+
+  function enhanceLeftRail() {
+    var leftHeader = document.querySelector('ul.left-header');
+    if (leftHeader) {
+      var items = leftHeader.querySelectorAll('li');
+      for (var i = 0; i < items.length; i++) {
+        var li = items[i];
+        if (li.classList && li.classList.contains('logoArea')) continue;
+        if (li.classList) li.classList.add('ws-rail-item');
+
+        if (!li.querySelector('.ws-rail-icon')) {
+          var nativeIcons = li.querySelectorAll('img, i, svg:not(.ws-rail-svg)');
+          for (var j = 0; j < nativeIcons.length; j++) {
+            if (nativeIcons[j].classList) nativeIcons[j].classList.add('ws-rail-native-icon-hidden');
+          }
+          var iconWrap = createEl('span', { className: 'ws-rail-icon', 'aria-hidden': 'true' }, [
+            makeRailSvgIcon(resolveLeftRailIconKind(li), 'ws-rail-svg')
+          ]);
+          li.insertBefore(iconWrap, li.firstChild);
+        }
+      }
+    }
+
+    var cancelBtn = typeof document.getElementById === 'function'
+      ? document.getElementById('cancelAction')
+      : document.querySelector('#cancelAction');
+    if (cancelBtn && !cancelBtn.querySelector('.ws-rail-logout-icon')) {
+      var cancelImgs = cancelBtn.querySelectorAll('img, i, svg:not(.ws-rail-logout-svg)');
+      for (var k = 0; k < cancelImgs.length; k++) {
+        if (cancelImgs[k].classList) cancelImgs[k].classList.add('ws-rail-native-icon-hidden');
+      }
+      var logoutWrap = createEl('span', { className: 'ws-rail-logout-icon', 'aria-hidden': 'true' }, [
+        makeRailSvgIcon('log-out', 'ws-rail-logout-svg')
+      ]);
+      cancelBtn.insertBefore(logoutWrap, cancelBtn.firstChild);
+    }
   }
 
   function enhanceStepperSidebar(page) {
@@ -3662,6 +4283,7 @@
       leftBar.classList.add('ws-has-steps');
     }
 
+    enhanceLeftRail();
     enhanceStepperSidebar(page);
 
     if (page === 'my-proposals') enhanceMyProposals();
@@ -3681,6 +4303,7 @@
 
   var api = {
     init: init,
+    enhanceLeftRail: enhanceLeftRail,
     BUILTIN_PRESETS: BUILTIN_PRESETS,
     _setOccupationFields: setOccupationFields,
     _applyCustomerPreset: applyCustomerPreset,
@@ -3688,6 +4311,7 @@
     _extractStaticAssetsFromHtml: extractStaticAssetsFromHtml,
     _enhanceAddRisksInline: enhanceAddRisksInline,
     _syncAddRisksState: syncAddRisksState,
+    _syncGzRidersSplitLayout: syncGzRidersSplitLayout,
     _enhanceMyProposals: enhanceMyProposals,
     _syncMyProposalsState: syncMyProposalsState,
     _parseDeletePropArgs: parseDeletePropArgs,

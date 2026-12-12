@@ -178,6 +178,10 @@
       });
     }
 
+    if (WS.CreationEnhancer && typeof WS.CreationEnhancer.enhanceLeftRail === 'function') {
+      WS.CreationEnhancer.enhanceLeftRail();
+    }
+
     WS.Settings.loadSettings().then(function (s) {
       WS.BenefitTableEnhancer.init(s);
     });
@@ -625,19 +629,27 @@
       '</div></div></div></div>' +
       '<div class="fujiaTips">可添加附加险（可多选）</div>' +
       '<div class="fujiaContain"><div class="fujiaBox select_contain">' +
-      '<div id="ULAP" class="fujiaItem">' +
-      '<div class="checkBoxBox"><input type="checkbox" checked disabled></div>' +
-      '<div class="bgBox"><div class="tipsTitle">友邦增利宝（2025）终身寿险（万能型）（组合版）</div>' +
+      '<div id="ULAP" class="fujiaItem_0">' +
+      '<p style="width:13px; margin-right:10px"></p>' +
+      '<div class="bgBox"><div class="tipsTitle"><div class="titleText">友邦增利宝（2025）终身寿险（万能型）（组合版）</div></div>' +
       '<ul class="select_lists">' +
       makeDropdownLi('select_condition_newLi_0', '交费期间', ['3年交'], { initial: '3年交', disabled: true }) +
       makeDropdownLi('select_condition_newLi_1', '保险期间', ['终身'], { initial: '终身', disabled: true }) +
       '</ul></div></div>' +
-      '<div id="Y23LHR" class="fujiaItem">' +
+      '<div id="Y23LHR" class="fujiaItem_1">' +
       '<div class="checkBoxBox"><input type="checkbox" checked></div>' +
-      '<div class="bgBox"><div class="tipsTitle">友邦附加添益(2023)医疗保险住院费用补偿金</div>' +
+      '<div class="bgBox"><div class="tipsTitle"><div class="titleText">友邦附加添益(2023)医疗保险住院费用补偿金</div></div>' +
       '<ul class="select_lists">' +
-      makeDropdownLi('select_condition_newLi_0', '投保身份', ['以公费医疗或基本医疗保险身份投保', '以非公费医疗且非基本医疗保险身份投保']) +
+      makeDropdownLi('select_condition_newLi_0', '投保身份', ['以公费医疗或基本医疗保险身份投保', '以非公费医疗且非基本医疗保险身份投保'], { initial: '以公费医疗或基本医疗保险身份投保' }) +
       makeDropdownLi('select_condition_newLi_1', '交费期间', ['1年交'], { initial: '1年交' }) +
+      makeDropdownLi('select_condition_newLi_2', '保险期间', ['1年'], { initial: '1年' }) +
+      '</ul></div></div>' +
+      '<div id="PRWP" class="fujiaItem_2">' +
+      '<div class="checkBoxBox"><input type="checkbox"></div>' +
+      '<div class="bgBox"><div class="tipsTitle"><div class="titleText">友邦附加豁免保费定期寿险</div></div>' +
+      '<ul class="select_lists">' +
+      makeDropdownLi('select_condition_newLi_0', '交费期间', ['与主险相同', '10年交', '20年交']) +
+      makeDropdownLi('select_condition_newLi_1', '保险期间', ['至主险交费期满', '20年']) +
       '</ul></div></div>' +
       '</div></div>' +
       '<div class="prev_next_btn"><a class="lastStep" href="#prev">上一步</a><a href="#next">下一步</a></div>' +
