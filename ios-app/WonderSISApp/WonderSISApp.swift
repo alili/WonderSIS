@@ -73,7 +73,7 @@ struct ContentView: View {
     @Binding var settings: WonderSISSettings
 
     var body: some View {
-        ZStack(alignment: .topTrailing) {
+        ZStack(alignment: .top) {
             Color(red: 247/255, green: 246/255, blue: 244/255)
                 .ignoresSafeArea()
 
@@ -91,58 +91,6 @@ struct ContentView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .allowsHitTesting(false)
             }
-
-            // Floating compact capsule toolbar in top-right corner
-            HStack(spacing: 4) {
-                Button(action: { navModel.goBackAction?() }) {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 13, weight: .semibold))
-                        .frame(width: 30, height: 30)
-                }
-                .disabled(!navModel.canGoBack)
-                .opacity(navModel.canGoBack ? 1.0 : 0.35)
-
-                Button(action: { navModel.goForwardAction?() }) {
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 13, weight: .semibold))
-                        .frame(width: 30, height: 30)
-                }
-                .disabled(!navModel.canGoForward)
-                .opacity(navModel.canGoForward ? 1.0 : 0.35)
-
-                Button(action: { navModel.reloadAction?() }) {
-                    Image(systemName: navModel.isLoading ? "xmark" : "arrow.clockwise")
-                        .font(.system(size: 13, weight: .semibold))
-                        .frame(width: 30, height: 30)
-                }
-
-                Divider()
-                    .frame(height: 16)
-                    .padding(.horizontal, 2)
-
-                Button(action: { navModel.showSettings = true }) {
-                    HStack(spacing: 4) {
-                        Circle()
-                            .fill(settings.enabled ? Color(red: 5/255, green: 150/255, blue: 105/255) : Color.gray)
-                            .frame(width: 7, height: 7)
-                        Image(systemName: "slider.horizontal.3")
-                            .font(.system(size: 13, weight: .semibold))
-                    }
-                    .padding(.horizontal, 8)
-                    .frame(height: 30)
-                }
-            }
-            .foregroundColor(Color(red: 20/255, green: 24/255, blue: 33/255))
-            .padding(.horizontal, 6)
-            .padding(.vertical, 4)
-            .background(.ultraThinMaterial, in: Capsule())
-            .overlay(
-                Capsule()
-                    .stroke(Color.black.opacity(0.08), lineWidth: 1)
-            )
-            .shadow(color: Color.black.opacity(0.08), radius: 8, x: 0, y: 2)
-            .padding(.top, 10)
-            .padding(.trailing, 14)
         }
         .sheet(isPresented: $navModel.showSettings) {
             SettingsSheet(

@@ -714,9 +714,7 @@
       var paths = [];
       if (kind === 'excel') {
         paths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z', 'M14 2v6h6', 'M8 13h8', 'M8 17h8', 'M10 9H8'];
-      } else if (kind === 'csv') {
-        paths = ['M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', 'M7 10l5 5 5-5', 'M12 15V3'];
-      } else if (kind === 'png') {
+      } else if (kind === 'jpg') {
         paths = ['M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z', 'M8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z', 'M21 15l-5-5L5 21'];
       } else if (kind === 'copy') {
         paths = ['M9 9h11a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V11a2 2 0 0 1 2-2z', 'M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'];
@@ -763,15 +761,13 @@
 
     var actions = createEl('div', { className: 'ws-suite-actions' });
     var btnXlsx = makeIconBtn('ws-btn ws-btn-emerald', 'excel', '下载 Excel');
-    var btnCsv = makeIconBtn('ws-btn', 'csv', '下载 CSV');
-    var btnPng = makeIconBtn('ws-btn', 'png', '导出 PNG');
+    var btnJpg = makeIconBtn('ws-btn', 'jpg', '导出 JPG');
     var btnCopy = makeIconBtn('ws-btn', 'copy', '复制摘要');
     var btnSettings = makeIconBtn('ws-btn ws-btn-primary', 'settings', '口径设置');
     var btnToggle = createEl('button', { type: 'button', className: 'ws-btn', textContent: '收起' });
 
     actions.appendChild(btnXlsx);
-    actions.appendChild(btnCsv);
-    actions.appendChild(btnPng);
+    actions.appendChild(btnJpg);
     actions.appendChild(btnCopy);
     actions.appendChild(btnSettings);
     actions.appendChild(btnToggle);
@@ -1023,33 +1019,6 @@
       });
       rowTray.appendChild(btn);
     });
-
-    var ageMinInp = createEl('input', { type: 'number', className: 'ws-age-input', placeholder: '起始岁' });
-    var ageMaxInp = createEl('input', { type: 'number', className: 'ws-age-input', placeholder: '结束岁' });
-    var ageClearBtn = createEl('button', { type: 'button', className: 'ws-chip-btn', textContent: '清除' });
-
-    function onAgeInputChange() {
-      state.rowFilter.ageMin = ageMinInp.value;
-      state.rowFilter.ageMax = ageMaxInp.value;
-      applyTableRowFilter(state.analysis, state.rowFilter);
-    }
-    ageMinInp.addEventListener('input', onAgeInputChange);
-    ageMaxInp.addEventListener('input', onAgeInputChange);
-    ageClearBtn.addEventListener('click', function () {
-      ageMinInp.value = '';
-      ageMaxInp.value = '';
-      state.rowFilter = { mode: 'all', ageMin: '', ageMax: '' };
-      rowGroup.querySelectorAll('[data-rowmode]').forEach(function (b) {
-        b.classList.toggle('ws-chip-active', b.dataset.rowmode === 'all');
-      });
-      applyTableRowFilter(state.analysis, state.rowFilter);
-    });
-
-    rowGroup.appendChild(createEl('span', { className: 'ws-toolbar-title', textContent: '年龄:' }));
-    rowGroup.appendChild(ageMinInp);
-    rowGroup.appendChild(createEl('span', { textContent: '-' }));
-    rowGroup.appendChild(ageMaxInp);
-    rowGroup.appendChild(ageClearBtn);
 
     var irrColToggleBtn = createEl('button', {
       type: 'button',
@@ -1326,23 +1295,10 @@
       }
     });
 
-    btnCsv.addEventListener('click', function () {
-      try {
-        var latestMeta = loadCachedMetadata();
-        var csv = Exporter.buildCSV(state.parsed, state.analysis);
-        var blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-        var fname = Exporter.buildSafeFilename(latestMeta, state.parsed, 'csv');
-        Exporter.downloadBlob(blob, fname);
-        Settings.showToast('已下载 CSV：' + fname, 'success');
-      } catch (err) {
-        Settings.showToast('导出 CSV 失败：' + err.message, 'warn');
-      }
-    });
-
-    btnPng.addEventListener('click', function () {
+    btnJpg.addEventListener('click', function () {
       if (!state.chartInstance) return;
       var latestMeta = loadCachedMetadata();
-      var fname = Exporter.buildSafeFilename(latestMeta, state.parsed, 'png');
+      var fname = Exporter.buildSafeFilename(latestMeta, state.parsed, 'jpg');
       var modeNames = {
         growth: '利益成长演示曲线',
         irr: 'IRR 复利与折合单利走势图',
@@ -1351,8 +1307,8 @@
       };
       var sub = (latestMeta.insured && latestMeta.insured.name ? latestMeta.insured.name + ' · ' : '') +
         (modeNames[state.chartMode] || '') + ' · 累计保费 ' + Settings.formatCurrency(state.analysis.summary.totalPremium, 0) + ' 元';
-      state.chartInstance.exportPNG(fname, latestMeta.title || '友邦保险计划书利益分析图', sub);
-      Settings.showToast('已导出高清图表 PNG', 'success');
+      state.chartInstance.exportJPG(fname, latestMeta.title || '友邦保险计划书利益分析图', sub);
+      Settings.showToast('已导出高清图表 JPG', 'success');
     });
 
     btnCopy.addEventListener('click', function () {

@@ -947,7 +947,7 @@
     }, this);
   };
 
-  ChartInstance.prototype.exportPNG = function (filename, titleText, subtitleText) {
+  ChartInstance.prototype.exportJPG = function (filename, titleText, subtitleText) {
     if (!this.state.analysis) return;
     var w = 1040;
     var h = 540;
@@ -990,7 +990,7 @@
       var url = URL.createObjectURL(blob);
       var a = document.createElement('a');
       a.href = url;
-      a.download = filename || 'WonderSIS_Chart.png';
+      a.download = filename || 'WonderSIS_Chart.jpg';
       a.style.display = 'none';
       document.body.appendChild(a);
       a.click();
@@ -998,8 +998,10 @@
         if (a.parentNode) a.parentNode.removeChild(a);
         URL.revokeObjectURL(url);
       }, 1500);
-    }, 'image/png');
+    }, 'image/jpeg', 0.92);
   };
+
+  ChartInstance.prototype.exportPNG = ChartInstance.prototype.exportJPG;
 
   var api = {
     ChartInstance: ChartInstance

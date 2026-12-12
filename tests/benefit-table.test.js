@@ -552,3 +552,16 @@ test('BenefitTableEnhancer auto-hides .print_div when idle away from bottom and 
     BenefitTableEnhancer._resetDockControllerForTest();
   }
 });
+
+test('BenefitTableEnhancer omits CSV export and age-range clear controls, and exports charts as JPG', function () {
+  var enhancerSrc = fs.readFileSync(path.join(ROOT, 'src/features/benefit-table-enhancer.js'), 'utf8');
+  var chartSrc = fs.readFileSync(path.join(ROOT, 'src/charts/chart-engine.js'), 'utf8');
+  var appSrc = fs.readFileSync(path.join(ROOT, 'ios-app/WonderSISApp/WonderSISApp.swift'), 'utf8');
+
+  assert.equal(enhancerSrc.indexOf('下载 CSV'), -1, 'should not render CSV download button');
+  assert.equal(enhancerSrc.indexOf('ws-age-input'), -1, 'should not render age-range inputs in row filter');
+  assert.equal(enhancerSrc.indexOf('导出 PNG'), -1, 'should not label export button as PNG');
+  assert.ok(enhancerSrc.includes('导出 JPG'), 'should label export button as JPG');
+  assert.ok(chartSrc.includes("'image/jpeg'"), 'ChartInstance.exportJPG must encode image/jpeg');
+  assert.equal(appSrc.indexOf('slider.horizontal.3'), -1, 'iPadOS app should not render top-right floating toolbar');
+});
