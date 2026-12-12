@@ -478,6 +478,722 @@
     syncMyProposalsState();
   }
 
+  var customerProposalCounts = Object.create(null);
+  var customerQueryInFlight = null;
+
+  function safeJsonParse(raw) {
+    if (!raw || typeof raw !== 'string') return null;
+    try {
+      return JSON.parse(raw);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function getAiaOriginPath() {
+    if (typeof window !== 'undefined' && window.location && window.location.pathname) {
+      var pathname = String(window.location.pathname);
+      var idx = pathname.indexOf('/SIS/');
+      if (idx !== -1) return pathname.slice(0, idx) + '/';
+    }
+    return '/NewSIS/';
+  }
+
+  function callAiaRestApi(method, payload) {
+    var fetchFn = (typeof root !== 'undefined' && root.fetch) || (typeof fetch === 'function' ? fetch : null);
+    if (!fetchFn) return Promise.reject(new Error('fetch unavailable'));
+
+    var token = '';
+    var loginParamData = {};
+    var loginApp = '';
+    var isIP = '';
+    var version = '';
+    var oktaFlag = '';
+    var saveRec = {};
+
+    try {
+      if (typeof localStorage !== 'undefined') {
+        token = localStorage.getItem('ACCESS_TOKEN') || '';
+        loginParamData = safeJsonParse(localStorage.getItem('loginParamData')) || {};
+        loginApp = safeJsonParse(localStorage.getItem('loginApp')) || '';
+        isIP = safeJsonParse(localStorage.getItem('isIP')) || '';
+        version = safeJsonParse(localStorage.getItem('version')) || '';
+        oktaFlag = safeJsonParse(localStorage.getItem('oktaFlag')) || '';
+        saveRec = safeJsonParse(localStorage.getItem('saveRecommendationData')) || {};
+      }
+    } catch (e) {
+      // ignore storage errors
+    }
+
+    var body = Object.assign({}, payload || {});
+    if (token) {
+      body.sessionToken = token;
+      body.source = 'newsis';
+      body.loginApp = loginApp;
+      body.subChnl = body.subChnl || loginParamData.subChnl || '';
+      body.isIP = isIP;
+      body.version = version;
+      body.accountCode = body.accountCode || loginParamData.accountCode || '';
+      body.companyCode = body.companyCode || loginParamData.companyCode || '';
+      body.appDate = body.appDate || saveRec.applyDate || '';
+      body.oktaFlag = oktaFlag;
+    }
+    body.bizFlow = Date.now();
+
+    return fetchFn(getAiaOriginPath() + method, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': 'application/json',
+        'token': token,
+        'osType': ''
+      },
+      body: JSON.stringify(body)
+    }).then(function (res) {
+      if (!res || !res.ok) {
+        throw new Error('HTTP ' + (res ? res.status : 'error'));
+      }
+      return res.json();
+    });
+  }
+
+  function getCurrentCustomerSearchParams() {
+    var cached = null;
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        cached = safeJsonParse(sessionStorage.getItem('customerParam'));
+      }
+    } catch (e) {
+      // ignore
+    }
+
+    var inputs = document.querySelectorAll('ul.my_idea1 > li input');
+    var nameVal = (inputs[0] && inputs[0].value) || (cached && cached.name) || '';
+    var sexRaw = (inputs[1] && inputs[1].value) || (cached && cached.sex) || '';
+    var birthdayVal = (inputs[2] && inputs[2].value) || (cached && cached.birthday) || '';
+    var idNumberVal = (inputs[3] && inputs[3].value) || (cached && cached.idNumber) || '';
+    var sexVal = sexRaw === '' ? '' : (sexRaw === '男' || sexRaw === 'M' ? 'M' : 'F');
+
+    var currPage = (cached && cached.currentPage) || 1;
+    var currEl = document.querySelector('#biuuu_city .laypage_curr');
+    if (currEl && currEl.textContent) {
+      var parsedCurr = parseInt(currEl.textContent.trim(), 10);
+      if (Number.isFinite(parsedCurr) && parsedCurr > 0) currPage = parsedCurr;
+    }
+
+    var loginParamData = {};
+    try {
+      if (typeof localStorage !== 'undefined') {
+        loginParamData = safeJsonParse(localStorage.getItem('loginParamData')) || {};
+      }
+    } catch (e) {
+      // ignore
+    }
+
+    return {
+      id: '',
+      accountCode: loginParamData.accountCode || '',
+      name: nameVal,
+      sex: sexVal,
+      birthday: birthdayVal,
+      idNumber: idNumberVal,
+      companyCode: loginParamData.companyCode || '',
+      currentPage: currPage,
+      webSource: 'newsis',
+      pageSize: 10
+    };
+  }
+
+  function updateCustomerBadgeEl(li, count, isLoading) {
+    if (!li) return;
+    var badge = li.querySelector('.ws-cust-prop-badge');
+    if (!badge) return;
+    badge.classList.remove('ws-count-zero', 'ws-count-positive', 'ws-count-loading');
+    if (isLoading) {
+      badge.textContent = '...';
+      badge.classList.add('ws-count-loading');
+      return;
+    }
+    var n = typeof count === 'number' && Number.isFinite(count) ? count : null;
+    if (n === null) {
+      badge.textContent = '—';
+      badge.classList.add('ws-count-zero');
+      return;
+    }
+    li.dataset.wsProposalCount = String(n);
+    badge.textContent = n + ' 份';
+    badge.classList.add(n > 0 ? 'ws-count-positive' : 'ws-count-zero');
+  }
+
+  function runWithConcurrency(items, limit, worker) {
+    var idx = 0;
+    var workers = [];
+    var count = Math.min(limit, items.length);
+    for (var i = 0; i < count; i++) {
+      workers.push((function next() {
+        if (idx >= items.length) return Promise.resolve();
+        var item = items[idx++];
+        return Promise.resolve(worker(item)).catch(function () {}).then(next);
+      })());
+    }
+    return Promise.all(workers);
+  }
+
+  function hydrateCustomerProposalCounts() {
+    if (typeof document === 'undefined' || !document) return Promise.resolve();
+    var rows = Array.prototype.slice.call(document.querySelectorAll('.my_client_table > ul > li[dataList-num]'));
+    if (!rows.length) return Promise.resolve();
+
+    var needsId = rows.some(function (li) { return !li.dataset.wsCustomerId; });
+    var needsCount = rows.some(function (li) {
+      var cid = li.dataset.wsCustomerId;
+      return !cid || customerProposalCounts[cid] === undefined;
+    });
+    if (!needsId && !needsCount) return Promise.resolve();
+    if (customerQueryInFlight) return customerQueryInFlight;
+
+    var loginParamData = {};
+    var loginData = {};
+    try {
+      if (typeof localStorage !== 'undefined') {
+        loginParamData = safeJsonParse(localStorage.getItem('loginParamData')) || {};
+        loginData = safeJsonParse(localStorage.getItem('loginData')) || {};
+      }
+    } catch (e) {
+      // ignore
+    }
+    var isAllProposal = Boolean(loginData && loginData.isAllProposal);
+
+    var ensureIdsPromise = needsId
+      ? callAiaRestApi('rest/customerManage/selectCustomerManage', getCurrentCustomerSearchParams()).then(function (data) {
+          var list = (data && data.customerManageList) || [];
+          rows.forEach(function (li) {
+            var idx = parseInt(li.getAttribute('dataList-num'), 10);
+            var cust = Number.isFinite(idx) ? list[idx] : null;
+            if (cust && cust.id) {
+              li.dataset.wsCustomerId = String(cust.id);
+            }
+          });
+        })
+      : Promise.resolve();
+
+    customerQueryInFlight = ensureIdsPromise
+      .then(function () {
+        var targets = [];
+        rows.forEach(function (li) {
+          var cid = li.dataset.wsCustomerId;
+          if (!cid) return;
+          if (customerProposalCounts[cid] !== undefined) {
+            updateCustomerBadgeEl(li, customerProposalCounts[cid], false);
+            return;
+          }
+          updateCustomerBadgeEl(li, null, true);
+          targets.push({ li: li, cid: cid });
+        });
+        if (!targets.length) return null;
+
+        return runWithConcurrency(targets, 4, function (item) {
+          return callAiaRestApi('rest/queryProposal/queryProposalform', {
+            customerCode: item.cid,
+            channel: loginParamData.channel || '',
+            accountCode: loginParamData.accountCode || '',
+            companyCode: loginParamData.companyCode || ''
+          }).then(function (res) {
+            var relist = (res && Array.isArray(res.relist)) ? res.relist : [];
+            var visibleCount = relist.filter(function (el) {
+              return el && (isAllProposal || !el.groupId);
+            }).length;
+            customerProposalCounts[item.cid] = visibleCount;
+            updateCustomerBadgeEl(item.li, visibleCount, false);
+          }).catch(function () {
+            updateCustomerBadgeEl(item.li, null, false);
+          });
+        });
+      })
+      .catch(function () {
+        rows.forEach(function (li) {
+          if (li.dataset.wsProposalCount === undefined) {
+            updateCustomerBadgeEl(li, null, false);
+          }
+        });
+      })
+      .then(function () {
+        customerQueryInFlight = null;
+        syncMyCustomersSelectionUI();
+      });
+
+    return customerQueryInFlight;
+  }
+
+  function syncMyCustomersFilterStates() {
+    if (typeof document === 'undefined' || !document) return;
+    var items = document.querySelectorAll('ul.my_idea1 > li');
+    items.forEach(function (li) {
+      var inp = li.querySelector('input');
+      if (!inp) return;
+      li.classList.toggle('ws-has-value', Boolean(inp.value));
+    });
+  }
+
+  function syncMyCustomersSelectionUI() {
+    if (typeof document === 'undefined' || !document) return;
+    var rows = Array.prototype.slice.call(document.querySelectorAll('.my_client_table > ul > li[dataList-num]'));
+    var selectedRows = [];
+    var totalProposals = 0;
+    var knownProposalCount = false;
+
+    rows.forEach(function (li) {
+      var cb = li.querySelector('.ws-cust-checkbox');
+      var checked = Boolean(cb && cb.checked);
+      li.classList.toggle('ws-card-selected', checked);
+      if (checked) {
+        selectedRows.push(li);
+        if (li.dataset.wsProposalCount !== undefined) {
+          var cnt = parseInt(li.dataset.wsProposalCount, 10);
+          if (Number.isFinite(cnt)) {
+            totalProposals += cnt;
+            knownProposalCount = true;
+          }
+        }
+      }
+    });
+
+    var selectAll = document.getElementById('wsCustomersSelectAll');
+    if (selectAll) {
+      selectAll.checked = rows.length > 0 && selectedRows.length === rows.length;
+      selectAll.indeterminate = selectedRows.length > 0 && selectedRows.length < rows.length;
+      selectAll.disabled = rows.length === 0;
+    }
+
+    var summaryEl = document.getElementById('wsCustomersSelectionSummary');
+    if (summaryEl) {
+      summaryEl.classList.toggle('ws-has-selection', selectedRows.length > 0);
+      if (selectedRows.length > 0) {
+        summaryEl.textContent = knownProposalCount
+          ? ('已选 ' + selectedRows.length + ' 位客户（共关联 ' + totalProposals + ' 份计划书）')
+          : ('已选 ' + selectedRows.length + ' 位客户');
+      } else {
+        summaryEl.textContent = '勾选客户即可批量删除';
+      }
+    }
+
+    var batchBtn = document.getElementById('wsCustomersBatchDeleteBtn');
+    if (batchBtn) {
+      batchBtn.disabled = selectedRows.length === 0;
+      batchBtn.textContent = selectedRows.length > 0
+        ? ('批量删除 (' + selectedRows.length + ')')
+        : '批量删除';
+    }
+
+    var statusBadge = document.getElementById('wsCustomersStatusBadge');
+    if (statusBadge) {
+      statusBadge.classList.remove('ws-status-warn', 'ws-status-synced');
+      if (selectedRows.length > 0) {
+        statusBadge.textContent = '已勾选 ' + selectedRows.length + ' 位';
+        statusBadge.classList.add('ws-status-warn');
+      } else {
+        statusBadge.textContent = '本页 ' + rows.length + ' 位客户';
+      }
+    }
+  }
+
+  function openBatchDeleteCustomersModal(selectedRows) {
+    if (!selectedRows || !selectedRows.length) return;
+    var existing = document.getElementById('wsCustomersBatchModal');
+    if (existing) existing.remove();
+
+    var totalProposals = 0;
+    selectedRows.forEach(function (li) {
+      var cnt = parseInt(li.dataset.wsProposalCount || '0', 10);
+      if (Number.isFinite(cnt)) totalProposals += cnt;
+    });
+
+    var descText = totalProposals > 0
+      ? ('即将删除已选中的 ' + selectedRows.length + ' 位客户（名下共关联 ' + totalProposals + ' 份计划书），删除后不可恢复，是否继续？')
+      : ('即将删除已选中的 ' + selectedRows.length + ' 位客户，删除后不可恢复，是否继续？');
+
+    var cancelBtn = createEl('button', {
+      type: 'button',
+      className: 'ws-cust-modal-cancel',
+      textContent: '取消'
+    });
+    var confirmBtn = createEl('button', {
+      type: 'button',
+      className: 'ws-cust-modal-confirm',
+      textContent: '确认删除 (' + selectedRows.length + ')'
+    });
+
+    var backdrop = createEl('div', {
+      id: 'wsCustomersBatchModal',
+      className: 'ws-cust-modal-backdrop'
+    }, [
+      createEl('div', { className: 'ws-cust-modal-card' }, [
+        createEl('div', { className: 'ws-cust-modal-header', textContent: '确认批量删除客户' }),
+        createEl('div', { className: 'ws-cust-modal-body', textContent: descText }),
+        createEl('div', { className: 'ws-cust-modal-footer' }, [cancelBtn, confirmBtn])
+      ])
+    ]);
+
+    cancelBtn.addEventListener('click', function () {
+      backdrop.remove();
+    });
+    backdrop.addEventListener('click', function (e) {
+      if (e && e.target === backdrop && !confirmBtn.disabled) {
+        backdrop.remove();
+      }
+    });
+
+    confirmBtn.addEventListener('click', function () {
+      cancelBtn.disabled = true;
+      confirmBtn.disabled = true;
+      confirmBtn.textContent = '准备中...';
+
+      var ensureIds = selectedRows.some(function (li) { return !li.dataset.wsCustomerId; })
+        ? callAiaRestApi('rest/customerManage/selectCustomerManage', getCurrentCustomerSearchParams()).then(function (data) {
+            var list = (data && data.customerManageList) || [];
+            selectedRows.forEach(function (li) {
+              var idx = parseInt(li.getAttribute('dataList-num'), 10);
+              var cust = Number.isFinite(idx) ? list[idx] : null;
+              if (cust && cust.id) li.dataset.wsCustomerId = String(cust.id);
+            });
+          }).catch(function () {})
+        : Promise.resolve();
+
+      ensureIds.then(function () {
+        var targets = selectedRows
+          .map(function (li) { return { li: li, id: li.dataset.wsCustomerId }; })
+          .filter(function (t) { return Boolean(t.id); });
+
+        if (!targets.length) {
+          backdrop.remove();
+          toast('未获取到客户编号，请刷新页面后重试', 'warn');
+          return;
+        }
+
+        var done = 0;
+        var successCount = 0;
+        var failCount = 0;
+
+        return runWithConcurrency(targets, 3, function (t) {
+          return callAiaRestApi('rest/customerManage/deleteCustomerManage', { id: t.id })
+            .then(function (res) {
+              if (res && res.success == 1) {
+                successCount++;
+                delete customerProposalCounts[t.id];
+              } else {
+                failCount++;
+              }
+            })
+            .catch(function () {
+              failCount++;
+            })
+            .then(function () {
+              done++;
+              confirmBtn.textContent = '正在删除 ' + done + '/' + targets.length + '...';
+            });
+        }).then(function () {
+          backdrop.remove();
+          if (failCount === 0) {
+            toast('成功删除 ' + successCount + ' 位客户', 'success');
+          } else {
+            toast('删除完成：成功 ' + successCount + ' 位，失败 ' + failCount + ' 位', 'warn');
+          }
+
+          var selectAll = document.getElementById('wsCustomersSelectAll');
+          if (selectAll) {
+            selectAll.checked = false;
+            selectAll.indeterminate = false;
+          }
+
+          var searchBtn = document.querySelector('ul.my_idea1 .my_idea_serect');
+          if (searchBtn && typeof searchBtn.click === 'function') {
+            searchBtn.click();
+          } else {
+            selectedRows.forEach(function (li) {
+              if (li.parentNode) li.parentNode.removeChild(li);
+            });
+            syncMyCustomersState();
+          }
+        });
+      });
+    });
+
+    document.body.appendChild(backdrop);
+  }
+
+  function syncMyCustomersState() {
+    if (typeof document === 'undefined' || !document) return;
+    var tableWrap = document.querySelector('.my_client_table');
+    if (!tableWrap || tableWrap.dataset.wsCustomersSyncing === '1') return;
+    tableWrap.dataset.wsCustomersSyncing = '1';
+
+    try {
+      var listUl = tableWrap.querySelector('ul');
+      var allItems = listUl ? Array.prototype.slice.call(listUl.children || []) : [];
+      var headerLi = null;
+      var customerRows = [];
+
+      allItems.forEach(function (li) {
+        if (!li || li.tagName !== 'LI') return;
+        if (li.hasAttribute && li.hasAttribute('dataList-num')) {
+          customerRows.push(li);
+        } else if (!headerLi && li.querySelector && li.querySelector('th')) {
+          headerLi = li;
+        }
+      });
+
+      if (headerLi) {
+        var headerTr = headerLi.querySelector('table.my_idea_td10 tr');
+        if (headerTr && !headerTr.querySelector('.ws-cust-check-th')) {
+          var checkTh = createEl('th', { className: 'ws-cust-check-th' });
+          if (headerTr.insertBefore) {
+            headerTr.insertBefore(checkTh, headerTr.firstChild);
+          } else {
+            headerTr.appendChild(checkTh);
+          }
+        }
+      }
+
+      customerRows.forEach(function (li) {
+        var rowTr = li.querySelector('table.my_idea_td10 tr');
+        if (rowTr && !rowTr.querySelector('.ws-cust-check-td')) {
+          var cb = createEl('input', {
+            type: 'checkbox',
+            className: 'ws-cust-checkbox'
+          });
+          var checkTd = createEl('td', { className: 'ws-cust-check-td' }, cb);
+          if (rowTr.insertBefore) {
+            rowTr.insertBefore(checkTd, rowTr.firstChild);
+          } else {
+            rowTr.appendChild(checkTd);
+          }
+        }
+
+        var recordBtn = li.querySelector('button.idea_record');
+        if (recordBtn && !recordBtn.querySelector('.ws-cust-prop-badge')) {
+          var badge = createEl('span', {
+            className: 'ws-cust-prop-badge ws-count-loading',
+            textContent: '...'
+          });
+          recordBtn.appendChild(badge);
+        }
+
+        // If the proposal sub-table is currently expanded and populated, sync count from DOM immediately
+        var subTable = li.querySelector('table.clienHuan');
+        var subDrawer = subTable ? subTable.parentNode : null;
+        if (subTable && subDrawer && !(subDrawer.style && subDrawer.style.display === 'none')) {
+          var subRows = Array.prototype.slice.call(subTable.querySelectorAll('tr'));
+          var visibleProposalRows = subRows.filter(function (tr) {
+            if (tr.style && tr.style.display === 'none') return false;
+            return Boolean(tr.querySelector('td'));
+          });
+          if (subRows.length > 1 || visibleProposalRows.length > 0) {
+            var cid = li.dataset.wsCustomerId;
+            if (cid) customerProposalCounts[cid] = visibleProposalRows.length;
+            updateCustomerBadgeEl(li, visibleProposalRows.length, false);
+          }
+        } else if (li.dataset.wsCustomerId && customerProposalCounts[li.dataset.wsCustomerId] !== undefined) {
+          updateCustomerBadgeEl(li, customerProposalCounts[li.dataset.wsCustomerId], false);
+        }
+      });
+
+      var pager = document.getElementById('biuuu_city');
+      if (pager && pager.parentElement) {
+        pager.parentElement.classList.add('ws-pagination-wrap');
+      }
+
+      var hasPaginationContent = Boolean(pager && ((pager.children && pager.children.length > 0) || String(pager.textContent || '').trim()));
+      if (headerLi || customerRows.length > 0 || hasPaginationContent) {
+        tableWrap.dataset.wsHasActivity = '1';
+      }
+      var hasActivity = tableWrap.dataset.wsHasActivity === '1';
+
+      var emptyEl = document.getElementById('wsCustomersEmpty');
+      if (!emptyEl) {
+        emptyEl = createEl('div', {
+          id: 'wsCustomersEmpty',
+          className: 'ws-proposals-empty ws-hidden',
+          textContent: '当前筛选条件下暂无客户记录'
+        });
+        tableWrap.appendChild(emptyEl);
+      }
+      emptyEl.classList.toggle('ws-hidden', !(hasActivity && customerRows.length === 0));
+
+      syncMyCustomersFilterStates();
+      syncMyCustomersSelectionUI();
+      hydrateCustomerProposalCounts();
+    } finally {
+      delete tableWrap.dataset.wsCustomersSyncing;
+    }
+  }
+
+  function enhanceMyCustomers() {
+    var container = document.querySelector('.contain.allContain') || document.querySelector('.contain');
+    if (container && !document.getElementById('wsMyCustomersHeader')) {
+      var stepHeader = createEl('div', { id: 'wsMyCustomersHeader', className: 'ws-step-header' }, [
+        createEl('div', { className: 'ws-step-header-left' }, [
+          createEl('span', { className: 'ws-step-pill', textContent: 'CUSTOMERS' }),
+          createEl('div', {}, [
+            createEl('h2', { textContent: '我的客户' }),
+            createEl('p', { textContent: '快速检索客户档案、查看名下计划书数量并支持批量清理管理' })
+          ])
+        ]),
+        createEl('div', { className: 'ws-proposals-header-actions' }, [
+          createEl('span', {
+            id: 'wsCustomersStatusBadge',
+            className: 'ws-relation-status',
+            textContent: '本页 0 位客户'
+          }),
+          createEl('a', {
+            className: 'ws-proposals-new-btn',
+            href: '../createRecommendation/createRecommendationIndex.html',
+            textContent: '+ 新建建议书'
+          })
+        ])
+      ]);
+      if (container.insertBefore) {
+        container.insertBefore(stepHeader, container.firstChild);
+      } else {
+        container.appendChild(stepHeader);
+      }
+    }
+
+    var searchUl = document.querySelector('ul.my_idea1');
+    var searchBtn = searchUl ? searchUl.querySelector('.my_idea_serect') : null;
+    var tableWrap = document.querySelector('.my_client_table');
+
+    if (searchUl) {
+      if (searchBtn) {
+        var searchLi = searchBtn.closest ? searchBtn.closest('li') : searchBtn.parentNode;
+        if (searchLi) {
+          searchLi.classList.add('ws-cust-search-actions');
+          if (!searchLi.querySelector('.ws-filter-reset-btn')) {
+            var resetBtn = createEl('button', {
+              type: 'button',
+              className: 'ws-filter-reset-btn',
+              textContent: '重置'
+            });
+            resetBtn.addEventListener('click', function (e) {
+              e.preventDefault();
+              e.stopPropagation();
+              searchUl.querySelectorAll('input').forEach(function (inp) {
+                inp.value = '';
+              });
+              syncMyCustomersFilterStates();
+              if (tableWrap) tableWrap.dataset.wsHasActivity = '1';
+              searchBtn.click();
+              syncMyCustomersState();
+            });
+            if (searchBtn.insertAdjacentElement) {
+              searchBtn.insertAdjacentElement('afterend', resetBtn);
+            } else {
+              searchLi.appendChild(resetBtn);
+            }
+          }
+        }
+      }
+
+      searchUl.querySelectorAll('input').forEach(function (inp) {
+        if (!inp.dataset.wsValueSyncBound) {
+          inp.dataset.wsValueSyncBound = '1';
+          inp.addEventListener('input', syncMyCustomersFilterStates);
+          inp.addEventListener('change', syncMyCustomersFilterStates);
+        }
+        if (searchBtn && !inp.dataset.wsEnterBound) {
+          inp.dataset.wsEnterBound = '1';
+          inp.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              if (tableWrap) tableWrap.dataset.wsHasActivity = '1';
+              searchBtn.click();
+            }
+          });
+        }
+      });
+
+      searchUl.querySelectorAll('span.my_client_del').forEach(function (delEl) {
+        if (delEl.dataset.wsClearSyncBound) return;
+        delEl.dataset.wsClearSyncBound = '1';
+        delEl.addEventListener('click', function () {
+          setTimeout(syncMyCustomersFilterStates, 0);
+        });
+      });
+    }
+
+    if (tableWrap && !document.getElementById('wsCustomersBatchBar')) {
+      var selectAllInput = createEl('input', {
+        type: 'checkbox',
+        id: 'wsCustomersSelectAll'
+      });
+      var batchDeleteBtn = createEl('button', {
+        type: 'button',
+        id: 'wsCustomersBatchDeleteBtn',
+        className: 'ws-batch-delete-btn',
+        disabled: true,
+        textContent: '批量删除'
+      });
+      var batchBar = createEl('div', {
+        id: 'wsCustomersBatchBar',
+        className: 'ws-customers-batch-bar'
+      }, [
+        createEl('div', { className: 'ws-customers-batch-left' }, [
+          createEl('label', { className: 'ws-batch-select-all' }, [
+            selectAllInput,
+            createEl('span', { textContent: '全选本页' })
+          ]),
+          createEl('span', {
+            id: 'wsCustomersSelectionSummary',
+            className: 'ws-batch-summary',
+            textContent: '勾选客户即可批量删除'
+          })
+        ]),
+        batchDeleteBtn
+      ]);
+
+      selectAllInput.addEventListener('change', function () {
+        var checked = Boolean(selectAllInput.checked);
+        tableWrap.querySelectorAll('.ws-cust-checkbox').forEach(function (cb) {
+          cb.checked = checked;
+        });
+        syncMyCustomersSelectionUI();
+      });
+
+      batchDeleteBtn.addEventListener('click', function () {
+        var selectedRows = Array.prototype.slice.call(tableWrap.querySelectorAll('ul > li[dataList-num]'))
+          .filter(function (li) {
+            var cb = li.querySelector('.ws-cust-checkbox');
+            return Boolean(cb && cb.checked);
+          });
+        openBatchDeleteCustomersModal(selectedRows);
+      });
+
+      if (tableWrap.parentNode && tableWrap.parentNode.insertBefore) {
+        tableWrap.parentNode.insertBefore(batchBar, tableWrap);
+      }
+    }
+
+    if (tableWrap && !tableWrap.dataset.wsCustomersBound) {
+      tableWrap.dataset.wsCustomersBound = '1';
+      tableWrap.addEventListener('change', function (e) {
+        if (e && e.target && e.target.classList && e.target.classList.contains('ws-cust-checkbox')) {
+          syncMyCustomersSelectionUI();
+        }
+      });
+
+      if (typeof MutationObserver === 'function') {
+        var custObs = new MutationObserver(function () {
+          syncMyCustomersState();
+        });
+        custObs.observe(tableWrap, {
+          childList: true,
+          subtree: true
+        });
+      }
+    }
+
+    syncMyCustomersState();
+  }
+
   function enhanceOccupationModal(modalRoot) {
     if (!modalRoot || modalRoot.dataset.wsJobEnhanced) return;
     modalRoot.dataset.wsJobEnhanced = '1';
@@ -2463,12 +3179,18 @@
     enhanceStepperSidebar(page);
 
     if (page === 'my-proposals') enhanceMyProposals();
+    else if (page === 'my-customers') enhanceMyCustomers();
     else if (page === 'step-customer') enhanceCustomerStep();
     else if (page === 'step-product') enhanceProductStep();
     else if (page === 'step-riders') enhanceRidersStep();
     else if (page === 'step-premium') enhancePremiumStep();
 
     scheduleNextStepsPreload(page, settings);
+  }
+
+  function resetMyCustomersCacheForTest() {
+    customerProposalCounts = Object.create(null);
+    customerQueryInFlight = null;
   }
 
   var api = {
@@ -2481,7 +3203,11 @@
     _enhanceAddRisksInline: enhanceAddRisksInline,
     _syncAddRisksState: syncAddRisksState,
     _enhanceMyProposals: enhanceMyProposals,
-    _syncMyProposalsState: syncMyProposalsState
+    _syncMyProposalsState: syncMyProposalsState,
+    _enhanceMyCustomers: enhanceMyCustomers,
+    _syncMyCustomersState: syncMyCustomersState,
+    _hydrateCustomerProposalCounts: hydrateCustomerProposalCounts,
+    _resetMyCustomersCacheForTest: resetMyCustomersCacheForTest
   };
 
   if (typeof root !== 'undefined') {

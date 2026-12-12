@@ -2220,6 +2220,548 @@ html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .mbsc-mobiscroll .mbsc-
 
 
 /* ==========================================================================
+   4B. MY CUSTOMERS (myCustomerIndex.html)
+   ========================================================================== */
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"],
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] body {
+  height: auto !important;
+  min-height: 100vh !important;
+  position: static !important;
+  background: var(--ws-bg) !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] .contain.allContain {
+  position: relative !important;
+  top: auto !important;
+  right: auto !important;
+  left: auto !important;
+  bottom: auto !important;
+  height: auto !important;
+  min-height: 100vh !important;
+  overflow: visible !important;
+  margin: 0 0 0 96px !important;
+  width: calc(100% - 96px) !important;
+  background: var(--ws-bg) !important;
+  background-color: var(--ws-bg) !important;
+  padding: 18px 28px 56px !important;
+  box-sizing: border-box !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] .contain.allContain > *:not(.ws-toast):not(.ws-cust-modal-backdrop) {
+  max-width: 1360px !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] #wsMyCustomersHeader {
+  margin-bottom: 12px !important;
+}
+
+/* Search Filter Bar (ul.my_idea1) */
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] ul.my_idea1 {
+  display: grid !important;
+  grid-template-columns: minmax(120px, 1fr) minmax(90px, 0.75fr) minmax(140px, 1fr) minmax(170px, 1.3fr) auto !important;
+  gap: 10px 12px !important;
+  align-items: end !important;
+  background: var(--ws-surface) !important;
+  border: 1px solid var(--ws-border) !important;
+  border-radius: var(--ws-radius-md) !important;
+  padding: 14px 16px !important;
+  margin: 0 auto 12px !important;
+  box-shadow: var(--ws-shadow-sm) !important;
+  overflow: visible !important;
+  box-sizing: border-box !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] ul.my_idea1 > li {
+  float: none !important;
+  width: auto !important;
+  min-width: 0 !important;
+  height: auto !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  position: relative !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 5px !important;
+  text-align: left !important;
+  box-sizing: border-box !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] ul.my_idea1 > li > h6 {
+  margin: 0 !important;
+  padding: 0 !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  color: var(--ws-text-secondary) !important;
+  line-height: 1.25 !important;
+  letter-spacing: 0.02em !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] ul.my_idea1 li input,
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] ul.my_idea1 li input.wid86_per,
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] ul.my_idea1 li input.wid70_per,
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] ul.my_idea1 li input.marlef10,
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] ul.my_idea1 li input.marlef38 {
+  width: 100% !important;
+  height: 34px !important;
+  line-height: 32px !important;
+  padding: 0 28px 0 10px !important;
+  margin: 0 !important;
+  background: var(--ws-surface) !important;
+  border: 1px solid var(--ws-border) !important;
+  border-radius: 7px !important;
+  color: var(--ws-text) !important;
+  font-size: 12.5px !important;
+  text-indent: 0 !important;
+  box-sizing: border-box !important;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] ul.my_idea1 li input:hover {
+  border-color: #C9C5BE !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] ul.my_idea1 li input:focus {
+  border-color: var(--ws-text) !important;
+  box-shadow: 0 0 0 3px rgba(20, 24, 33, 0.08) !important;
+  outline: none !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] ul.my_idea1 li span.my_client_del {
+  position: absolute !important;
+  right: 7px !important;
+  bottom: 8px !important;
+  z-index: 2 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 18px !important;
+  height: 18px !important;
+  border-radius: 999px !important;
+  background: var(--ws-surface-tray) !important;
+  color: var(--ws-text-secondary) !important;
+  font-size: 0 !important;
+  line-height: 1 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  cursor: pointer !important;
+  opacity: 0.45 !important;
+  transition: opacity 0.14s ease, background-color 0.14s ease, color 0.14s ease !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] ul.my_idea1 li span.my_client_del::before {
+  content: "×";
+  font-size: 13px;
+  line-height: 1;
+  font-weight: 600;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] ul.my_idea1 li.ws-has-value span.my_client_del {
+  opacity: 1 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] ul.my_idea1 li span.my_client_del:hover {
+  opacity: 1 !important;
+  background: #E6E4E0 !important;
+  color: var(--ws-text) !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] ul.my_idea1 > li.ws-cust-search-actions {
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] ul.my_idea1 li .my_idea_serect {
+  height: 34px !important;
+  line-height: 32px !important;
+  padding: 0 18px !important;
+  margin: 0 !important;
+  background: var(--ws-crimson) !important;
+  background-color: var(--ws-crimson) !important;
+  border: 1px solid var(--ws-crimson) !important;
+  border-radius: 7px !important;
+  color: #FFFFFF !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  box-shadow: 0 2px 6px rgba(200, 16, 46, 0.2) !important;
+  white-space: nowrap !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-sizing: border-box !important;
+  transition: background-color 0.14s ease, transform 0.12s ease !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] ul.my_idea1 li .my_idea_serect:hover {
+  background: var(--ws-crimson-dark) !important;
+  background-color: var(--ws-crimson-dark) !important;
+  border-color: var(--ws-crimson-dark) !important;
+  transform: translateY(-1px);
+}
+
+/* Customer List Cards (.my_client_table) */
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] .my_client_table {
+  background: transparent !important;
+  margin: 0 auto !important;
+  padding: 0 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] .my_client_table > ul {
+  margin: 0 !important;
+  padding: 0 !important;
+  list-style: none !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] .my_client_table > ul > li:not([dataList-num]) {
+  background: var(--ws-surface-tray) !important;
+  border: 1px solid var(--ws-border) !important;
+  border-radius: 10px !important;
+  margin: 0 0 10px !important;
+  overflow: hidden !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] .my_client_table > ul > li[dataList-num] {
+  background: var(--ws-surface) !important;
+  border: 1px solid var(--ws-border) !important;
+  border-radius: var(--ws-radius-md) !important;
+  box-shadow: var(--ws-shadow-sm) !important;
+  margin: 0 0 10px !important;
+  overflow: hidden !important;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] .my_client_table > ul > li[dataList-num]:hover {
+  border-color: #D5D2CA !important;
+  box-shadow: 0 4px 12px rgba(20, 24, 33, 0.06) !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] .my_client_table > ul > li[dataList-num].ws-card-selected {
+  border-color: var(--ws-crimson-border) !important;
+  background: var(--ws-crimson-soft) !important;
+  box-shadow: 0 0 0 1px rgba(200, 16, 46, 0.12) !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] .my_client_table table.my_idea_td10 {
+  width: 100% !important;
+  border-collapse: collapse !important;
+  background: transparent !important;
+  margin: 0 !important;
+  table-layout: fixed !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] .my_client_table > ul > li:not([dataList-num]) table.my_idea_td10 th {
+  padding: 10px 10px !important;
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  color: var(--ws-text-secondary) !important;
+  text-align: left !important;
+  background: transparent !important;
+  border: none !important;
+  letter-spacing: 0.02em !important;
+  white-space: nowrap !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] .my_client_table > ul > li[dataList-num] table.my_idea_td10 td {
+  padding: 13px 10px !important;
+  font-size: 13px !important;
+  color: var(--ws-text) !important;
+  text-align: left !important;
+  vertical-align: middle !important;
+  background: transparent !important;
+  border: none !important;
+  font-variant-numeric: tabular-nums !important;
+  word-break: break-word !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] .my_client_table table.my_idea_td10 th.ws-cust-check-th,
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] .my_client_table table.my_idea_td10 td.ws-cust-check-td {
+  width: 38px !important;
+  padding-left: 14px !important;
+  padding-right: 4px !important;
+  text-align: center !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] .my_client_table > ul > li[dataList-num] table.my_idea_td10 td:nth-child(2) {
+  font-weight: 700 !important;
+  color: var(--ws-text) !important;
+}
+
+/* Row Action Buttons */
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] .my_client_table td.crmBtn {
+  white-space: normal !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] .my_client_table td button.bg_black {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  height: 30px !important;
+  padding: 0 11px !important;
+  border-radius: 7px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  line-height: 1 !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+  box-sizing: border-box !important;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.12s ease !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] .my_client_table td button.idea_record {
+  background: var(--ws-surface-subtle) !important;
+  border: 1px solid var(--ws-border) !important;
+  color: var(--ws-text) !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] .my_client_table td button.idea_record:hover {
+  background: var(--ws-surface-tray) !important;
+  border-color: #C9C5BE !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] .my_client_table td button.text_alert {
+  background: var(--ws-crimson) !important;
+  border: 1px solid var(--ws-crimson) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 2px 6px rgba(200, 16, 46, 0.18) !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] .my_client_table td button.text_alert:hover {
+  background: var(--ws-crimson-dark) !important;
+  border-color: var(--ws-crimson-dark) !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] .my_client_table td button.xiugai_alert {
+  background: var(--ws-surface) !important;
+  border: 1px solid var(--ws-border) !important;
+  color: var(--ws-text-secondary) !important;
+  margin-right: 6px !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] .my_client_table td button.xiugai_alert:hover {
+  background: var(--ws-surface-subtle) !important;
+  border-color: #C9C5BE !important;
+  color: var(--ws-text) !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] .my_client_table td button.shanchu_alert {
+  background: var(--ws-crimson-soft) !important;
+  border: 1px solid var(--ws-crimson-border) !important;
+  color: var(--ws-crimson) !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] .my_client_table td button.shanchu_alert:hover {
+  background: var(--ws-crimson) !important;
+  border-color: var(--ws-crimson) !important;
+  color: #FFFFFF !important;
+}
+
+/* Expanded Proposals Drawer (table.clienHuan) */
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] .my_client_table > ul > li[dataList-num] > div {
+  background: var(--ws-surface-subtle) !important;
+  border-top: 1px solid var(--ws-border) !important;
+  padding: 12px 16px !important;
+  overflow-x: auto !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] table.clienHuan {
+  width: 100% !important;
+  border-collapse: collapse !important;
+  background: var(--ws-surface) !important;
+  border: 1px solid var(--ws-border) !important;
+  border-radius: 10px !important;
+  overflow: hidden !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] table.clienHuan th {
+  background: var(--ws-surface-tray) !important;
+  color: var(--ws-text-secondary) !important;
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  padding: 9px 10px !important;
+  text-align: left !important;
+  border-bottom: 1px solid var(--ws-border) !important;
+  white-space: nowrap !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] table.clienHuan td {
+  padding: 10px 10px !important;
+  font-size: 12.5px !important;
+  color: var(--ws-text) !important;
+  border-bottom: 1px solid var(--ws-border-subtle) !important;
+  vertical-align: middle !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] table.clienHuan tr:last-child td {
+  border-bottom: none !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] table.clienHuan td h6.huanhang {
+  margin: 0 0 2px !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  color: var(--ws-text) !important;
+  width: auto !important;
+  max-width: 240px !important;
+  white-space: normal !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] table.clienHuan td p {
+  margin: 0 !important;
+  font-size: 11.5px !important;
+  color: var(--ws-muted) !important;
+  cursor: pointer !important;
+  width: auto !important;
+  max-width: 240px !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] table.clienHuan td p:hover {
+  color: var(--ws-crimson) !important;
+  text-decoration: underline !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] table.clienHuan td button.clientlook {
+  background: var(--ws-crimson) !important;
+  border: 1px solid var(--ws-crimson) !important;
+  color: #FFFFFF !important;
+  height: 26px !important;
+  padding: 0 10px !important;
+  border-radius: 6px !important;
+  font-size: 11.5px !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] table.clienHuan td button:not(.clientlook) {
+  background: var(--ws-surface) !important;
+  border: 1px solid var(--ws-border) !important;
+  color: var(--ws-text-secondary) !important;
+  height: 26px !important;
+  padding: 0 10px !important;
+  border-radius: 6px !important;
+  font-size: 11.5px !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] table.clienHuan td button:not(.clientlook):hover {
+  background: var(--ws-crimson-soft) !important;
+  border-color: var(--ws-crimson-border) !important;
+  color: var(--ws-crimson) !important;
+}
+
+/* Pagination */
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] .ws-pagination-wrap {
+  margin-top: 16px !important;
+  padding-top: 4px !important;
+  text-align: right !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] #biuuu_city .laypage_main {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  flex-wrap: wrap !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] #biuuu_city .laypage_main a,
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] #biuuu_city .laypage_main span {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-width: 30px !important;
+  height: 30px !important;
+  padding: 0 10px !important;
+  margin: 0 !important;
+  border-radius: 7px !important;
+  border: 1px solid var(--ws-border) !important;
+  background: var(--ws-surface) !important;
+  color: var(--ws-text-secondary) !important;
+  font-size: 12.5px !important;
+  font-variant-numeric: tabular-nums !important;
+  text-decoration: none !important;
+  box-sizing: border-box !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] #biuuu_city .laypage_main .laypage_curr {
+  background: var(--ws-crimson) !important;
+  border-color: var(--ws-crimson) !important;
+  color: #FFFFFF !important;
+  font-weight: 700 !important;
+}
+
+/* Native Layui Layer Modals */
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] .layui-layer {
+  border-radius: 14px !important;
+  border: 1px solid var(--ws-border) !important;
+  box-shadow: var(--ws-shadow-md) !important;
+  background: var(--ws-surface) !important;
+  overflow: hidden !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] .layui-layer .layui-layer-title {
+  background: var(--ws-surface-subtle) !important;
+  color: var(--ws-text) !important;
+  border-bottom: 1px solid var(--ws-border) !important;
+  font-weight: 700 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] .layui-layer .layui-layer-btn {
+  display: flex !important;
+  justify-content: flex-end !important;
+  gap: 8px !important;
+  padding: 12px 16px !important;
+  background: var(--ws-surface-subtle) !important;
+  border-top: 1px solid var(--ws-border-subtle) !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] .layui-layer .layui-layer-btn a {
+  width: auto !important;
+  min-width: 74px !important;
+  height: 32px !important;
+  line-height: 30px !important;
+  padding: 0 14px !important;
+  margin: 0 !important;
+  border-radius: 7px !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] .layui-layer .layui-layer-btn a.layui-layer-btn0 {
+  background: var(--ws-surface) !important;
+  border: 1px solid var(--ws-border) !important;
+  color: var(--ws-text-secondary) !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] .layui-layer .layui-layer-btn a.layui-layer-btn1 {
+  background: var(--ws-crimson) !important;
+  border: 1px solid var(--ws-crimson) !important;
+  color: #FFFFFF !important;
+}
+
+@media (max-width: 1100px) {
+  html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] ul.my_idea1 {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-width: 760px) {
+  html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] .contain.allContain {
+    padding: 14px 16px 48px !important;
+  }
+  html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] ul.my_idea1 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  html.ws-enabled.ws-theme-on[data-ws-page="my-customers"] .my_client_table {
+    overflow-x: auto !important;
+  }
+}
+
+
+/* ==========================================================================
    5. PROPOSAL CREATION STEPS (Stitch Screen 3 Aesthetic)
    ========================================================================== */
 html.ws-enabled.ws-theme-on .main_contain .man_news,
