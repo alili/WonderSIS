@@ -1208,9 +1208,12 @@
       var mainPolicyTotal = (activeScen.deathBenefit || 0) + (activeScen.cumulativeAnnuity || 0);
       var livingDiff = mainLiving - curCumPrem;
       var policyDiff = mainPolicyTotal - curCumPrem;
+      var livingMult = curCumPrem > 0 ? (mainLiving / curCumPrem) : null;
+      var policyMult = curCumPrem > 0 ? (mainPolicyTotal / curCumPrem) : null;
 
       var compareFooter = analysis.hasDividend && curRow.guaranteed
-        ? ('保证生存 ' + Settings.formatCurrency(curRow.guaranteed.totalLiving, 0) + ' 元 · 保证含身故 ' +
+        ? ('保证生存 ' + Settings.formatCurrency(curRow.guaranteed.totalLiving, 0) + ' 元（' +
+            Settings.formatMultiple(curRow.guaranteed.multiple) + '）· 保证含身故 ' +
             Settings.formatCurrency((curRow.guaranteed.deathBenefit || 0) + (curRow.guaranteed.cumulativeAnnuity || 0), 0) + ' 元')
         : ('总交保费 ' + Settings.formatCurrency(s.totalPremium, 0) + ' 元 · ' + (s.paymentYears || '—') + ' 年交');
 
@@ -1224,6 +1227,10 @@
             createEl('span', { className: 'ws-kpi-compare-name', textContent: analysis.hasDividend ? '红利生存总利益' : '生存总利益' }),
             createEl('span', { className: 'ws-kpi-compare-val', textContent: Settings.formatCurrency(mainLiving, 0) + ' 元' }),
             createEl('span', {
+              className: 'ws-kpi-mult-pill',
+              textContent: '总收益 ' + Settings.formatMultiple(livingMult)
+            }),
+            createEl('span', {
               className: 'ws-kpi-diff-pill ' + (livingDiff >= 0 ? 'ws-diff-pos' : 'ws-diff-neg'),
               textContent: '较保费 ' + formatSignedCurrencyDiff(livingDiff)
             })
@@ -1231,6 +1238,10 @@
           createEl('div', { className: 'ws-kpi-compare-row' }, [
             createEl('span', { className: 'ws-kpi-compare-name', textContent: '保单总利益（含身故）' }),
             createEl('span', { className: 'ws-kpi-compare-val', textContent: Settings.formatCurrency(mainPolicyTotal, 0) + ' 元' }),
+            createEl('span', {
+              className: 'ws-kpi-mult-pill',
+              textContent: '总收益 ' + Settings.formatMultiple(policyMult)
+            }),
             createEl('span', {
               className: 'ws-kpi-diff-pill ' + (policyDiff >= 0 ? 'ws-diff-pos' : 'ws-diff-neg'),
               textContent: '较保费 ' + formatSignedCurrencyDiff(policyDiff)

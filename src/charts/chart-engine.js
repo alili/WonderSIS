@@ -283,7 +283,7 @@
     var hasDiv = analysis.hasDividend;
     var hasSim = analysis.hasSimulated;
 
-    var pad = { top: 36, right: 24, bottom: 48, left: 68 };
+    var pad = { top: 36, right: 54, bottom: 48, left: 68 };
     var plotW = Math.max(40, width - pad.left - pad.right);
     var plotH = Math.max(40, height - pad.top - pad.bottom);
 
@@ -345,6 +345,63 @@
     var yAt = function (v) {
       return pad.top + plotH - ((v - bounds.min) / (bounds.max - bounds.min)) * plotH;
     };
+
+    // Premium multiple benchmark reference lines & right Y-axis labels
+    var basePrem = (analysis.summary && analysis.summary.totalPremium > 0)
+      ? analysis.summary.totalPremium
+      : (rows.length > 0 ? (rows[rows.length - 1].cumulativePremium || 0) : 0);
+    if (basePrem > 0 && bounds.max > basePrem) {
+      var maxMult = bounds.max / basePrem;
+      var multStep = 1;
+      if (maxMult > 5.5 && maxMult <= 11) multStep = 2;
+      else if (maxMult > 11 && maxMult <= 26) multStep = 5;
+      else if (maxMult > 26 && maxMult <= 55) multStep = 10;
+      else if (maxMult > 55) multStep = Math.ceil(maxMult / 5 / 10) * 10;
+
+      var multTicks = [];
+      if (1 * basePrem <= bounds.max * 0.98) {
+        multTicks.push(1);
+      }
+      var curM = multStep === 1 ? 2 : multStep;
+      while (curM * basePrem <= bounds.max * 0.98 && multTicks.length < 6) {
+        if (multTicks.indexOf(curM) === -1) {
+          multTicks.push(curM);
+        }
+        curM += multStep;
+      }
+
+      if (multTicks.length > 0) {
+        ctx.save();
+        ctx.font = '600 10px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
+        ctx.fillStyle = COLORS.muted;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText('保费倍数', pad.left + plotW + 6, pad.top - 4);
+
+        var lastLabelY = Infinity;
+        multTicks.forEach(function (m) {
+          var my = yAt(m * basePrem);
+          if (my < pad.top + 4 || my > pad.top + plotH - 4) return;
+          var isOne = m === 1;
+          ctx.strokeStyle = isOne ? 'rgba(5, 150, 105, 0.34)' : 'rgba(200, 16, 46, 0.22)';
+          ctx.lineWidth = 1;
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.moveTo(pad.left, my);
+          ctx.lineTo(pad.left + plotW, my);
+          ctx.stroke();
+
+          if (Math.abs(lastLabelY - my) >= 16) {
+            ctx.fillStyle = isOne ? COLORS.emerald : COLORS.crimson;
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(m + '×', pad.left + plotW + 6, my);
+            lastLabelY = my;
+          }
+        });
+        ctx.restore();
+      }
+    }
 
     // X-axis labels
     var xStep = Math.max(1, Math.ceil(n / 9));
