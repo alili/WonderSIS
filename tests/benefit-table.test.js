@@ -408,3 +408,9 @@ test('computeTableSignature ignores injected IRR/单利 columns so suite state d
     assert.equal(sigAfter, sigBefore, 'Signature must remain unchanged after injecting IRR columns');
   });
 });
+
+test('wondersis-theme.css constrains .print_div floating dock on narrow viewports', function () {
+  var css = fs.readFileSync(path.join(ROOT, 'src/styles/wondersis-theme.css'), 'utf8');
+  assert.ok(css.includes('max-width: calc(100vw - 116px) !important'), '.print_div must bound width within viewport');
+  assert.ok(css.includes('flex-wrap: wrap !important'), '.print_div must wrap buttons cleanly on narrow screens');
+});
