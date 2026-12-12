@@ -72,6 +72,10 @@
       }
     }
 
+    if (lowerPath.endsWith('.png') && /(?:captcha|verify)/i.test(lowerPath)) {
+      return true;
+    }
+
     return false;
   }
 
@@ -82,7 +86,7 @@
     if (u.hostname.toLowerCase() !== 'm.aia.com.cn') return false;
     var lowerPath = u.pathname.toLowerCase();
     if (lowerPath.indexOf('/newsis/') !== 0) return false;
-    if (!/\.(js|css|woff2|woff|ttf|eot)$/.test(lowerPath)) return false;
+    if (!/\.(js|css|woff2|woff|ttf|eot|png)$/.test(lowerPath)) return false;
     if (isDynamicExcludedUrl(rawUrl)) return false;
     return true;
   }
@@ -93,6 +97,7 @@
     var lowerPath = u.pathname.toLowerCase();
     if (lowerPath.endsWith('.js')) return 'js';
     if (lowerPath.endsWith('.css')) return 'css';
+    if (lowerPath.endsWith('.png')) return 'image';
     if (/\.(woff2|woff|ttf|eot)$/.test(lowerPath)) return 'font';
     return 'other';
   }
@@ -506,7 +511,7 @@
       },
       {
         urls: ['https://m.aia.com.cn/NewSIS/*', 'http://m.aia.com.cn/NewSIS/*'],
-        types: ['script', 'stylesheet', 'font']
+        types: ['script', 'stylesheet', 'font', 'image']
       },
       ['responseHeaders']
     );

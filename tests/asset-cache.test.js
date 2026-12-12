@@ -92,10 +92,10 @@ function evaluateDnrRules(rules, url, resourceType = 'script') {
   return { modified: true, headers };
 }
 
-test('manifest.json declares v1.0.30, DNR ruleset, origin-wide host_permissions, and background worker', () => {
+test('manifest.json declares v1.0.31, DNR ruleset, origin-wide host_permissions, and background worker', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
 
-  assert.equal(manifest.version, '1.0.30');
+  assert.equal(manifest.version, '1.0.31');
   assert.ok(manifest.permissions.includes('declarativeNetRequest'));
   assert.ok(manifest.permissions.includes('webRequest'));
   assert.ok(manifest.permissions.includes('browsingData'));
@@ -266,6 +266,7 @@ test('AssetCache.extractPageAssets prioritizes large JS libs, parses document.wr
         <link rel="stylesheet" href="../../css/staticMain.css?v=1">
         <script src="../js/config.js"></script>
         <script src="../js/pageLogic.js"></script>
+        <script src="./1_New_proposal_2_p2.js"></script>
         <script src="../../libs/jquery-1.12.4.min.js"></script>
         <script src="../../js/echarts.min.js"></script>
         <script>
@@ -273,6 +274,10 @@ test('AssetCache.extractPageAssets prioritizes large JS libs, parses document.wr
           document.write('<script src="../../js/dynamic.js?t=' + Date.now() + '"><\\/script>');
         </script>
       </head>
+      <body>
+        <img src="../../img/banner.png">
+        <img src="../../img/captcha.png">
+      </body>
     </html>
   `;
 
@@ -282,18 +287,24 @@ test('AssetCache.extractPageAssets prioritizes large JS libs, parses document.wr
   assert.deepEqual(assets.map((a) => a.url), [
     'https://m.aia.com.cn/NewSIS/SIS/js/echarts.min.js',
     'https://m.aia.com.cn/NewSIS/SIS/plugins/layer/layer.js?v=3.1.0',
+    'https://m.aia.com.cn/NewSIS/SIS/web/productSelect/1_New_proposal_2_p2.js',
     'https://m.aia.com.cn/NewSIS/SIS/web/js/pageLogic.js',
+    'https://m.aia.com.cn/NewSIS/SIS/img/banner.png',
     'https://m.aia.com.cn/NewSIS/SIS/css/staticMain.css?v=1'
   ]);
   assert.ok(assets[0].priority > assets[1].priority);
   assert.ok(assets[1].priority > assets[2].priority);
   assert.ok(assets[2].priority > assets[3].priority);
+  assert.ok(assets[3].priority > assets[4].priority);
+  assert.ok(assets[4].priority > assets[5].priority);
 });
 
 test('AssetCache validates URLs, cache-busters, byte formatting, and local preload tracking', () => {
   assert.equal(AssetCache.isCacheableJsUrl('https://m.aia.com.cn/NewSIS/SIS/js/echarts.min.js'), true);
   assert.equal(AssetCache.isCacheableJsUrl('https://m.aia.com.cn/NewSIS/SIS/js/token.js'), false);
   assert.equal(AssetCache.isCacheableJsUrl('https://m.aia.com.cn/other/app.js'), false);
+  assert.equal(AssetCache.isCacheablePngUrl('https://m.aia.com.cn/NewSIS/SIS/img/banner.png'), true);
+  assert.equal(AssetCache.isCacheablePngUrl('https://m.aia.com.cn/NewSIS/SIS/img/captcha.png'), false);
   assert.equal(AssetCache.hasVolatileCacheBuster('https://m.aia.com.cn/NewSIS/a.js?_=1700000000000'), true);
   assert.equal(AssetCache.hasVolatileCacheBuster('https://m.aia.com.cn/NewSIS/a.js?v=3.1.0'), false);
 
@@ -379,6 +390,20 @@ test('ServiceWorker cache telemetry tracks webRequest hits, avoids 10s duplicate
   assert.equal(snap.topLargeJs[0].name, 'echarts.min.js');
   assert.equal(snap.topLargeJs[0].size, 600000);
   assert.equal(snap.topLargeJs[0].hits, 2);
+
+  // Track static PNG image hits and exclude dynamic captcha/verify PNGs
+  assert.equal(ServiceWorker.classifyAssetType('https://m.aia.com.cn/NewSIS/SIS/img/banner.png'), 'image');
+  assert.equal(ServiceWorker.isTrackableStaticUrl('https://m.aia.com.cn/NewSIS/SIS/img/banner.png'), true);
+  assert.equal(ServiceWorker.isTrackableStaticUrl('https://m.aia.com.cn/NewSIS/SIS/img/captcha.png'), false);
+  assert.equal(ServiceWorker.recordWebRequestCompleted(stats, {
+    url: 'https://m.aia.com.cn/NewSIS/SIS/img/banner.png',
+    statusCode: 200,
+    fromCache: true,
+    responseHeaders: [{ name: 'Content-Length', value: '120000' }]
+  }, 21000), true);
+  const snapAfterPng = ServiceWorker.buildStatsSnapshot(stats);
+  assert.equal(snapAfterPng.cacheHits, 4);
+  assert.equal(snapAfterPng.bytesSaved, 524288 + 95000 + 600000 + 120000);
 
   // Verify LRU pruning cap
   for (let i = 0; i < ServiceWorker.MAX_ENTRIES + 15; i++) {
