@@ -95,7 +95,7 @@ function evaluateDnrRules(rules, url, resourceType = 'script') {
 test('manifest.json declares v1.0.8, DNR ruleset, origin-wide host_permissions, and background worker', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
 
-  assert.equal(manifest.version, '1.0.9');
+  assert.equal(manifest.version, '1.0.10');
   assert.ok(manifest.permissions.includes('declarativeNetRequest'));
   assert.ok(manifest.permissions.includes('webRequest'));
   assert.ok(manifest.permissions.includes('browsingData'));

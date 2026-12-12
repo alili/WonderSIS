@@ -58,34 +58,17 @@
 
     if (!urls.length) return;
 
-    function appendHints(headEl) {
-      if (!headEl) return;
+    function warmCachedScripts() {
+      if (typeof fetch !== 'function') return;
       urls.forEach(function (url) {
         if (!url || typeof url !== 'string') return;
-        var escaped = url.replace(/"/g, '\\"');
-        if (headEl.querySelector('link[rel="preload"][href="' + escaped + '"]')) return;
-        var link = document.createElement('link');
-        link.rel = 'preload';
-        link.as = 'script';
-        link.href = url;
-        headEl.appendChild(link);
+        try {
+          fetch(url, { credentials: 'include' }).catch(function () {});
+        } catch (e) {}
       });
     }
 
-    if (document.head) {
-      appendHints(document.head);
-      return;
-    }
-
-    var root = document.documentElement;
-    if (!root || typeof MutationObserver !== 'function') return;
-    var observer = new MutationObserver(function () {
-      if (document.head) {
-        observer.disconnect();
-        appendHints(document.head);
-      }
-    });
-    observer.observe(root, { childList: true });
+    warmCachedScripts();
   }
 
   var initial = Object.assign({}, DEFAULT_SETTINGS);
