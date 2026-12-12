@@ -105,21 +105,377 @@
     return year + '-' + m + '-' + day;
   }
 
-  function enhanceMyProposals() {
-    var searchBtn = document.querySelector('.myRecommendationSearch');
-    var filterInputs = document.querySelectorAll('.my_idea input');
-    if (searchBtn && filterInputs.length) {
-      filterInputs.forEach(function (inp) {
-        if (inp.dataset.wsEnterBound) return;
-        inp.dataset.wsEnterBound = '1';
-        inp.addEventListener('keydown', function (e) {
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            searchBtn.click();
+  function syncMyProposalsFilterStates() {
+    if (typeof document === 'undefined' || !document) return;
+    var filterItems = document.querySelectorAll('ul.my_idea > li');
+    filterItems.forEach(function (li) {
+      var dateStart = li.querySelector('#test3, .myRecommendationSearch_test3');
+      if (dateStart || li.classList.contains('ws-date-range-field')) {
+        var dateEnd = li.querySelector('#test4, .myRecommendationSearch_test4');
+        var del1 = li.querySelector('span.my_idea_del_1');
+        var del2 = li.querySelector('span.my_idea_del_2');
+        if (del1) del1.classList.toggle('ws-has-value', Boolean(dateStart && dateStart.value));
+        if (del2) del2.classList.toggle('ws-has-value', Boolean(dateEnd && dateEnd.value));
+        return;
+      }
+      var inp = li.querySelector('input');
+      if (!inp) return;
+      var hasVal = Boolean(inp.value);
+      li.classList.toggle('ws-has-value', hasVal);
+      var delBtn = li.querySelector('span.my_idea_del');
+      if (delBtn) delBtn.classList.toggle('ws-has-value', hasVal);
+    });
+  }
+
+  function hasRowDataCells(tr) {
+    if (!tr || tr.tagName !== 'TR') return false;
+    if (tr.style && tr.style.display === 'none') return false;
+    var kids = tr.children || [];
+    for (var i = 0; i < kids.length; i++) {
+      if (kids[i] && kids[i].tagName === 'TD') return true;
+    }
+    return false;
+  }
+
+  function cleanStrayNullTextNodes(container) {
+    if (!container || !container.childNodes) return;
+    var nodes = Array.prototype.slice.call(container.childNodes);
+    nodes.forEach(function (node) {
+      if (node && node.nodeType === 3 && String(node.nodeValue || '').trim() === 'null') {
+        if (typeof node.remove === 'function') node.remove();
+        else if (container.removeChild) container.removeChild(node);
+      }
+    });
+  }
+
+  function syncMyProposalsState() {
+    if (typeof document === 'undefined' || !document) return;
+    var tableWrap = document.querySelector('.my_idea_table');
+    if (!tableWrap || tableWrap.dataset.wsProposalsSyncing === '1') return;
+    tableWrap.dataset.wsProposalsSyncing = '1';
+
+    try {
+      var TAB_KEYS = ['ing', 'ed', 'hot', 'mine'];
+      var TAB_LABELS = ['进行中', '已完成', '人气模板', '我的模板'];
+      var tabItems = Array.prototype.slice.call(document.querySelectorAll('ul.my_idea_repla > li'));
+      var tables = Array.prototype.slice.call(tableWrap.querySelectorAll('table'));
+
+      // Remove stray text nodes like "null" foster-parented out of AIA's tbodyHot template literal
+      cleanStrayNullTextNodes(tableWrap);
+      tables.forEach(cleanStrayNullTextNodes);
+
+      var hiddenTableCount = 0;
+      var firstVisibleTableIdx = -1;
+      tables.forEach(function (tbl, idx) {
+        if (tbl.querySelector && tbl.querySelector('tbody.tbodyEd')) {
+          tbl.classList.add('ws-completed-table');
+        }
+        if (tbl.style && tbl.style.display === 'none') {
+          hiddenTableCount++;
+        } else if (firstVisibleTableIdx === -1) {
+          firstVisibleTableIdx = idx;
+        }
+      });
+
+      var activeIdx = -1;
+      if (tables.length > 0 && hiddenTableCount > 0 && firstVisibleTableIdx !== -1) {
+        activeIdx = firstVisibleTableIdx;
+      } else {
+        for (var t = 0; t < tabItems.length; t++) {
+          var li = tabItems[t];
+          var bg = (li.style && (li.style.backgroundColor || li.style.background)) || '';
+          var span = li.querySelector('span');
+          var spanBorder = (span && span.style && span.style.borderBottom) || '';
+          if (/#fff|255\s*,\s*255\s*,\s*255/i.test(bg) || /solid|2px/i.test(spanBorder)) {
+            activeIdx = t;
+            break;
           }
+        }
+      }
+      if (activeIdx < 0) {
+        activeIdx = firstVisibleTableIdx >= 0 ? firstVisibleTableIdx : 0;
+      }
+
+      tabItems.forEach(function (li, idx) {
+        li.classList.toggle('ws-tab-active', idx === activeIdx);
+      });
+
+      var activeKey = TAB_KEYS[activeIdx] || 'ing';
+      var activeLabel = TAB_LABELS[activeIdx] || '进行中';
+      tableWrap.dataset.wsActiveTab = activeKey;
+
+      var pager = document.getElementById('biuuu_city');
+      if (pager && pager.parentElement) {
+        pager.parentElement.classList.add('ws-pagination-wrap');
+      }
+
+      var anyTableHasRows = false;
+      tables.forEach(function (tbl) {
+        var tbody = tbl.querySelector('tbody');
+        if (!tbody) return;
+        var rows = Array.prototype.slice.call(tbody.children || []);
+        if (rows.some(hasRowDataCells)) {
+          anyTableHasRows = true;
+        }
+      });
+
+      var activeTable = tables[activeIdx] || null;
+      var activeTbody = activeTable ? activeTable.querySelector('tbody') : null;
+      var activeRows = activeTbody ? Array.prototype.slice.call(activeTbody.children || []).filter(hasRowDataCells) : [];
+      var rowCount = activeRows.length;
+
+      var selectedCount = 0;
+      document.querySelectorAll('tbody.tbodyEd tr.completed_tr').forEach(function (tr) {
+        var cb = tr.querySelector('.flx input[type="checkbox"]') || tr.querySelector('input[type="checkbox"]');
+        var isVisible = Boolean(cb && !(cb.style && cb.style.display === 'none'));
+        var isChecked = Boolean(isVisible && cb.checked);
+        tr.classList.toggle('ws-card-selected', isChecked);
+        if (isChecked) selectedCount++;
+      });
+
+      var badge = document.getElementById('wsProposalsStatusBadge');
+      if (badge) {
+        badge.classList.remove('ws-status-warn', 'ws-status-synced');
+        if (activeKey === 'ed' && selectedCount > 0) {
+          badge.textContent = '已勾选 ' + selectedCount + ' 份待合并';
+          badge.classList.add('ws-status-warn');
+        } else {
+          badge.textContent = activeLabel + ' · 本页 ' + rowCount + ' 条';
+        }
+      }
+
+      var pinDesk = document.querySelector('.pin_desk');
+      if (pinDesk) {
+        var mergeHint = document.getElementById('wsProposalsMergeHint');
+        if (!mergeHint) {
+          mergeHint = createEl('span', {
+            id: 'wsProposalsMergeHint',
+            className: 'ws-proposals-merge-hint'
+          });
+          var mergeBtn = pinDesk.querySelector('button.mergerProposal');
+          if (mergeBtn && pinDesk.insertBefore) {
+            pinDesk.insertBefore(mergeHint, mergeBtn);
+          } else {
+            pinDesk.appendChild(mergeHint);
+          }
+        }
+        mergeHint.textContent = selectedCount > 0
+          ? ('已勾选 ' + selectedCount + ' 份建议书，可直接合并导出')
+          : '勾选已完成卡片左上角复选框即可合并建议书';
+      }
+
+      var hasPaginationContent = Boolean(pager && ((pager.children && pager.children.length > 0) || String(pager.textContent || '').trim()));
+      if (anyTableHasRows || hasPaginationContent) {
+        tableWrap.dataset.wsHasActivity = '1';
+      }
+      var hasActivity = tableWrap.dataset.wsHasActivity === '1';
+
+      var emptyEl = document.getElementById('wsProposalsEmpty');
+      if (!emptyEl) {
+        emptyEl = createEl('div', {
+          id: 'wsProposalsEmpty',
+          className: 'ws-proposals-empty ws-hidden',
+          textContent: '当前筛选条件下暂无建议书记录'
+        });
+        tableWrap.appendChild(emptyEl);
+      }
+      emptyEl.classList.toggle('ws-hidden', !(hasActivity && rowCount === 0));
+
+      syncMyProposalsFilterStates();
+    } finally {
+      delete tableWrap.dataset.wsProposalsSyncing;
+    }
+  }
+
+  function enhanceMyProposals() {
+    var container = document.querySelector('.contain.allContain') || document.querySelector('.contain');
+    if (container && !document.getElementById('wsMyProposalsHeader')) {
+      var stepHeader = createEl('div', { id: 'wsMyProposalsHeader', className: 'ws-step-header' }, [
+        createEl('div', { className: 'ws-step-header-left' }, [
+          createEl('span', { className: 'ws-step-pill', textContent: 'PROPOSALS' }),
+          createEl('div', {}, [
+            createEl('h2', { textContent: '我的建议书' }),
+            createEl('p', { textContent: '统一检索、继续编辑、查看利益演示或勾选合并历史建议书' })
+          ])
+        ]),
+        createEl('div', { className: 'ws-proposals-header-actions' }, [
+          createEl('span', {
+            id: 'wsProposalsStatusBadge',
+            className: 'ws-relation-status',
+            textContent: '进行中'
+          }),
+          createEl('a', {
+            className: 'ws-proposals-new-btn',
+            href: '../createRecommendation/createRecommendationIndex.html',
+            textContent: '+ 新建建议书'
+          })
+        ])
+      ]);
+      if (container.insertBefore) {
+        container.insertBefore(stepHeader, container.firstChild);
+      } else {
+        container.appendChild(stepHeader);
+      }
+    }
+
+    var searchIdea = document.querySelector('ul.my_idea');
+    var searchBtn = document.querySelector('.myRecommendationSearch');
+    var tableWrap = document.querySelector('.my_idea_table');
+
+    if (searchIdea) {
+      var dateStart = searchIdea.querySelector('#test3, .myRecommendationSearch_test3');
+      var dateLi = dateStart ? (dateStart.closest ? dateStart.closest('li') : dateStart.parentNode) : null;
+      if (dateLi) {
+        dateLi.classList.add('ws-date-range-field');
+        if (!dateLi.querySelector('.ws-date-range-row')) {
+          var del1 = dateLi.querySelector('span.my_idea_del_1');
+          var dateEnd = dateLi.querySelector('#test4, .myRecommendationSearch_test4');
+          var del2 = dateLi.querySelector('span.my_idea_del_2');
+          var dateRow = createEl('div', { className: 'ws-date-range-row' });
+
+          dateRow.appendChild(dateStart);
+          if (del1) dateRow.appendChild(del1);
+          dateRow.appendChild(createEl('span', { className: 'ws-date-sep', textContent: '–' }));
+          if (dateEnd) dateRow.appendChild(dateEnd);
+          if (del2) dateRow.appendChild(del2);
+
+          if (dateLi.childNodes) {
+            Array.prototype.slice.call(dateLi.childNodes).forEach(function (node) {
+              if (node && node.nodeType === 3) {
+                if (typeof node.remove === 'function') node.remove();
+                else if (dateLi.removeChild) dateLi.removeChild(node);
+              }
+            });
+          }
+          dateLi.appendChild(dateRow);
+        }
+      }
+
+      if (searchBtn && !searchBtn.querySelector('.ws-filter-reset-btn')) {
+        var resetBtn = createEl('button', {
+          type: 'button',
+          className: 'ws-filter-reset-btn',
+          textContent: '重置'
+        });
+        resetBtn.addEventListener('click', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          searchIdea.querySelectorAll('input').forEach(function (inp) {
+            inp.value = '';
+          });
+          syncMyProposalsFilterStates();
+          if (tableWrap) tableWrap.dataset.wsHasActivity = '1';
+          var trigger = searchBtn.querySelector('.my_idea_serect') || searchBtn;
+          trigger.click();
+          syncMyProposalsState();
+        });
+        var searchInner = searchBtn.querySelector('.my_idea_serect');
+        if (searchInner && searchInner.insertAdjacentElement) {
+          searchInner.insertAdjacentElement('afterend', resetBtn);
+        } else {
+          searchBtn.appendChild(resetBtn);
+        }
+      }
+
+      var filterInputs = searchIdea.querySelectorAll('input');
+      filterInputs.forEach(function (inp) {
+        if (!inp.dataset.wsValueSyncBound) {
+          inp.dataset.wsValueSyncBound = '1';
+          inp.addEventListener('input', syncMyProposalsFilterStates);
+          inp.addEventListener('change', syncMyProposalsFilterStates);
+        }
+
+        // AIA already binds keydown Enter on tinsured, binsured, and explain
+        var hasNativeEnter = inp.classList && (
+          inp.classList.contains('myRecommendationSearch_tinsured') ||
+          inp.classList.contains('myRecommendationSearch_binsured') ||
+          inp.classList.contains('myRecommendationSearch_explain')
+        );
+        if (searchBtn && !hasNativeEnter && !inp.dataset.wsEnterBound) {
+          inp.dataset.wsEnterBound = '1';
+          inp.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              if (tableWrap) tableWrap.dataset.wsHasActivity = '1';
+              var trigger = searchBtn.querySelector('.my_idea_serect') || searchBtn;
+              trigger.click();
+            }
+          });
+        }
+      });
+
+      searchIdea.querySelectorAll('span.my_idea_del, span.my_idea_del_1, span.my_idea_del_2').forEach(function (delEl) {
+        if (delEl.dataset.wsClearSyncBound) return;
+        delEl.dataset.wsClearSyncBound = '1';
+        delEl.addEventListener('click', function () {
+          setTimeout(syncMyProposalsFilterStates, 0);
         });
       });
     }
+
+    if (searchBtn && !searchBtn.dataset.wsProposalsClickBound) {
+      searchBtn.dataset.wsProposalsClickBound = '1';
+      searchBtn.addEventListener('click', function () {
+        if (tableWrap) tableWrap.dataset.wsHasActivity = '1';
+        setTimeout(syncMyProposalsState, 0);
+      });
+    }
+
+    var tabsList = document.querySelector('ul.my_idea_repla');
+    if (tabsList && !tabsList.dataset.wsProposalsBound) {
+      tabsList.dataset.wsProposalsBound = '1';
+      tabsList.addEventListener('click', function () {
+        if (tableWrap) tableWrap.dataset.wsHasActivity = '1';
+        setTimeout(syncMyProposalsState, 0);
+      });
+      if (typeof MutationObserver === 'function') {
+        var tabObs = new MutationObserver(function () {
+          syncMyProposalsState();
+        });
+        tabObs.observe(tabsList, {
+          attributes: true,
+          attributeFilter: ['style'],
+          subtree: true
+        });
+      }
+    }
+
+    if (tableWrap && !tableWrap.dataset.wsProposalsBound) {
+      tableWrap.dataset.wsProposalsBound = '1';
+      tableWrap.addEventListener('change', function (e) {
+        if (e && e.target && e.target.type === 'checkbox') {
+          syncMyProposalsState();
+        }
+      });
+      tableWrap.addEventListener('click', function (e) {
+        if (e && e.target && e.target.type === 'checkbox') {
+          setTimeout(syncMyProposalsState, 0);
+        }
+      });
+
+      if (typeof MutationObserver === 'function') {
+        var tableObs = new MutationObserver(function (mutations) {
+          var sawTbodyChildList = false;
+          mutations.forEach(function (m) {
+            if (m.type === 'childList' && m.target && m.target.tagName === 'TBODY') {
+              sawTbodyChildList = true;
+            }
+          });
+          if (sawTbodyChildList) {
+            tableWrap.dataset.wsHasActivity = '1';
+          }
+          syncMyProposalsState();
+        });
+        tableObs.observe(tableWrap, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ['style']
+        });
+      }
+    }
+
+    syncMyProposalsState();
   }
 
   function enhanceOccupationModal(modalRoot) {
@@ -2123,7 +2479,9 @@
     _buildStepCandidateUrls: buildStepCandidateUrls,
     _extractStaticAssetsFromHtml: extractStaticAssetsFromHtml,
     _enhanceAddRisksInline: enhanceAddRisksInline,
-    _syncAddRisksState: syncAddRisksState
+    _syncAddRisksState: syncAddRisksState,
+    _enhanceMyProposals: enhanceMyProposals,
+    _syncMyProposalsState: syncMyProposalsState
   };
 
   if (typeof root !== 'undefined') {

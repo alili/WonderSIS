@@ -862,14 +862,14 @@ test('Manual logout blocks next auto-login until user manually submits login for
   });
 });
 
-test('Version 1.0.6 and autoRelogin defaults are consistent across manifest, popup, and scripts', () => {
+test('Extension version and autoRelogin defaults are consistent across manifest, popup, and scripts', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
   const popupHtml = fs.readFileSync(path.join(ROOT, 'popup/popup.html'), 'utf8');
   const popupJs = fs.readFileSync(path.join(ROOT, 'popup/popup.js'), 'utf8');
   const earlyInitJs = fs.readFileSync(path.join(ROOT, 'src/content/early-init.js'), 'utf8');
 
-  assert.equal(manifest.version, '1.0.6');
-  assert.ok(popupHtml.includes('>v1.0.6<'), 'popup.html versionPill must match manifest.json v1.0.6');
+  assert.match(manifest.version, /^\d+\.\d+\.\d+$/);
+  assert.ok(popupHtml.includes('>v' + manifest.version + '<'), 'popup.html versionPill must match manifest.json v' + manifest.version);
   assert.ok(popupHtml.includes('id="opt-autoRelogin"'));
   assert.ok(popupHtml.includes('id="clearSavedCredsBtn"'));
   assert.equal(Settings.DEFAULT_SETTINGS.autoRelogin, true);

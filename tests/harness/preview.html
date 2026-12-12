@@ -173,6 +173,49 @@
     .select_add .select_left .red li input[type='checkbox'] { position: absolute; clip: rect(0,0,0,0); }
     .layui-layer-btn a { margin: 5px 0 0; padding: 0; width: 48%; }
     .layui-layer-btn0, .layui-layer-btn1 { border: 1px solid #000 !important; background: #000 !important; color: #fff !important; }
+    /* Simulated AIA main.css + common.css + myRecommendationIndex.css + laypage.css */
+    .my_idea { margin-top: 20px; }
+    .my_idea li { width: 16.3%; background: #E1E1E1; padding: 14px 0; color: #777777; border-right: 1px solid #d8d5d5; height: 40px; }
+    .my_idea li h6 { margin-left: 10px; color: rgb(194, 4, 48); font-size: 13px; }
+    .my_idea li input { width: 80%; background: #E1E1E1; height: 30px; line-height: 30px; margin-left: 2px; border: #e1e1e1; text-indent: 0; }
+    .my_idea li.myRecommendationSearch { padding: 0; height: 68px; text-align: center; background: #F18A00; color: #fff; }
+    .my_idea li.myRecommendationSearch .my_idea_serect { height: 68px; line-height: 68px; text-align: center; color: #fff; font-size: 20px; font-weight: normal; }
+    .my_idea_repla { width: 100%; }
+    .my_idea_repla li { width: 24.88%; height: 68px; background: #D5D5D5; padding: 20px 0; text-align: center; border-right: 1px solid #bbb2b2; }
+    .my_idea_repla li.heiAu { height: auto; }
+    .my_idea_table { padding: 0 10px; background: #fff; }
+    .my_idea_td10 tr th { background: none; border-bottom: 1px solid #C3C3C3; }
+    .my_idea_td10 tr td { padding: 10px !important; }
+    .my_idea_td10 tr td p { width: 202px; padding: 10px; padding-top: 6px; padding-left: 0; margin-top: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .my_idea_table .tbodyIng_jietr2 tr td:nth-child(2) { width: 15%; }
+    .tbodyIng_jietr2 tr td:nth-child(4), .tbodyIng_jietr2 tr td:nth-child(5) { width: 13%; }
+    .my_idea_td10 .completed_tr > td { display: block; padding: 10px 50px 15px !important; border-bottom: 10px solid #d6d6d6; }
+    .completed_tr .flx { display: flex; align-items: center; padding: 5px 0; position: relative; }
+    .completed_tr .flx input[type='checkbox'] { position: absolute; left: -28px; }
+    .completed_tr .flx span.icon_del { display: block; width: 19px; height: 19px; margin-left: 8px; cursor: pointer; }
+    .completed_tr .flx span:nth-of-type(4) { margin-left: auto; }
+    .completed_tr .bor_b { border-bottom: 1px solid #C3C3C3 !important; }
+    .completed_tr .policy_box { display: flex; align-items: center; margin-top: 10px; }
+    .completed_tr .policy_box img { display: block !important; width: 50px; height: 50px; }
+    .completed_tr .policy_box .policy_info { padding-left: 20px; }
+    .completed_tr .policy_box .policy_info p { display: flex; width: 100% !important; padding: 0; line-height: 14px; }
+    .completed_tr .policy_box .policy_info p:nth-of-type(1) span:nth-child(2) { border-left: 1px solid #C3C3C3 !important; padding-left: 10px; }
+    .completed_tr .inner_table .t_header { background: #fbecf0; height: 32px; line-height: 32px; padding: 0 0 0 10px; display: flex; }
+    .completed_tr .inner_table li .lisBox { padding: 6px 0; }
+    .completed_tr .inner_table li span:first-child { flex: 3; margin-right: 15px; }
+    .completed_tr .inner_table li span:not(:first-child) { text-align: center; }
+    .completed_tr .inner_table li span:nth-child(2), .completed_tr .inner_table li span:nth-child(3) { flex: 2; }
+    .completed_tr .inner_table li span:nth-child(4), .completed_tr .inner_table li span:nth-child(5) { flex: 1; }
+    .lastSpan { flex: .7; }
+    .completed_tr .fold_box { display: flex; justify-content: center; align-items: center; }
+    .completed_tr .btn_box { display: flex; justify-content: space-between; }
+    .completed_tr .bg_black1 { width: 49.5%; background: #636363; color: #fff; border: none; }
+    button.bg_black { background: #636363; color: #fff; padding: 5px 30px; border: none; }
+    button.bg_black2 { background: #636363; color: #fff; padding: 5px 20px; margin-left: 10px; border: none; }
+    a.bg_black { display: block; padding: 5px 30px; background: #636363; color: #fff; }
+    .mergerProposal { padding: 5px 30px; background: #636363; color: #fff; border: none; }
+    .go_btn { position: absolute; width: 8%; bottom: 0; left: 0; background-color: #636363 !important; color: #fff; padding: 8px 0; height: 20px; line-height: 20px; text-align: center; }
+    .laypage_main a, .laypage_main span { margin: 0 3px 6px; padding: 0 10px; height: 26px; line-height: 26px; border: 1px solid #ccc; background: #fff; color: #666; text-decoration: none; }
   </style>
   <style>
     /* Minimal AIA base reset for standalone local preview */
@@ -223,6 +266,7 @@
     <button type="button" data-scene="proposal-a">传世鑫选(年金23列)</button>
     <button type="button" data-scene="login">登录页</button>
     <button type="button" data-scene="home">首页</button>
+    <button type="button" data-scene="my-proposals">我的建议书</button>
     <button type="button" data-scene="customer">Step 1 客户信息</button>
     <button type="button" data-scene="product">Step 2a 产品选择</button>
     <button type="button" data-scene="riders-simple">Step 2b 简单参数</button>

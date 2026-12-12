@@ -1,0 +1,711 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const Settings = require('../src/core/settings.js');
+const CreationEnhancer = require('../src/features/creation-enhancer.js');
+
+const ROOT = path.resolve(__dirname, '..');
+
+function createClassList(initial = []) {
+  const set = new Set(initial);
+  return {
+    add: (...cls) => cls.forEach((c) => c && set.add(c)),
+    remove: (...cls) => cls.forEach((c) => set.delete(c)),
+    contains: (c) => set.has(c),
+    toggle: (c, force) => {
+      if (force === undefined) {
+        if (set.has(c)) {
+          set.delete(c);
+          return false;
+        }
+        set.add(c);
+        return true;
+      }
+      if (force) set.add(c);
+      else set.delete(c);
+      return Boolean(force);
+    }
+  };
+}
+
+function matchesSimpleSelector(el, selector) {
+  if (!el || el.nodeType !== 1 || !selector) return false;
+  let rest = selector.trim();
+
+  // Handle attribute equality like [type="checkbox"]
+  const attrMatches = [];
+  rest = rest.replace(/\[([a-zA-Z0-9_-]+)=["']?([^"'\]]+)["']?\]/g, (_, attr, val) => {
+    attrMatches.push([attr, val]);
+    return '';
+  });
+
+  let expectedTag = null;
+  const tagMatch = /^([a-zA-Z0-9_-]+)/.exec(rest);
+  if (tagMatch) {
+    expectedTag = tagMatch[1].toUpperCase();
+    rest = rest.slice(tagMatch[0].length);
+  }
+  if (expectedTag && el.tagName !== expectedTag) return false;
+
+  const idMatches = rest.match(/#[a-zA-Z0-9_-]+/g) || [];
+  for (const idTok of idMatches) {
+    if (el.id !== idTok.slice(1)) return false;
+  }
+
+  const clsMatches = rest.match(/\.[a-zA-Z0-9_-]+/g) || [];
+  for (const clsTok of clsMatches) {
+    if (!el.classList.contains(clsTok.slice(1))) return false;
+  }
+
+  for (const [attr, val] of attrMatches) {
+    const actual = attr === 'type' ? el.type : (el.getAttribute(attr) ?? el[attr]);
+    if (String(actual) !== String(val)) return false;
+  }
+
+  return Boolean(expectedTag || idMatches.length || clsMatches.length || attrMatches.length);
+}
+
+function matchesComplexSelector(el, selector) {
+  // Supports chains of `>` and descendant space combinators
+  const tokens = selector.trim().replace(/\s*>\s*/g, ' > ').split(/\s+/);
+  let cur = el;
+  let i = tokens.length - 1;
+  if (!matchesSimpleSelector(cur, tokens[i])) return false;
+  i--;
+  while (i >= 0) {
+    if (tokens[i] === '>') {
+      i--;
+      cur = cur.parentNode;
+      if (!cur || !matchesSimpleSelector(cur, tokens[i])) return false;
+      i--;
+    } else {
+      let ancestor = cur.parentNode;
+      while (ancestor && !matchesSimpleSelector(ancestor, tokens[i])) {
+        ancestor = ancestor.parentNode;
+      }
+      if (!ancestor) return false;
+      cur = ancestor;
+      i--;
+    }
+  }
+  return true;
+}
+
+function createTextNode(text) {
+  const txt = {
+    nodeType: 3,
+    nodeValue: String(text || ''),
+    parentNode: null,
+    remove() {
+      if (txt.parentNode) txt.parentNode.removeChild(txt);
+    }
+  };
+  return txt;
+}
+
+function createMockElement(tagName, opts = {}) {
+  const el = {
+    nodeType: 1,
+    tagName: String(tagName || 'DIV').toUpperCase(),
+    id: opts.id || '',
+    type: opts.type || '',
+    value: opts.value || '',
+    checked: Boolean(opts.checked),
+    disabled: Boolean(opts.disabled),
+    textContent: opts.textContent || '',
+    style: Object.assign({}, opts.style || {}),
+    dataset: Object.assign({}, opts.dataset || {}),
+    attributes: Object.assign({}, opts.attributes || {}),
+    childNodes: [],
+    parentNode: null,
+    parentElement: null,
+    listeners: { capture: new Map(), bubble: new Map() },
+    classList: createClassList(opts.classes || [])
+  };
+
+  Object.defineProperty(el, 'children', {
+    get: () => el.childNodes.filter((n) => n && n.nodeType === 1)
+  });
+
+  Object.defineProperty(el, 'className', {
+    get: () => '',
+    set: (val) => {
+      String(val || '')
+        .split(/\s+/)
+        .filter(Boolean)
+        .forEach((c) => el.classList.add(c));
+    }
+  });
+
+  Object.defineProperty(el, 'firstChild', {
+    get: () => el.childNodes[0] || null
+  });
+
+  el.setAttribute = (k, v) => {
+    if (k === 'id') el.id = String(v);
+    else el.attributes[k] = String(v);
+  };
+  el.getAttribute = (k) => (k === 'id' ? el.id : (el.attributes[k] ?? null));
+
+  el.detachFromParent = () => {
+    if (el.parentNode) {
+      const idx = el.parentNode.childNodes.indexOf(el);
+      if (idx !== -1) el.parentNode.childNodes.splice(idx, 1);
+      el.parentNode = null;
+      el.parentElement = null;
+    }
+  };
+
+  el.appendChild = (child) => {
+    if (!child) return child;
+    if (typeof child === 'string') child = createTextNode(child);
+    if (child.detachFromParent) child.detachFromParent();
+    else if (child.parentNode) child.parentNode.removeChild(child);
+    child.parentNode = el;
+    if (child.nodeType === 1) child.parentElement = el;
+    el.childNodes.push(child);
+    return child;
+  };
+
+  el.removeChild = (child) => {
+    const idx = el.childNodes.indexOf(child);
+    if (idx !== -1) {
+      el.childNodes.splice(idx, 1);
+      child.parentNode = null;
+      if (child.nodeType === 1) child.parentElement = null;
+    }
+    return child;
+  };
+
+  el.insertBefore = (newNode, refNode) => {
+    if (newNode.detachFromParent) newNode.detachFromParent();
+    else if (newNode.parentNode) newNode.parentNode.removeChild(newNode);
+    newNode.parentNode = el;
+    if (newNode.nodeType === 1) newNode.parentElement = el;
+    const idx = refNode ? el.childNodes.indexOf(refNode) : -1;
+    if (idx === -1) el.childNodes.push(newNode);
+    else el.childNodes.splice(idx, 0, newNode);
+    return newNode;
+  };
+
+  el.insertAdjacentElement = (pos, newNode) => {
+    if (pos === 'afterend' && el.parentNode) {
+      if (newNode.detachFromParent) newNode.detachFromParent();
+      const idx = el.parentNode.childNodes.indexOf(el);
+      newNode.parentNode = el.parentNode;
+      newNode.parentElement = el.parentNode;
+      el.parentNode.childNodes.splice(idx + 1, 0, newNode);
+    }
+    return newNode;
+  };
+
+  el.closest = (selectorList) => {
+    const selectors = String(selectorList)
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    let cur = el;
+    while (cur) {
+      if (selectors.some((sel) => matchesComplexSelector(cur, sel))) return cur;
+      cur = cur.parentNode;
+    }
+    return null;
+  };
+
+  el.addEventListener = (type, fn, useCapture = false) => {
+    const bucket = useCapture ? el.listeners.capture : el.listeners.bubble;
+    if (!bucket.has(type)) bucket.set(type, []);
+    bucket.get(type).push(fn);
+  };
+
+  el.dispatchEvent = (evt) => {
+    const eventObj = Object.assign({
+      target: el,
+      defaultPrevented: false,
+      propagationStopped: false,
+      immediatePropagationStopped: false,
+      preventDefault() {
+        this.defaultPrevented = true;
+      },
+      stopPropagation() {
+        this.propagationStopped = true;
+      },
+      stopImmediatePropagation() {
+        this.immediatePropagationStopped = true;
+        this.propagationStopped = true;
+      }
+    }, evt);
+
+    const chain = [];
+    let cur = el;
+    while (cur) {
+      chain.unshift(cur);
+      cur = cur.parentNode;
+    }
+
+    for (const node of chain) {
+      const capHandlers = node.listeners.capture.get(eventObj.type) || [];
+      for (const fn of capHandlers) {
+        fn.call(node, eventObj);
+        if (eventObj.immediatePropagationStopped) break;
+      }
+      if (eventObj.propagationStopped) return !eventObj.defaultPrevented;
+    }
+
+    for (let i = chain.length - 1; i >= 0; i--) {
+      const node = chain[i];
+      const bubHandlers = node.listeners.bubble.get(eventObj.type) || [];
+      for (const fn of bubHandlers) {
+        fn.call(node, eventObj);
+        if (eventObj.immediatePropagationStopped) break;
+      }
+      if (eventObj.propagationStopped) break;
+    }
+    return !eventObj.defaultPrevented;
+  };
+
+  el.click = () => {
+    if (el.type === 'checkbox') {
+      el.checked = !el.checked;
+      el.dispatchEvent({ type: 'change', target: el });
+    }
+    el.dispatchEvent({ type: 'click', target: el });
+  };
+
+  el.querySelectorAll = (selectorList) => {
+    const selectors = String(selectorList)
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const out = [];
+    const walk = (node) => {
+      for (const child of node.children || []) {
+        if (selectors.some((sel) => matchesComplexSelector(child, sel))) {
+          out.push(child);
+        }
+        walk(child);
+      }
+    };
+    walk(el);
+    return out;
+  };
+
+  el.querySelector = (selectorList) => el.querySelectorAll(selectorList)[0] || null;
+  return el;
+}
+
+function buildMyProposalsMockDocument(opts = {}) {
+  const htmlEl = createMockElement('html');
+  const body = createMockElement('body');
+  htmlEl.appendChild(body);
+
+  const leftBar = createMockElement('div', { classes: ['left_bar'] });
+  leftBar.appendChild(createMockElement('div', { classes: ['left_bar_lef', 'headUl'] }));
+  body.appendChild(leftBar);
+
+  const contain = createMockElement('div', { classes: ['contain', 'allContain', 'shortContain'] });
+  body.appendChild(contain);
+
+  // Search form ul.my_idea
+  const searchUl = createMockElement('ul', { classes: ['my_idea', 'cle', 'marbot20'] });
+  contain.appendChild(searchUl);
+
+  function addSimpleField(label, inputClass) {
+    const li = createMockElement('li', { classes: ['fl'] });
+    li.appendChild(createMockElement('h6', { textContent: label }));
+    const inp = createMockElement('input', { type: 'text', classes: [inputClass] });
+    const del = createMockElement('span', { classes: ['my_idea_del'], textContent: 'x' });
+    li.appendChild(inp);
+    li.appendChild(del);
+    searchUl.appendChild(li);
+    return { li, inp, del };
+  }
+
+  const tinsured = addSimpleField('投保人', 'myRecommendationSearch_tinsured');
+  const binsured = addSimpleField('被保人', 'myRecommendationSearch_binsured');
+
+  // Date range li
+  const dateLi = createMockElement('li', { classes: ['fl'] });
+  dateLi.appendChild(createMockElement('h6', { textContent: '时间' }));
+  const test3 = createMockElement('input', {
+    id: 'test3',
+    type: 'text',
+    classes: ['layui-input', 'wid36_per', 'marlef38', 'myRecommendationSearch_test3', 'my_idea_del_1']
+  });
+  const del1 = createMockElement('span', { classes: ['my_idea_del_1'], textContent: 'x' });
+  const sepText = createTextNode(' - ');
+  const test4 = createMockElement('input', {
+    id: 'test4',
+    type: 'text',
+    classes: ['layui-input', 'wid36_per', 'marlef38', 'myRecommendationSearch_test4', 'my_idea_del_2']
+  });
+  const del2 = createMockElement('span', { classes: ['my_idea_del_2'], textContent: 'x' });
+  dateLi.appendChild(test3);
+  dateLi.appendChild(del1);
+  dateLi.appendChild(sepText);
+  dateLi.appendChild(test4);
+  dateLi.appendChild(del2);
+  searchUl.appendChild(dateLi);
+
+  const explain = addSimpleField('说明', 'myRecommendationSearch_explain');
+  const planName = addSimpleField('产品名称', 'myRecommendationSearch_planName');
+
+  const searchLi = createMockElement('li', { classes: ['fl', 'myRecommendationSearch'] });
+  const searchH4 = createMockElement('h4', { classes: ['bg_orange', 'my_idea_serect'], textContent: '搜索' });
+  searchLi.appendChild(searchH4);
+  searchUl.appendChild(searchLi);
+
+  // Status tabs ul.my_idea_repla
+  const tabsUl = createMockElement('ul', { classes: ['cle', 'my_idea_repla'] });
+  const tabDefs = [
+    { cls: 'tbodyIng_box', label: '进行中', active: true },
+    { cls: 'tbodyEd_box', label: '已完成', active: false },
+    { cls: 'tbodyHot_box', label: '人气模板', active: false },
+    { cls: 'tbodyMine_box', label: '我的模板', active: false }
+  ];
+  const tabs = tabDefs.map((def) => {
+    const li = createMockElement('li', {
+      classes: ['fl', def.cls, 'heiAu'],
+      style: def.active ? { background: 'rgb(255, 255, 255)' } : {}
+    });
+    const sp = createMockElement('span', {
+      textContent: def.label,
+      style: def.active ? { borderBottom: '2px solid rgb(194, 4, 49)' } : { borderBottom: 'none' }
+    });
+    li.appendChild(sp);
+    tabsUl.appendChild(li);
+    return li;
+  });
+  contain.appendChild(tabsUl);
+
+  // Tables wrapper .my_idea_table
+  const tableWrap = createMockElement('div', { classes: ['my_idea_table'] });
+  const strayNullNode = createTextNode('null');
+  tableWrap.appendChild(strayNullNode);
+  contain.appendChild(tableWrap);
+
+  const tbodies = [];
+  const tables = ['tbodyIng', 'tbodyEd', 'tbodyHot', 'tbodyMine'].map((tbodyCls, idx) => {
+    const tbl = createMockElement('table', {
+      classes: ['bor_bot', 'td_pad20_0', 'bg_white', 'my_idea_td10'],
+      style: idx === 0 ? {} : { display: 'none' }
+    });
+    const tbody = createMockElement('tbody', { classes: [tbodyCls] });
+    tbl.appendChild(tbody);
+    tableWrap.appendChild(tbl);
+    tbodies.push(tbody);
+    return tbl;
+  });
+
+  if (!opts.startEmpty) {
+    const ingRow = createMockElement('tr');
+    ingRow.appendChild(createMockElement('td', { textContent: '880142' }));
+    tbodyPush(tbodies[0], ingRow);
+  }
+
+  // Empty placeholder row in tbodyMine (AIA has <tr class="trrr"></tr> with no <td>)
+  tbodies[3].appendChild(createMockElement('tr', { classes: ['trrr'] }));
+
+  // Completed proposal cards
+  function addCompletedCard(id, { groupId = false } = {}) {
+    const tr = createMockElement('tr', { classes: ['completed_tr'] });
+    const td = createMockElement('td');
+    const flx = createMockElement('div', { classes: ['flx', 'bor_b'] });
+    const cb = createMockElement('input', {
+      type: 'checkbox',
+      attributes: { 'data-id': String(id) },
+      style: groupId ? { display: 'none' } : {}
+    });
+    const grp = createMockElement('span', {
+      classes: ['groupIcon'],
+      style: groupId ? { display: 'inline-block' } : {}
+    });
+    flx.appendChild(cb);
+    flx.appendChild(grp);
+    td.appendChild(flx);
+    tr.appendChild(td);
+    tbodies[1].appendChild(tr);
+    return { tr, cb };
+  }
+
+  function tbodyPush(tbody, tr) {
+    tbody.appendChild(tr);
+  }
+
+  const card1 = opts.startEmpty ? null : addCompletedCard('991201');
+  const card2 = opts.startEmpty ? null : addCompletedCard('991188', { groupId: true });
+
+  // Pagination & bottom action bars
+  const pagerWrap = createMockElement('div', { classes: ['font_rig', 'padtop20'] });
+  const pager = createMockElement('div', { id: 'biuuu_city' });
+  pagerWrap.appendChild(pager);
+  contain.appendChild(pagerWrap);
+
+  const pinDesk = createMockElement('div', {
+    classes: ['padtop15', 'cle', 'pin_desk'],
+    attributes: { hidden: '' }
+  });
+  const mergeBtn = createMockElement('button', { classes: ['fr', 'mergerProposal'], textContent: '合并建议书' });
+  pinDesk.appendChild(mergeBtn);
+  contain.appendChild(pinDesk);
+
+  const pinDesk1 = createMockElement('div', { classes: ['padtop15', 'cle', 'pin_desk1'] });
+  const newLink = createMockElement('a', { classes: ['bg_black', 'fr'], textContent: '新建建议书' });
+  pinDesk1.appendChild(newLink);
+  contain.appendChild(pinDesk1);
+
+  const doc = {
+    documentElement: htmlEl,
+    body,
+    querySelector: (sel) => htmlEl.querySelector(sel),
+    querySelectorAll: (sel) => htmlEl.querySelectorAll(sel),
+    getElementById: (id) => {
+      const walk = (node) => {
+        if (node.id === id) return node;
+        for (const c of node.children || []) {
+          const hit = walk(c);
+          if (hit) return hit;
+        }
+        return null;
+      };
+      return walk(htmlEl);
+    },
+    createElement: (tag) => createMockElement(tag),
+    createTextNode: (t) => createTextNode(t)
+  };
+
+  return {
+    doc,
+    contain,
+    searchUl,
+    searchLi,
+    searchH4,
+    dateLi,
+    test3,
+    del1,
+    test4,
+    del2,
+    tinsured,
+    binsured,
+    explain,
+    planName,
+    tabsUl,
+    tabs,
+    tableWrap,
+    tables,
+    tbodies,
+    card1,
+    card2,
+    pagerWrap,
+    pager,
+    pinDesk
+  };
+}
+
+async function withMockBrowser(doc, fn) {
+  const prevDoc = global.document;
+  const prevWin = global.window;
+  const prevMO = global.MutationObserver;
+  const prevLocal = global.localStorage;
+  const prevSession = global.sessionStorage;
+
+  global.document = doc;
+  global.window = {
+    location: { protocol: 'http:', pathname: '/NewSIS/SIS/web/myRecommendation/myRecommendationIndex.html', href: 'https://m.aia.com.cn/NewSIS/SIS/web/myRecommendation/myRecommendationIndex.html' }
+  };
+  global.MutationObserver = undefined;
+  global.localStorage = { getItem: () => null, setItem: () => {} };
+  global.sessionStorage = { getItem: () => null, setItem: () => {} };
+
+  try {
+    return await fn();
+  } finally {
+    global.document = prevDoc;
+    global.window = prevWin;
+    global.MutationObserver = prevMO;
+    global.localStorage = prevLocal;
+    global.sessionStorage = prevSession;
+  }
+}
+
+test('Settings.detectPage maps myRecommendationIndex.html to my-proposals', () => {
+  assert.equal(Settings.detectPage('/NewSIS/SIS/web/myRecommendation/myRecommendationIndex.html'), 'my-proposals');
+});
+
+test('CreationEnhancer my-proposals injects header, wraps date range, adds reset, binds non-native Enter, and cleans stray null nodes idempotently', async () => {
+  const m = buildMyProposalsMockDocument();
+  let searchClickCount = 0;
+  m.searchLi.addEventListener('click', () => {
+    searchClickCount++;
+  });
+
+  await withMockBrowser(m.doc, async () => {
+    CreationEnhancer.init('my-proposals');
+    CreationEnhancer.init('my-proposals');
+
+    // Header banner & new-proposal link without .bg_black
+    const headers = m.doc.querySelectorAll('#wsMyProposalsHeader');
+    assert.equal(headers.length, 1);
+    assert.equal(headers[0].querySelector('h2').textContent, '我的建议书');
+    const newBtn = headers[0].querySelector('.ws-proposals-new-btn');
+    assert.ok(newBtn);
+    assert.equal(newBtn.classList.contains('bg_black'), false);
+
+    // Date range row wraps #test3, .my_idea_del_1, .ws-date-sep, #test4, .my_idea_del_2 as direct siblings
+    assert.equal(m.dateLi.classList.contains('ws-date-range-field'), true);
+    const dateRows = m.dateLi.querySelectorAll('.ws-date-range-row');
+    assert.equal(dateRows.length, 1);
+    const rowChildren = dateRows[0].children;
+    assert.deepEqual(
+      rowChildren.map((c) => c.id || (c.classList.contains('my_idea_del_1') ? 'del1' : c.classList.contains('my_idea_del_2') ? 'del2' : 'sep')),
+      ['test3', 'del1', 'sep', 'test4', 'del2']
+    );
+    // Raw text node " - " inside dateLi was removed
+    assert.equal(m.dateLi.childNodes.some((n) => n.nodeType === 3), false);
+
+    // Stray "null" text node in .my_idea_table was removed
+    assert.equal(m.tableWrap.childNodes.some((n) => n.nodeType === 3 && n.nodeValue.trim() === 'null'), false);
+
+    // Pagination parent got .ws-pagination-wrap
+    assert.equal(m.pagerWrap.classList.contains('ws-pagination-wrap'), true);
+
+    // Reset button exists once, clears all inputs, and fires search exactly once
+    const resetBtns = m.searchLi.querySelectorAll('.ws-filter-reset-btn');
+    assert.equal(resetBtns.length, 1);
+    m.tinsured.inp.value = '张三';
+    m.planName.inp.value = '传世盈佳';
+    m.test3.value = '2026-01-01';
+    m.test4.value = '2026-12-01';
+    resetBtns[0].click();
+    assert.equal(m.tinsured.inp.value, '');
+    assert.equal(m.planName.inp.value, '');
+    assert.equal(m.test3.value, '');
+    assert.equal(m.test4.value, '');
+    assert.equal(searchClickCount, 1);
+
+    // Enter binds on planName / test3 / test4, NOT on tinsured / binsured / explain (native AIA Enter listeners)
+    assert.equal(m.planName.inp.dataset.wsEnterBound, '1');
+    assert.equal(m.test3.dataset.wsEnterBound, '1');
+    assert.equal(m.test4.dataset.wsEnterBound, '1');
+    assert.equal(m.tinsured.inp.dataset.wsEnterBound, undefined);
+    assert.equal(m.binsured.inp.dataset.wsEnterBound, undefined);
+    assert.equal(m.explain.inp.dataset.wsEnterBound, undefined);
+
+    m.planName.inp.dispatchEvent({ type: 'keydown', key: 'Enter' });
+    assert.equal(searchClickCount, 2);
+    m.tinsured.inp.dispatchEvent({ type: 'keydown', key: 'Enter' });
+    assert.equal(searchClickCount, 2);
+    await new Promise((r) => setTimeout(r, 10));
+  });
+});
+
+test('CreationEnhancer my-proposals syncs active tabs, completed selection counts, merge hint, and empty state safely', async () => {
+  const m = buildMyProposalsMockDocument();
+
+  await withMockBrowser(m.doc, async () => {
+    CreationEnhancer.init('my-proposals');
+
+    const badge = m.doc.getElementById('wsProposalsStatusBadge');
+    const mergeHint = m.doc.getElementById('wsProposalsMergeHint');
+    const emptyEl = m.doc.getElementById('wsProposalsEmpty');
+
+    // Initial tab 0 (进行中) has 1 row
+    assert.equal(m.tabs[0].classList.contains('ws-tab-active'), true);
+    assert.equal(m.tableWrap.dataset.wsActiveTab, 'ing');
+    assert.equal(badge.textContent, '进行中 · 本页 1 条');
+    assert.equal(emptyEl.classList.contains('ws-hidden'), true);
+    assert.ok(mergeHint);
+
+    // Switch to tab 1 (已完成)
+    m.tables[0].style.display = 'none';
+    m.tables[1].style.display = 'table';
+    m.tabs[1].click();
+    await new Promise((r) => setTimeout(r, 10));
+
+    assert.equal(m.tabs[0].classList.contains('ws-tab-active'), false);
+    assert.equal(m.tabs[1].classList.contains('ws-tab-active'), true);
+    assert.equal(m.tableWrap.dataset.wsActiveTab, 'ed');
+    assert.equal(m.tables[1].classList.contains('ws-completed-table'), true);
+    assert.equal(badge.textContent, '已完成 · 本页 2 条');
+
+    // Check card1 checkbox -> highlights card & updates status badge + merge hint
+    m.card1.cb.click();
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(m.card1.tr.classList.contains('ws-card-selected'), true);
+    assert.equal(badge.textContent, '已勾选 1 份待合并');
+    assert.equal(badge.classList.contains('ws-status-warn'), true);
+    assert.equal(mergeHint.textContent, '已勾选 1 份建议书，可直接合并导出');
+
+    // Uncheck card1 checkbox -> reverts
+    m.card1.cb.click();
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(m.card1.tr.classList.contains('ws-card-selected'), false);
+    assert.equal(badge.textContent, '已完成 · 本页 2 条');
+    assert.equal(mergeHint.textContent, '勾选已完成卡片左上角复选框即可合并建议书');
+
+    // Switch to tab 3 (我的模板) with only empty <tr class="trrr"></tr> -> shows empty state OUTSIDE tables
+    m.tables[1].style.display = 'none';
+    m.tables[3].style.display = 'table';
+    m.tabs[3].click();
+    await new Promise((r) => setTimeout(r, 10));
+
+    assert.equal(m.tableWrap.dataset.wsActiveTab, 'mine');
+    assert.equal(badge.textContent, '我的模板 · 本页 0 条');
+    assert.equal(emptyEl.classList.contains('ws-hidden'), false);
+    // Ensure no synthetic <tr> was ever inserted into tbody.tbodyEd
+    assert.equal(m.tbodies[1].children.length, 2);
+  });
+});
+
+test('CreationEnhancer my-proposals keeps empty state hidden on initial pre-AJAX load with 0 rows', async () => {
+  const m = buildMyProposalsMockDocument({ startEmpty: true });
+
+  await withMockBrowser(m.doc, () => {
+    CreationEnhancer.init('my-proposals');
+    const emptyEl = m.doc.getElementById('wsProposalsEmpty');
+    assert.equal(emptyEl.classList.contains('ws-hidden'), true);
+  });
+});
+
+test('wondersis-theme.css enforces global design overrides for my-proposals without forcing inline-hidden controls visible', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'src/styles/wondersis-theme.css'), 'utf8');
+
+  // Container overrides AIA gray #d6d6d6 & position:absolute
+  assert.ok(css.includes('[data-ws-page="my-proposals"] .contain.allContain'));
+  assert.ok(css.includes('position: relative !important;'));
+
+  // Search filter grid, active tab & inline fallback, transparent ed table wrapper
+  assert.ok(css.includes('[data-ws-page="my-proposals"] ul.my_idea'));
+  assert.ok(css.includes('[data-ws-page="my-proposals"] ul.my_idea_repla > li.ws-tab-active'));
+  assert.ok(css.includes('li[style*="255, 255, 255"]'));
+  assert.ok(css.includes('.my_idea_table[data-ws-active-tab="ed"]'));
+
+  // Completed cards, inner table header, action buttons, and pagination
+  assert.ok(css.includes('.my_idea_table .my_idea_td10 tr.completed_tr > td'));
+  assert.ok(css.includes('.completed_tr .inner_table .t_header'));
+  assert.ok(css.includes('.completed_tr .btn_box'));
+  assert.ok(css.includes('#biuuu_city .laypage_main'));
+
+  // Layer modal button mapping: btn0 = secondary cancel, btn1 / btn0:only-child = crimson primary; #remarkText ID specificity
+  assert.ok(css.includes('[data-ws-page="my-proposals"] .layui-layer .layui-layer-btn a.layui-layer-btn0'));
+  assert.ok(css.includes('[data-ws-page="my-proposals"] .layui-layer .layui-layer-btn a.layui-layer-btn1'));
+  assert.ok(css.includes('a.layui-layer-btn0:only-child'));
+  assert.ok(css.includes('[data-ws-page="my-proposals"] .layui-layer #remarkText'));
+
+  // Mobiscroll overrides
+  assert.ok(css.includes('[data-ws-page="my-proposals"] .mbsc-mobiscroll .mbsc-fr-w'));
+
+  // Inline-hidden controls must NOT unconditionally force display !important
+  const checkboxRule = css.match(/\[data-ws-page="my-proposals"\] \.completed_tr \.flx input\[type="checkbox"\]\s*\{([\s\S]*?)\}/);
+  assert.ok(checkboxRule && !/display\s*:/.test(checkboxRule[1]), 'checkbox rule must not force display');
+
+  const groupRule = css.match(/\[data-ws-page="my-proposals"\] \.groupIcon\s*\{([\s\S]*?)\}/);
+  assert.ok(groupRule && !/display\s*:/.test(groupRule[1]), '.groupIcon rule must not force display');
+
+  const foldRule = css.match(/\[data-ws-page="my-proposals"\] \.completed_tr \.fold_box\s*\{([\s\S]*?)\}/);
+  assert.ok(foldRule && !/display\s*:/.test(foldRule[1]), '.fold_box rule must not force display');
+
+  assert.ok(css.includes('.pin_desk:not([hidden]):not([style*="display: none"]):not([style*="display:none"])'));
+});

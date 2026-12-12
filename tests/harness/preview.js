@@ -1041,14 +1041,287 @@
     WS.CreationEnhancer.init('step-riders');
   }
 
+  function clearPreviewBodyExtras() {
+    document.querySelectorAll('[data-ws-preview-extra="1"]').forEach(function (el) {
+      el.remove();
+    });
+  }
+
+  function renderMyProposalsScene() {
+    WS.BenefitTableEnhancer.destroyAllSuites();
+    clearPreviewBodyExtras();
+    document.body.className = '';
+    document.body.style.position = '';
+    document.body.style.width = '';
+    document.body.style.height = '820px';
+    document.body.style.overflow = '';
+    document.documentElement.dataset.wsPage = 'my-proposals';
+
+    var avatarMale = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><circle cx="24" cy="24" r="24" fill="#F2F1EE"/><circle cx="24" cy="18" r="8" fill="#9CA3AF"/><path d="M10 42c2-8 8-12 14-12s12 4 14 12" fill="#9CA3AF"/></svg>'
+    );
+    var arrowDownSvg = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12" fill="none" stroke="#C8102E" stroke-width="2" stroke-linecap="round"><path d="M2.5 4.5L6 8l3.5-3.5"/></svg>'
+    );
+    var arrowRightSvg = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12" fill="none" stroke="#C8102E" stroke-width="2" stroke-linecap="round"><path d="M4.5 2.5L8 6l-3.5 3.5"/></svg>'
+    );
+
+    var cancelLink = document.createElement('a');
+    cancelLink.href = '#';
+    cancelLink.id = 'cancelAction';
+    cancelLink.className = 'btn_bg_gray go_btn';
+    cancelLink.textContent = '注销';
+    cancelLink.setAttribute('data-ws-preview-extra', '1');
+    document.body.insertBefore(cancelLink, document.body.firstChild);
+
+    mount.innerHTML =
+      '<div class="left_bar">' +
+      '  <div class="left_bar_lef divleft headUl">' +
+      '    <ul class="left-header">' +
+      '      <li class="logoArea"><strong style="color:#C8102E;font-size:15px;">AIA</strong></li>' +
+      '      <li class="creatNewSis left-header"><p>新建建议书</p></li>' +
+      '      <li class="remittanceExpress left-header"><p>产品直通车</p></li>' +
+      '      <li class="myNewSis left-header bg_orange"><h6 class="left_title color_fff">我的建议书</h6></li>' +
+      '      <li class="myCustomer1 left-header"><p>我的客户</p></li>' +
+      '      <li class="commentSet left-header"><p>通用设置</p></li>' +
+      '    </ul>' +
+      '  </div>' +
+      '</div>' +
+      '<div class="contain allContain shortContain">' +
+      '  <ul class="my_idea cle marbot20">' +
+      '    <li class="fl"><h6>投保人</h6><input type="text" placeholder="张三" class="myRecommendationSearch_tinsured"><span class="my_idea_del">x</span></li>' +
+      '    <li class="fl"><h6>被保人</h6><input type="text" placeholder="输入姓名" class="myRecommendationSearch_binsured"><span class="my_idea_del">x</span></li>' +
+      '    <li class="fl"><h6>时间</h6>' +
+      '      <input readonly type="text" class="layui-input wid36_per marlef10 marlef38 myRecommendationSearch_test3 my_idea_del_1" id="test3" placeholder="开始时间">' +
+      '      <span class="my_idea_del_1" style="cursor: pointer">x</span>&nbsp;-' +
+      '      <input readonly type="text" class="layui-input wid36_per marlef10 marlef38 myRecommendationSearch_test4 my_idea_del_2" id="test4" placeholder="结束时间">' +
+      '      <span class="my_idea_del_2" style="cursor: pointer">x</span>' +
+      '    </li>' +
+      '    <li class="fl"><h6>说明</h6><input type="text" placeholder="输入关键词" class="myRecommendationSearch_explain"><span class="my_idea_del">x</span></li>' +
+      '    <li class="fl"><h6>产品名称</h6><input type="text" placeholder="输入产品名称" class="myRecommendationSearch_planName"><span class="my_idea_del">x</span></li>' +
+      '    <li class="fl myRecommendationSearch"><h4 class="bg_orange my_idea_serect" style="cursor: pointer">搜索</h4></li>' +
+      '  </ul>' +
+      '  <ul class="cle my_idea_repla">' +
+      '    <li class="fl tbodyIng_box heiAu" style="background: rgb(255, 255, 255);"><span style="border-bottom: 2px solid rgb(194, 4, 49);">进行中</span></li>' +
+      '    <li class="fl bor2_rig_gray tbodyEd_box heiAu"><span style="border-bottom: none;">已完成</span></li>' +
+      '    <li class="fl bor2_rig_gray tbodyHot_box heiAu"><span style="border-bottom: none;">人气模板</span></li>' +
+      '    <li class="fl tbodyMine_box heiAu"><span style="border-bottom: none;">我的模板</span></li>' +
+      '  </ul>' +
+      '  <div class="my_idea_table" style="padding: 0 10px;">' +
+      '    <table class="bor_bot td_pad20_0 bg_white my_idea_td10">' +
+      '      <thead><tr><th class="font_lef">序号</th><th class="font_lef">建议书名称</th><th class="font_lef">保额（元）</th><th class="font_lef">投保人</th><th class="font_lef">被保人</th><th class="font_lef">是否开门红</th><th class="font_lef">生成时间</th><th class="font_lef"></th></tr></thead>' +
+      '      <tbody class="tbodyIng tbodyIng_jietr2">' +
+      '        <tr>' +
+      '          <td style="position:relative;"><span style="display: inline-block;vertical-align:middle">880142</span></td>' +
+      '          <td style="position:relative;"><div class="mypronameClass"><div class="fullTitle"></div>友邦传世盈佳（分红型）终身寿险<p style="margin: 0; line-height: 16px; padding: 0;">含增额红利演示</p></div><p id="remarkCon" style="cursor:pointer;">高净值财富传承方案</p></td>' +
+      '          <td>1,500,000.00</td><td class="mypronameClass2">王先生</td><td class="mypronameClass2">王先生</td><td>是</td><td>2026-12-11</td>' +
+      '          <td style="white-space: nowrap;"><button class="bg_black bg_black1" id="880142" status="2">继续</button><button class="bg_black2">删除</button></td>' +
+      '        </tr>' +
+      '        <tr>' +
+      '          <td style="position:relative;"><span class="groupIcon" style="display: inline-block;left: 0;position: relative;vertical-align:middle"></span><span style="display: inline-block;vertical-align:middle">880139</span></td>' +
+      '          <td style="position:relative;"><div class="mypronameClass"><div class="fullTitle"></div>康惠一家医疗保险组合</div><p id="remarkCon" style="cursor:pointer;"></p></td>' +
+      '          <td>500,000.00</td><td class="mypronameClass2">李女士</td><td class="mypronameClass2">李宝宝</td><td></td><td>2026-12-10</td>' +
+      '          <td style="white-space: nowrap;"><button class="bg_black bg_black1" id="880139" status="3">继续</button><button class="bg_black2">删除</button></td>' +
+      '        </tr>' +
+      '      </tbody>' +
+      '    </table>' +
+      '    <table class="bor_bot td_pad20_0 bg_white my_idea_td10" style="display: none;">' +
+      '      <tbody class="tbodyEd tbodyIng_jietr3">' +
+      '        <tr class="completed_tr">' +
+      '          <td>' +
+      '            <div class="flx bor_b">' +
+      '              <input type="checkbox" data-id="991201">' +
+      '              <span class="groupIcon" data-id="991201"></span>' +
+      '              <span>生成时间：2026-12-09 14:22</span>' +
+      '              <span class="icon_del"></span>' +
+      '              <span>点击量：18</span>' +
+      '            </div>' +
+      '            <div class="policy_box">' +
+      '              <img src="' + avatarMale + '" alt="">' +
+      '              <div class="policy_info">' +
+      '                <p style="line-height:16px"><span>序号：991201</span><span class="plan_name" style="width: 202px; overflow:hidden;text-overflow: ellipsis;white-space: nowrap;">家庭重疾与养老双保障计划</span><span class="icon_goodStart">开门红</span></p>' +
+      '                <p style="line-height:16px"><span>投保人：张先生</span><span>被保人：张先生</span><span>首年总保费：86,420.00元</span></p>' +
+      '              </div>' +
+      '            </div>' +
+      '            <div class="inner_table">' +
+      '              <ul>' +
+      '                <li class="t_header"><span>险种</span><span>保额(元)</span><span>保费(元)</span><span>缴费期间</span><span>保障期间</span></li>' +
+      '                <li><div class="lisBox" style="display: flex; width: 100%"><span>友邦传世鑫选（分红型）年金保险<p style="margin: 0; line-height: 16px; padding: 0;">含长寿年金规划</p></span><span>800,000.00</span><span>80,000.00</span><span>10年</span><span>终身</span><span></span></div></li>' +
+      '                <li><div class="lisBox" style="display: flex; width: 100%"><span>友邦附加智选康惠医疗保险</span><span>4,000,000.00</span><span>1,820.00</span><span>1年</span><span>1年</span><span></span></div></li>' +
+      '                <li><div class="lisBox" style="display: flex; width: 100%"><span>友邦附加豁免保费定期寿险</span><span>详见条款</span><span>2,100.00</span><span>9年</span><span>9年</span><span></span></div></li>' +
+      '                <li><div class="lisBox" style="display: flex; width: 100%"><span>友邦附加意外伤害保险</span><span>500,000.00</span><span>1,500.00</span><span>20年</span><span>20年</span><span></span></div></li>' +
+      '                <li style="display:none"><div class="lisBox" style="display: flex; width: 100%"><span>友邦附加住院津贴医疗保险</span><span>100.00 /份</span><span>1,000.00</span><span>10年</span><span>20年</span><span></span></div></li>' +
+      '              </ul>' +
+      '            </div>' +
+      '            <div class="fold_box" style="display:flex"><span id="previewFoldToggle">展开显示详情</span><img src="' + arrowDownSvg + '" alt=""></div>' +
+      '            <div class="btn_box"><button class="bg_black bg_black1" id="991201" status="4">查看</button><button class="bg_black1">另存为</button></div>' +
+      '          </td>' +
+      '        </tr>' +
+      '        <tr class="completed_tr">' +
+      '          <td>' +
+      '            <div class="flx bor_b">' +
+      '              <input type="checkbox" data-id="991188" style="display: none;">' +
+      '              <span class="groupIcon" data-id="991188" style="display: inline-block;"></span>' +
+      '              <span>生成时间：2026-12-08 10:05</span>' +
+      '              <span class="icon_del"></span>' +
+      '              <span>点击量：5</span>' +
+      '            </div>' +
+      '            <div class="policy_box">' +
+      '              <img src="' + avatarMale + '" alt="">' +
+      '              <div class="policy_info">' +
+      '                <p style="line-height:16px"><span>序号：991188</span><span class="plan_name" style="width: 202px; overflow:hidden;text-overflow: ellipsis;white-space: nowrap;">多主险全家保障组合</span></p>' +
+      '                <p style="line-height:16px"><span>投保人：陈女士</span><span>被保人：陈宝宝</span><span>首年总保费：34,500.00元</span></p>' +
+      '              </div>' +
+      '            </div>' +
+      '            <div class="inner_table">' +
+      '              <ul>' +
+      '                <li class="t_header"><span>险种</span><span>保额(元)</span><span>保费(元)</span><span>缴费期间</span><span>保障期间</span><span class="lastSpan"></span></li>' +
+      '                <li><div class="lisBox" style="display: flex; width: 100%"><span>友邦友如意星悦版重大疾病保险</span><span>500,000.00</span><span>14,500.00</span><span>18年</span><span>终身</span>' +
+      '                  <span class="toggleOthersRig lastSpan"><img style="width: 15px;display:inline-block !important" src="' + arrowRightSvg + '" alt=""><span>展开</span></span>' +
+      '                  <span class="toggleOthersBot lastSpan" style="display:none"><img style="transform: rotateZ(90deg);width:15px;display:inline-block !important" src="' + arrowRightSvg + '" alt=""><span>收起</span></span>' +
+      '                </div></li>' +
+      '              </ul>' +
+      '            </div>' +
+      '            <div class="fold_box" style="display:none"><span>展开显示详情</span><img src="' + arrowDownSvg + '" alt=""></div>' +
+      '            <div class="btn_box"><button class="bg_black bg_black1" id="991188" status="4">查看</button><button class="bg_black1">另存为</button></div>' +
+      '          </td>' +
+      '        </tr>' +
+      '      </tbody>' +
+      '    </table>' +
+      '    <table class="bor_bot td_pad20_0 bg_white my_idea_td10" style="display: none;">' +
+      '      <thead><tr><th class="font_lef">序号</th><th class="font_lef">建议书名称</th><th class="font_lef" style="text-align:center">点击量</th><th class="font_lef">生成时间</th><th></th></tr></thead>' +
+      '      <tbody class="tbodyHot">' +
+      '        <tr><td>30112</td><td>友邦传世盈佳经典高额养老方案</td><td style="text-align:center">1284</td><td>2026-12-01</td><td><button class="bg_black" id="30112" status="4">查看</button></td></tr>' +
+      '      </tbody>' +
+      '    </table>' +
+      '    <table class="bor_bot td_pad20_0 bg_white my_idea_td10" style="display: none;">' +
+      '      <thead><tr><th class="font_lef">序号</th><th class="font_lef">建议书名称</th><th class="font_lef">保额（元）</th><th class="font_lef">投保人</th><th class="font_lef">被保人</th><th class="font_lef">生成时间</th><th class="font_lef"></th></tr></thead>' +
+      '      <tbody class="tbodyMine"><tr class="trrr"></tr>' +
+      '        <tr><td>50910</td><td><div class="mypronameClass">传世鑫选养老模板</div><p id="remarkCon">45岁高净值客户</p></td><td>1,000,000.00</td><td>模板客户</td><td>模板客户</td><td>2026-11-28</td><td style="white-space: nowrap;"><button class="bg_black bg_black1" id="50910" status="4">查看</button><button class="bg_black2">删除</button></td></tr>' +
+      '      </tbody>' +
+      '    </table>' +
+      '  </div>' +
+      '  <div class="font_rig padtop20" style="margin-bottom:0"><div id="biuuu_city"><div class="laypage_main laypageskin_default"><span class="laypage_curr">1</span><a href="javascript:;">2</a><a href="javascript:;">3</a><a href="javascript:;" class="laypage_next">下一页</a></div></div></div>' +
+      '  <div class="padtop15 cle pin_desk" hidden style="margin-bottom:20px"><button class="fr mergerProposal">合并建议书</button></div>' +
+      '  <div class="padtop15 cle pin_desk1" style="margin-bottom:20px"><a class="bg_black fr" href="#create">新建建议书</a></div>' +
+      '</div>';
+
+    // Simulate stray "null" text node from AIA tbodyHot render
+    var tableWrap = mount.querySelector('.my_idea_table');
+    if (tableWrap) {
+      tableWrap.insertBefore(document.createTextNode('null'), tableWrap.firstChild);
+    }
+
+    var tabs = mount.querySelectorAll('.my_idea_repla > li');
+    var tables = mount.querySelectorAll('.my_idea_table > table');
+    var pinDesk = mount.querySelector('.pin_desk');
+    var pinDesk1 = mount.querySelector('.pin_desk1');
+    tabs.forEach(function (tab, idx) {
+      tab.addEventListener('click', function () {
+        tabs.forEach(function (t, j) {
+          t.style.background = j === idx ? '#fff' : '#D5D5D5';
+          var sp = t.querySelector('span');
+          if (sp) sp.style.borderBottom = j === idx ? '2px solid #C20431' : 'none';
+        });
+        tables.forEach(function (tbl, j) {
+          tbl.style.display = j === idx ? 'table' : 'none';
+        });
+        if (pinDesk) pinDesk.style.display = idx === 1 ? 'block' : 'none';
+        if (pinDesk1) pinDesk1.style.display = idx === 0 ? 'block' : 'none';
+      });
+    });
+
+    mount.querySelectorAll('.my_idea_del, .my_idea_del_1, .my_idea_del_2').forEach(function (del) {
+      del.addEventListener('click', function () {
+        var parent = del.parentElement;
+        if (!parent) return;
+        if (del.classList.contains('my_idea_del_1')) {
+          var s = parent.querySelector('#test3');
+          if (s) s.value = '';
+        } else if (del.classList.contains('my_idea_del_2')) {
+          var e = parent.querySelector('#test4');
+          if (e) e.value = '';
+        } else {
+          var inp = parent.querySelector('input');
+          if (inp) inp.value = '';
+        }
+      });
+    });
+
+    var foldToggle = mount.querySelector('#previewFoldToggle');
+    if (foldToggle) {
+      foldToggle.addEventListener('click', function () {
+        var extraRow = foldToggle.closest('td').querySelector('.inner_table ul li:last-child');
+        if (!extraRow) return;
+        var hidden = extraRow.style.display === 'none';
+        extraRow.style.display = hidden ? '' : 'none';
+        foldToggle.textContent = hidden ? '收起详情' : '展开显示详情';
+      });
+    }
+
+    var rigToggle = mount.querySelector('.toggleOthersRig');
+    var botToggle = mount.querySelector('.toggleOthersBot');
+    if (rigToggle && botToggle) {
+      rigToggle.addEventListener('click', function () {
+        rigToggle.style.display = 'none';
+        botToggle.style.display = '';
+        var li = rigToggle.closest('li');
+        if (li && !li.querySelector('.trFlexBoxMainFJ')) {
+          var sub = document.createElement('div');
+          sub.className = 'trFlexBoxMainFJ';
+          sub.innerHTML = '<span>友邦附加智选康惠医疗保险</span><span>4,000,000.00</span><span>1,820.00</span><span>1年</span><span>1年</span><span class="lastSpan"></span>';
+          li.appendChild(sub);
+        }
+      });
+      botToggle.addEventListener('click', function () {
+        botToggle.style.display = 'none';
+        rigToggle.style.display = '';
+        var li = botToggle.closest('li');
+        if (li) {
+          var sub = li.querySelector('.trFlexBoxMainFJ');
+          if (sub) sub.remove();
+        }
+      });
+    }
+
+    var searchTrigger = mount.querySelector('.myRecommendationSearch');
+    if (searchTrigger) {
+      searchTrigger.addEventListener('click', function () {
+        var terms = [
+          '.myRecommendationSearch_tinsured',
+          '.myRecommendationSearch_binsured',
+          '.myRecommendationSearch_explain',
+          '.myRecommendationSearch_planName'
+        ].map(function (sel) {
+          var el = mount.querySelector(sel);
+          return el ? String(el.value || '').trim().toLowerCase() : '';
+        }).filter(Boolean);
+
+        tables.forEach(function (tbl) {
+          tbl.querySelectorAll('tbody > tr').forEach(function (tr) {
+            if (!tr.querySelector('td')) return;
+            var txt = String(tr.textContent || '').toLowerCase();
+            var matched = terms.every(function (term) { return txt.indexOf(term) !== -1; });
+            tr.style.display = matched ? '' : 'none';
+          });
+        });
+      });
+    }
+
+    WS.CreationEnhancer.init('my-proposals');
+  }
+
   switcher.querySelectorAll('button').forEach(function (btn) {
     btn.addEventListener('click', function () {
+      clearPreviewBodyExtras();
       switcher.querySelectorAll('button').forEach(function (b) { b.classList.remove('active'); });
       btn.classList.add('active');
       var scene = btn.dataset.scene;
       if (scene === 'proposal-a' || scene === 'proposal-b') renderProposalScene(scene);
       else if (scene === 'login') renderLoginScene();
       else if (scene === 'home') renderHomeScene();
+      else if (scene === 'my-proposals') renderMyProposalsScene();
       else if (scene === 'customer') renderCustomerScene();
       else if (scene === 'product') renderProductScene();
       else if (scene === 'riders-simple') renderRidersScene('simple');
