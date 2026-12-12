@@ -738,8 +738,8 @@
     // Header
     var header = createEl('div', { className: 'ws-suite-header' });
     var modeBadge = createEl('span', {
-      className: 'ws-suite-badge',
-      textContent: state.analysis.hasDividend ? '演示口径：中档红利 (100%)' : '保证利益演示'
+      className: 'ws-suite-badge' + (state.analysis.hasDividend ? ' ws-hidden' : ''),
+      textContent: state.analysis.hasDividend ? '' : '保证利益演示'
     });
     var titleGroup = createEl('div', { className: 'ws-suite-title-group' }, [
       createEl('div', { className: 'ws-suite-title-row' }, [
@@ -836,9 +836,13 @@
       var curPct = Math.round(state.calcOptions.realizationRate * 100);
       simValSpan.textContent = curPct + '%' + (curPct === 100 ? '（按演示红利）' : (curPct === 0 ? '（纯保证）' : '（模拟折算）'));
       if (state.analysis.hasDividend) {
-        modeBadge.textContent = curPct === 100
-          ? '演示口径：中档红利 (100%)'
-          : (curPct === 0 ? '模拟口径：纯保证 (0%)' : '模拟实现率：' + curPct + '%');
+        if (curPct === 100) {
+          modeBadge.textContent = '';
+          modeBadge.classList.add('ws-hidden');
+        } else {
+          modeBadge.textContent = curPct === 0 ? '模拟口径：纯保证 (0%)' : '模拟实现率：' + curPct + '%';
+          modeBadge.classList.remove('ws-hidden');
+        }
       }
       simQuickPills.querySelectorAll('.ws-chip-btn').forEach(function (b) {
         b.classList.toggle('ws-chip-active', b.textContent === curPct + '%');

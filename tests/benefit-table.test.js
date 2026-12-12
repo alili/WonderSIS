@@ -373,6 +373,11 @@ test('wondersis-theme.css overrides table cell/row display for .ws-col-hidden an
   assert.ok(css.includes('tbody.myRedActive tr.ws-row-breakeven td'), 'breakeven row color must beat 5n+5 zebra striping');
 });
 
+test('BenefitTableEnhancer does not display 演示口径：中档红利 badge', function () {
+  var enhancerSrc = fs.readFileSync(path.join(ROOT, 'src/features/benefit-table-enhancer.js'), 'utf8');
+  assert.equal(enhancerSrc.indexOf('演示口径：中档红利'), -1);
+});
+
 test('Compliance: no 回本 text exists anywhere in src/ or popup/ and range slider is draggable', function () {
   function walkFiles(dir) {
     var out = [];
