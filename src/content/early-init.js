@@ -63,7 +63,7 @@
       urls.forEach(function (url) {
         if (!url || typeof url !== 'string') return;
         try {
-          fetch(url, { credentials: 'include' }).catch(function () {});
+          fetch(url, { credentials: 'same-origin', cache: 'force-cache' }).catch(function () {});
         } catch (e) {}
       });
     }

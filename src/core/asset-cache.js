@@ -25,6 +25,7 @@
     '/NewSIS/SIS/lib/echarts.min.js',
     '/NewSIS/SIS/lib/common/common.js',
     '/NewSIS/SIS/lib/jquery/jquery.min.js',
+    '/NewSIS/SIS/lib/crypto-js.js',
     '/NewSIS/SIS/web/calculaedPremium/calculaedPremium_1_multiple_all.js'
   ];
 
@@ -602,7 +603,7 @@
             return;
           }
 
-          fetch(asset.url, { credentials: 'same-origin', cache: 'default' })
+          fetch(asset.url, { credentials: 'same-origin', cache: 'force-cache' })
             .then(function (res) {
               if (!res || !res.ok) return null;
               return res.arrayBuffer();

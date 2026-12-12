@@ -666,6 +666,26 @@
     }
   },
   {
+    "id": 40,
+    "priority": 3,
+    "action": {
+      "type": "modifyHeaders",
+      "responseHeaders": [
+        { "header": "Cache-Control", "operation": "set", "value": "private, max-age=604800, immutable" },
+        { "header": "Pragma", "operation": "remove" },
+        { "header": "Expires", "operation": "remove" },
+        { "header": "ETag", "operation": "remove" },
+        { "header": "Last-Modified", "operation": "remove" },
+        { "header": "X-WonderSIS-Cache", "operation": "set", "value": "js-lib-7d" }
+      ]
+    },
+    "condition": {
+      "urlFilter": "||m.aia.com.cn/NewSIS/SIS/lib/crypto-js.js^",
+      "isUrlFilterCaseSensitive": false,
+      "resourceTypes": ["script", "xmlhttprequest", "other"]
+    }
+  },
+  {
     "id": 100,
     "priority": 10,
     "action": { "type": "allow" },
