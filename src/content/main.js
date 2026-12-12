@@ -12,6 +12,23 @@
 
   var page = Settings.detectPage();
 
+  function ensureMyProposalsBridge() {
+    if (typeof document === 'undefined' || !document.documentElement) return;
+    if (document.getElementById('wsMyProposalsBridgeScript')) return;
+    var runtimeApi = (typeof browser !== 'undefined' && browser.runtime && browser.runtime.getURL)
+      ? browser.runtime
+      : ((typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.getURL) ? chrome.runtime : null);
+    if (!runtimeApi) return;
+    try {
+      var s = document.createElement('script');
+      s.id = 'wsMyProposalsBridgeScript';
+      s.src = runtimeApi.getURL('src/content/my-proposals-bridge.js');
+      (document.head || document.documentElement).appendChild(s);
+    } catch (e) {
+      // Ignore bridge fallback injection failure
+    }
+  }
+
   function applyAll(settings) {
     Settings.applyHtmlFlags(settings, page);
 
@@ -55,6 +72,10 @@
           page === 'step-overview') {
         CreationEnhancer.init(page, settings);
       }
+    }
+
+    if (page === 'my-proposals') {
+      ensureMyProposalsBridge();
     }
 
     if (page === 'proposal-view' && BenefitTableEnhancer) {
