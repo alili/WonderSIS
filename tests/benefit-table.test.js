@@ -563,6 +563,8 @@ test('BenefitTableEnhancer omits CSV export and age-range clear controls, and ex
   assert.equal(enhancerSrc.indexOf('导出 PNG'), -1, 'should not label export button as PNG');
   assert.ok(enhancerSrc.includes('导出 JPG'), 'should label export button as JPG');
   assert.ok(enhancerSrc.includes('ws-kpi-mult-pill'), 'should render total return multiple pill in compare card');
+  assert.ok(enhancerSrc.includes('ws-kpi-breakeven-subtle'), 'should de-emphasize breakeven node card');
+  assert.ok(enhancerSrc.includes('ws-kpi-compare-featured'), 'should emphasize premium vs benefit comparison card');
   assert.ok(chartSrc.includes("'image/jpeg'"), 'ChartInstance.exportJPG must encode image/jpeg');
   assert.ok(chartSrc.includes('保费倍数'), 'drawGrowthChart must render multiple reference lines on Y axis');
   assert.equal(appSrc.indexOf('slider.horizontal.3'), -1, 'iPadOS app should not render top-right floating toolbar');

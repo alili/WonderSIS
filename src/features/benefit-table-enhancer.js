@@ -1153,7 +1153,7 @@
       }
 
       var beCard = createEl('div', {
-        className: 'ws-kpi-card ws-kpi-emerald' + (activeBe ? ' ws-kpi-clickable' : '')
+        className: 'ws-kpi-card ws-kpi-breakeven-subtle' + (activeBe ? ' ws-kpi-clickable' : '')
       }, [
         createEl('div', { className: 'ws-kpi-label', textContent: analysis.hasDividend ? '红利利益＞累计保费节点' : '总利益＞累计保费节点' }),
         beValueRow,
@@ -1217,7 +1217,7 @@
             Settings.formatCurrency((curRow.guaranteed.deathBenefit || 0) + (curRow.guaranteed.cumulativeAnnuity || 0), 0) + ' 元')
         : ('总交保费 ' + Settings.formatCurrency(s.totalPremium, 0) + ' 元 · ' + (s.paymentYears || '—') + ' 年交');
 
-      kpiGrid.appendChild(createEl('div', { className: 'ws-kpi-card ws-kpi-card-wide' }, [
+      kpiGrid.appendChild(createEl('div', { className: 'ws-kpi-card ws-kpi-card-wide ws-kpi-compare-featured' }, [
         createEl('div', {
           className: 'ws-kpi-label',
           textContent: curRow.age + '岁 · 保费与总利益对比（已交保费 ' + Settings.formatCurrency(curCumPrem, 0) + ' 元 / ' + (s.paymentYears || '—') + '年交）'
