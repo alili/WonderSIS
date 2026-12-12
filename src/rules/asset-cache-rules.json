@@ -108,6 +108,24 @@
     }
   },
   {
+    "id": 7,
+    "priority": 1,
+    "action": {
+      "type": "modifyHeaders",
+      "responseHeaders": [
+        { "header": "Cache-Control", "operation": "set", "value": "private, max-age=604800" },
+        { "header": "Pragma", "operation": "remove" },
+        { "header": "Expires", "operation": "remove" },
+        { "header": "X-WonderSIS-Cache", "operation": "set", "value": "asset-7d" }
+      ]
+    },
+    "condition": {
+      "urlFilter": "||m.aia.com.cn/NewSIS/*.png^",
+      "isUrlFilterCaseSensitive": false,
+      "resourceTypes": ["image", "xmlhttprequest", "other"]
+    }
+  },
+  {
     "id": 10,
     "priority": 2,
     "action": {
@@ -795,6 +813,26 @@
       "urlFilter": "||m.aia.com.cn/NewSIS/*.json^",
       "isUrlFilterCaseSensitive": false,
       "resourceTypes": ["script", "stylesheet", "font", "xmlhttprequest", "other"]
+    }
+  },
+  {
+    "id": 115,
+    "priority": 10,
+    "action": { "type": "allow" },
+    "condition": {
+      "urlFilter": "||m.aia.com.cn/NewSIS/*captcha*.png^",
+      "isUrlFilterCaseSensitive": false,
+      "resourceTypes": ["image", "xmlhttprequest", "other"]
+    }
+  },
+  {
+    "id": 116,
+    "priority": 10,
+    "action": { "type": "allow" },
+    "condition": {
+      "urlFilter": "||m.aia.com.cn/NewSIS/*verify*.png^",
+      "isUrlFilterCaseSensitive": false,
+      "resourceTypes": ["image", "xmlhttprequest", "other"]
     }
   }
 ]

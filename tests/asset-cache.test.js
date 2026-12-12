@@ -92,10 +92,10 @@ function evaluateDnrRules(rules, url, resourceType = 'script') {
   return { modified: true, headers };
 }
 
-test('manifest.json declares v1.0.29, DNR ruleset, origin-wide host_permissions, and background worker', () => {
+test('manifest.json declares v1.0.30, DNR ruleset, origin-wide host_permissions, and background worker', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
 
-  assert.equal(manifest.version, '1.0.29');
+  assert.equal(manifest.version, '1.0.30');
   assert.ok(manifest.permissions.includes('declarativeNetRequest'));
   assert.ok(manifest.permissions.includes('webRequest'));
   assert.ok(manifest.permissions.includes('browsingData'));
@@ -173,6 +173,20 @@ test('src/rules/asset-cache-rules.json uses valid pure urlFilter rules with prop
 
   const fontRes = evaluateDnrRules(rules, 'https://m.aia.com.cn/NewSIS/SIS/fonts/iconfont.woff2', 'font');
   assert.equal(fontRes.headers['x-wondersis-cache'], 'asset-7d');
+
+  // Static PNG images -> 7d, dynamic captcha/verify PNGs -> bypassed
+  const pngRes = evaluateDnrRules(rules, 'https://m.aia.com.cn/NewSIS/SIS/img/logo.png?v=1', 'image');
+  assert.equal(pngRes.modified, true);
+  assert.equal(pngRes.headers['cache-control'], 'private, max-age=604800');
+  assert.equal(pngRes.headers['x-wondersis-cache'], 'asset-7d');
+
+  for (const url of [
+    'https://m.aia.com.cn/NewSIS/SIS/img/captcha.png',
+    'https://m.aia.com.cn/NewSIS/SIS/api/verifyCode.png?t=123'
+  ]) {
+    const res = evaluateDnrRules(rules, url, 'image');
+    assert.equal(res.modified, false, `expected allow bypass for ${url}`);
+  }
 
   // Dynamic / auth / config scripts & API endpoints -> bypassed by priority 10 allow rule
   for (const url of [
