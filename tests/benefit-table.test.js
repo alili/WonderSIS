@@ -363,6 +363,15 @@ test('BenefitTableEnhancer places IRR right of cashValue in Fixture B and filter
   assert.equal(guarGroupTh.classList.contains('ws-col-hidden'), false);
   // 2 non-redundant guaranteed cols + 2 injected guaranteed cols = 4
   assert.equal(guarGroupTh.colSpan, 4);
+
+  // Column preset: 'compact' (精简核心列) hides 当年度增额红利 & 累计增额红利 while keeping 累计增额红利的现金价值
+  BenefitTableEnhancer._applyTableColumnView(tableEl, parsed, 'compact');
+  assert.equal(divGroupTh.classList.contains('ws-col-hidden'), false);
+  assert.equal(divGroupTh.colSpan, 5);
+  assert.equal(guarGroupTh.colSpan, 4);
+  assert.equal(bodyRow0.querySelector('td[data-ws-col="6"]').classList.contains('ws-col-hidden'), true);
+  assert.equal(bodyRow0.querySelector('td[data-ws-col="7"]').classList.contains('ws-col-hidden'), true);
+  assert.equal(bodyRow0.querySelector('td[data-ws-col="8"]').classList.contains('ws-col-hidden'), false);
 });
 
 test('wondersis-theme.css overrides table cell/row display for .ws-col-hidden and .ws-row-hidden', function () {

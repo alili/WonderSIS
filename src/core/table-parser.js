@@ -324,7 +324,11 @@
 
     // Identify redundant / duplicate / always-zero columns for "精简核心列" view
     var redundantColIndices = [];
+    var compactHiddenColIndices = [];
     columns.forEach(function (c) {
+      if (/增额红利/.test(c.leafLabel) && !/现金价值/.test(c.leafLabel)) {
+        compactHiddenColIndices.push(c.index);
+      }
       if (c.scenario === 'dividend' && hasDividend && /^保证(利益)?_/.test(c.leafLabel)) {
         redundantColIndices.push(c.index);
         return;
@@ -351,7 +355,8 @@
       dividend: dividend,
       hasDividend: hasDividend,
       hasAnnuity: hasAnnuity,
-      redundantColIndices: redundantColIndices
+      redundantColIndices: redundantColIndices,
+      compactHiddenColIndices: compactHiddenColIndices
     };
   }
 
