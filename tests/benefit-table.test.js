@@ -422,3 +422,18 @@ test('formatNonNegativePercent hides negative IRR/simpleRate as - for KPI cards 
   assert.equal(BenefitTableEnhancer._formatNonNegativePercent(null), '—');
   assert.equal(BenefitTableEnhancer._formatNonNegativePercent(0.0325), '3.25%');
 });
+
+test('findExceedPremiumNode and formatSignedCurrencyDiff compute jump target and premium diff accurately', function () {
+  setupMockDocument();
+  var tableEl = buildDomTable(fixtures.FIXTURE_B_HTML);
+  var parsed = TableParser.parseTable(tableEl);
+  var analysis = Finance.analyzeIllustration(parsed, { premiumTiming: 'start', includeAnnuityFlow: true, realizationRate: 1.0 });
+
+  var node = BenefitTableEnhancer._findExceedPremiumNode(analysis.rows, 'dividend');
+  assert.ok(node && node.policyYear === 6, 'Fixture B dividend exceeds cumulativePremium at Year 6');
+  assert.ok(node.totalLiving > node.cumulativePremium);
+
+  assert.equal(BenefitTableEnhancer._formatSignedCurrencyDiff(50000), '+50,000 元');
+  assert.equal(BenefitTableEnhancer._formatSignedCurrencyDiff(-12000), '-12,000 元');
+  assert.equal(BenefitTableEnhancer._formatSignedCurrencyDiff(0), '0 元');
+});

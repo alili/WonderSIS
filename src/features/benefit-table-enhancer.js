@@ -12,6 +12,45 @@
   var mainObserver = null;
   var tabObserver = null;
 
+  function findExceedPremiumNode(rows, scenarioKey) {
+    if (!rows || !rows.length) return null;
+    var eqFallback = null;
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i];
+      var m = row[scenarioKey];
+      if (!m || !(row.cumulativePremium > 0)) continue;
+      if (m.totalLiving > row.cumulativePremium) {
+        return {
+          rowIndex: i,
+          policyYear: row.policyYear,
+          age: row.age,
+          totalLiving: m.totalLiving,
+          cumulativePremium: row.cumulativePremium,
+          trEl: row.trEl || null
+        };
+      }
+      if (!eqFallback && m.totalLiving >= row.cumulativePremium) {
+        eqFallback = {
+          rowIndex: i,
+          policyYear: row.policyYear,
+          age: row.age,
+          totalLiving: m.totalLiving,
+          cumulativePremium: row.cumulativePremium,
+          trEl: row.trEl || null
+        };
+      }
+    }
+    return eqFallback;
+  }
+
+  function formatSignedCurrencyDiff(diff) {
+    if (!Number.isFinite(diff)) return '—';
+    var absStr = Settings.formatCurrency(Math.abs(diff), 0);
+    if (diff > 0) return '+' + absStr + ' 元';
+    if (diff < 0) return '-' + absStr + ' 元';
+    return '0 元';
+  }
+
   function formatNonNegativePercent(val) {
     if (val === null || val === undefined || !Number.isFinite(val)) return '—';
     return val < 0 ? '-' : Settings.formatPercent(val, 2);
@@ -1092,20 +1131,30 @@
       });
 
       kpiGrid.innerHTML = '';
+      kpiGrid.classList.toggle('ws-kpi-grid-no-div', !analysis.hasDividend);
 
-      // Card 1: Total Premium
-      kpiGrid.appendChild(createEl('div', { className: 'ws-kpi-card' }, [
-        createEl('div', { className: 'ws-kpi-label', textContent: '累计保费与交费期' }),
-        createEl('div', { className: 'ws-kpi-value', textContent: Settings.formatCurrency(s.totalPremium, 0) + ' 元' }),
-        createEl('div', { className: 'ws-kpi-sub', textContent: (s.paymentYears || '—') + ' 年交 · 首年 ' + Settings.formatCurrency(s.annualPremiumFirst, 0) + ' 元' })
-      ]));
+      function jumpToRow(rowIndex, trEl) {
+        if (!Number.isFinite(rowIndex) || rowIndex < 0 || rowIndex >= rows.length) return;
+        state.focusRowIndex = rowIndex;
+        if (ageSlider.value !== String(rowIndex)) ageSlider.value = String(rowIndex);
+        state.chartOptions.focusRowIndex = rowIndex;
+        refreshKPIsAndSlider();
+        renderChart();
+        if (trEl && typeof trEl.scrollIntoView === 'function') {
+          try {
+            trEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          } catch (e) {
+            trEl.scrollIntoView();
+          }
+        }
+      }
 
-      // Card 2: Total Benefit >= Cumulative Premium
-      var beG = analysis.breakeven.guaranteed;
-      var beD = analysis.breakeven.dividend;
+      // Card 1: Dividend / Total Benefit > Cumulative Premium Node (clickable to jump)
+      var beG = findExceedPremiumNode(rows, 'guaranteed');
+      var beD = analysis.hasDividend ? findExceedPremiumNode(rows, analysis.hasSimulated ? 'simulated' : 'dividend') : null;
       var activeBe = analysis.hasDividend ? beD : beG;
       var beSub = analysis.hasDividend
-        ? ('保证利益≥累计保费：' + (beG ? ('第 ' + beG.policyYear + ' 年 / ' + beG.age + '岁') : '演示期未超累计保费'))
+        ? ('保证利益＞保费：' + (beG ? ('第 ' + beG.policyYear + ' 年 / ' + beG.age + '岁') : '演示期未超累计保费'))
         : (beG ? ('届时总利益 ' + Settings.formatCurrency(beG.totalLiving, 0) + ' 元') : '累计总利益暂低于累计保费');
 
       var beValueRow = createEl('div', { className: 'ws-kpi-value-row' }, [
@@ -1117,14 +1166,34 @@
       if (activeBe && activeBe.age !== null) {
         beValueRow.appendChild(createEl('span', { className: 'ws-kpi-pill', textContent: activeBe.age + '岁' }));
       }
+      if (activeBe) {
+        beValueRow.appendChild(createEl('span', { className: 'ws-kpi-jump-hint', textContent: '点击跳转 ↗' }));
+      }
 
-      kpiGrid.appendChild(createEl('div', { className: 'ws-kpi-card ws-kpi-emerald' }, [
-        createEl('div', { className: 'ws-kpi-label', textContent: analysis.hasDividend ? '红利利益≥累计保费节点' : '总利益≥累计保费节点' }),
+      var beCard = createEl('div', {
+        className: 'ws-kpi-card ws-kpi-emerald' + (activeBe ? ' ws-kpi-clickable' : '')
+      }, [
+        createEl('div', { className: 'ws-kpi-label', textContent: analysis.hasDividend ? '红利利益＞累计保费节点' : '总利益＞累计保费节点' }),
         beValueRow,
         createEl('div', { className: 'ws-kpi-sub', textContent: beSub })
-      ]));
+      ]);
+      if (activeBe) {
+        beCard.setAttribute('role', 'button');
+        beCard.setAttribute('tabindex', '0');
+        beCard.title = '点击跳转到第 ' + activeBe.policyYear + ' 保单年度';
+        beCard.addEventListener('click', function () {
+          jumpToRow(activeBe.rowIndex, activeBe.trEl);
+        });
+        beCard.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            jumpToRow(activeBe.rowIndex, activeBe.trEl);
+          }
+        });
+      }
+      kpiGrid.appendChild(beCard);
 
-      // Card 3: Dividend / Primary IRR
+      // Card 2: Dividend / Primary IRR
       if (analysis.hasDividend && curRow.dividend) {
         var activeDiv = analysis.hasSimulated && curRow.simulated ? curRow.simulated : curRow.dividend;
         var simSuffix = analysis.hasSimulated ? ' (按' + Math.round(state.calcOptions.realizationRate * 100) + '%实现率)' : '';
@@ -1138,7 +1207,7 @@
         ]));
       }
 
-      // Card 4: Guaranteed IRR
+      // Card 3: Guaranteed IRR
       kpiGrid.appendChild(createEl('div', { className: 'ws-kpi-card ws-kpi-amber' }, [
         createEl('div', { className: 'ws-kpi-label', textContent: curRow.age + '岁 · 保证利益 IRR (复利)' }),
         createEl('div', { className: 'ws-kpi-value', textContent: formatNonNegativePercent(curRow.guaranteed.irr) }),
@@ -1148,20 +1217,45 @@
         })
       ]));
 
-      // Card 5: Total Living Benefit at focus node
-      var mainLiving = analysis.hasDividend && curRow.dividend
-        ? (analysis.hasSimulated && curRow.simulated ? curRow.simulated.totalLiving : curRow.dividend.totalLiving)
-        : curRow.guaranteed.totalLiving;
-      var subLiving = analysis.hasDividend && curRow.dividend
-        ? ('保证总利益 ' + Settings.formatCurrency(curRow.guaranteed.totalLiving, 0) + ' 元')
-        : (curRow.guaranteed.netProfit >= 0
-            ? ('净收益 +' + Settings.formatCurrency(curRow.guaranteed.netProfit, 0) + ' 元')
-            : '累计总利益暂低于累计保费');
+      // Card 4 (Wide): Cumulative Premium vs Total Living Benefit & Total Policy Benefit (incl. Death Benefit)
+      var activeScen = analysis.hasDividend && curRow.dividend
+        ? (analysis.hasSimulated && curRow.simulated ? curRow.simulated : curRow.dividend)
+        : curRow.guaranteed;
+      var curCumPrem = curRow.cumulativePremium || 0;
+      var mainLiving = activeScen.totalLiving || 0;
+      var mainPolicyTotal = (activeScen.deathBenefit || 0) + (activeScen.cumulativeAnnuity || 0);
+      var livingDiff = mainLiving - curCumPrem;
+      var policyDiff = mainPolicyTotal - curCumPrem;
 
-      kpiGrid.appendChild(createEl('div', { className: 'ws-kpi-card' }, [
-        createEl('div', { className: 'ws-kpi-label', textContent: curRow.age + '岁 · ' + (analysis.hasDividend ? '红利生存总利益' : '保证生存总利益') }),
-        createEl('div', { className: 'ws-kpi-value', textContent: Settings.formatCurrency(mainLiving, 0) + ' 元' }),
-        createEl('div', { className: 'ws-kpi-sub', textContent: subLiving })
+      var compareFooter = analysis.hasDividend && curRow.guaranteed
+        ? ('保证生存 ' + Settings.formatCurrency(curRow.guaranteed.totalLiving, 0) + ' 元 · 保证含身故 ' +
+            Settings.formatCurrency((curRow.guaranteed.deathBenefit || 0) + (curRow.guaranteed.cumulativeAnnuity || 0), 0) + ' 元')
+        : ('总交保费 ' + Settings.formatCurrency(s.totalPremium, 0) + ' 元 · ' + (s.paymentYears || '—') + ' 年交');
+
+      kpiGrid.appendChild(createEl('div', { className: 'ws-kpi-card ws-kpi-card-wide' }, [
+        createEl('div', {
+          className: 'ws-kpi-label',
+          textContent: curRow.age + '岁 · 保费与总利益对比（已交保费 ' + Settings.formatCurrency(curCumPrem, 0) + ' 元 / ' + (s.paymentYears || '—') + '年交）'
+        }),
+        createEl('div', { className: 'ws-kpi-compare-list' }, [
+          createEl('div', { className: 'ws-kpi-compare-row' }, [
+            createEl('span', { className: 'ws-kpi-compare-name', textContent: analysis.hasDividend ? '红利生存总利益' : '生存总利益' }),
+            createEl('span', { className: 'ws-kpi-compare-val', textContent: Settings.formatCurrency(mainLiving, 0) + ' 元' }),
+            createEl('span', {
+              className: 'ws-kpi-diff-pill ' + (livingDiff >= 0 ? 'ws-diff-pos' : 'ws-diff-neg'),
+              textContent: '较保费 ' + formatSignedCurrencyDiff(livingDiff)
+            })
+          ]),
+          createEl('div', { className: 'ws-kpi-compare-row' }, [
+            createEl('span', { className: 'ws-kpi-compare-name', textContent: '保单总利益（含身故）' }),
+            createEl('span', { className: 'ws-kpi-compare-val', textContent: Settings.formatCurrency(mainPolicyTotal, 0) + ' 元' }),
+            createEl('span', {
+              className: 'ws-kpi-diff-pill ' + (policyDiff >= 0 ? 'ws-diff-pos' : 'ws-diff-neg'),
+              textContent: '较保费 ' + formatSignedCurrencyDiff(policyDiff)
+            })
+          ])
+        ]),
+        createEl('div', { className: 'ws-kpi-sub', textContent: compareFooter })
       ]));
     }
 
@@ -1428,6 +1522,8 @@
     destroyAllSuites: destroyAllSuites,
     _computeTableSignature: computeTableSignature,
     _formatNonNegativePercent: formatNonNegativePercent,
+    _findExceedPremiumNode: findExceedPremiumNode,
+    _formatSignedCurrencyDiff: formatSignedCurrencyDiff,
     _annotateTableCells: annotateTableCells,
     _syncInjectedTableColumns: syncInjectedTableColumns,
     _applyTableColumnView: applyTableColumnView,
