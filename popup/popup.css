@@ -159,8 +159,35 @@ body {
   padding: 5.5px 0;
 }
 
+.toggle-row.disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
 .options-card .toggle-row + .toggle-row {
   border-top: 1px solid #F3F4F6;
+}
+
+.saved-creds-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 2px 0 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: #FAF9F7;
+  border: 1px solid #EEECE8;
+}
+
+.saved-creds-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--ws-muted);
 }
 
 .toggle-info {

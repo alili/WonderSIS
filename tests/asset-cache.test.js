@@ -92,10 +92,10 @@ function evaluateDnrRules(rules, url, resourceType = 'script') {
   return { modified: true, headers };
 }
 
-test('manifest.json declares v1.0.5, DNR ruleset, origin-wide host_permissions, and background worker', () => {
+test('manifest.json declares v1.0.6, DNR ruleset, origin-wide host_permissions, and background worker', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
 
-  assert.equal(manifest.version, '1.0.5');
+  assert.equal(manifest.version, '1.0.6');
   assert.ok(manifest.permissions.includes('declarativeNetRequest'));
   assert.ok(manifest.permissions.includes('webRequest'));
   assert.ok(manifest.permissions.includes('browsingData'));
@@ -115,6 +115,7 @@ test('manifest.json declares v1.0.5, DNR ruleset, origin-wide host_permissions, 
   const idleScripts = manifest.content_scripts.find((cs) => cs.run_at === 'document_idle').js;
   assert.ok(idleScripts.includes('src/core/asset-cache.js'));
   assert.equal(Settings.DEFAULT_SETTINGS.assetCache, true);
+  assert.equal(Settings.DEFAULT_SETTINGS.autoRelogin, true);
 });
 
 test('src/rules/asset-cache-rules.json uses valid pure urlFilter rules with proper tiering and exclusions', () => {

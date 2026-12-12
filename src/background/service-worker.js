@@ -12,6 +12,7 @@
     enabled: true,
     modernTheme: true,
     loginEnhance: true,
+    autoRelogin: true,
     creationEnhance: true,
     tableAnalytics: true,
     injectTableIrrCols: true,

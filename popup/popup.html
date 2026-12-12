@@ -14,7 +14,7 @@
         <div class="brand-meta">
           <div class="brand-title-row">
             <h1 class="brand-title">WonderSIS</h1>
-            <span id="versionPill" class="version-pill">v1.0.5</span>
+            <span id="versionPill" class="version-pill">v1.0.6</span>
           </div>
           <p class="brand-subtitle">友邦 NewSIS 计划书增强助手</p>
         </div>
@@ -55,13 +55,29 @@
 
         <div class="toggle-row">
           <div class="toggle-info">
-            <div class="toggle-title">记住分公司与快捷登录</div>
-            <div class="toggle-desc">自动还原分公司、支持回车登录与密码填充</div>
+            <div class="toggle-title">记住账号密码与快捷登录</div>
+            <div class="toggle-desc">本地加密保存分公司、工号与密码，支持回车登录</div>
           </div>
           <label class="switch">
             <input type="checkbox" id="opt-loginEnhance">
             <span class="slider"></span>
           </label>
+        </div>
+
+        <div class="toggle-row" id="autoReloginRow">
+          <div class="toggle-info">
+            <div class="toggle-title">自动尝试重新登录</div>
+            <div class="toggle-desc">打开登录页或会话超时跳转时，自动填充并尝试登录</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="opt-autoRelogin">
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="saved-creds-bar" id="savedCredsBar">
+          <span class="saved-creds-text" id="savedCredsText">尚未保存登录凭据</span>
+          <button type="button" id="clearSavedCredsBtn" class="btn-mini" disabled>清除密码</button>
         </div>
 
         <div class="toggle-row">
@@ -140,7 +156,7 @@
     </main>
 
     <footer class="popup-footer">
-      <span>纯本地浏览器端运算，不上传任何保单数据</span>
+      <span>纯本地浏览器端运算与加密存储，不上传任何保单或账号数据</span>
     </footer>
   </div>
   <script src="popup.js"></script>

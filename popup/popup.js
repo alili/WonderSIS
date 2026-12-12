@@ -5,6 +5,7 @@
     enabled: true,
     modernTheme: true,
     loginEnhance: true,
+    autoRelogin: true,
     creationEnhance: true,
     tableAnalytics: true,
     injectTableIrrCols: true,
@@ -13,10 +14,59 @@
 
   const SETTING_KEYS = Object.keys(DEFAULT_SETTINGS);
   const STORAGE_KEY = 'ws_settings';
+  const CREDS_STORAGE_KEY = 'ws_login_credentials_v1';
+  const VAULT_KEY_STORAGE_KEY = 'ws_login_vault_key_v1';
+  const RUNTIME_STORAGE_KEY = 'ws_login_runtime_v1';
   const NEWSIS_LOGIN_URL = 'https://m.aia.com.cn/NewSIS/SIS/web/login/login.html';
 
   function getEl(id) {
     return document.getElementById(id);
+  }
+
+  function maskUsername(username) {
+    const raw = String(username || '').trim();
+    if (!raw) return '';
+    if (raw.length <= 2) return raw.charAt(0) + '*';
+    if (raw.length <= 6) return raw.charAt(0) + '***' + raw.slice(-1);
+    return raw.slice(0, 3) + '***' + raw.slice(-3);
+  }
+
+  function renderSavedCredsStatus(record) {
+    const textEl = getEl('savedCredsText');
+    const clearBtn = getEl('clearSavedCredsBtn');
+    if (!textEl || !clearBtn) return;
+
+    const hasUser = Boolean(record && record.username);
+    const hasCipher = Boolean(record && record.passwordCipher && record.passwordCipher.data);
+
+    if (hasUser && hasCipher) {
+      textEl.textContent = '已保存凭据：' + maskUsername(record.username) + '（本地加密）';
+      clearBtn.disabled = false;
+    } else if (hasUser) {
+      textEl.textContent = '已保存账号：' + maskUsername(record.username) + '（未存密码）';
+      clearBtn.disabled = false;
+    } else {
+      textEl.textContent = '尚未保存登录凭据';
+      clearBtn.disabled = true;
+    }
+  }
+
+  function loadSavedCredsStatus() {
+    if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+      try {
+        chrome.storage.local.get(CREDS_STORAGE_KEY, function (res) {
+          if (chrome.runtime && chrome.runtime.lastError) {
+            renderSavedCredsStatus(null);
+            return;
+          }
+          renderSavedCredsStatus(res ? res[CREDS_STORAGE_KEY] : null);
+        });
+        return;
+      } catch (e) {
+        // fallback below
+      }
+    }
+    renderSavedCredsStatus(null);
   }
 
   function formatBytes(bytes) {
@@ -55,6 +105,10 @@
     const subCard = getEl('subOptionsCard');
     if (subCard) {
       subCard.classList.toggle('disabled', !settings.enabled);
+    }
+    const autoReloginRow = getEl('autoReloginRow');
+    if (autoReloginRow) {
+      autoReloginRow.classList.toggle('disabled', !settings.enabled || !settings.loginEnhance);
     }
     const cacheCard = getEl('cacheStatsCard');
     if (cacheCard) {
@@ -174,6 +228,7 @@
     applyVersionPill();
     detectActiveTab();
     loadCacheStats();
+    loadSavedCredsStatus();
 
     let currentSettings = Object.assign({}, DEFAULT_SETTINGS);
     readSettings(function (loaded) {
@@ -190,6 +245,45 @@
         writeSettings(currentSettings);
       });
     });
+
+    const clearSavedCredsBtn = getEl('clearSavedCredsBtn');
+    if (clearSavedCredsBtn) {
+      clearSavedCredsBtn.addEventListener('click', function () {
+        clearSavedCredsBtn.disabled = true;
+        clearSavedCredsBtn.textContent = '清除中...';
+
+        function finishClear() {
+          renderSavedCredsStatus(null);
+          clearSavedCredsBtn.textContent = '已清除';
+          setTimeout(function () {
+            clearSavedCredsBtn.textContent = '清除密码';
+          }, 1400);
+        }
+
+        if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local && typeof chrome.storage.local.remove === 'function') {
+          try {
+            chrome.storage.local.remove([CREDS_STORAGE_KEY, VAULT_KEY_STORAGE_KEY, RUNTIME_STORAGE_KEY], function () {
+              if (chrome.runtime) {
+                void chrome.runtime.lastError;
+              }
+              finishClear();
+            });
+            return;
+          } catch (e) {
+            // Fallback below
+          }
+        }
+        finishClear();
+      });
+    }
+
+    if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.onChanged) {
+      chrome.storage.onChanged.addListener(function (changes, areaName) {
+        if (areaName === 'local' && changes && changes[CREDS_STORAGE_KEY]) {
+          renderSavedCredsStatus(changes[CREDS_STORAGE_KEY].newValue || null);
+        }
+      });
+    }
 
     const clearBtn = getEl('clearCacheBtn');
     if (clearBtn) {

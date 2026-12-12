@@ -242,6 +242,48 @@ html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_right 
   display: none !important;
 }
 
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_right.ws-captcha-required > p.ws-captcha-row {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  margin-top: 10px !important;
+  margin-bottom: 8px !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_right.ws-captcha-required #login_vercode,
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_right.ws-captcha-required .login_vercode {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 44% !important;
+  height: 42px !important;
+  line-height: 40px !important;
+  border-radius: 8px !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  background: var(--ws-crimson) !important;
+  color: #FFFFFF !important;
+  border: none !important;
+  float: none !important;
+  flex-shrink: 0 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_right.ws-captcha-required #verificationCode {
+  display: block !important;
+  flex: 1 !important;
+  width: auto !important;
+  height: 42px !important;
+  line-height: 40px !important;
+  padding: 0 12px !important;
+  border-radius: 8px !important;
+  border: 1px solid var(--ws-border) !important;
+  background: var(--ws-surface) !important;
+  color: var(--ws-text) !important;
+  font-size: 14px !important;
+  float: none !important;
+  box-sizing: border-box !important;
+}
+
 html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_right p input#userNumberId,
 html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_right p input#userPasswordId,
 html.ws-enabled.ws-theme-on[data-ws-page="login"] .login_cont .login_cont_right p select#userCompanyId {

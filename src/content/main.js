@@ -18,6 +18,9 @@
     if (!settings.enabled) {
       if (AssetCache) AssetCache.init(page, settings);
       if (BenefitTableEnhancer) BenefitTableEnhancer.updateSettings(settings);
+      if (page === 'login' && LoginEnhancer && typeof LoginEnhancer.cancelPendingAutoLogin === 'function') {
+        LoginEnhancer.cancelPendingAutoLogin();
+      }
       return;
     }
 
@@ -25,8 +28,16 @@
       AssetCache.init(page, settings);
     }
 
-    if (page === 'login' && settings.loginEnhance && LoginEnhancer) {
-      LoginEnhancer.init(settings);
+    if (LoginEnhancer) {
+      if (page === 'login') {
+        if (settings.loginEnhance) {
+          LoginEnhancer.init(settings);
+        } else if (typeof LoginEnhancer.cancelPendingAutoLogin === 'function') {
+          LoginEnhancer.cancelPendingAutoLogin();
+        }
+      } else if (settings.loginEnhance && typeof LoginEnhancer.initSessionMonitor === 'function') {
+        LoginEnhancer.initSessionMonitor(page, settings);
+      }
     }
 
     if (settings.creationEnhance && CreationEnhancer) {

@@ -116,27 +116,133 @@
   background: #F2F1EE;
 }
 
-/* Login helper checkbox */
+/* Login helper checkboxes & auto-relogin status */
+.ws-login-options-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  margin-top: 2px;
+}
+
 .ws-login-remember {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   font-size: 12.5px;
   color: #525866;
-  margin-top: 2px;
   user-select: none;
   cursor: pointer;
 }
 
+.ws-login-remember.ws-disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
 .ws-login-remember input[type="checkbox"] {
-  width: 16px !important;
-  height: 16px !important;
-  min-width: 16px !important;
+  width: 15px !important;
+  height: 15px !important;
+  min-width: 15px !important;
   padding: 0 !important;
   margin: 0 !important;
   accent-color: #C8102E;
   border-radius: 4px !important;
   cursor: pointer;
+}
+
+.ws-login-remember.ws-disabled input[type="checkbox"] {
+  cursor: not-allowed;
+}
+
+.ws-login-status {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 11px;
+  border-radius: 8px;
+  border: 1px solid #E6E4E0;
+  background: #FAF9F7;
+  color: #141821;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.ws-login-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #6B7280;
+  flex-shrink: 0;
+}
+
+.ws-login-status-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.ws-login-status-btn {
+  flex-shrink: 0;
+  border: 1px solid #E6E4E0;
+  background: #FFFFFF;
+  color: #141821;
+  border-radius: 6px;
+  padding: 2px 9px;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  height: auto !important;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.ws-login-status-btn:hover {
+  background: #F2F1EE;
+  border-color: #D5D2CB;
+}
+
+.ws-login-status-pending {
+  background: #FAF9F7;
+  border-color: #E6E4E0;
+  color: #141821;
+}
+
+.ws-login-status-pending .ws-login-status-dot {
+  background: #059669;
+  box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.16);
+}
+
+.ws-login-status-working {
+  background: #FFF5F6;
+  border-color: #F3C4CC;
+  color: #9E001F;
+}
+
+.ws-login-status-working .ws-login-status-dot {
+  background: #C8102E;
+  box-shadow: 0 0 0 3px rgba(200, 16, 46, 0.18);
+}
+
+.ws-login-status-warn {
+  background: #FFFBEB;
+  border-color: #FDE68A;
+  color: #92400E;
+}
+
+.ws-login-status-warn .ws-login-status-dot {
+  background: #D97706;
+}
+
+.ws-login-status-error {
+  background: #FFF5F6;
+  border-color: #F3C4CC;
+  color: #9E001F;
+}
+
+.ws-login-status-error .ws-login-status-dot {
+  background: #C8102E;
 }
 
 /* Toast Notification */
