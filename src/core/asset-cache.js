@@ -21,6 +21,28 @@
     { page: 'proposal-view', files: ['profitDemo/recommendation-new-multiple.html'] }
   ];
 
+  var PINNED_WARM_JS_PATHS = [
+    '/NewSIS/SIS/lib/echarts.min.js',
+    '/NewSIS/SIS/lib/common/common.js',
+    '/NewSIS/SIS/lib/jquery/jquery.min.js',
+    '/NewSIS/SIS/web/calculaedPremium/calculaedPremium_1_multiple_all.js'
+  ];
+
+  function buildPinnedWarmAssets(currentHref) {
+    var base = parseUrl(currentHref);
+    if (!base) return [];
+    if (base.protocol !== 'http:' && base.protocol !== 'https:') return [];
+    return PINNED_WARM_JS_PATHS.map(function (relPath) {
+      var u = parseUrl(relPath, base.origin);
+      if (!u || !isCacheableJsUrl(u.href)) return null;
+      return {
+        url: u.origin + u.pathname,
+        as: 'script',
+        priority: 120
+      };
+    }).filter(Boolean);
+  }
+
   function getDownstreamStartIndex(page) {
     if (page === 'login') return 0;
     if (page === 'home') return 1;
@@ -482,10 +504,25 @@
       var htmlQueue = htmlCandidates.filter(function (u) {
         return !state.html[u] && !state.miss[u];
       });
-      if (!htmlQueue.length) return;
 
       var discoveredAssets = [];
       var assetSeen = new Set();
+      var pinnedAssets = buildPinnedWarmAssets(window.location.href);
+      for (var p = 0; p < pinnedAssets.length; p++) {
+        var pa = pinnedAssets[p];
+        if (!assetSeen.has(pa.url) && !state.assets[pa.url] && !loadedSet.has(pa.url)) {
+          assetSeen.add(pa.url);
+          discoveredAssets.push(pa);
+        }
+      }
+
+      if (!htmlQueue.length) {
+        if (discoveredAssets.length) {
+          warmAssetsBatch();
+        }
+        return;
+      }
+
       var htmlCursor = 0;
       var htmlConcurrency = Math.min(2, htmlQueue.length);
       var activeHtmlWorkers = 0;
@@ -660,6 +697,8 @@
     WARM_STORAGE_KEY: WARM_STORAGE_KEY,
     PAGE_LARGE_JS_KEY: PAGE_LARGE_JS_KEY,
     STEP_FLOW: STEP_FLOW,
+    PINNED_WARM_JS_PATHS: PINNED_WARM_JS_PATHS,
+    buildPinnedWarmAssets: buildPinnedWarmAssets,
     getDownstreamStartIndex: getDownstreamStartIndex,
     isDynamicExcludedJs: isDynamicExcludedJs,
     isCacheableJsUrl: isCacheableJsUrl,

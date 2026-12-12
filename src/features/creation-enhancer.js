@@ -3104,6 +3104,14 @@
   }
 
   function syncRidersCollapse() {
+    var optBoxes = document.querySelectorAll('.optProductBox.select_contain');
+    for (var i = 0; i < optBoxes.length; i++) {
+      var optBox = optBoxes[i];
+      var hasVisibleText = Boolean((optBox.textContent || '').trim());
+      var hasVisibleControl = Boolean(optBox.querySelector('input:not([type="hidden"]), select, textarea, button, img'));
+      optBox.classList.toggle('ws-hidden', !hasVisibleText && !hasVisibleControl);
+    }
+
     var fujiaContain = document.querySelector('.fujiaContain');
     if (!fujiaContain) return;
     var fujiaTips = document.querySelector('.fujiaTips');
@@ -3113,56 +3121,17 @@
       syncGzRidersSplitLayout(fujiaContain, fujiaBox);
     }
 
-    if (!fujiaTips) return;
-
-    var items = getGzRiderItems(fujiaBox || fujiaContain);
-    var checkedCount = items.filter(function (item) {
-      var cb = getGzRiderCheckbox(item);
-      return cb ? Boolean(cb.checked) : true;
-    }).length;
-
     isMutatingRidersDom = true;
     try {
-      if (!fujiaTips.dataset.wsRidersCollapseInit) {
-        fujiaTips.dataset.wsRidersCollapseInit = '1';
-        fujiaTips.classList.add('ws-fujia-toggle');
-        fujiaTips.classList.remove('ws-collapsed');
-        fujiaContain.classList.remove('ws-collapsed');
-        fujiaTips.setAttribute('role', 'button');
-        fujiaTips.setAttribute('tabindex', '0');
-        fujiaTips.setAttribute('aria-expanded', 'true');
-
-        var toggleFn = function () {
-          var nextCollapsed = !fujiaContain.classList.contains('ws-collapsed');
-          fujiaContain.classList.toggle('ws-collapsed', nextCollapsed);
-          fujiaTips.classList.toggle('ws-collapsed', nextCollapsed);
-          fujiaTips.setAttribute('aria-expanded', nextCollapsed ? 'false' : 'true');
-          syncRidersCollapse();
-        };
-
-        fujiaTips.addEventListener('click', toggleFn);
-        fujiaTips.addEventListener('keydown', function (e) {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            toggleFn();
-          }
-        });
-      } else {
-        var isCollapsed = fujiaTips.classList.contains('ws-collapsed');
-        fujiaContain.classList.toggle('ws-collapsed', isCollapsed);
-        fujiaTips.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
+      fujiaContain.classList.remove('ws-collapsed');
+      if (fujiaTips) {
+        fujiaTips.classList.remove('ws-fujia-toggle', 'ws-collapsed');
+        if (fujiaTips.getAttribute('role') === 'button') fujiaTips.removeAttribute('role');
+        fujiaTips.removeAttribute('tabindex');
+        fujiaTips.removeAttribute('aria-expanded');
+        var meta = fujiaTips.querySelector('.ws-fujia-meta');
+        if (meta && meta.parentNode) meta.parentNode.removeChild(meta);
       }
-
-      var meta = fujiaTips.querySelector('.ws-fujia-meta');
-      if (!meta) {
-        meta = createEl('span', { className: 'ws-fujia-meta' });
-        fujiaTips.appendChild(meta);
-      }
-      var collapsedNow = fujiaContain.classList.contains('ws-collapsed');
-      var countText = items.length
-        ? (checkedCount > 0 ? '已选 ' + checkedCount + ' / ' + items.length + ' 项' : '共 ' + items.length + ' 项')
-        : '';
-      meta.textContent = (countText ? countText + ' · ' : '') + (collapsedNow ? '点击展开 ▸' : '点击收起 ▾');
     } finally {
       isMutatingRidersDom = false;
     }

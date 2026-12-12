@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "WonderSIS — 友邦 SIS 计划书增强助手",
-  "version": "1.0.28",
+  "version": "1.0.29",
   "description": "为友邦 NewSIS 提供现代化界面、流畅计划书创建体验，以及保障利益表 Excel/CSV 下载、IRR/单利收益率计算与可视化图表分析。",
   "permissions": [
     "storage",

@@ -5694,6 +5694,11 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .fujiaBox.select_contain
   box-sizing: border-box !important;
 }
 
+html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .optProductBox.select_contain:empty,
+html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .optProductBox.select_contain.ws-hidden {
+  display: none !important;
+}
+
 html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .fujiaContain,
 html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .fujiaTips {
   max-width: 1080px !important;
@@ -5704,42 +5709,10 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .fujiaTips {
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .fujiaTips {
-  margin: 2px auto 6px !important;
+  margin: 4px auto 6px !important;
   font-size: 12.5px !important;
   font-weight: 700 !important;
   color: var(--ws-text) !important;
-}
-
-html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .fujiaTips.ws-fujia-toggle {
-  display: flex !important;
-  align-items: center !important;
-  justify-content: space-between !important;
-  gap: 12px !important;
-  padding: 10px 16px !important;
-  margin: 0 auto 8px !important;
-  background: var(--ws-surface) !important;
-  border: 1px solid var(--ws-border) !important;
-  border-radius: 12px !important;
-  box-shadow: var(--ws-shadow-sm) !important;
-  cursor: pointer !important;
-  user-select: none !important;
-  transition: border-color 0.14s ease, background-color 0.14s ease !important;
-}
-
-html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .fujiaTips.ws-fujia-toggle:hover {
-  border-color: var(--ws-crimson-border) !important;
-  background: var(--ws-surface-subtle) !important;
-}
-
-html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .fujiaTips.ws-fujia-toggle .ws-fujia-meta {
-  font-size: 12px !important;
-  font-weight: 600 !important;
-  color: var(--ws-crimson) !important;
-  white-space: nowrap !important;
-}
-
-html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .fujiaContain.ws-collapsed {
-  display: none !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .tipsTitle {
@@ -5920,6 +5893,15 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .input_box {
   box-sizing: border-box !important;
 }
 
+html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .input_box > * {
+  position: static !important;
+  float: none !important;
+  flex: 0 0 auto !important;
+  width: auto !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+}
+
 html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .input_box input.testBF {
   position: static !important;
   float: none !important;
@@ -5940,7 +5922,8 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .input_box input.testBF 
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .input_box > span,
-html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .input_box > label {
+html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .input_box > label,
+html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .input_box > p {
   position: static !important;
   float: none !important;
   flex: 0 0 auto !important;
@@ -5951,6 +5934,7 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .input_box > label {
   line-height: 1.4 !important;
   font-size: 12.5px !important;
   color: var(--ws-text-secondary) !important;
+  white-space: nowrap !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .input_box > p.select_condition {
@@ -5992,7 +5976,7 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .fujiaBox .fujiaItem .bg
 }
 
 /* additionalRisks_gz.html: two-column optional riders layout (left list + right config panel) */
-html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .fujiaContain.ws-gz-riders-shell:not(.ws-collapsed) {
+html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .fujiaContain.ws-gz-riders-shell {
   display: grid !important;
   grid-template-columns: minmax(290px, 38%) minmax(0, 1fr) !important;
   align-items: stretch !important;
@@ -6452,7 +6436,7 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .ws-gz-unselected-btn.ws
 }
 
 @media (max-width: 860px) {
-  html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .fujiaContain.ws-gz-riders-shell:not(.ws-collapsed) {
+  html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .fujiaContain.ws-gz-riders-shell {
     grid-template-columns: 1fr !important;
   }
   html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .ws-gz-riders-left {

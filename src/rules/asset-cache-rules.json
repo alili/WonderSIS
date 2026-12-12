@@ -630,6 +630,24 @@
     }
   },
   {
+    "id": 39,
+    "priority": 2,
+    "action": {
+      "type": "modifyHeaders",
+      "responseHeaders": [
+        { "header": "Cache-Control", "operation": "set", "value": "private, max-age=604800" },
+        { "header": "Pragma", "operation": "remove" },
+        { "header": "Expires", "operation": "remove" },
+        { "header": "X-WonderSIS-Cache", "operation": "set", "value": "js-lib-7d" }
+      ]
+    },
+    "condition": {
+      "urlFilter": "||m.aia.com.cn/NewSIS/SIS/web/calculaedPremium/calculaedPremium_1_multiple_all.js^",
+      "isUrlFilterCaseSensitive": false,
+      "resourceTypes": ["script", "xmlhttprequest", "other"]
+    }
+  },
+  {
     "id": 100,
     "priority": 10,
     "action": { "type": "allow" },

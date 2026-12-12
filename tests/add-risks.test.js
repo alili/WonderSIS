@@ -108,6 +108,11 @@ function createMockElement(tagName, opts = {}) {
     else el.attributes[k] = String(v);
   };
   el.getAttribute = (k) => (k === 'id' ? el.id : (el.attributes[k] ?? null));
+  el.hasAttribute = (k) => (k === 'id' ? Boolean(el.id) : Object.prototype.hasOwnProperty.call(el.attributes, k));
+  el.removeAttribute = (k) => {
+    if (k === 'id') el.id = '';
+    else delete el.attributes[k];
+  };
 
   el.detachFromParent = () => {
     if (el.parentNode) {
@@ -652,6 +657,7 @@ function buildGzMockDocument() {
   const body = createMockElement('body');
   const contain2 = createMockElement('div', { classes: ['contain2', 'allContain'] });
   const selectContain = createMockElement('div', { classes: ['select_contain'] });
+  const optProductBox = createMockElement('div', { classes: ['optProductBox', 'select_contain'] });
   const fujiaTips = createMockElement('div', { classes: ['fujiaTips'], textContent: '可添加附加险（可多选）' });
   const fujiaContain = createMockElement('div', { classes: ['fujiaContain'] });
   const fujiaBox = createMockElement('div', { classes: ['fujiaBox', 'select_contain'] });
@@ -662,6 +668,7 @@ function buildGzMockDocument() {
   html.appendChild(body);
   body.appendChild(contain2);
   contain2.appendChild(selectContain);
+  selectContain.appendChild(optProductBox);
   selectContain.appendChild(fujiaTips);
   selectContain.appendChild(fujiaContain);
   fujiaContain.appendChild(fujiaBox);
@@ -728,7 +735,7 @@ function buildGzMockDocument() {
     return { item, cb };
   }
 
-  return { doc, fujiaTips, fujiaContain, fujiaBox, addGzRider };
+  return { doc, optProductBox, fujiaTips, fujiaContain, fujiaBox, addGzRider };
 }
 
 test('CreationEnhancer builds two-column layout for additionalRisks_gz.html with left list and right term config', () => {
@@ -762,7 +769,10 @@ test('CreationEnhancer builds two-column layout for additionalRisks_gz.html with
   withMockBrowser(m.doc, () => {
     CreationEnhancer.init('step-riders');
 
-    // 1. Default expanded and two-column shell constructed without moving items out of .fujiaBox
+    // 1. Always expanded (no collapse toggle), empty optProductBox hidden, and two-column shell constructed
+    assert.equal(m.optProductBox.classList.contains('ws-hidden'), true);
+    assert.equal(m.fujiaTips.classList.contains('ws-fujia-toggle'), false);
+    assert.equal(m.fujiaTips.querySelector('.ws-fujia-meta'), null);
     assert.equal(m.fujiaContain.classList.contains('ws-collapsed'), false);
     assert.equal(m.fujiaContain.classList.contains('ws-gz-riders-shell'), true);
     const leftPane = m.fujiaContain.querySelector('.ws-gz-riders-left');
@@ -823,12 +833,15 @@ test('CreationEnhancer builds two-column layout for additionalRisks_gz.html with
 
 test('wondersis-theme.css defines two-column split layout styles for additionalRisks_gz.html', () => {
   const css = fs.readFileSync(path.join(ROOT, 'src/styles/wondersis-theme.css'), 'utf8');
-  assert.ok(css.includes('.fujiaContain.ws-gz-riders-shell:not(.ws-collapsed)'));
+  assert.ok(css.includes('.optProductBox.select_contain:empty'));
+  assert.ok(css.includes('.fujiaContain.ws-gz-riders-shell'));
+  assert.ok(!css.includes('.fujiaTips.ws-fujia-toggle'));
   assert.ok(css.includes('.ws-gz-riders-left'));
   assert.ok(css.includes('.ws-gz-riders-right'));
   assert.ok(css.includes('.ws-gz-item-hidden'));
   assert.ok(css.includes('.ws-gz-item-active'));
   assert.ok(/\.ws-gz-row-name\s*\{[\s\S]*?white-space:\s*nowrap\s*!important;[\s\S]*?text-overflow:\s*ellipsis\s*!important;/.test(css));
+  assert.ok(/\.input_box\s*>\s*\*\s*\{[\s\S]*?position:\s*static\s*!important;[\s\S]*?float:\s*none\s*!important;/.test(css));
   assert.ok(/\.input_box\s+input\.testBF\s*\{[\s\S]*?position:\s*static\s*!important;[\s\S]*?float:\s*none\s*!important;/.test(css));
   assert.ok(!css.includes('.ws-coverage-chips'));
 
