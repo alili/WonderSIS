@@ -7477,7 +7477,9 @@ html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table tbody
   color: var(--ws-text) !important;
 }
 
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 .in-content .mytable > table tbody.myRedActive tr.ws-row-breakeven td,
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 .in-content .mytable > table tbody tr.ws-row-breakeven td,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table tbody.myRedActive tr.ws-row-breakeven td,
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table tbody tr.ws-row-breakeven td {
   background-color: var(--ws-emerald-soft) !important;
   color: var(--ws-emerald-ink) !important;
@@ -7497,6 +7499,20 @@ html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table thead
   background-color: #FFF1F3 !important;
   color: #9E001F !important;
   font-weight: 700 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 .in-content .mytable > table tr.ws-row-hidden,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 .in-content .mytable > table tbody tr.ws-row-hidden,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table tr.ws-row-hidden,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table tbody tr.ws-row-hidden {
+  display: none !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 .in-content .mytable > table th.ws-col-hidden,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 .in-content .mytable > table td.ws-col-hidden,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table th.ws-col-hidden,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table td.ws-col-hidden {
+  display: none !important;
 }
 
 /* Floating bottom dock */

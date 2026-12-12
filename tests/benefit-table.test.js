@@ -1,0 +1,365 @@
+'use strict';
+
+var test = require('node:test');
+var assert = require('node:assert/strict');
+var fs = require('node:fs');
+var path = require('node:path');
+
+var Settings = require('../src/core/settings.js');
+var TableParser = require('../src/core/table-parser.js');
+var Finance = require('../src/core/finance.js');
+var fixtures = require('./fixtures/aia-tables.js');
+
+global.window = global;
+global.WonderSIS = {
+  Settings: Settings,
+  TableParser: TableParser,
+  Finance: Finance
+};
+
+var BenefitTableEnhancer = require('../src/features/benefit-table-enhancer.js');
+
+var ROOT = path.resolve(__dirname, '..');
+
+function makeClassList(classStr) {
+  var set = new Set(String(classStr || '').split(/\s+/).filter(Boolean));
+  return {
+    contains: function (c) { return set.has(c); },
+    add: function () {
+      for (var i = 0; i < arguments.length; i++) {
+        if (arguments[i]) set.add(arguments[i]);
+      }
+    },
+    remove: function () {
+      for (var i = 0; i < arguments.length; i++) {
+        set.delete(arguments[i]);
+      }
+    },
+    toggle: function (c, force) {
+      if (force === undefined) {
+        if (set.has(c)) { set.delete(c); return false; }
+        set.add(c);
+        return true;
+      }
+      if (force) set.add(c);
+      else set.delete(c);
+      return Boolean(force);
+    }
+  };
+}
+
+function matchesSelector(el, sel) {
+  sel = sel.trim();
+  if (!el || !el.tagName) return false;
+  var attrRules = [];
+  var notRules = [];
+  sel = sel.replace(/:not\(([^)]+)\)/g, function (_, inner) {
+    notRules.push(inner);
+    return '';
+  });
+  sel = sel.replace(/\[([a-zA-Z0-9_-]+)(?:=["']?([^"'\]]*)["']?)?\]/g, function (_, k, v) {
+    attrRules.push({ k: k, v: v });
+    return '';
+  });
+  var tagMatch = /^([a-zA-Z0-9_-]+)/.exec(sel);
+  if (tagMatch) {
+    if (el.tagName !== tagMatch[1].toUpperCase()) return false;
+    sel = sel.slice(tagMatch[0].length);
+  }
+  var clsMatches = sel.match(/\.([a-zA-Z0-9_-]+)/g) || [];
+  for (var i = 0; i < clsMatches.length; i++) {
+    if (!el.classList.contains(clsMatches[i].slice(1))) return false;
+  }
+  for (var j = 0; j < attrRules.length; j++) {
+    var rule = attrRules[j];
+    var dataKey = rule.k.indexOf('data-') === 0
+      ? rule.k.slice(5).replace(/-([a-z])/g, function (_, ch) { return ch.toUpperCase(); })
+      : null;
+    var val = dataKey && el.dataset && el.dataset[dataKey] !== undefined
+      ? el.dataset[dataKey]
+      : (el.attrs ? el.attrs[rule.k.toLowerCase()] : undefined);
+    if (val === undefined || val === null) return false;
+    if (rule.v !== undefined && String(val) !== rule.v) return false;
+  }
+  for (var k = 0; k < notRules.length; k++) {
+    if (matchesSelector(el, notRules[k])) return false;
+  }
+  return true;
+}
+
+function makeMockElement(tagName, attrs, textContent) {
+  var styleMap = {};
+  var el = {
+    nodeType: 1,
+    tagName: tagName.toUpperCase(),
+    attrs: attrs || {},
+    textContent: textContent || '',
+    children: [],
+    parentNode: null,
+    dataset: {},
+    classList: makeClassList((attrs && attrs['class']) || ''),
+    style: {
+      setProperty: function (k, v) { styleMap[k] = String(v); },
+      getPropertyValue: function (k) { return styleMap[k] || ''; }
+    },
+    getAttribute: function (k) {
+      var val = this.attrs[String(k).toLowerCase()];
+      return val !== undefined ? String(val) : null;
+    },
+    setAttribute: function (k, v) {
+      this.attrs[String(k).toLowerCase()] = String(v);
+      if (k.toLowerCase() === 'class') this.classList = makeClassList(v);
+      if (k.toLowerCase() === 'colspan') this.colSpan = parseInt(v, 10);
+      if (k.toLowerCase() === 'rowspan') this.rowSpan = parseInt(v, 10);
+    },
+    getBoundingClientRect: function () { return { width: 80, height: 32 }; },
+    appendChild: function (child) {
+      child.parentNode = this;
+      this.children.push(child);
+      if (this.tagName === 'TR' && (child.tagName === 'TH' || child.tagName === 'TD')) {
+        if (!this.cells) this.cells = [];
+        this.cells.push(child);
+      }
+      return child;
+    },
+    insertBefore: function (newNode, refNode) {
+      if (!refNode) return this.appendChild(newNode);
+      var idx = this.children.indexOf(refNode);
+      if (idx === -1) return this.appendChild(newNode);
+      newNode.parentNode = this;
+      this.children.splice(idx, 0, newNode);
+      if (this.tagName === 'TR' && (newNode.tagName === 'TH' || newNode.tagName === 'TD')) {
+        this.cells = this.children.filter(function (c) { return c.tagName === 'TH' || c.tagName === 'TD'; });
+      }
+      return newNode;
+    },
+    removeChild: function (child) {
+      var idx = this.children.indexOf(child);
+      if (idx !== -1) {
+        this.children.splice(idx, 1);
+        child.parentNode = null;
+        if (this.tagName === 'TR') {
+          this.cells = this.children.filter(function (c) { return c.tagName === 'TH' || c.tagName === 'TD'; });
+        }
+      }
+      return child;
+    },
+    querySelectorAll: function (selector) {
+      var selectors = selector.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+      var results = [];
+      var seen = new Set();
+      selectors.forEach(function (single) {
+        var parts = single.split(/\s+/);
+        function walk(node, ancestorChain) {
+          if (!node || !node.children) return;
+          node.children.forEach(function (ch) {
+            if (matchesSelector(ch, parts[parts.length - 1])) {
+              var ok = true;
+              if (parts.length > 1) {
+                var aIdx = ancestorChain.length - 1;
+                for (var p = parts.length - 2; p >= 0; p--) {
+                  while (aIdx >= 0 && !matchesSelector(ancestorChain[aIdx], parts[p])) {
+                    aIdx--;
+                  }
+                  if (aIdx < 0) { ok = false; break; }
+                  aIdx--;
+                }
+              }
+              if (ok && !seen.has(ch)) {
+                seen.add(ch);
+                results.push(ch);
+              }
+            }
+            walk(ch, ancestorChain.concat([ch]));
+          });
+        }
+        walk(el, []);
+      });
+      return results;
+    },
+    querySelector: function (selector) {
+      return this.querySelectorAll(selector)[0] || null;
+    }
+  };
+  Object.defineProperty(el, 'nextSibling', {
+    get: function () {
+      if (!this.parentNode) return null;
+      var siblings = this.parentNode.children;
+      var i = siblings.indexOf(this);
+      return i !== -1 && i + 1 < siblings.length ? siblings[i + 1] : null;
+    }
+  });
+  Object.defineProperty(el, 'className', {
+    get: function () { return this.attrs['class'] || ''; },
+    set: function (v) {
+      this.attrs['class'] = String(v || '');
+      this.classList = makeClassList(v);
+    }
+  });
+  if (attrs && attrs.rowspan) el.rowSpan = parseInt(attrs.rowspan, 10);
+  if (attrs && attrs.colspan) el.colSpan = parseInt(attrs.colspan, 10);
+  return el;
+}
+
+function buildDomTable(html) {
+  var tableEl = makeMockElement('table', {});
+  var tHead = makeMockElement('thead', {});
+  tHead.rows = [];
+  var tBody = makeMockElement('tbody', {});
+  tBody.rows = [];
+  tableEl.tHead = tHead;
+  tableEl.tBodies = [tBody];
+  tableEl.appendChild(tHead);
+  tableEl.appendChild(tBody);
+
+  function parseAttrs(attrStr) {
+    var attrs = {};
+    var re = /([a-zA-Z0-9_-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g;
+    var m;
+    while ((m = re.exec(attrStr || '')) !== null) {
+      attrs[m[1].toLowerCase()] = m[2] !== undefined ? m[2] : (m[3] !== undefined ? m[3] : m[4]);
+    }
+    return attrs;
+  }
+
+  function decodeHtml(str) {
+    return String(str || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+
+  function parseSection(sectionHtml, parentEl, rowsArr) {
+    var trRegex = /<tr([^>]*)>([\s\S]*?)<\/tr>/gi;
+    var trMatch;
+    while ((trMatch = trRegex.exec(sectionHtml)) !== null) {
+      var tr = makeMockElement('tr', parseAttrs(trMatch[1]));
+      tr.cells = [];
+      var cellRegex = /<(th|td)([^>]*)>([\s\S]*?)<\/\1>/gi;
+      var cMatch;
+      while ((cMatch = cellRegex.exec(trMatch[2])) !== null) {
+        var cell = makeMockElement(cMatch[1], parseAttrs(cMatch[2]), decodeHtml(cMatch[3]));
+        tr.appendChild(cell);
+      }
+      parentEl.appendChild(tr);
+      rowsArr.push(tr);
+    }
+  }
+
+  var theadMatch = /<thead[^>]*>([\s\S]*?)<\/thead>/i.exec(html);
+  var tbodyMatch = /<tbody[^>]*>([\s\S]*?)<\/tbody>/i.exec(html);
+  if (theadMatch) parseSection(theadMatch[1], tHead, tHead.rows);
+  if (tbodyMatch) parseSection(tbodyMatch[1], tBody, tBody.rows);
+  return tableEl;
+}
+
+function setupMockDocument() {
+  global.document = {
+    createElement: function (tag) {
+      return makeMockElement(tag, {});
+    }
+  };
+}
+
+test('BenefitTableEnhancer injects IRR/单利 immediately right of total column and marks breakeven by color only (Fixture A)', function () {
+  setupMockDocument();
+  var tableEl = buildDomTable(fixtures.FIXTURE_A_HTML);
+  var parsed = TableParser.parseTable(tableEl);
+  var analysis = Finance.analyzeIllustration(parsed, { premiumTiming: 'start', includeAnnuityFlow: true, realizationRate: 1.0 });
+
+  BenefitTableEnhancer._annotateTableCells(tableEl);
+  BenefitTableEnhancer._syncInjectedTableColumns(tableEl, parsed, analysis, true);
+
+  // In Fixture A, row 1 of thead has 红利 生存总利益 (index 13) followed by 保证 当年度增额红利 (index 14).
+  // Injected 红利IRR & 红利单利 must appear immediately after 红利 生存总利益, before 保证 当年度增额红利!
+  var hdrRow1Labels = tableEl.tHead.rows[1].children.map(function (c) { return c.textContent; });
+  var divTotalIdx = hdrRow1Labels.indexOf('生存总利益');
+  assert.ok(divTotalIdx !== -1);
+  assert.equal(hdrRow1Labels[divTotalIdx + 1], '红利IRR');
+  assert.equal(hdrRow1Labels[divTotalIdx + 2], '红利单利');
+  assert.equal(hdrRow1Labels[divTotalIdx + 3], '当年度增额红利');
+
+  // Guaranteed IRR & 单利 must appear immediately after 保证 生存总利益 (at the end of guaranteed group)
+  var lastIdx = hdrRow1Labels.lastIndexOf('生存总利益');
+  assert.equal(hdrRow1Labels[lastIdx + 1], '保证IRR');
+  assert.equal(hdrRow1Labels[lastIdx + 2], '保证单利');
+
+  // Group headers in row 0 must expand their colSpan by 2 each
+  var divGroupTh = tableEl.tHead.rows[0].children[4];
+  var guarGroupTh = tableEl.tHead.rows[0].children[5];
+  assert.equal(divGroupTh.textContent, '红利利益演示');
+  assert.equal(divGroupTh.colSpan, 12);
+  assert.equal(guarGroupTh.textContent, '保证利益演示');
+  assert.equal(guarGroupTh.colSpan, 11);
+
+  // Body rows must match header column count (23 + 4 = 27) and place IRR right after col 13 and col 22
+  var firstBodyRow = tableEl.tBodies[0].rows[0];
+  assert.equal(firstBodyRow.children.length, 27);
+  assert.equal(firstBodyRow.children[13].textContent, '1,043,681');
+  assert.ok(firstBodyRow.children[14].classList.contains('ws-injected-col'));
+  assert.ok(firstBodyRow.children[15].classList.contains('ws-injected-col'));
+  assert.equal(firstBodyRow.children[24].textContent, '1,026,690');
+  assert.ok(firstBodyRow.children[25].classList.contains('ws-injected-col'));
+  assert.ok(firstBodyRow.children[26].classList.contains('ws-injected-col'));
+
+  // Breakeven row must use ws-row-breakeven color class ONLY, with NO .ws-be-badge or '回本' text
+  var beRows = tableEl.querySelectorAll('tr.ws-row-breakeven');
+  assert.ok(beRows.length >= 1, 'Expected at least one breakeven row');
+  assert.equal(tableEl.querySelectorAll('.ws-be-badge').length, 0, 'Must not inject .ws-be-badge');
+  beRows.forEach(function (tr) {
+    assert.equal(tr.textContent.indexOf('回本'), -1, 'Must not contain 回本 text in table row');
+  });
+
+  // Clearing injected cols restores original colSpans
+  BenefitTableEnhancer._clearInjectedCols(tableEl);
+  assert.equal(divGroupTh.colSpan, 10);
+  assert.equal(guarGroupTh.colSpan, 9);
+  assert.equal(firstBodyRow.children.length, 23);
+});
+
+test('BenefitTableEnhancer places IRR right of cashValue in Fixture B and filters column presets properly', function () {
+  setupMockDocument();
+  var tableEl = buildDomTable(fixtures.FIXTURE_B_HTML);
+  var parsed = TableParser.parseTable(tableEl);
+  var analysis = Finance.analyzeIllustration(parsed, { premiumTiming: 'start', includeAnnuityFlow: true, realizationRate: 1.0 });
+
+  BenefitTableEnhancer._annotateTableCells(tableEl);
+  BenefitTableEnhancer._syncInjectedTableColumns(tableEl, parsed, analysis, true);
+
+  // Fixture B: dividend cashValue is col 5 (总退保金（总现金价值）), guaranteed cashValue is col 12
+  var hdrRow1Labels = tableEl.tHead.rows[1].children.map(function (c) { return c.textContent; });
+  var firstCvIdx = hdrRow1Labels.indexOf('总退保金（总现金价值）');
+  assert.equal(hdrRow1Labels[firstCvIdx + 1], '红利IRR');
+  assert.equal(hdrRow1Labels[firstCvIdx + 2], '红利单利');
+  assert.equal(hdrRow1Labels[firstCvIdx + 3], '当年度增额红利');
+
+  var secondCvIdx = hdrRow1Labels.lastIndexOf('总退保金（总现金价值）');
+  assert.equal(hdrRow1Labels[secondCvIdx + 1], '保证IRR');
+  assert.equal(hdrRow1Labels[secondCvIdx + 2], '保证单利');
+
+  // Column preset: 'dividend' hides guaranteed original & injected cols and updates group colSpans
+  BenefitTableEnhancer._applyTableColumnView(tableEl, parsed, 'dividend');
+  var divGroupTh = tableEl.tHead.rows[0].children[4];
+  var guarGroupTh = tableEl.tHead.rows[0].children[5];
+  assert.equal(divGroupTh.classList.contains('ws-col-hidden'), false);
+  // 5 non-redundant dividend cols + 2 injected dividend cols = 7
+  assert.equal(divGroupTh.colSpan, 7);
+  assert.equal(guarGroupTh.classList.contains('ws-col-hidden'), true);
+
+  var bodyRow0 = tableEl.tBodies[0].rows[0];
+  var visibleBodyCells = bodyRow0.children.filter(function (td) { return !td.classList.contains('ws-col-hidden'); });
+  // 4 base cols + 7 dividend cols = 11 visible cells
+  assert.equal(visibleBodyCells.length, 11);
+
+  // Column preset: 'guaranteed' hides dividend original & injected cols
+  BenefitTableEnhancer._applyTableColumnView(tableEl, parsed, 'guaranteed');
+  assert.equal(divGroupTh.classList.contains('ws-col-hidden'), true);
+  assert.equal(guarGroupTh.classList.contains('ws-col-hidden'), false);
+  // 2 non-redundant guaranteed cols + 2 injected guaranteed cols = 4
+  assert.equal(guarGroupTh.colSpan, 4);
+});
+
+test('wondersis-theme.css overrides table cell/row display for .ws-col-hidden and .ws-row-hidden', function () {
+  var css = fs.readFileSync(path.join(ROOT, 'src/styles/wondersis-theme.css'), 'utf8');
+  assert.ok(css.includes('th.ws-col-hidden'), 'theme.css must override th display for .ws-col-hidden');
+  assert.ok(css.includes('td.ws-col-hidden'), 'theme.css must override td display for .ws-col-hidden');
+  assert.ok(css.includes('tr.ws-row-hidden'), 'theme.css must override tr display for .ws-row-hidden');
+  assert.ok(css.includes('tbody.myRedActive tr.ws-row-breakeven td'), 'breakeven row color must beat 5n+5 zebra striping');
+});

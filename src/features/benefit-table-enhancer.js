@@ -96,6 +96,7 @@
           cell.dataset.wsColStart = String(cursor);
           cell.dataset.wsColEnd = String(cursor + cs - 1);
           cell.dataset.wsOrigColspan = String(cs);
+          cell.dataset.wsHdrRow = String(rIdx);
           if (cursor === 0 && cs === 1) cell.classList.add('ws-sticky-col-0');
           if (cursor === 1 && cs === 1) cell.classList.add('ws-sticky-col-1');
           for (var dr = 0; dr < rs && rIdx + dr < headerRows.length; dr++) {
@@ -162,10 +163,66 @@
     injected.forEach(function (el) {
       if (el.parentNode) el.parentNode.removeChild(el);
     });
+    var hdrCells = tableEl.querySelectorAll('thead th[data-ws-orig-colspan], thead td[data-ws-orig-colspan]');
+    hdrCells.forEach(function (cell) {
+      var orig = parseInt(cell.dataset.wsOrigColspan, 10);
+      if (orig > 0 && cell.colSpan !== orig) cell.colSpan = orig;
+    });
     var beRows = tableEl.querySelectorAll('tr.ws-row-breakeven');
     beRows.forEach(function (tr) { tr.classList.remove('ws-row-breakeven'); });
     var badges = tableEl.querySelectorAll('.ws-be-badge');
     badges.forEach(function (b) { if (b.parentNode) b.parentNode.removeChild(b); });
+  }
+
+  function findAnchorColIndex(parsed, scenario) {
+    var mapping = (parsed && parsed.mapping) || {};
+    var scenMap = mapping[scenario];
+    if (scenMap) {
+      if (scenMap.totalLiving !== null && scenMap.totalLiving !== undefined) return scenMap.totalLiving;
+      if (scenMap.cashValue !== null && scenMap.cashValue !== undefined) return scenMap.cashValue;
+    }
+    var cols = (parsed && parsed.columns) || [];
+    var lastIdx = null;
+    for (var i = 0; i < cols.length; i++) {
+      if (cols[i].scenario === scenario) lastIdx = cols[i].index;
+    }
+    return lastIdx;
+  }
+
+  function insertAfterNode(newNode, refNode) {
+    if (!refNode || !refNode.parentNode) return;
+    refNode.parentNode.insertBefore(newNode, refNode.nextSibling);
+  }
+
+  function findLeafHeaderCell(thead, colIdx) {
+    if (!thead || colIdx === null || colIdx === undefined) return null;
+    var best = null;
+    var bestRow = -1;
+    var cells = thead.querySelectorAll('th[data-ws-col-start], td[data-ws-col-start]');
+    cells.forEach(function (cell) {
+      if (cell.classList.contains('ws-injected-col')) return;
+      var cStart = parseInt(cell.dataset.wsColStart, 10);
+      var cEnd = parseInt(cell.dataset.wsColEnd, 10);
+      var hdrRow = parseInt(cell.dataset.wsHdrRow || '0', 10);
+      if (colIdx >= cStart && colIdx <= cEnd && hdrRow >= bestRow) {
+        best = cell;
+        bestRow = hdrRow;
+      }
+    });
+    return best;
+  }
+
+  function findRowCellByCol(tr, colIdx) {
+    if (!tr || colIdx === null || colIdx === undefined) return null;
+    var target = String(colIdx);
+    var children = tr.children || [];
+    for (var i = 0; i < children.length; i++) {
+      var td = children[i];
+      if (!td.classList.contains('ws-injected-col') && td.dataset && td.dataset.wsCol === target) {
+        return td;
+      }
+    }
+    return null;
   }
 
   function syncInjectedTableColumns(tableEl, parsed, analysis, enabled) {
@@ -175,43 +232,88 @@
       if (!enabled || !analysis || !analysis.rows.length) return;
 
       var hasDiv = analysis.hasDividend;
-      var cols = [
-        { label: '保证IRR', scenario: 'guaranteed', field: 'irr' },
-        { label: '保证单利', scenario: 'guaranteed', field: 'simpleRate' }
-      ];
+      var colGroups = [];
       if (hasDiv) {
-        cols.push(
-          { label: '红利IRR', scenario: 'dividend', field: 'irr' },
-          { label: '红利单利', scenario: 'dividend', field: 'simpleRate' }
-        );
+        colGroups.push({
+          scenario: 'dividend',
+          anchorCol: findAnchorColIndex(parsed, 'dividend'),
+          cols: [
+            { label: '红利IRR', scenario: 'dividend', field: 'irr' },
+            { label: '红利单利', scenario: 'dividend', field: 'simpleRate' }
+          ]
+        });
       }
+      colGroups.push({
+        scenario: 'guaranteed',
+        anchorCol: findAnchorColIndex(parsed, 'guaranteed'),
+        cols: [
+          { label: '保证IRR', scenario: 'guaranteed', field: 'irr' },
+          { label: '保证单利', scenario: 'guaranteed', field: 'simpleRate' }
+        ]
+      });
 
       var thead = tableEl.tHead || tableEl.querySelector('thead');
       if (thead && thead.rows.length > 0) {
-        var hRows = Array.prototype.slice.call(thead.rows);
-        if (hRows.length === 1) {
-          cols.forEach(function (c) {
-            hRows[0].appendChild(createEl('th', {
+        var hRows = Array.prototype.slice.call(thead.rows).filter(function (tr) {
+          return !tr.classList.contains('ws-injected-row');
+        });
+        colGroups.forEach(function (group) {
+          var anchorTh = findLeafHeaderCell(thead, group.anchorCol);
+          if (anchorTh && anchorTh.parentNode) {
+            var anchorHdrRow = parseInt(anchorTh.dataset.wsHdrRow || '0', 10);
+            var leafRs = Math.max(1, parseInt(anchorTh.rowSpan || anchorTh.getAttribute('rowspan') || 1, 10) || 1);
+            var refTh = anchorTh;
+            group.cols.forEach(function (c) {
+              var th = createEl('th', {
+                className: 'ws-injected-col',
+                textContent: c.label
+              });
+              if (leafRs > 1) th.rowSpan = leafRs;
+              th.dataset.wsScenario = group.scenario;
+              th.dataset.wsAnchorCol = String(group.anchorCol);
+              th.dataset.wsHdrRow = String(anchorHdrRow);
+              insertAfterNode(th, refTh);
+              refTh = th;
+            });
+            // Expand ancestor group headers spanning anchorCol
+            thead.querySelectorAll('th[data-ws-col-start], td[data-ws-col-start]').forEach(function (cell) {
+              if (cell.classList.contains('ws-injected-col')) return;
+              var r = parseInt(cell.dataset.wsHdrRow || '0', 10);
+              var cStart = parseInt(cell.dataset.wsColStart, 10);
+              var cEnd = parseInt(cell.dataset.wsColEnd, 10);
+              if (r < anchorHdrRow && group.anchorCol >= cStart && group.anchorCol <= cEnd) {
+                cell.colSpan = (cell.colSpan || 1) + group.cols.length;
+              }
+            });
+          } else if (hRows.length === 1) {
+            group.cols.forEach(function (c) {
+              var th = createEl('th', {
+                className: 'ws-injected-col',
+                textContent: c.label
+              });
+              th.dataset.wsScenario = group.scenario;
+              hRows[0].appendChild(th);
+            });
+          } else {
+            var groupTh = createEl('th', {
               className: 'ws-injected-col',
-              textContent: c.label
-            }));
-          });
-        } else {
-          var groupTh = createEl('th', {
-            className: 'ws-injected-col',
-            colspan: String(cols.length),
-            rowspan: String(hRows.length - 1),
-            textContent: 'WonderSIS 收益率测算'
-          });
-          hRows[0].appendChild(groupTh);
-          var lastHdr = hRows[hRows.length - 1];
-          cols.forEach(function (c) {
-            lastHdr.appendChild(createEl('th', {
-              className: 'ws-injected-col',
-              textContent: c.label
-            }));
-          });
-        }
+              colspan: String(group.cols.length),
+              rowspan: String(hRows.length - 1),
+              textContent: 'WonderSIS 收益率测算'
+            });
+            groupTh.dataset.wsScenario = group.scenario;
+            hRows[0].appendChild(groupTh);
+            var lastHdr = hRows[hRows.length - 1];
+            group.cols.forEach(function (c) {
+              var th = createEl('th', {
+                className: 'ws-injected-col',
+                textContent: c.label
+              });
+              th.dataset.wsScenario = group.scenario;
+              lastHdr.appendChild(th);
+            });
+          }
+        });
       }
 
       var beG = analysis.breakeven && analysis.breakeven.guaranteed ? analysis.breakeven.guaranteed.rowIndex : -1;
@@ -224,21 +326,30 @@
         var isBe = idx === beG || idx === beD;
         if (isBe) {
           tr.classList.add('ws-row-breakeven');
-          var firstCell = tr.querySelector('td:not(.ws-injected-col)');
-          if (firstCell && !firstCell.querySelector('.ws-be-badge')) {
-            var label = (idx === beD && idx === beG) ? '保/红回本' : (idx === beD ? '红利回本' : '保证回本');
-            firstCell.appendChild(createEl('span', { className: 'ws-be-badge', textContent: label }));
-          }
         }
 
-        cols.forEach(function (c) {
-          var scen = aRow[c.scenario];
-          var val = scen ? scen[c.field] : null;
-          var txt = val !== null && Number.isFinite(val) ? Settings.formatPercent(val, 2) : '—';
-          tr.appendChild(createEl('td', {
-            className: 'ws-injected-col',
-            textContent: txt
-          }));
+        colGroups.forEach(function (group) {
+          var anchorTd = findRowCellByCol(tr, group.anchorCol);
+          var refTd = anchorTd;
+          group.cols.forEach(function (c) {
+            var scen = aRow[c.scenario];
+            var val = scen ? scen[c.field] : null;
+            var txt = val !== null && Number.isFinite(val) ? Settings.formatPercent(val, 2) : '—';
+            var td = createEl('td', {
+              className: 'ws-injected-col',
+              textContent: txt
+            });
+            td.dataset.wsScenario = group.scenario;
+            if (group.anchorCol !== null && group.anchorCol !== undefined) {
+              td.dataset.wsAnchorCol = String(group.anchorCol);
+            }
+            if (refTd) {
+              insertAfterNode(td, refTd);
+              refTd = td;
+            } else {
+              tr.appendChild(td);
+            }
+          });
         });
       });
 
@@ -276,16 +387,36 @@
         td.classList.toggle('ws-col-hidden', visibleMap[colIdx] === false);
       });
 
+      // Injected IRR/simpleRate cells
+      var scenVisible = {
+        guaranteed: viewMode !== 'dividend' || !mapping.hasDividend,
+        dividend: viewMode !== 'guaranteed' && Boolean(mapping.hasDividend)
+      };
+      tableEl.querySelectorAll('.ws-injected-col[data-ws-scenario]').forEach(function (cell) {
+        var sc = cell.dataset.wsScenario;
+        cell.classList.toggle('ws-col-hidden', scenVisible[sc] === false);
+      });
+
       // Header cells (adjust colSpan for grouped headers)
       var thead = tableEl.tHead || tableEl.querySelector('thead');
       if (thead) {
+        var injectedThs = Array.prototype.slice.call(thead.querySelectorAll('th.ws-injected-col[data-ws-anchor-col]'));
         thead.querySelectorAll('th[data-ws-col-start], td[data-ws-col-start]').forEach(function (cell) {
           var cStart = parseInt(cell.dataset.wsColStart, 10);
           var cEnd = parseInt(cell.dataset.wsColEnd, 10);
+          var hdrRow = parseInt(cell.dataset.wsHdrRow || '0', 10);
           var visCount = 0;
           for (var c = cStart; c <= cEnd; c++) {
             if (visibleMap[c] !== false) visCount++;
           }
+          injectedThs.forEach(function (injTh) {
+            if (injTh.classList.contains('ws-col-hidden')) return;
+            var aCol = parseInt(injTh.dataset.wsAnchorCol, 10);
+            var injHdrRow = parseInt(injTh.dataset.wsHdrRow || '0', 10);
+            if (hdrRow < injHdrRow && aCol >= cStart && aCol <= cEnd) {
+              visCount++;
+            }
+          });
           if (visCount === 0) {
             cell.classList.add('ws-col-hidden');
           } else {
@@ -860,6 +991,7 @@
       state.injectCols = !state.injectCols;
       irrColToggleBtn.classList.toggle('ws-chip-active', state.injectCols);
       syncInjectedTableColumns(state.tableEl, state.parsed, state.analysis, state.injectCols);
+      applyTableColumnView(state.tableEl, state.parsed, state.colView);
     });
 
     tableToolbar.appendChild(colGroup);
@@ -1124,6 +1256,7 @@
         state.injectCols = Boolean(flag);
         irrColToggleBtn.classList.toggle('ws-chip-active', state.injectCols);
         syncInjectedTableColumns(state.tableEl, state.parsed, state.analysis, state.injectCols);
+        applyTableColumnView(state.tableEl, state.parsed, state.colView);
       }
     };
   }
@@ -1251,7 +1384,11 @@
       init(settings);
     },
     updateSettings: updateSettings,
-    destroyAllSuites: destroyAllSuites
+    destroyAllSuites: destroyAllSuites,
+    _annotateTableCells: annotateTableCells,
+    _syncInjectedTableColumns: syncInjectedTableColumns,
+    _applyTableColumnView: applyTableColumnView,
+    _clearInjectedCols: clearInjectedCols
   };
 
   if (typeof root !== 'undefined') {
