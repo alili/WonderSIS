@@ -51,6 +51,105 @@
 
   applyEarlyFlags(initial);
 
+  function createTopLoader() {
+    var pct = 0;
+    var trickleTimer = null;
+    var doneTimer = null;
+    var safetyTimer = null;
+
+    function ensureEl() {
+      var root = document.documentElement;
+      if (!root) return null;
+      var wrap = document.getElementById('wsTopLoader');
+      if (!wrap) {
+        wrap = document.createElement('div');
+        wrap.id = 'wsTopLoader';
+        var bar = document.createElement('div');
+        bar.className = 'ws-top-loader-bar';
+        wrap.appendChild(bar);
+        root.appendChild(wrap);
+      }
+      return wrap;
+    }
+
+    function applyWidth(nextPct) {
+      var wrap = ensureEl();
+      if (!wrap) return;
+      var bar = wrap.firstElementChild;
+      if (bar) bar.style.width = nextPct + '%';
+    }
+
+    function clearTimers() {
+      if (trickleTimer) { clearInterval(trickleTimer); trickleTimer = null; }
+      if (doneTimer) { clearTimeout(doneTimer); doneTimer = null; }
+      if (safetyTimer) { clearTimeout(safetyTimer); safetyTimer = null; }
+    }
+
+    function set(nextPct) {
+      if (nextPct > pct) {
+        pct = Math.min(99, nextPct);
+        applyWidth(pct);
+      }
+    }
+
+    function start(initialPct, maxWaitMs) {
+      clearTimers();
+      var wrap = ensureEl();
+      if (!wrap) return;
+      pct = Math.max(pct, typeof initialPct === 'number' ? initialPct : 22);
+      wrap.classList.add('ws-loading');
+      applyWidth(pct);
+      trickleTimer = setInterval(function () {
+        if (pct < 55) pct += 7;
+        else if (pct < 82) pct += 3;
+        else if (pct < 91) pct += 0.8;
+        applyWidth(Math.min(92, pct));
+      }, 220);
+      safetyTimer = setTimeout(done, typeof maxWaitMs === 'number' ? maxWaitMs : 10000);
+    }
+
+    function done() {
+      clearTimers();
+      var wrap = document.getElementById('wsTopLoader');
+      if (!wrap) {
+        pct = 0;
+        return;
+      }
+      pct = 100;
+      applyWidth(100);
+      doneTimer = setTimeout(function () {
+        wrap.classList.remove('ws-loading');
+        setTimeout(function () {
+          if (!wrap.classList.contains('ws-loading')) {
+            pct = 0;
+            applyWidth(0);
+          }
+        }, 240);
+      }, 160);
+    }
+
+    return { start: start, set: set, done: done };
+  }
+
+  if (initial.enabled && typeof document !== 'undefined') {
+    var loader = createTopLoader();
+    window.__wsPageLoader = loader;
+    if (document.readyState === 'loading') {
+      loader.start(25, 10000);
+      document.addEventListener('DOMContentLoaded', function () {
+        loader.set(78);
+      }, { once: true });
+      window.addEventListener('load', function () {
+        loader.done();
+      }, { once: true });
+    } else if (document.readyState === 'interactive') {
+      loader.start(65, 8000);
+      window.addEventListener('load', function () {
+        loader.done();
+      }, { once: true });
+    }
+  }
+
   try {
     if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
       chrome.storage.local.get('ws_settings', function (res) {

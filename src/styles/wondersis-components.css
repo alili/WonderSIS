@@ -2104,3 +2104,50 @@ label.ws-batch-select-all,
   cursor: not-allowed;
 }
 
+/* ==========================================================================
+   Global Top Page Loading Progress Bar (#wsTopLoader)
+   ========================================================================== */
+#wsTopLoader {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 2147483647;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+#wsTopLoader.ws-loading {
+  opacity: 1;
+}
+
+#wsTopLoader .ws-top-loader-bar {
+  position: relative;
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, #9E001F 0%, #C8102E 55%, #FB7185 100%);
+  box-shadow: 0 0 8px rgba(200, 16, 46, 0.45);
+  border-radius: 0 2px 2px 0;
+  transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  overflow: hidden;
+}
+
+#wsTopLoader.ws-loading .ws-top-loader-bar::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 72px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.55) 60%, rgba(255, 255, 255, 0) 100%);
+  animation: wsTopLoaderShimmer 1s infinite ease-in-out;
+}
+
+@keyframes wsTopLoaderShimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(120%); }
+}
+
+

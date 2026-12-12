@@ -92,10 +92,10 @@ function evaluateDnrRules(rules, url, resourceType = 'script') {
   return { modified: true, headers };
 }
 
-test('manifest.json declares v1.0.41, DNR ruleset, origin-wide host_permissions, and background worker', () => {
+test('manifest.json declares v1.0.42, DNR ruleset, origin-wide host_permissions, and background worker', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
 
-  assert.equal(manifest.version, '1.0.41');
+  assert.equal(manifest.version, '1.0.42');
   assert.ok(manifest.permissions.includes('declarativeNetRequest'));
   assert.ok(manifest.permissions.includes('webRequest'));
   assert.ok(manifest.permissions.includes('browsingData'));
@@ -433,6 +433,12 @@ test('ServiceWorker cache telemetry tracks webRequest hits, avoids 10s duplicate
   assert.equal(ServiceWorker.classifyAssetType('https://m.aia.com.cn/NewSIS/SIS/api/getOssImages'), 'image');
   const earlyInitSrc = fs.readFileSync(path.join(ROOT, 'src/content/early-init.js'), 'utf8');
   assert.equal(earlyInitSrc.includes('fetch('), false);
+  assert.ok(earlyInitSrc.includes('wsTopLoader'));
+  assert.ok(earlyInitSrc.includes('__wsPageLoader'));
+  const mainSrc = fs.readFileSync(path.join(ROOT, 'src/content/main.js'), 'utf8');
+  assert.ok(mainSrc.includes('bindNavigationLoader'));
+  const compCss = fs.readFileSync(path.join(ROOT, 'src/styles/wondersis-components.css'), 'utf8');
+  assert.ok(compCss.includes('#wsTopLoader'));
   assert.ok(Array.isArray(snapAfterPng.cachedFiles));
   assert.equal(snapAfterPng.cachedFiles.length, 3);
   assert.equal(snapAfterPng.cachedFiles[0].name, 'echarts.min.js');

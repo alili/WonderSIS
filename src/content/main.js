@@ -61,6 +61,73 @@
     }
   }
 
+  function isNavigationTrigger(target) {
+    if (!target || typeof target.closest !== 'function') return false;
+    if (target.closest('.ws-analytics-suite, .ws-table-toolbar, .ws-modal-overlay, .ws-cust-modal-overlay')) return false;
+    var el = target.closest('a, button, .left_bar li, [onclick]');
+    if (!el) return false;
+    if (el.hasAttribute('download')) return false;
+    if (el.getAttribute('target') === '_blank') return false;
+
+    if (el.matches('.prev_next_btn a, a.lastStep, a.nextStep, .next_tap, .next_tap_bg, .left_bar a, .left_bar li, .creatNewSis, .myNewSis')) {
+      return true;
+    }
+
+    var text = String(el.textContent || '').replace(/\s+/g, '').trim();
+    if (/^(?:下一步|上一步|返回|继续编辑|查看演示|利益演示|新建建议书)$/.test(text)) {
+      return true;
+    }
+
+    if (el.tagName === 'A') {
+      var href = String(el.getAttribute('href') || '').trim();
+      if (href && href !== '#' && href.indexOf('javascript:') !== 0) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  function bindNavigationLoader() {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+    if (window.__wsNavLoaderBound) return;
+    window.__wsNavLoaderBound = true;
+
+    function getLoader() {
+      return window.__wsPageLoader || null;
+    }
+
+    document.addEventListener('click', function (e) {
+      var html = document.documentElement;
+      if (html && !html.classList.contains('ws-enabled')) return;
+      if (!isNavigationTrigger(e.target)) return;
+      var loader = getLoader();
+      if (loader && typeof loader.start === 'function') {
+        loader.start(28, 5500);
+      }
+    }, true);
+
+    window.addEventListener('beforeunload', function () {
+      var html = document.documentElement;
+      if (html && !html.classList.contains('ws-enabled')) return;
+      var loader = getLoader();
+      if (loader && typeof loader.start === 'function') {
+        loader.start(45, 10000);
+      }
+    });
+
+    window.addEventListener('pageshow', function (e) {
+      if (e && e.persisted) {
+        var loader = getLoader();
+        if (loader && typeof loader.done === 'function') {
+          loader.done();
+        }
+      }
+    });
+  }
+
+  bindNavigationLoader();
+
   Settings.loadSettings().then(function (initialSettings) {
     applyAll(initialSettings);
 
