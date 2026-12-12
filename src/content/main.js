@@ -40,6 +40,10 @@
       }
     }
 
+    if (settings.modernTheme && page !== 'login' && CreationEnhancer && typeof CreationEnhancer.enhanceLeftRail === 'function') {
+      CreationEnhancer.enhanceLeftRail();
+    }
+
     if (settings.creationEnhance && CreationEnhancer) {
       if (page === 'my-proposals' ||
           page === 'my-customers' ||

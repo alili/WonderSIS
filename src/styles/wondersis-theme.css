@@ -722,13 +722,23 @@ html.ws-enabled.ws-theme-on ul.left-header > li {
   padding: 10px 4px !important;
   color: #94A3B8 !important;
   background: transparent !important;
-  display: flex !important;
   flex-direction: column !important;
   align-items: center !important;
   justify-content: center !important;
   gap: 6px !important;
   cursor: pointer !important;
   transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease !important;
+}
+
+html.ws-enabled.ws-theme-on ul.left-header > li:not([style*="display: none"]):not([style*="display:none"]):not(.goodStart):not(.preOpen) {
+  display: flex !important;
+}
+
+html.ws-enabled.ws-theme-on ul.left-header > li.goodStart,
+html.ws-enabled.ws-theme-on ul.left-header > li.preOpen {
+  position: static !important;
+  height: auto !important;
+  line-height: 1.35 !important;
 }
 
 html.ws-enabled.ws-theme-on ul.left-header > li.logoArea {
@@ -805,7 +815,12 @@ html.ws-enabled.ws-theme-on ul.left-header > li.active .ws-rail-icon {
   color: #FFFFFF !important;
 }
 
-html.ws-enabled.ws-theme-on ul.left-header > li:not(.logoArea) img:not(.ws-rail-native-icon-hidden) {
+html.ws-enabled.ws-theme-on ul.left-header > li:not(.logoArea) img[hidden],
+html.ws-enabled.ws-theme-on .ws-rail-native-icon-hidden {
+  display: none !important;
+}
+
+html.ws-enabled.ws-theme-on ul.left-header > li:not(.logoArea) img:not(.ws-rail-native-icon-hidden):not([hidden]) {
   width: 20px !important;
   height: 20px !important;
   object-fit: contain !important;
@@ -815,14 +830,10 @@ html.ws-enabled.ws-theme-on ul.left-header > li:not(.logoArea) img:not(.ws-rail-
   transition: opacity 0.16s ease;
 }
 
-html.ws-enabled.ws-theme-on ul.left-header > li:not(.logoArea):hover img:not(.ws-rail-native-icon-hidden),
-html.ws-enabled.ws-theme-on ul.left-header > li.bg_orange img:not(.ws-rail-native-icon-hidden),
-html.ws-enabled.ws-theme-on ul.left-header > li.active img:not(.ws-rail-native-icon-hidden) {
+html.ws-enabled.ws-theme-on ul.left-header > li:not(.logoArea):hover img:not(.ws-rail-native-icon-hidden):not([hidden]),
+html.ws-enabled.ws-theme-on ul.left-header > li.bg_orange img:not(.ws-rail-native-icon-hidden):not([hidden]),
+html.ws-enabled.ws-theme-on ul.left-header > li.active img:not(.ws-rail-native-icon-hidden):not([hidden]) {
   opacity: 1;
-}
-
-html.ws-enabled.ws-theme-on .ws-rail-native-icon-hidden {
-  display: none !important;
 }
 
 html.ws-enabled.ws-theme-on ul.left-header > li p,

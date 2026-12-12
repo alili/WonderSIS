@@ -904,3 +904,69 @@ test('CreationEnhancer my-proposals executes MAIN-world bridge batch delete prot
     global.CustomEvent = prevCustomEvent;
   }
 });
+
+test('CreationEnhancer.enhanceLeftRail injects consistent SVG icons, hides native icons, and is idempotent', async () => {
+  const m = buildMyProposalsMockDocument();
+  const doc = m.doc;
+  const leftBarLef = doc.querySelector('.left_bar_lef');
+  const ul = createMockElement('ul', { classes: ['left-header'] });
+
+  const logoLi = createMockElement('li', { classes: ['logoArea'] });
+  const logoImg = createMockElement('img', { attrs: { src: 'logo.png' } });
+  logoLi.appendChild(logoImg);
+
+  const newLi = createMockElement('li', { classes: ['creatNewSis', 'left-header', 'bg_orange'] });
+  const nativeImg = createMockElement('img', { attrs: { src: 'native.png' } });
+  newLi.appendChild(nativeImg);
+  newLi.appendChild(createMockElement('p', { textContent: '新建建议书' }));
+
+  const propLi = createMockElement('li', { classes: ['myNewSis', 'left-header'] });
+  propLi.appendChild(createMockElement('h6', { textContent: '我的建议书' }));
+
+  const goodStartLi = createMockElement('li', { classes: ['goodStart', 'left-header'] });
+  goodStartLi.appendChild(createMockElement('h6', { textContent: '开门红:开' }));
+
+  const preOpenLi = createMockElement('li', { classes: ['preOpen', 'left-header'] });
+  preOpenLi.appendChild(createMockElement('h6', { textContent: '提前开放:关' }));
+
+  const cancelBtn = createMockElement('a', { id: 'cancelAction', textContent: '注销' });
+
+  ul.appendChild(logoLi);
+  ul.appendChild(newLi);
+  ul.appendChild(propLi);
+  ul.appendChild(goodStartLi);
+  ul.appendChild(preOpenLi);
+  leftBarLef.appendChild(ul);
+  leftBarLef.appendChild(cancelBtn);
+
+  await withMockBrowser(doc, async () => {
+    CreationEnhancer.enhanceLeftRail();
+    CreationEnhancer.enhanceLeftRail();
+
+    assert.equal(logoLi.querySelectorAll('.ws-rail-icon').length, 0);
+    assert.equal(logoImg.classList.contains('ws-rail-native-icon-hidden'), false);
+    assert.equal(goodStartLi.querySelectorAll('.ws-rail-icon').length, 0);
+    assert.equal(preOpenLi.querySelectorAll('.ws-rail-icon').length, 0);
+
+    assert.equal(newLi.classList.contains('ws-rail-item'), true);
+    assert.equal(nativeImg.classList.contains('ws-rail-native-icon-hidden'), true);
+    assert.equal(newLi.querySelectorAll('.ws-rail-icon').length, 1);
+    const svgEl = newLi.querySelector('svg');
+    assert.ok(svgEl);
+    assert.equal(svgEl.getAttribute('class'), 'ws-rail-svg');
+
+    assert.equal(propLi.querySelectorAll('.ws-rail-icon').length, 1);
+    assert.equal(cancelBtn.querySelectorAll('.ws-rail-logout-icon').length, 1);
+  });
+});
+
+test('wondersis-theme.css unifies left rail icon sizing and global palette colors', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'src/styles/wondersis-theme.css'), 'utf8');
+  assert.ok(css.includes('ul.left-header > li .ws-rail-icon'));
+  assert.ok(css.includes('width: 20px !important;'));
+  assert.ok(css.includes('height: 20px !important;'));
+  assert.ok(css.includes('color: #94A3B8 !important;'));
+  assert.ok(css.includes('.ws-rail-native-icon-hidden'));
+  assert.ok(css.includes('img[hidden]'));
+  assert.ok(css.includes('background: var(--ws-crimson);'));
+});

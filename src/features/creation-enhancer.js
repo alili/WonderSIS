@@ -3681,20 +3681,26 @@
     return 'grid';
   }
 
-  function enhanceLeftRail() {
+  function syncLeftRailDom() {
     var leftHeader = document.querySelector('ul.left-header');
     if (leftHeader) {
       var items = leftHeader.querySelectorAll('li');
       for (var i = 0; i < items.length; i++) {
         var li = items[i];
-        if (li.classList && li.classList.contains('logoArea')) continue;
-        if (li.classList) li.classList.add('ws-rail-item');
+        if (!li || !li.classList) continue;
+        if (li.classList.contains('logoArea') ||
+            li.classList.contains('goodStart') ||
+            li.classList.contains('preOpen')) {
+          continue;
+        }
+        li.classList.add('ws-rail-item');
+
+        var nativeIcons = li.querySelectorAll('img, i, svg:not(.ws-rail-svg)');
+        for (var j = 0; j < nativeIcons.length; j++) {
+          if (nativeIcons[j].classList) nativeIcons[j].classList.add('ws-rail-native-icon-hidden');
+        }
 
         if (!li.querySelector('.ws-rail-icon')) {
-          var nativeIcons = li.querySelectorAll('img, i, svg:not(.ws-rail-svg)');
-          for (var j = 0; j < nativeIcons.length; j++) {
-            if (nativeIcons[j].classList) nativeIcons[j].classList.add('ws-rail-native-icon-hidden');
-          }
           var iconWrap = createEl('span', { className: 'ws-rail-icon', 'aria-hidden': 'true' }, [
             makeRailSvgIcon(resolveLeftRailIconKind(li), 'ws-rail-svg')
           ]);
@@ -3706,15 +3712,41 @@
     var cancelBtn = typeof document.getElementById === 'function'
       ? document.getElementById('cancelAction')
       : document.querySelector('#cancelAction');
-    if (cancelBtn && !cancelBtn.querySelector('.ws-rail-logout-icon')) {
+    if (cancelBtn) {
       var cancelImgs = cancelBtn.querySelectorAll('img, i, svg:not(.ws-rail-logout-svg)');
       for (var k = 0; k < cancelImgs.length; k++) {
         if (cancelImgs[k].classList) cancelImgs[k].classList.add('ws-rail-native-icon-hidden');
       }
-      var logoutWrap = createEl('span', { className: 'ws-rail-logout-icon', 'aria-hidden': 'true' }, [
-        makeRailSvgIcon('log-out', 'ws-rail-logout-svg')
-      ]);
-      cancelBtn.insertBefore(logoutWrap, cancelBtn.firstChild);
+      if (!cancelBtn.querySelector('.ws-rail-logout-icon')) {
+        var logoutWrap = createEl('span', { className: 'ws-rail-logout-icon', 'aria-hidden': 'true' }, [
+          makeRailSvgIcon('log-out', 'ws-rail-logout-svg')
+        ]);
+        cancelBtn.insertBefore(logoutWrap, cancelBtn.firstChild);
+      }
+    }
+  }
+
+  var leftRailObserver = null;
+
+  function enhanceLeftRail() {
+    syncLeftRailDom();
+
+    // AIA loads ../header/head.html asynchronously into .headUl via jQuery .load().
+    // Observe the left rail container (or body until it mounts) so icons are replaced
+    // immediately once head.html arrives.
+    if (typeof MutationObserver === 'function' && typeof document !== 'undefined') {
+      var observeTarget = document.querySelector('.left_bar_lef') ||
+        document.querySelector('.headUl') ||
+        document.querySelector('.left_bar') ||
+        document.body;
+      if (observeTarget && !observeTarget.dataset.wsRailObserved) {
+        observeTarget.dataset.wsRailObserved = '1';
+        if (leftRailObserver) leftRailObserver.disconnect();
+        leftRailObserver = new MutationObserver(function () {
+          syncLeftRailDom();
+        });
+        leftRailObserver.observe(observeTarget, { childList: true, subtree: true });
+      }
     }
   }
 
