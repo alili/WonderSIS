@@ -5563,6 +5563,268 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .prev_next_
   transform: translateY(-1px);
 }
 
+/* Step 3: 利益演示概览 (profitShowIndex.html / profitShowIndex-multiple.html) */
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2,
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2.allContain {
+  padding: 10px 24px 20px !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] #wsOverviewStepHeader,
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .person_premium,
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .profitShowIndex-ul,
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .panel,
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .product_table,
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .prev_next_btn,
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .font_rig {
+  max-width: 1080px !important;
+  width: 100% !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  box-sizing: border-box !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .person_premium,
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .profitShowIndex-ul {
+  float: none !important;
+  margin-top: 0 !important;
+  margin-bottom: 10px !important;
+  padding: 10px 16px !important;
+  background: var(--ws-surface) !important;
+  border: 1px solid var(--ws-border) !important;
+  border-radius: 12px !important;
+  box-shadow: var(--ws-shadow-sm) !important;
+  overflow: visible !important;
+  height: auto !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .person_premium > p.title {
+  display: none !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .profitShowIndex-ul dl {
+  float: none !important;
+  width: 100% !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  flex-wrap: wrap !important;
+  gap: 8px 0 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .profitShowIndex-ul dl dt {
+  float: none !important;
+  margin: 0 14px 0 0 !important;
+  padding: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .profitShowIndex-ul dl dt img {
+  width: 40px !important;
+  height: 40px !important;
+  border-radius: 50% !important;
+  border: 2px solid var(--ws-crimson-border) !important;
+  background: var(--ws-crimson-soft) !important;
+  object-fit: cover !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .profitShowIndex-ul dl dd {
+  float: none !important;
+  height: auto !important;
+  min-height: 0 !important;
+  padding: 0 16px !important;
+  border-right: 1px solid var(--ws-border-subtle) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  gap: 2px !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .profitShowIndex-ul dl dd:last-child {
+  border-right: none !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .profitShowIndex-ul dl dd p {
+  margin: 0 !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  color: var(--ws-muted) !important;
+  line-height: 1.3 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .profitShowIndex-ul dl dd span {
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  color: var(--ws-text) !important;
+  line-height: 1.35 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .panel,
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .product_table {
+  background: var(--ws-surface) !important;
+  border: 1px solid var(--ws-border) !important;
+  border-radius: 12px !important;
+  box-shadow: var(--ws-shadow-sm) !important;
+  margin-bottom: 10px !important;
+  overflow: hidden !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 .title,
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 .title-use {
+  background: var(--ws-surface) !important;
+  color: var(--ws-text) !important;
+  border-bottom: 1px solid var(--ws-border-subtle) !important;
+  padding: 10px 16px !important;
+  margin: 0 !important;
+  font-size: 13.5px !important;
+  font-weight: 700 !important;
+  height: auto !important;
+  line-height: 1.4 !important;
+  text-align: left !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 table {
+  width: 100% !important;
+  margin: 0 !important;
+  border-collapse: collapse !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 table thead tr {
+  background: var(--ws-surface-subtle) !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 table thead th {
+  background: var(--ws-surface-subtle) !important;
+  color: var(--ws-text-secondary) !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  padding: 9px 10px !important;
+  border-bottom: 1px solid var(--ws-border) !important;
+  text-align: center !important;
+  vertical-align: middle !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 table tbody tr {
+  border-bottom: 1px solid var(--ws-border-subtle) !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 table tbody tr:last-child {
+  border-bottom: none !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 table tbody td {
+  color: var(--ws-text) !important;
+  font-size: 12.5px !important;
+  padding: 9px 10px !important;
+  text-align: center !important;
+  vertical-align: middle !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 table tbody td[rel="mainRisksName"] {
+  text-align: left !important;
+  font-weight: 600 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 table .ws-overview-num-cell,
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 table .ws-overview-num-cell *,
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 table td > div,
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 table td > p,
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 table td > span {
+  text-align: center !important;
+  justify-content: center !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 table tbody td[rel="mainRisksName"] > div,
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 table tbody td[rel="mainRisksName"] > span {
+  text-align: left !important;
+  margin-left: 0 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .prev_next_btn,
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .font_rig {
+  position: static !important;
+  left: auto !important;
+  right: auto !important;
+  bottom: auto !important;
+  float: none !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  flex-wrap: wrap !important;
+  gap: 10px !important;
+  padding: 12px 0 4px !important;
+  margin: 6px auto 0 !important;
+  border-top: 1px solid var(--ws-border-subtle) !important;
+  height: auto !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .prev_next_btn > a,
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .prev_next_btn > button,
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .font_rig > a,
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .font_rig > button {
+  float: none !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: auto !important;
+  min-width: 96px !important;
+  height: 34px !important;
+  line-height: 32px !important;
+  padding: 0 22px !important;
+  margin: 0 !important;
+  border-radius: 8px !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  text-decoration: none !important;
+  cursor: pointer !important;
+  box-sizing: border-box !important;
+  transition: all 0.14s ease !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .prev_next_btn > a.lastStep,
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .prev_next_btn > a.set_btn,
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .font_rig > a.lastStep,
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .font_rig > a.set_btn {
+  background: var(--ws-surface) !important;
+  color: var(--ws-text) !important;
+  border: 1px solid var(--ws-border) !important;
+  box-shadow: none !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .prev_next_btn > a.lastStep:hover,
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .prev_next_btn > a.set_btn:hover,
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .font_rig > a.lastStep:hover,
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .font_rig > a.set_btn:hover {
+  background: var(--ws-surface-subtle) !important;
+  border-color: #C9C5BE !important;
+  color: var(--ws-text) !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .prev_next_btn > a:not(.lastStep):not(.set_btn),
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .prev_next_btn > button:not(.lastStep):not(.set_btn),
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .font_rig > a:not(.lastStep):not(.set_btn),
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .font_rig > button:not(.lastStep):not(.set_btn) {
+  min-width: 112px !important;
+  background: var(--ws-crimson) !important;
+  color: #FFFFFF !important;
+  border: 1px solid var(--ws-crimson) !important;
+  box-shadow: 0 4px 10px rgba(200, 16, 46, 0.22) !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .prev_next_btn > a:not(.lastStep):not(.set_btn):hover,
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .prev_next_btn > button:not(.lastStep):not(.set_btn):hover,
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .font_rig > a:not(.lastStep):not(.set_btn):hover,
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .font_rig > button:not(.lastStep):not(.set_btn):hover {
+  background: var(--ws-crimson-dark) !important;
+  border-color: var(--ws-crimson-dark) !important;
+  color: #FFFFFF !important;
+  transform: translateY(-1px);
+}
+
 /* Modernize AIA layer.js modals & step-premium popups (设置领取模版 / 保额试算 / 预览设置) */
 html.ws-enabled.ws-theme-on .layui-layer-shade {
   background-color: rgba(20, 24, 33, 0.42) !important;

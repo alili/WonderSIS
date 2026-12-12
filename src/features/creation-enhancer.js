@@ -3831,6 +3831,55 @@
     }
   }
 
+  function enhanceOverviewStep() {
+    var rootEl = document.querySelector('.contain2') ||
+      (document.querySelector('.person_premium') && document.querySelector('.person_premium').parentElement) ||
+      (document.querySelector('.profitShowIndex-ul') && document.querySelector('.profitShowIndex-ul').parentElement) ||
+      document.body;
+    if (!rootEl) return;
+
+    if (!document.getElementById('wsOverviewStepHeader')) {
+      var stepHeader = createEl('div', { id: 'wsOverviewStepHeader', className: 'ws-step-header' }, [
+        createEl('div', { className: 'ws-step-header-left' }, [
+          createEl('span', { className: 'ws-step-pill', textContent: 'STEP 3 / 4' }),
+          createEl('div', {}, [
+            createEl('h2', { textContent: '利益演示概览' }),
+            createEl('p', { textContent: '核对客户信息与投保方案保额及保费，确认后继续生成建议书' })
+          ])
+        ])
+      ]);
+      rootEl.insertBefore(stepHeader, rootEl.firstChild);
+    }
+
+    function markAmountColumns() {
+      var tables = rootEl.querySelectorAll('table');
+      tables.forEach(function (tbl) {
+        var thead = tbl.tHead || tbl.querySelector('thead');
+        var headerRow = thead ? thead.rows[thead.rows.length - 1] : tbl.querySelector('tr');
+        if (!headerRow || !headerRow.cells) return;
+        var centerIdx = new Set();
+        Array.prototype.slice.call(headerRow.cells).forEach(function (cell, idx) {
+          var txt = String(cell.textContent || '').replace(/\s+/g, '');
+          if (/(?:保额|保费|金额|份数|合计|年交|首期|费用|交费|期间|代码)/.test(txt)) {
+            centerIdx.add(idx);
+            cell.classList.add('ws-overview-num-cell');
+          }
+        });
+        if (!centerIdx.size) return;
+        tbl.querySelectorAll('tbody tr, tr').forEach(function (tr) {
+          if (tr === headerRow || !tr.cells) return;
+          Array.prototype.slice.call(tr.cells).forEach(function (td, idx) {
+            if (centerIdx.has(idx)) {
+              td.classList.add('ws-overview-num-cell');
+            }
+          });
+        });
+      });
+    }
+
+    markAmountColumns();
+  }
+
   function enhanceRidersStep() {
     var rootEl = document.querySelector('.contain2') || document.querySelector('.select_contain') || document.body;
     if (!rootEl) return;
@@ -4630,6 +4679,7 @@
     else if (page === 'step-product') enhanceProductStep();
     else if (page === 'step-riders') enhanceRidersStep();
     else if (page === 'step-premium') enhancePremiumStep();
+    else if (page === 'step-overview') enhanceOverviewStep();
 
     scheduleNextStepsPreload(page, settings);
   }
