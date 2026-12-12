@@ -851,7 +851,7 @@
     });
 
     var cbFocusPos = createEl('input', { type: 'checkbox', checked: 'checked' });
-    var lblFocusPos = createEl('label', {}, [cbFocusPos, '聚焦回本前后区间']);
+    var lblFocusPos = createEl('label', {}, [cbFocusPos, '聚焦正收益前后区间']);
     cbFocusPos.addEventListener('change', function () {
       state.chartOptions.focusPositiveIrr = cbFocusPos.checked;
       renderChart();
@@ -1067,8 +1067,10 @@
       subtitleEl.textContent = parts.join('  ·  ');
 
       ageValSpan.textContent = '第 ' + curRow.policyYear + ' 保单年度（' + (curRow.age !== null ? curRow.age + ' 岁' : '—') + '）';
-      ageSlider.max = String(Math.max(0, rows.length - 1));
-      ageSlider.value = String(state.focusRowIndex);
+      var nextMax = String(Math.max(0, rows.length - 1));
+      var nextVal = String(state.focusRowIndex);
+      if (ageSlider.max !== nextMax) ageSlider.max = nextMax;
+      if (ageSlider.value !== nextVal) ageSlider.value = nextVal;
       ageQuickPills.querySelectorAll('.ws-chip-btn').forEach(function (b) {
         b.classList.toggle('ws-chip-active', Number(b.dataset.idx) === state.focusRowIndex);
       });
@@ -1082,18 +1084,18 @@
         createEl('div', { className: 'ws-kpi-sub', textContent: (s.paymentYears || '—') + ' 年交 · 首年 ' + Settings.formatCurrency(s.annualPremiumFirst, 0) + ' 元' })
       ]));
 
-      // Card 2: Breakeven
+      // Card 2: Total Benefit >= Cumulative Premium
       var beG = analysis.breakeven.guaranteed;
       var beD = analysis.breakeven.dividend;
       var activeBe = analysis.hasDividend ? beD : beG;
       var beSub = analysis.hasDividend
-        ? ('保证利益回本：' + (beG ? ('第 ' + beG.policyYear + ' 年 / ' + beG.age + '岁') : '未回本'))
+        ? ('保证利益≥累计保费：' + (beG ? ('第 ' + beG.policyYear + ' 年 / ' + beG.age + '岁') : '演示期未超累计保费'))
         : (beG ? ('届时总利益 ' + Settings.formatCurrency(beG.totalLiving, 0) + ' 元') : '累计总利益暂低于累计保费');
 
       var beValueRow = createEl('div', { className: 'ws-kpi-value-row' }, [
         createEl('span', {
           className: 'ws-kpi-value',
-          textContent: activeBe ? ('第 ' + activeBe.policyYear + ' 年') : '演示期未回本'
+          textContent: activeBe ? ('第 ' + activeBe.policyYear + ' 年') : '演示期未超累计保费'
         })
       ]);
       if (activeBe && activeBe.age !== null) {
@@ -1101,7 +1103,7 @@
       }
 
       kpiGrid.appendChild(createEl('div', { className: 'ws-kpi-card ws-kpi-emerald' }, [
-        createEl('div', { className: 'ws-kpi-label', textContent: analysis.hasDividend ? '红利演示回本节点' : '保单回本节点' }),
+        createEl('div', { className: 'ws-kpi-label', textContent: analysis.hasDividend ? '红利利益≥累计保费节点' : '总利益≥累计保费节点' }),
         beValueRow,
         createEl('div', { className: 'ws-kpi-sub', textContent: beSub })
       ]));
@@ -1160,11 +1162,22 @@
       applyTableRowFilter(state.analysis, state.rowFilter);
     }
 
-    ageSlider.addEventListener('input', function () {
+    function onAgeSliderChange() {
       state.focusRowIndex = Number(ageSlider.value);
       state.chartOptions.focusRowIndex = state.focusRowIndex;
       refreshKPIsAndSlider();
       renderChart();
+    }
+    ageSlider.addEventListener('input', onAgeSliderChange);
+    ageSlider.addEventListener('change', onAgeSliderChange);
+
+    // Prevent host page swipe/drag listeners from swallowing range slider drags
+    [ageSlider, simSlider].forEach(function (sl) {
+      ['mousedown', 'touchstart', 'pointerdown'].forEach(function (evtName) {
+        sl.addEventListener(evtName, function (e) {
+          e.stopPropagation();
+        });
+      });
     });
 
     btnToggle.addEventListener('click', function () {

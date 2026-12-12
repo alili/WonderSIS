@@ -1026,26 +1026,35 @@ html.ws-enabled .ws-attr-reset-btn:disabled {
 }
 
 .ws-range-slider {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 100%;
-  height: 6px;
-  border-radius: 999px;
-  background: #E2DFDA;
-  outline: none;
-  cursor: pointer;
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  width: 100% !important;
+  height: 6px !important;
+  margin: 6px 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  border-radius: 999px !important;
+  background: #E2DFDA !important;
+  outline: none !important;
+  cursor: pointer !important;
+  pointer-events: auto !important;
+  touch-action: none !important;
+  user-select: auto !important;
+  -webkit-user-select: auto !important;
+  position: relative;
+  z-index: 2;
 }
 
 .ws-range-slider::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: #C8102E;
-  border: 2px solid #FFFFFF;
-  box-shadow: 0 1px 4px rgba(20, 24, 33, 0.28);
-  cursor: pointer;
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  width: 16px !important;
+  height: 16px !important;
+  border-radius: 50% !important;
+  background: #C8102E !important;
+  border: 2px solid #FFFFFF !important;
+  box-shadow: 0 1px 4px rgba(20, 24, 33, 0.28) !important;
+  cursor: pointer !important;
 }
 
 .ws-pills-row {

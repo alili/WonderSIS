@@ -372,3 +372,24 @@ test('wondersis-theme.css overrides table cell/row display for .ws-col-hidden an
   assert.ok(css.includes('tr.ws-row-hidden'), 'theme.css must override tr display for .ws-row-hidden');
   assert.ok(css.includes('tbody.myRedActive tr.ws-row-breakeven td'), 'breakeven row color must beat 5n+5 zebra striping');
 });
+
+test('Compliance: no 回本 text exists anywhere in src/ or popup/ and range slider is draggable', function () {
+  function walkFiles(dir) {
+    var out = [];
+    fs.readdirSync(dir, { withFileTypes: true }).forEach(function (ent) {
+      var full = path.join(dir, ent.name);
+      if (ent.isDirectory()) out = out.concat(walkFiles(full));
+      else if (/\.(js|html|css|json)$/.test(ent.name)) out.push(full);
+    });
+    return out;
+  }
+  var files = walkFiles(path.join(ROOT, 'src')).concat(walkFiles(path.join(ROOT, 'popup')));
+  files.forEach(function (f) {
+    var content = fs.readFileSync(f, 'utf8');
+    assert.equal(content.indexOf('回本'), -1, 'Compliance violation: found 回本 in ' + path.relative(ROOT, f));
+  });
+
+  var compCss = fs.readFileSync(path.join(ROOT, 'src/styles/wondersis-components.css'), 'utf8');
+  assert.ok(compCss.includes('pointer-events: auto !important'), 'range slider must enforce pointer-events: auto');
+  assert.ok(compCss.includes('touch-action: none !important'), 'range slider must enforce touch-action: none');
+});

@@ -588,8 +588,8 @@
       ['被保险人', meta.insured ? (meta.insured.name + ' (' + meta.insured.gender + ', ' + meta.insured.age + ')') : ((s.startAge !== null && s.startAge !== undefined ? s.startAge + '岁起保' : '—'))],
       ['累计总保费', s.totalPremium || 0, 'currency'],
       ['交费期 / 演示期', (s.paymentYears || '—') + ' 年交 / 演示 ' + (s.maxPolicyYear || '—') + ' 年（至 ' + (s.endAge !== null && s.endAge !== undefined ? s.endAge + '岁' : '—') + '）'],
-      ['保证利益回本年度', beG ? ('第 ' + beG.policyYear + ' 保单年度（' + beG.age + ' 岁）') : '演示期内未回本'],
-      ['红利利益回本年度', hasDividend ? (beD ? ('第 ' + beD.policyYear + ' 保单年度（' + beD.age + ' 岁）') : '演示期内未回本') : '无红利演示'],
+      ['保证利益≥累计保费年度', beG ? ('第 ' + beG.policyYear + ' 保单年度（' + beG.age + ' 岁）') : '演示期内未超累计保费'],
+      ['红利利益≥累计保费年度', hasDividend ? (beD ? ('第 ' + beD.policyYear + ' 保单年度（' + beD.age + ' 岁）') : '演示期内未超累计保费') : '无红利演示'],
       ['测算口径说明', (opts.premiumTiming === 'end' ? '年末交费' : '年初交费（行业标准）') + ' · ' + (opts.includeAnnuityFlow !== false ? '年金逐年现金流计入IRR' : '终值一次性口径')]
     ];
 
@@ -739,9 +739,9 @@
     var beG = analysis.breakeven && analysis.breakeven.guaranteed;
     var beD = analysis.breakeven && analysis.breakeven.dividend;
     if (analysis.hasDividend) {
-      lines.push('回本年度：红利演示第 ' + (beD ? beD.policyYear + ' 年(' + beD.age + '岁)' : '—') + '｜保证利益第 ' + (beG ? beG.policyYear + ' 年(' + beG.age + '岁)' : '—'));
+      lines.push('总利益≥累计保费：红利演示第 ' + (beD ? beD.policyYear + ' 年(' + beD.age + '岁)' : '—') + '｜保证利益第 ' + (beG ? beG.policyYear + ' 年(' + beG.age + '岁)' : '—'));
     } else {
-      lines.push('回本年度：第 ' + (beG ? beG.policyYear + ' 年(' + beG.age + '岁)' : '—'));
+      lines.push('总利益≥累计保费：第 ' + (beG ? beG.policyYear + ' 年(' + beG.age + '岁)' : '—'));
     }
 
     if (focus) {

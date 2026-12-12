@@ -417,10 +417,10 @@
     // Breakeven callout markers
     var beMarkers = [];
     if (analysis.breakeven.guaranteed) {
-      beMarkers.push({ be: analysis.breakeven.guaranteed, color: COLORS.amber, label: '保证回本 Y' + analysis.breakeven.guaranteed.policyYear });
+      beMarkers.push({ be: analysis.breakeven.guaranteed, color: COLORS.amber, label: '保证持平 Y' + analysis.breakeven.guaranteed.policyYear });
     }
     if (hasDiv && analysis.breakeven.dividend) {
-      beMarkers.push({ be: analysis.breakeven.dividend, color: COLORS.crimson, label: '红利回本 Y' + analysis.breakeven.dividend.policyYear });
+      beMarkers.push({ be: analysis.breakeven.dividend, color: COLORS.crimson, label: '红利持平 Y' + analysis.breakeven.dividend.policyYear });
     }
     beMarkers.forEach(function (bm, idx) {
       var bx = xAt(bm.be.rowIndex);
