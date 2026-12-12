@@ -1283,3 +1283,94 @@ td.ws-injected-col {
   font-weight: 700;
   vertical-align: middle;
 }
+
+/* Inline Rider Picker (addRisks.html) Helper Components */
+.ws-card-header-meta {
+  margin-left: auto;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #525866;
+  background: #FFFFFF;
+  border: 1px solid #E6E4E0;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ws-pane-count {
+  font-size: 11px;
+  font-weight: 600;
+  color: #525866;
+  background: #F2F1EE;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ws-rider-search-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 220px;
+  justify-content: flex-end;
+  min-width: 0;
+  position: relative;
+}
+
+.ws-rider-search-input {
+  flex: 1 1 180px;
+  max-width: 280px;
+  min-width: 140px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid #E6E4E0;
+  border-radius: 7px;
+  background: #FFFFFF;
+  color: #141821;
+  font-size: 12.5px;
+  font-family: inherit;
+  outline: none;
+  box-sizing: border-box;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.ws-rider-search-input:focus {
+  border-color: #141821;
+  box-shadow: 0 0 0 3px rgba(20, 24, 33, 0.08);
+}
+
+.ws-rider-search-clear {
+  border: none;
+  background: #F2F1EE;
+  color: #525866;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  font-size: 13px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.ws-rider-search-clear:hover {
+  background: #E6E4E0;
+  color: #141821;
+}
+
+.ws-add-risks-empty {
+  padding: 28px 16px;
+  text-align: center;
+  font-size: 12.5px;
+  color: #6B7280;
+  background: #FAF9F7;
+  border: 1px dashed #E6E4E0;
+  border-radius: 8px;
+}
+

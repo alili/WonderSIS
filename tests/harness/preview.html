@@ -141,6 +141,38 @@
     input[type="radio"]::before { content: "\a0"; width: 13px; height: 13px; border-radius: 50%; border: 1px solid #da4c75; display: inline-block; box-sizing: border-box; margin-top: -4px; margin-left: -10px; vertical-align: middle; }
     input[type="radio"]:checked::before { background-color: #da4c75; padding: 2px; background-clip: content-box; }
     .cpic_ui_mask { position: fixed; inset: 0; background-color: #999; opacity: 0.5; z-index: 90000000; }
+    .marbot20 { margin-bottom: 20px; }
+    .marlef38 { margin-left: 38px; }
+    .select_contain .selected_product { width: 100%; }
+    .select_contain .selected_product p { width: 100%; height: 45px; line-height: 45px; font-size: 18px; text-align: center; color: #FFFFFF; background-color: #D84167; }
+    .select_contain .selected_product .product_box { position: relative; width: 100%; padding: 20px 30px; box-sizing: border-box; background-color: #f2f5f5; }
+    .select_contain .selected_product .product_box .product_name { position: relative; width: 39%; padding: 10px 5% 10px 2%; margin-left: 1%; margin-right: 1%; line-height: 30px; text-align: left; background-color: #FFFFFF; height: 60px; }
+    .select_contain .selected_product .product_box .product_name img { position: absolute; right: 2%; display: none; top: 50%; margin-top: -18px; width: 36px; }
+    .select_contain .selected_product .product_box .product_name span { font-size: 20px; color: #d31145; padding-right: 20px; text-align: left; }
+    .select_add { position: relative; height: 100%; padding-bottom: 20px; }
+    .select_add .title { width: 100%; height: 45px; line-height: 45px; font-size: 18px; text-align: center; color: #FFFFFF; background-color: #D84167; }
+    .select_add .select_left { width: 42%; float: left; border-right: 1px solid #bdbdbd; box-sizing: border-box; overflow-x: hidden; }
+    .select_add .select_right { width: 58%; height: 405px; position: relative; left: -1px; float: left; padding: 0 20px; box-sizing: border-box; border-left: 1px solid #bdbdbd; }
+    .select_add .select_left_title { width: 100%; height: 50px; line-height: 50px; font-weight: bold; padding-left: 15px; }
+    .select_add .select_tags { height: 50px; margin-bottom: 10px; border-bottom: 1px solid #a4a8aa; padding-top: 15px; box-sizing: border-box; }
+    .select_add .select_tags li { padding: 0 10px; text-align: center; line-height: 22px; float: left; border-right: 1px solid #a4a8aa; }
+    .select_add .select_tags li a { display: inline-block; color: #919193; }
+    .select_add .select_tags li.active a { text-decoration: underline; color: #d31145; font-weight: bold; }
+    .addx_lists { height: 350px; overflow: auto; }
+    .select_add .addx_lists .red li { width: 100%; height: auto; overflow: auto; font-size: 14px; border-left: 5px solid #D31145; box-sizing: border-box; background-color: #FFFFFF; border-bottom: 1px solid #e4e5e6; padding: 10px 20px; }
+    .select_add .addx_lists .red li span { display: inline-block; color: #666; padding-top: 5px; float: left; margin-left: 6px; width: 62%; border: 1px solid transparent; }
+    .select_add .addx_lists .red li i { font-style: normal; color: #d31145; width: 25%; font-weight: bold; float: left; padding-top: 6px; }
+    .select_add .addx_lists .red li input[type='checkbox'] + label { float: left; width: 20px; height: 20px; border: 2px solid #59595b; }
+    .select_add .addx_lists .red li input[type='checkbox'] { position: absolute; clip: rect(0,0,0,0); }
+    .select_add .select_left .red { margin-bottom: 15px; height: 358px; overflow-y: auto; }
+    .select_add .select_left .red li { position: relative; width: 88%; padding: 10px 20px; font-size: 14px; box-sizing: border-box; background-color: #FFFFFF; margin: 0 6%; height: auto; border-bottom: 2px solid #59595b; }
+    .select_add .select_left .red li .red-active { position: absolute; top: 0; left: -6px; height: 100%; width: 6px; background: #d31145; }
+    .select_add .select_left .red li span { display: inline-block; color: #d31145; padding-top: 5px; }
+    .select_add .select_left .red li p { font-weight: bold; padding-right: 18px; }
+    .select_add .select_left .red li input[type='checkbox'] + label { display: block; position: absolute; top: 20px; right: 20px; width: 20px; height: 20px; border: 2px solid #59595b; }
+    .select_add .select_left .red li input[type='checkbox'] { position: absolute; clip: rect(0,0,0,0); }
+    .layui-layer-btn a { margin: 5px 0 0; padding: 0; width: 48%; }
+    .layui-layer-btn0, .layui-layer-btn1 { border: 1px solid #000 !important; background: #000 !important; color: #fff !important; }
   </style>
   <style>
     /* Minimal AIA base reset for standalone local preview */
@@ -195,6 +227,7 @@
     <button type="button" data-scene="product">Step 2a 产品选择</button>
     <button type="button" data-scene="riders-simple">Step 2b 简单参数</button>
     <button type="button" data-scene="riders-gz">Step 2b 分红+附加险</button>
+    <button type="button" data-scene="riders-add">Step 2b 选择附加险</button>
     <button type="button" data-scene="premium">Step 2c 保费测算</button>
   </div>
 

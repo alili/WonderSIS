@@ -923,6 +923,124 @@
     WS.CreationEnhancer.init('step-premium');
   }
 
+  function renderAddRisksScene() {
+    WS.BenefitTableEnhancer.destroyAllSuites();
+    document.body.className = '';
+    document.body.style.width = '100%';
+    document.body.style.height = '100%';
+    document.body.style.position = 'absolute';
+    document.body.style.overflow = 'hidden';
+    document.documentElement.dataset.wsPage = 'step-riders';
+
+    var selectedList = [
+      { code: 'GKH', name: '康惠一家医疗保险组合', locked: true },
+      { code: '20MIBN05R', name: '友邦附加智选康惠医疗保险（无社保）', locked: false }
+    ];
+    var selectableList = [
+      { code: '20MIBS05R', name: '友邦附加智选康惠医疗保险（有社保）' },
+      { code: 'Y23LHR', name: '友邦附加添益(2023)医疗保险住院费用补偿金' },
+      { code: 'PRWP', name: '友邦附加豁免保费定期寿险' },
+      { code: 'ADDR', name: '友邦附加意外伤害保险' },
+      { code: 'CI20R', name: '友邦附加重大疾病保险' },
+      { code: 'HOSPR', name: '友邦附加住院津贴医疗保险' }
+    ];
+
+    var checkSvg = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 22"><circle cx="11" cy="11" r="10" fill="#de3c65"/><path d="M6.5 11.2l3 3 6-6.2" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+    );
+
+    mount.innerHTML = buildSidebar(true, 2) +
+      '<div class="contain2 allContain">' +
+      '  <div class="select_contain">' +
+      '    <div class="selected_product marbot20">' +
+      '      <p>已选产品</p>' +
+      '      <div class="product_box">' +
+      '        <div class="cle" id="mainRisks">' +
+      '          <div class="product_name fl marbot20" packagecode="PKG_GKH" style="border: 1px solid #de3c65; background: #fff;">' +
+      '            <img src="' + checkSvg + '" alt="" width="22" style="display: block;">' +
+      '            <span class="display_block">GKH</span>康惠一家医疗保险组合' +
+      '          </div>' +
+      '        </div>' +
+      '        <div class="clear"></div>' +
+      '      </div>' +
+      '    </div>' +
+      '    <div class="selected_product">' +
+      '      <p>选择附加险</p>' +
+      '      <div class="product_box cle" id="fujiaxuan"></div>' +
+      '      <div class="product_box cle">' +
+      '        <button class="text_alert fr" style="display:block;margin:0 auto;width:150px;height:45px;border:none;cursor:pointer;background-color:#616262;color:#FFFFFF;">选择附加险</button>' +
+      '      </div>' +
+      '      <div class="clear"></div>' +
+      '    </div>' +
+      '    <div class="prev_next_btn">' +
+      '      <a href="#prev" class="lastStep">上一步</a>' +
+      '      <a href="#next">下一步</a>' +
+      '    </div>' +
+      '  </div>' +
+      '</div>' +
+      '<div class="select_add" style="display: none;">' +
+      '  <p class="title">选择附加险</p>' +
+      '  <div class="select_left">' +
+      '    <p class="select_left_title">已选险种</p>' +
+      '    <ul class="red" id="selectedRed"></ul>' +
+      '  </div>' +
+      '  <div class="select_right">' +
+      '    <div class="select_tags"><ul class="tags"><li class="active"><a href="javascript:;">全部</a></li></ul></div>' +
+      '    <div class="addx_lists"><div class="selected_addx"><ul class="red" id="selectRed"><div class="clear"></div></ul></div></div>' +
+      '  </div>' +
+      '</div>';
+
+    function renderLists() {
+      var fujiaxuan = document.getElementById('fujiaxuan');
+      var selectedRed = document.getElementById('selectedRed');
+      var selectRed = document.getElementById('selectRed');
+      if (!fujiaxuan || !selectedRed || !selectRed) return;
+
+      fujiaxuan.innerHTML = selectedList
+        .filter(function (item) { return !item.locked; })
+        .map(function (item) {
+          return '<div class="product_name fl marbot20 marlef38"><span>' + item.code + '</span>' + item.name + '</div>';
+        })
+        .join('') + '<div class="clear"></div>';
+
+      selectedRed.innerHTML = selectedList.map(function (item, idx) {
+        if (item.locked) {
+          return '<li><div class="red-active"></div><span>' + item.code + '</span><p>' + item.name + '</p></li>';
+        }
+        return '<li><div class="red-active"></div><span>' + item.code + '</span><p>' + item.name + '</p>' +
+          '<input type="checkbox" checked id="check-3-' + idx + '" style="display: none;">' +
+          '<label data-remove-idx="' + idx + '" for="check-3-' + idx + '"></label></li>';
+      }).join('');
+
+      selectRed.innerHTML = selectableList.map(function (item, idx) {
+        return '<li><i>' + item.code + '</i><span>' + item.name + '</span>' +
+          '<input type="checkbox" id="check-1-' + idx + '" style="display: none;">' +
+          '<label data-add-idx="' + idx + '" for="check-1-' + idx + '"></label></li>';
+      }).join('');
+
+      selectedRed.querySelectorAll('label[data-remove-idx]').forEach(function (lbl) {
+        lbl.addEventListener('click', function () {
+          var idx = parseInt(lbl.getAttribute('data-remove-idx'), 10);
+          var removed = selectedList.splice(idx, 1)[0];
+          if (removed) selectableList.unshift({ code: removed.code, name: removed.name });
+          renderLists();
+        });
+      });
+
+      selectRed.querySelectorAll('label[data-add-idx]').forEach(function (lbl) {
+        lbl.addEventListener('click', function () {
+          var idx = parseInt(lbl.getAttribute('data-add-idx'), 10);
+          var added = selectableList.splice(idx, 1)[0];
+          if (added) selectedList.push({ code: added.code, name: added.name, locked: false });
+          renderLists();
+        });
+      });
+    }
+
+    renderLists();
+    WS.CreationEnhancer.init('step-riders');
+  }
+
   switcher.querySelectorAll('button').forEach(function (btn) {
     btn.addEventListener('click', function () {
       switcher.querySelectorAll('button').forEach(function (b) { b.classList.remove('active'); });
@@ -935,6 +1053,7 @@
       else if (scene === 'product') renderProductScene();
       else if (scene === 'riders-simple') renderRidersScene('simple');
       else if (scene === 'riders-gz') renderRidersScene('gz');
+      else if (scene === 'riders-add') renderAddRisksScene();
       else if (scene === 'premium') renderPremiumScene();
     });
   });
