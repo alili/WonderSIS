@@ -5,16 +5,34 @@
     "action": {
       "type": "modifyHeaders",
       "responseHeaders": [
-        { "header": "Cache-Control", "operation": "set", "value": "private, max-age=86400" },
-        { "header": "Pragma", "operation": "remove" },
-        { "header": "Expires", "operation": "remove" },
-        { "header": "X-WonderSIS-Cache", "operation": "set", "value": "js-24h" }
+        {
+          "header": "Cache-Control",
+          "operation": "set",
+          "value": "private, max-age=86400"
+        },
+        {
+          "header": "Pragma",
+          "operation": "remove"
+        },
+        {
+          "header": "Expires",
+          "operation": "remove"
+        },
+        {
+          "header": "X-WonderSIS-Cache",
+          "operation": "set",
+          "value": "js-24h"
+        }
       ]
     },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*.js^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
@@ -23,16 +41,34 @@
     "action": {
       "type": "modifyHeaders",
       "responseHeaders": [
-        { "header": "Cache-Control", "operation": "set", "value": "private, max-age=604800" },
-        { "header": "Pragma", "operation": "remove" },
-        { "header": "Expires", "operation": "remove" },
-        { "header": "X-WonderSIS-Cache", "operation": "set", "value": "asset-7d" }
+        {
+          "header": "Cache-Control",
+          "operation": "set",
+          "value": "private, max-age=604800"
+        },
+        {
+          "header": "Pragma",
+          "operation": "remove"
+        },
+        {
+          "header": "Expires",
+          "operation": "remove"
+        },
+        {
+          "header": "X-WonderSIS-Cache",
+          "operation": "set",
+          "value": "asset-7d"
+        }
       ]
     },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*.css^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["stylesheet", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "stylesheet",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
@@ -41,16 +77,34 @@
     "action": {
       "type": "modifyHeaders",
       "responseHeaders": [
-        { "header": "Cache-Control", "operation": "set", "value": "private, max-age=604800" },
-        { "header": "Pragma", "operation": "remove" },
-        { "header": "Expires", "operation": "remove" },
-        { "header": "X-WonderSIS-Cache", "operation": "set", "value": "asset-7d" }
+        {
+          "header": "Cache-Control",
+          "operation": "set",
+          "value": "private, max-age=604800"
+        },
+        {
+          "header": "Pragma",
+          "operation": "remove"
+        },
+        {
+          "header": "Expires",
+          "operation": "remove"
+        },
+        {
+          "header": "X-WonderSIS-Cache",
+          "operation": "set",
+          "value": "asset-7d"
+        }
       ]
     },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*.woff2^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["font", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "font",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
@@ -59,16 +113,34 @@
     "action": {
       "type": "modifyHeaders",
       "responseHeaders": [
-        { "header": "Cache-Control", "operation": "set", "value": "private, max-age=604800" },
-        { "header": "Pragma", "operation": "remove" },
-        { "header": "Expires", "operation": "remove" },
-        { "header": "X-WonderSIS-Cache", "operation": "set", "value": "asset-7d" }
+        {
+          "header": "Cache-Control",
+          "operation": "set",
+          "value": "private, max-age=604800"
+        },
+        {
+          "header": "Pragma",
+          "operation": "remove"
+        },
+        {
+          "header": "Expires",
+          "operation": "remove"
+        },
+        {
+          "header": "X-WonderSIS-Cache",
+          "operation": "set",
+          "value": "asset-7d"
+        }
       ]
     },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*.woff^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["font", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "font",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
@@ -77,16 +149,34 @@
     "action": {
       "type": "modifyHeaders",
       "responseHeaders": [
-        { "header": "Cache-Control", "operation": "set", "value": "private, max-age=604800" },
-        { "header": "Pragma", "operation": "remove" },
-        { "header": "Expires", "operation": "remove" },
-        { "header": "X-WonderSIS-Cache", "operation": "set", "value": "asset-7d" }
+        {
+          "header": "Cache-Control",
+          "operation": "set",
+          "value": "private, max-age=604800"
+        },
+        {
+          "header": "Pragma",
+          "operation": "remove"
+        },
+        {
+          "header": "Expires",
+          "operation": "remove"
+        },
+        {
+          "header": "X-WonderSIS-Cache",
+          "operation": "set",
+          "value": "asset-7d"
+        }
       ]
     },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*.ttf^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["font", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "font",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
@@ -95,16 +185,34 @@
     "action": {
       "type": "modifyHeaders",
       "responseHeaders": [
-        { "header": "Cache-Control", "operation": "set", "value": "private, max-age=604800" },
-        { "header": "Pragma", "operation": "remove" },
-        { "header": "Expires", "operation": "remove" },
-        { "header": "X-WonderSIS-Cache", "operation": "set", "value": "asset-7d" }
+        {
+          "header": "Cache-Control",
+          "operation": "set",
+          "value": "private, max-age=604800"
+        },
+        {
+          "header": "Pragma",
+          "operation": "remove"
+        },
+        {
+          "header": "Expires",
+          "operation": "remove"
+        },
+        {
+          "header": "X-WonderSIS-Cache",
+          "operation": "set",
+          "value": "asset-7d"
+        }
       ]
     },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*.eot^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["font", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "font",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
@@ -113,16 +221,34 @@
     "action": {
       "type": "modifyHeaders",
       "responseHeaders": [
-        { "header": "Cache-Control", "operation": "set", "value": "private, max-age=604800" },
-        { "header": "Pragma", "operation": "remove" },
-        { "header": "Expires", "operation": "remove" },
-        { "header": "X-WonderSIS-Cache", "operation": "set", "value": "asset-7d" }
+        {
+          "header": "Cache-Control",
+          "operation": "set",
+          "value": "private, max-age=604800"
+        },
+        {
+          "header": "Pragma",
+          "operation": "remove"
+        },
+        {
+          "header": "Expires",
+          "operation": "remove"
+        },
+        {
+          "header": "X-WonderSIS-Cache",
+          "operation": "set",
+          "value": "asset-7d"
+        }
       ]
     },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*.png^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["image", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "image",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
@@ -131,16 +257,42 @@
     "action": {
       "type": "modifyHeaders",
       "responseHeaders": [
-        { "header": "Cache-Control", "operation": "set", "value": "private, max-age=604800" },
-        { "header": "Pragma", "operation": "remove" },
-        { "header": "Expires", "operation": "remove" },
-        { "header": "X-WonderSIS-Cache", "operation": "set", "value": "js-lib-7d" }
+        {
+          "header": "Cache-Control",
+          "operation": "set",
+          "value": "private, max-age=604800, immutable"
+        },
+        {
+          "header": "Pragma",
+          "operation": "remove"
+        },
+        {
+          "header": "Expires",
+          "operation": "remove"
+        },
+        {
+          "header": "ETag",
+          "operation": "remove"
+        },
+        {
+          "header": "Last-Modified",
+          "operation": "remove"
+        },
+        {
+          "header": "X-WonderSIS-Cache",
+          "operation": "set",
+          "value": "js-lib-7d"
+        }
       ]
     },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*.min.js^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
@@ -149,16 +301,42 @@
     "action": {
       "type": "modifyHeaders",
       "responseHeaders": [
-        { "header": "Cache-Control", "operation": "set", "value": "private, max-age=604800" },
-        { "header": "Pragma", "operation": "remove" },
-        { "header": "Expires", "operation": "remove" },
-        { "header": "X-WonderSIS-Cache", "operation": "set", "value": "js-lib-7d" }
+        {
+          "header": "Cache-Control",
+          "operation": "set",
+          "value": "private, max-age=604800, immutable"
+        },
+        {
+          "header": "Pragma",
+          "operation": "remove"
+        },
+        {
+          "header": "Expires",
+          "operation": "remove"
+        },
+        {
+          "header": "ETag",
+          "operation": "remove"
+        },
+        {
+          "header": "Last-Modified",
+          "operation": "remove"
+        },
+        {
+          "header": "X-WonderSIS-Cache",
+          "operation": "set",
+          "value": "js-lib-7d"
+        }
       ]
     },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*/lib/*.js^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
@@ -167,16 +345,42 @@
     "action": {
       "type": "modifyHeaders",
       "responseHeaders": [
-        { "header": "Cache-Control", "operation": "set", "value": "private, max-age=604800" },
-        { "header": "Pragma", "operation": "remove" },
-        { "header": "Expires", "operation": "remove" },
-        { "header": "X-WonderSIS-Cache", "operation": "set", "value": "js-lib-7d" }
+        {
+          "header": "Cache-Control",
+          "operation": "set",
+          "value": "private, max-age=604800, immutable"
+        },
+        {
+          "header": "Pragma",
+          "operation": "remove"
+        },
+        {
+          "header": "Expires",
+          "operation": "remove"
+        },
+        {
+          "header": "ETag",
+          "operation": "remove"
+        },
+        {
+          "header": "Last-Modified",
+          "operation": "remove"
+        },
+        {
+          "header": "X-WonderSIS-Cache",
+          "operation": "set",
+          "value": "js-lib-7d"
+        }
       ]
     },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*/libs/*.js^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
@@ -185,16 +389,42 @@
     "action": {
       "type": "modifyHeaders",
       "responseHeaders": [
-        { "header": "Cache-Control", "operation": "set", "value": "private, max-age=604800" },
-        { "header": "Pragma", "operation": "remove" },
-        { "header": "Expires", "operation": "remove" },
-        { "header": "X-WonderSIS-Cache", "operation": "set", "value": "js-lib-7d" }
+        {
+          "header": "Cache-Control",
+          "operation": "set",
+          "value": "private, max-age=604800, immutable"
+        },
+        {
+          "header": "Pragma",
+          "operation": "remove"
+        },
+        {
+          "header": "Expires",
+          "operation": "remove"
+        },
+        {
+          "header": "ETag",
+          "operation": "remove"
+        },
+        {
+          "header": "Last-Modified",
+          "operation": "remove"
+        },
+        {
+          "header": "X-WonderSIS-Cache",
+          "operation": "set",
+          "value": "js-lib-7d"
+        }
       ]
     },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*/plugin/*.js^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
@@ -203,16 +433,42 @@
     "action": {
       "type": "modifyHeaders",
       "responseHeaders": [
-        { "header": "Cache-Control", "operation": "set", "value": "private, max-age=604800" },
-        { "header": "Pragma", "operation": "remove" },
-        { "header": "Expires", "operation": "remove" },
-        { "header": "X-WonderSIS-Cache", "operation": "set", "value": "js-lib-7d" }
+        {
+          "header": "Cache-Control",
+          "operation": "set",
+          "value": "private, max-age=604800, immutable"
+        },
+        {
+          "header": "Pragma",
+          "operation": "remove"
+        },
+        {
+          "header": "Expires",
+          "operation": "remove"
+        },
+        {
+          "header": "ETag",
+          "operation": "remove"
+        },
+        {
+          "header": "Last-Modified",
+          "operation": "remove"
+        },
+        {
+          "header": "X-WonderSIS-Cache",
+          "operation": "set",
+          "value": "js-lib-7d"
+        }
       ]
     },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*/plugins/*.js^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
@@ -221,16 +477,42 @@
     "action": {
       "type": "modifyHeaders",
       "responseHeaders": [
-        { "header": "Cache-Control", "operation": "set", "value": "private, max-age=604800" },
-        { "header": "Pragma", "operation": "remove" },
-        { "header": "Expires", "operation": "remove" },
-        { "header": "X-WonderSIS-Cache", "operation": "set", "value": "js-lib-7d" }
+        {
+          "header": "Cache-Control",
+          "operation": "set",
+          "value": "private, max-age=604800, immutable"
+        },
+        {
+          "header": "Pragma",
+          "operation": "remove"
+        },
+        {
+          "header": "Expires",
+          "operation": "remove"
+        },
+        {
+          "header": "ETag",
+          "operation": "remove"
+        },
+        {
+          "header": "Last-Modified",
+          "operation": "remove"
+        },
+        {
+          "header": "X-WonderSIS-Cache",
+          "operation": "set",
+          "value": "js-lib-7d"
+        }
       ]
     },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*/vendor/*.js^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
@@ -239,16 +521,42 @@
     "action": {
       "type": "modifyHeaders",
       "responseHeaders": [
-        { "header": "Cache-Control", "operation": "set", "value": "private, max-age=604800" },
-        { "header": "Pragma", "operation": "remove" },
-        { "header": "Expires", "operation": "remove" },
-        { "header": "X-WonderSIS-Cache", "operation": "set", "value": "js-lib-7d" }
+        {
+          "header": "Cache-Control",
+          "operation": "set",
+          "value": "private, max-age=604800, immutable"
+        },
+        {
+          "header": "Pragma",
+          "operation": "remove"
+        },
+        {
+          "header": "Expires",
+          "operation": "remove"
+        },
+        {
+          "header": "ETag",
+          "operation": "remove"
+        },
+        {
+          "header": "Last-Modified",
+          "operation": "remove"
+        },
+        {
+          "header": "X-WonderSIS-Cache",
+          "operation": "set",
+          "value": "js-lib-7d"
+        }
       ]
     },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*/static/*.js^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
@@ -257,16 +565,42 @@
     "action": {
       "type": "modifyHeaders",
       "responseHeaders": [
-        { "header": "Cache-Control", "operation": "set", "value": "private, max-age=604800" },
-        { "header": "Pragma", "operation": "remove" },
-        { "header": "Expires", "operation": "remove" },
-        { "header": "X-WonderSIS-Cache", "operation": "set", "value": "js-lib-7d" }
+        {
+          "header": "Cache-Control",
+          "operation": "set",
+          "value": "private, max-age=604800, immutable"
+        },
+        {
+          "header": "Pragma",
+          "operation": "remove"
+        },
+        {
+          "header": "Expires",
+          "operation": "remove"
+        },
+        {
+          "header": "ETag",
+          "operation": "remove"
+        },
+        {
+          "header": "Last-Modified",
+          "operation": "remove"
+        },
+        {
+          "header": "X-WonderSIS-Cache",
+          "operation": "set",
+          "value": "js-lib-7d"
+        }
       ]
     },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*jquery*.js^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
@@ -275,16 +609,42 @@
     "action": {
       "type": "modifyHeaders",
       "responseHeaders": [
-        { "header": "Cache-Control", "operation": "set", "value": "private, max-age=604800" },
-        { "header": "Pragma", "operation": "remove" },
-        { "header": "Expires", "operation": "remove" },
-        { "header": "X-WonderSIS-Cache", "operation": "set", "value": "js-lib-7d" }
+        {
+          "header": "Cache-Control",
+          "operation": "set",
+          "value": "private, max-age=604800, immutable"
+        },
+        {
+          "header": "Pragma",
+          "operation": "remove"
+        },
+        {
+          "header": "Expires",
+          "operation": "remove"
+        },
+        {
+          "header": "ETag",
+          "operation": "remove"
+        },
+        {
+          "header": "Last-Modified",
+          "operation": "remove"
+        },
+        {
+          "header": "X-WonderSIS-Cache",
+          "operation": "set",
+          "value": "js-lib-7d"
+        }
       ]
     },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*echarts*.js^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
@@ -293,16 +653,42 @@
     "action": {
       "type": "modifyHeaders",
       "responseHeaders": [
-        { "header": "Cache-Control", "operation": "set", "value": "private, max-age=604800" },
-        { "header": "Pragma", "operation": "remove" },
-        { "header": "Expires", "operation": "remove" },
-        { "header": "X-WonderSIS-Cache", "operation": "set", "value": "js-lib-7d" }
+        {
+          "header": "Cache-Control",
+          "operation": "set",
+          "value": "private, max-age=604800, immutable"
+        },
+        {
+          "header": "Pragma",
+          "operation": "remove"
+        },
+        {
+          "header": "Expires",
+          "operation": "remove"
+        },
+        {
+          "header": "ETag",
+          "operation": "remove"
+        },
+        {
+          "header": "Last-Modified",
+          "operation": "remove"
+        },
+        {
+          "header": "X-WonderSIS-Cache",
+          "operation": "set",
+          "value": "js-lib-7d"
+        }
       ]
     },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*vue*.js^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
@@ -311,16 +697,42 @@
     "action": {
       "type": "modifyHeaders",
       "responseHeaders": [
-        { "header": "Cache-Control", "operation": "set", "value": "private, max-age=604800" },
-        { "header": "Pragma", "operation": "remove" },
-        { "header": "Expires", "operation": "remove" },
-        { "header": "X-WonderSIS-Cache", "operation": "set", "value": "js-lib-7d" }
+        {
+          "header": "Cache-Control",
+          "operation": "set",
+          "value": "private, max-age=604800, immutable"
+        },
+        {
+          "header": "Pragma",
+          "operation": "remove"
+        },
+        {
+          "header": "Expires",
+          "operation": "remove"
+        },
+        {
+          "header": "ETag",
+          "operation": "remove"
+        },
+        {
+          "header": "Last-Modified",
+          "operation": "remove"
+        },
+        {
+          "header": "X-WonderSIS-Cache",
+          "operation": "set",
+          "value": "js-lib-7d"
+        }
       ]
     },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*layer*.js^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
@@ -329,16 +741,42 @@
     "action": {
       "type": "modifyHeaders",
       "responseHeaders": [
-        { "header": "Cache-Control", "operation": "set", "value": "private, max-age=604800" },
-        { "header": "Pragma", "operation": "remove" },
-        { "header": "Expires", "operation": "remove" },
-        { "header": "X-WonderSIS-Cache", "operation": "set", "value": "js-lib-7d" }
+        {
+          "header": "Cache-Control",
+          "operation": "set",
+          "value": "private, max-age=604800, immutable"
+        },
+        {
+          "header": "Pragma",
+          "operation": "remove"
+        },
+        {
+          "header": "Expires",
+          "operation": "remove"
+        },
+        {
+          "header": "ETag",
+          "operation": "remove"
+        },
+        {
+          "header": "Last-Modified",
+          "operation": "remove"
+        },
+        {
+          "header": "X-WonderSIS-Cache",
+          "operation": "set",
+          "value": "js-lib-7d"
+        }
       ]
     },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*laydate*.js^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
@@ -347,16 +785,42 @@
     "action": {
       "type": "modifyHeaders",
       "responseHeaders": [
-        { "header": "Cache-Control", "operation": "set", "value": "private, max-age=604800" },
-        { "header": "Pragma", "operation": "remove" },
-        { "header": "Expires", "operation": "remove" },
-        { "header": "X-WonderSIS-Cache", "operation": "set", "value": "js-lib-7d" }
+        {
+          "header": "Cache-Control",
+          "operation": "set",
+          "value": "private, max-age=604800, immutable"
+        },
+        {
+          "header": "Pragma",
+          "operation": "remove"
+        },
+        {
+          "header": "Expires",
+          "operation": "remove"
+        },
+        {
+          "header": "ETag",
+          "operation": "remove"
+        },
+        {
+          "header": "Last-Modified",
+          "operation": "remove"
+        },
+        {
+          "header": "X-WonderSIS-Cache",
+          "operation": "set",
+          "value": "js-lib-7d"
+        }
       ]
     },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*moment*.js^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
@@ -365,16 +829,42 @@
     "action": {
       "type": "modifyHeaders",
       "responseHeaders": [
-        { "header": "Cache-Control", "operation": "set", "value": "private, max-age=604800" },
-        { "header": "Pragma", "operation": "remove" },
-        { "header": "Expires", "operation": "remove" },
-        { "header": "X-WonderSIS-Cache", "operation": "set", "value": "js-lib-7d" }
+        {
+          "header": "Cache-Control",
+          "operation": "set",
+          "value": "private, max-age=604800, immutable"
+        },
+        {
+          "header": "Pragma",
+          "operation": "remove"
+        },
+        {
+          "header": "Expires",
+          "operation": "remove"
+        },
+        {
+          "header": "ETag",
+          "operation": "remove"
+        },
+        {
+          "header": "Last-Modified",
+          "operation": "remove"
+        },
+        {
+          "header": "X-WonderSIS-Cache",
+          "operation": "set",
+          "value": "js-lib-7d"
+        }
       ]
     },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*lodash*.js^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
@@ -383,16 +873,42 @@
     "action": {
       "type": "modifyHeaders",
       "responseHeaders": [
-        { "header": "Cache-Control", "operation": "set", "value": "private, max-age=604800" },
-        { "header": "Pragma", "operation": "remove" },
-        { "header": "Expires", "operation": "remove" },
-        { "header": "X-WonderSIS-Cache", "operation": "set", "value": "js-lib-7d" }
+        {
+          "header": "Cache-Control",
+          "operation": "set",
+          "value": "private, max-age=604800, immutable"
+        },
+        {
+          "header": "Pragma",
+          "operation": "remove"
+        },
+        {
+          "header": "Expires",
+          "operation": "remove"
+        },
+        {
+          "header": "ETag",
+          "operation": "remove"
+        },
+        {
+          "header": "Last-Modified",
+          "operation": "remove"
+        },
+        {
+          "header": "X-WonderSIS-Cache",
+          "operation": "set",
+          "value": "js-lib-7d"
+        }
       ]
     },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*axios*.js^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
@@ -401,16 +917,42 @@
     "action": {
       "type": "modifyHeaders",
       "responseHeaders": [
-        { "header": "Cache-Control", "operation": "set", "value": "private, max-age=604800" },
-        { "header": "Pragma", "operation": "remove" },
-        { "header": "Expires", "operation": "remove" },
-        { "header": "X-WonderSIS-Cache", "operation": "set", "value": "js-lib-7d" }
+        {
+          "header": "Cache-Control",
+          "operation": "set",
+          "value": "private, max-age=604800, immutable"
+        },
+        {
+          "header": "Pragma",
+          "operation": "remove"
+        },
+        {
+          "header": "Expires",
+          "operation": "remove"
+        },
+        {
+          "header": "ETag",
+          "operation": "remove"
+        },
+        {
+          "header": "Last-Modified",
+          "operation": "remove"
+        },
+        {
+          "header": "X-WonderSIS-Cache",
+          "operation": "set",
+          "value": "js-lib-7d"
+        }
       ]
     },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*swiper*.js^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
@@ -419,16 +961,42 @@
     "action": {
       "type": "modifyHeaders",
       "responseHeaders": [
-        { "header": "Cache-Control", "operation": "set", "value": "private, max-age=604800" },
-        { "header": "Pragma", "operation": "remove" },
-        { "header": "Expires", "operation": "remove" },
-        { "header": "X-WonderSIS-Cache", "operation": "set", "value": "js-lib-7d" }
+        {
+          "header": "Cache-Control",
+          "operation": "set",
+          "value": "private, max-age=604800, immutable"
+        },
+        {
+          "header": "Pragma",
+          "operation": "remove"
+        },
+        {
+          "header": "Expires",
+          "operation": "remove"
+        },
+        {
+          "header": "ETag",
+          "operation": "remove"
+        },
+        {
+          "header": "Last-Modified",
+          "operation": "remove"
+        },
+        {
+          "header": "X-WonderSIS-Cache",
+          "operation": "set",
+          "value": "js-lib-7d"
+        }
       ]
     },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*zepto*.js^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
@@ -437,16 +1005,42 @@
     "action": {
       "type": "modifyHeaders",
       "responseHeaders": [
-        { "header": "Cache-Control", "operation": "set", "value": "private, max-age=604800" },
-        { "header": "Pragma", "operation": "remove" },
-        { "header": "Expires", "operation": "remove" },
-        { "header": "X-WonderSIS-Cache", "operation": "set", "value": "js-lib-7d" }
+        {
+          "header": "Cache-Control",
+          "operation": "set",
+          "value": "private, max-age=604800, immutable"
+        },
+        {
+          "header": "Pragma",
+          "operation": "remove"
+        },
+        {
+          "header": "Expires",
+          "operation": "remove"
+        },
+        {
+          "header": "ETag",
+          "operation": "remove"
+        },
+        {
+          "header": "Last-Modified",
+          "operation": "remove"
+        },
+        {
+          "header": "X-WonderSIS-Cache",
+          "operation": "set",
+          "value": "js-lib-7d"
+        }
       ]
     },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*mui*.js^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
@@ -455,16 +1049,42 @@
     "action": {
       "type": "modifyHeaders",
       "responseHeaders": [
-        { "header": "Cache-Control", "operation": "set", "value": "private, max-age=604800" },
-        { "header": "Pragma", "operation": "remove" },
-        { "header": "Expires", "operation": "remove" },
-        { "header": "X-WonderSIS-Cache", "operation": "set", "value": "js-lib-7d" }
+        {
+          "header": "Cache-Control",
+          "operation": "set",
+          "value": "private, max-age=604800, immutable"
+        },
+        {
+          "header": "Pragma",
+          "operation": "remove"
+        },
+        {
+          "header": "Expires",
+          "operation": "remove"
+        },
+        {
+          "header": "ETag",
+          "operation": "remove"
+        },
+        {
+          "header": "Last-Modified",
+          "operation": "remove"
+        },
+        {
+          "header": "X-WonderSIS-Cache",
+          "operation": "set",
+          "value": "js-lib-7d"
+        }
       ]
     },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*vant*.js^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
@@ -473,16 +1093,42 @@
     "action": {
       "type": "modifyHeaders",
       "responseHeaders": [
-        { "header": "Cache-Control", "operation": "set", "value": "private, max-age=604800" },
-        { "header": "Pragma", "operation": "remove" },
-        { "header": "Expires", "operation": "remove" },
-        { "header": "X-WonderSIS-Cache", "operation": "set", "value": "js-lib-7d" }
+        {
+          "header": "Cache-Control",
+          "operation": "set",
+          "value": "private, max-age=604800, immutable"
+        },
+        {
+          "header": "Pragma",
+          "operation": "remove"
+        },
+        {
+          "header": "Expires",
+          "operation": "remove"
+        },
+        {
+          "header": "ETag",
+          "operation": "remove"
+        },
+        {
+          "header": "Last-Modified",
+          "operation": "remove"
+        },
+        {
+          "header": "X-WonderSIS-Cache",
+          "operation": "set",
+          "value": "js-lib-7d"
+        }
       ]
     },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*pdf*.js^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
@@ -491,16 +1137,42 @@
     "action": {
       "type": "modifyHeaders",
       "responseHeaders": [
-        { "header": "Cache-Control", "operation": "set", "value": "private, max-age=604800" },
-        { "header": "Pragma", "operation": "remove" },
-        { "header": "Expires", "operation": "remove" },
-        { "header": "X-WonderSIS-Cache", "operation": "set", "value": "js-lib-7d" }
+        {
+          "header": "Cache-Control",
+          "operation": "set",
+          "value": "private, max-age=604800, immutable"
+        },
+        {
+          "header": "Pragma",
+          "operation": "remove"
+        },
+        {
+          "header": "Expires",
+          "operation": "remove"
+        },
+        {
+          "header": "ETag",
+          "operation": "remove"
+        },
+        {
+          "header": "Last-Modified",
+          "operation": "remove"
+        },
+        {
+          "header": "X-WonderSIS-Cache",
+          "operation": "set",
+          "value": "js-lib-7d"
+        }
       ]
     },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*canvas*.js^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
@@ -509,16 +1181,42 @@
     "action": {
       "type": "modifyHeaders",
       "responseHeaders": [
-        { "header": "Cache-Control", "operation": "set", "value": "private, max-age=604800" },
-        { "header": "Pragma", "operation": "remove" },
-        { "header": "Expires", "operation": "remove" },
-        { "header": "X-WonderSIS-Cache", "operation": "set", "value": "js-lib-7d" }
+        {
+          "header": "Cache-Control",
+          "operation": "set",
+          "value": "private, max-age=604800, immutable"
+        },
+        {
+          "header": "Pragma",
+          "operation": "remove"
+        },
+        {
+          "header": "Expires",
+          "operation": "remove"
+        },
+        {
+          "header": "ETag",
+          "operation": "remove"
+        },
+        {
+          "header": "Last-Modified",
+          "operation": "remove"
+        },
+        {
+          "header": "X-WonderSIS-Cache",
+          "operation": "set",
+          "value": "js-lib-7d"
+        }
       ]
     },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*crypto*.js^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
@@ -527,16 +1225,42 @@
     "action": {
       "type": "modifyHeaders",
       "responseHeaders": [
-        { "header": "Cache-Control", "operation": "set", "value": "private, max-age=604800" },
-        { "header": "Pragma", "operation": "remove" },
-        { "header": "Expires", "operation": "remove" },
-        { "header": "X-WonderSIS-Cache", "operation": "set", "value": "js-lib-7d" }
+        {
+          "header": "Cache-Control",
+          "operation": "set",
+          "value": "private, max-age=604800, immutable"
+        },
+        {
+          "header": "Pragma",
+          "operation": "remove"
+        },
+        {
+          "header": "Expires",
+          "operation": "remove"
+        },
+        {
+          "header": "ETag",
+          "operation": "remove"
+        },
+        {
+          "header": "Last-Modified",
+          "operation": "remove"
+        },
+        {
+          "header": "X-WonderSIS-Cache",
+          "operation": "set",
+          "value": "js-lib-7d"
+        }
       ]
     },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*xlsx*.js^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
@@ -545,16 +1269,42 @@
     "action": {
       "type": "modifyHeaders",
       "responseHeaders": [
-        { "header": "Cache-Control", "operation": "set", "value": "private, max-age=604800" },
-        { "header": "Pragma", "operation": "remove" },
-        { "header": "Expires", "operation": "remove" },
-        { "header": "X-WonderSIS-Cache", "operation": "set", "value": "js-lib-7d" }
+        {
+          "header": "Cache-Control",
+          "operation": "set",
+          "value": "private, max-age=604800, immutable"
+        },
+        {
+          "header": "Pragma",
+          "operation": "remove"
+        },
+        {
+          "header": "Expires",
+          "operation": "remove"
+        },
+        {
+          "header": "ETag",
+          "operation": "remove"
+        },
+        {
+          "header": "Last-Modified",
+          "operation": "remove"
+        },
+        {
+          "header": "X-WonderSIS-Cache",
+          "operation": "set",
+          "value": "js-lib-7d"
+        }
       ]
     },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*bootstrap*.js^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
@@ -563,16 +1313,42 @@
     "action": {
       "type": "modifyHeaders",
       "responseHeaders": [
-        { "header": "Cache-Control", "operation": "set", "value": "private, max-age=604800" },
-        { "header": "Pragma", "operation": "remove" },
-        { "header": "Expires", "operation": "remove" },
-        { "header": "X-WonderSIS-Cache", "operation": "set", "value": "js-lib-7d" }
+        {
+          "header": "Cache-Control",
+          "operation": "set",
+          "value": "private, max-age=604800, immutable"
+        },
+        {
+          "header": "Pragma",
+          "operation": "remove"
+        },
+        {
+          "header": "Expires",
+          "operation": "remove"
+        },
+        {
+          "header": "ETag",
+          "operation": "remove"
+        },
+        {
+          "header": "Last-Modified",
+          "operation": "remove"
+        },
+        {
+          "header": "X-WonderSIS-Cache",
+          "operation": "set",
+          "value": "js-lib-7d"
+        }
       ]
     },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*angular*.js^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
@@ -581,16 +1357,42 @@
     "action": {
       "type": "modifyHeaders",
       "responseHeaders": [
-        { "header": "Cache-Control", "operation": "set", "value": "private, max-age=604800" },
-        { "header": "Pragma", "operation": "remove" },
-        { "header": "Expires", "operation": "remove" },
-        { "header": "X-WonderSIS-Cache", "operation": "set", "value": "js-lib-7d" }
+        {
+          "header": "Cache-Control",
+          "operation": "set",
+          "value": "private, max-age=604800, immutable"
+        },
+        {
+          "header": "Pragma",
+          "operation": "remove"
+        },
+        {
+          "header": "Expires",
+          "operation": "remove"
+        },
+        {
+          "header": "ETag",
+          "operation": "remove"
+        },
+        {
+          "header": "Last-Modified",
+          "operation": "remove"
+        },
+        {
+          "header": "X-WonderSIS-Cache",
+          "operation": "set",
+          "value": "js-lib-7d"
+        }
       ]
     },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*babel*.js^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
@@ -599,16 +1401,42 @@
     "action": {
       "type": "modifyHeaders",
       "responseHeaders": [
-        { "header": "Cache-Control", "operation": "set", "value": "private, max-age=604800" },
-        { "header": "Pragma", "operation": "remove" },
-        { "header": "Expires", "operation": "remove" },
-        { "header": "X-WonderSIS-Cache", "operation": "set", "value": "js-lib-7d" }
+        {
+          "header": "Cache-Control",
+          "operation": "set",
+          "value": "private, max-age=604800, immutable"
+        },
+        {
+          "header": "Pragma",
+          "operation": "remove"
+        },
+        {
+          "header": "Expires",
+          "operation": "remove"
+        },
+        {
+          "header": "ETag",
+          "operation": "remove"
+        },
+        {
+          "header": "Last-Modified",
+          "operation": "remove"
+        },
+        {
+          "header": "X-WonderSIS-Cache",
+          "operation": "set",
+          "value": "js-lib-7d"
+        }
       ]
     },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*polyfill*.js^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
@@ -617,16 +1445,42 @@
     "action": {
       "type": "modifyHeaders",
       "responseHeaders": [
-        { "header": "Cache-Control", "operation": "set", "value": "private, max-age=604800" },
-        { "header": "Pragma", "operation": "remove" },
-        { "header": "Expires", "operation": "remove" },
-        { "header": "X-WonderSIS-Cache", "operation": "set", "value": "js-lib-7d" }
+        {
+          "header": "Cache-Control",
+          "operation": "set",
+          "value": "private, max-age=604800, immutable"
+        },
+        {
+          "header": "Pragma",
+          "operation": "remove"
+        },
+        {
+          "header": "Expires",
+          "operation": "remove"
+        },
+        {
+          "header": "ETag",
+          "operation": "remove"
+        },
+        {
+          "header": "Last-Modified",
+          "operation": "remove"
+        },
+        {
+          "header": "X-WonderSIS-Cache",
+          "operation": "set",
+          "value": "js-lib-7d"
+        }
       ]
     },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*chunk*.js^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
@@ -635,16 +1489,42 @@
     "action": {
       "type": "modifyHeaders",
       "responseHeaders": [
-        { "header": "Cache-Control", "operation": "set", "value": "private, max-age=604800" },
-        { "header": "Pragma", "operation": "remove" },
-        { "header": "Expires", "operation": "remove" },
-        { "header": "X-WonderSIS-Cache", "operation": "set", "value": "js-lib-7d" }
+        {
+          "header": "Cache-Control",
+          "operation": "set",
+          "value": "private, max-age=604800, immutable"
+        },
+        {
+          "header": "Pragma",
+          "operation": "remove"
+        },
+        {
+          "header": "Expires",
+          "operation": "remove"
+        },
+        {
+          "header": "ETag",
+          "operation": "remove"
+        },
+        {
+          "header": "Last-Modified",
+          "operation": "remove"
+        },
+        {
+          "header": "X-WonderSIS-Cache",
+          "operation": "set",
+          "value": "js-lib-7d"
+        }
       ]
     },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*bundle*.js^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
@@ -653,16 +1533,42 @@
     "action": {
       "type": "modifyHeaders",
       "responseHeaders": [
-        { "header": "Cache-Control", "operation": "set", "value": "private, max-age=604800" },
-        { "header": "Pragma", "operation": "remove" },
-        { "header": "Expires", "operation": "remove" },
-        { "header": "X-WonderSIS-Cache", "operation": "set", "value": "js-lib-7d" }
+        {
+          "header": "Cache-Control",
+          "operation": "set",
+          "value": "private, max-age=604800, immutable"
+        },
+        {
+          "header": "Pragma",
+          "operation": "remove"
+        },
+        {
+          "header": "Expires",
+          "operation": "remove"
+        },
+        {
+          "header": "ETag",
+          "operation": "remove"
+        },
+        {
+          "header": "Last-Modified",
+          "operation": "remove"
+        },
+        {
+          "header": "X-WonderSIS-Cache",
+          "operation": "set",
+          "value": "js-lib-7d"
+        }
       ]
     },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/SIS/web/calculaedPremium/calculaedPremium_1_multiple_all.js^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
@@ -671,188 +1577,344 @@
     "action": {
       "type": "modifyHeaders",
       "responseHeaders": [
-        { "header": "Cache-Control", "operation": "set", "value": "private, max-age=604800, immutable" },
-        { "header": "Pragma", "operation": "remove" },
-        { "header": "Expires", "operation": "remove" },
-        { "header": "ETag", "operation": "remove" },
-        { "header": "Last-Modified", "operation": "remove" },
-        { "header": "X-WonderSIS-Cache", "operation": "set", "value": "js-lib-7d" }
+        {
+          "header": "Cache-Control",
+          "operation": "set",
+          "value": "private, max-age=604800, immutable"
+        },
+        {
+          "header": "Pragma",
+          "operation": "remove"
+        },
+        {
+          "header": "Expires",
+          "operation": "remove"
+        },
+        {
+          "header": "ETag",
+          "operation": "remove"
+        },
+        {
+          "header": "Last-Modified",
+          "operation": "remove"
+        },
+        {
+          "header": "X-WonderSIS-Cache",
+          "operation": "set",
+          "value": "js-lib-7d"
+        }
       ]
     },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/SIS/lib/crypto-js.js^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
     "id": 100,
     "priority": 10,
-    "action": { "type": "allow" },
+    "action": {
+      "type": "allow"
+    },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*config*.js^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "stylesheet", "font", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "stylesheet",
+        "font",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
     "id": 101,
     "priority": 10,
-    "action": { "type": "allow" },
+    "action": {
+      "type": "allow"
+    },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*/env*.js^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "stylesheet", "font", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "stylesheet",
+        "font",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
     "id": 102,
     "priority": 10,
-    "action": { "type": "allow" },
+    "action": {
+      "type": "allow"
+    },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*-env*.js^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "stylesheet", "font", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "stylesheet",
+        "font",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
     "id": 103,
     "priority": 10,
-    "action": { "type": "allow" },
+    "action": {
+      "type": "allow"
+    },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*_env*.js^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "stylesheet", "font", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "stylesheet",
+        "font",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
     "id": 104,
     "priority": 10,
-    "action": { "type": "allow" },
+    "action": {
+      "type": "allow"
+    },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*version*.js^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "stylesheet", "font", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "stylesheet",
+        "font",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
     "id": 105,
     "priority": 10,
-    "action": { "type": "allow" },
+    "action": {
+      "type": "allow"
+    },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*token*.js^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "stylesheet", "font", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "stylesheet",
+        "font",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
     "id": 106,
     "priority": 10,
-    "action": { "type": "allow" },
+    "action": {
+      "type": "allow"
+    },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*auth*.js^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "stylesheet", "font", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "stylesheet",
+        "font",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
     "id": 107,
     "priority": 10,
-    "action": { "type": "allow" },
+    "action": {
+      "type": "allow"
+    },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*session*.js^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "stylesheet", "font", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "stylesheet",
+        "font",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
     "id": 108,
     "priority": 10,
-    "action": { "type": "allow" },
+    "action": {
+      "type": "allow"
+    },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*captcha*.js^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "stylesheet", "font", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "stylesheet",
+        "font",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
     "id": 109,
     "priority": 10,
-    "action": { "type": "allow" },
+    "action": {
+      "type": "allow"
+    },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*verify*.js^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "stylesheet", "font", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "stylesheet",
+        "font",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
     "id": 110,
     "priority": 10,
-    "action": { "type": "allow" },
+    "action": {
+      "type": "allow"
+    },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*jsonp*",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "stylesheet", "font", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "stylesheet",
+        "font",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
     "id": 111,
     "priority": 10,
-    "action": { "type": "allow" },
+    "action": {
+      "type": "allow"
+    },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*.jsp^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "stylesheet", "font", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "stylesheet",
+        "font",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
     "id": 112,
     "priority": 10,
-    "action": { "type": "allow" },
+    "action": {
+      "type": "allow"
+    },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*.do^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "stylesheet", "font", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "stylesheet",
+        "font",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
     "id": 113,
     "priority": 10,
-    "action": { "type": "allow" },
+    "action": {
+      "type": "allow"
+    },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*.action^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "stylesheet", "font", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "stylesheet",
+        "font",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
     "id": 114,
     "priority": 10,
-    "action": { "type": "allow" },
+    "action": {
+      "type": "allow"
+    },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*.json^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["script", "stylesheet", "font", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "script",
+        "stylesheet",
+        "font",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
     "id": 115,
     "priority": 10,
-    "action": { "type": "allow" },
+    "action": {
+      "type": "allow"
+    },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*captcha*.png^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["image", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "image",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   },
   {
     "id": 116,
     "priority": 10,
-    "action": { "type": "allow" },
+    "action": {
+      "type": "allow"
+    },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*verify*.png^",
       "isUrlFilterCaseSensitive": false,
-      "resourceTypes": ["image", "xmlhttprequest", "other"]
+      "resourceTypes": [
+        "image",
+        "xmlhttprequest",
+        "other"
+      ]
     }
   }
 ]

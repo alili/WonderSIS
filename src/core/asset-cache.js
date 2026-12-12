@@ -26,6 +26,7 @@
     '/NewSIS/SIS/lib/common/common.js',
     '/NewSIS/SIS/lib/jquery/jquery.min.js',
     '/NewSIS/SIS/lib/crypto-js.js',
+    '/NewSIS/SIS/lib/mobiscroll.custom-3.0.0-beta6.min.js',
     '/NewSIS/SIS/web/calculaedPremium/calculaedPremium_1_multiple_all.js'
   ];
 
@@ -133,7 +134,7 @@
     if (/(?:echarts|xlsx|pdf|html2canvas|canvas|vue|angular|moment|lodash|chunk|bundle|vendor)/i.test(lowerPath)) {
       return 100;
     }
-    if (/(?:jquery|layer|laydate|swiper|axios|bootstrap|crypto|mui|vant|zepto|polyfill|babel)/i.test(lowerPath)) {
+    if (/(?:jquery|layer|laydate|mobiscroll|swiper|axios|bootstrap|crypto|mui|vant|zepto|polyfill|babel)/i.test(lowerPath)) {
       return 80;
     }
     if (/(?:calculaedpremium|calculatedpremium|additionalrisks|profitshow|recommendation-new|productselect|new_proposal|myrecommendation)/i.test(lowerPath)) {

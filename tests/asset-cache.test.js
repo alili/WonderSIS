@@ -92,10 +92,10 @@ function evaluateDnrRules(rules, url, resourceType = 'script') {
   return { modified: true, headers };
 }
 
-test('manifest.json declares v1.0.34, DNR ruleset, origin-wide host_permissions, and background worker', () => {
+test('manifest.json declares v1.0.35, DNR ruleset, origin-wide host_permissions, and background worker', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
 
-  assert.equal(manifest.version, '1.0.34');
+  assert.equal(manifest.version, '1.0.35');
   assert.ok(manifest.permissions.includes('declarativeNetRequest'));
   assert.ok(manifest.permissions.includes('webRequest'));
   assert.ok(manifest.permissions.includes('browsingData'));
@@ -141,6 +141,7 @@ test('src/rules/asset-cache-rules.json uses valid pure urlFilter rules with prop
     'https://m.aia.com.cn/NewSIS/SIS/lib/echarts.min.js',
     'https://m.aia.com.cn/NewSIS/SIS/lib/common/common.js',
     'https://m.aia.com.cn/NewSIS/SIS/lib/jquery/jquery.min.js',
+    'https://m.aia.com.cn/NewSIS/SIS/lib/mobiscroll.custom-3.0.0-beta6.min.js',
     'https://m.aia.com.cn/NewSIS/SIS/web/calculaedPremium/calculaedPremium_1_multiple_all.js',
     'https://m.aia.com.cn/NewSIS/SIS/lib/jquery-1.12.4.js?v=1.0',
     'https://m.aia.com.cn/NewSIS/SIS/plugins/layer/layer.js?v=3.1.0',
@@ -149,10 +150,12 @@ test('src/rules/asset-cache-rules.json uses valid pure urlFilter rules with prop
   ]) {
     const res = evaluateDnrRules(rules, url, 'script');
     assert.equal(res.modified, true, `expected modified headers for ${url}`);
-    assert.equal(res.headers['cache-control'], 'private, max-age=604800');
+    assert.equal(res.headers['cache-control'], 'private, max-age=604800, immutable');
     assert.equal(res.headers['x-wondersis-cache'], 'js-lib-7d');
     assert.equal(res.headers.pragma, undefined);
     assert.equal(res.headers.expires, undefined);
+    assert.equal(res.headers.etag, undefined);
+    assert.equal(res.headers['last-modified'], undefined);
   }
 
   const cryptoRes = evaluateDnrRules(rules, 'https://m.aia.com.cn/NewSIS/SIS/lib/crypto-js.js', 'script');
@@ -257,6 +260,7 @@ test('AssetCache builds verified downstream /NewSIS/SIS/web/<subdir>/ URLs start
       'https://m.aia.com.cn/NewSIS/SIS/lib/common/common.js',
       'https://m.aia.com.cn/NewSIS/SIS/lib/jquery/jquery.min.js',
       'https://m.aia.com.cn/NewSIS/SIS/lib/crypto-js.js',
+      'https://m.aia.com.cn/NewSIS/SIS/lib/mobiscroll.custom-3.0.0-beta6.min.js',
       'https://m.aia.com.cn/NewSIS/SIS/web/calculaedPremium/calculaedPremium_1_multiple_all.js'
     ]
   );
