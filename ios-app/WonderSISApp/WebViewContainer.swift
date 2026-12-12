@@ -1,0 +1,367 @@
+import SwiftUI
+import WebKit
+import UIKit
+
+final class WKWebViewWrapperTarget {
+    let webView: WKWebView
+    init(webView: WKWebView) {
+        self.webView = webView
+    }
+}
+
+struct WebViewContainer: UIViewRepresentable {
+    @ObservedObject var navModel: AppNavigationModel
+    @Binding var settings: WonderSISSettings
+
+    static let initialURL = URL(string: "https://m.aia.com.cn/NewSIS/SIS/web/login/login.html")!
+    static let desktopSafariUA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(navModel: navModel, settings: settings)
+    }
+
+    func makeUIView(context: Context) -> WKWebView {
+        let config = WKWebViewConfiguration()
+        config.allowsInlineMediaPlayback = true
+        config.preferences.javaScriptCanOpenWindowsAutomatically = true
+
+        let contentController = WKUserContentController()
+        contentController.add(context.coordinator, name: "wsDownload")
+        injectWonderSISScripts(into: contentController, settings: settings)
+        config.userContentController = contentController
+
+        let webView = WKWebView(frame: .zero, configuration: config)
+        webView.customUserAgent = Self.desktopSafariUA
+        webView.navigationDelegate = context.coordinator
+        webView.uiDelegate = context.coordinator
+        webView.allowsBackForwardNavigationGestures = true
+        webView.scrollView.contentInsetAdjustmentBehavior = .automatic
+        webView.backgroundColor = UIColor(red: 247/255, green: 246/255, blue: 244/255, alpha: 1)
+
+        context.coordinator.bind(webView: webView)
+        webView.load(URLRequest(url: Self.initialURL))
+        return webView
+    }
+
+    func updateUIView(_ uiView: WKWebView, context: Context) {
+        context.coordinator.latestSettings = settings
+    }
+
+    private func readAsset(_ relativePath: String) -> String? {
+        let url = Bundle.main.bundleURL
+            .appendingPathComponent("ExtensionAssets")
+            .appendingPathComponent(relativePath)
+        return try? String(contentsOf: url, encoding: .utf8)
+    }
+
+    private func jsStringLiteral(_ value: String) -> String {
+        guard let data = try? JSONEncoder().encode(value),
+              let encoded = String(data: data, encoding: .utf8) else {
+            return "\"\""
+        }
+        return encoded
+    }
+
+    private func wrapForNewSIS(_ scriptBody: String) -> String {
+        return """
+        (function() {
+          try {
+            if (!location || location.hostname.indexOf('aia.com.cn') === -1 || location.pathname.indexOf('/NewSIS') === -1) return;
+          } catch (e) { return; }
+          \(scriptBody)
+        })();
+        """
+    }
+
+    private func injectWonderSISScripts(into controller: WKUserContentController, settings: WonderSISSettings) {
+        let settingsJSON = settings.toJSONString()
+        let bridgeScript = """
+        (function() {
+          try {
+            if (!location || location.hostname.indexOf('aia.com.cn') === -1 || location.pathname.indexOf('/NewSIS') === -1) return;
+            var s = \(settingsJSON);
+            localStorage.setItem('ws_settings_cache', JSON.stringify(s));
+            localStorage.setItem('ws_settings', JSON.stringify(s));
+          } catch (e) {}
+
+          if (window.__wsIpadBridgeInstalled) return;
+          window.__wsIpadBridgeInstalled = true;
+
+          window.__wsSyncAppSettings = function(nextSettings) {
+            try {
+              localStorage.setItem('ws_settings_cache', JSON.stringify(nextSettings));
+              localStorage.setItem('ws_settings', JSON.stringify(nextSettings));
+            } catch (e) {}
+            location.reload();
+          };
+
+          function sendBase64(filename, dataUrlOrBase64) {
+            var idx = dataUrlOrBase64.indexOf(',');
+            var b64 = idx !== -1 ? dataUrlOrBase64.slice(idx + 1) : dataUrlOrBase64;
+            if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.wsDownload) {
+              window.webkit.messageHandlers.wsDownload.postMessage({
+                filename: filename || 'WonderSIS-export',
+                base64: b64
+              });
+            }
+          }
+
+          var origClick = HTMLAnchorElement.prototype.click;
+          HTMLAnchorElement.prototype.click = function() {
+            try {
+              var href = this.getAttribute('href') || this.href || '';
+              var dl = this.getAttribute('download');
+              if (dl && (href.indexOf('blob:') === 0 || href.indexOf('data:') === 0)) {
+                var filename = dl || 'WonderSIS-export';
+                if (href.indexOf('data:') === 0) {
+                  sendBase64(filename, href);
+                  return;
+                }
+                fetch(href).then(function(r) { return r.blob(); }).then(function(blob) {
+                  var reader = new FileReader();
+                  reader.onloadend = function() {
+                    if (typeof reader.result === 'string') {
+                      sendBase64(filename, reader.result);
+                    }
+                  };
+                  reader.readAsDataURL(blob);
+                }).catch(function() {});
+                return;
+              }
+            } catch (e) {}
+            return origClick.apply(this, arguments);
+          };
+        })();
+        """
+        controller.addUserScript(WKUserScript(source: bridgeScript, injectionTime: .atDocumentStart, forMainFrameOnly: false))
+
+        let cssFiles = [
+            "src/styles/wondersis-theme.css",
+            "src/styles/wondersis-components.css"
+        ]
+        for (idx, cssPath) in cssFiles.enumerated() {
+            if let css = readAsset(cssPath) {
+                let literal = jsStringLiteral(css)
+                let cssScript = wrapForNewSIS("""
+                (function() {
+                  var id = 'ws-ipad-css-\(idx)';
+                  if (document.getElementById(id)) return;
+                  var st = document.createElement('style');
+                  st.id = id;
+                  st.textContent = \(literal);
+                  (document.head || document.documentElement).appendChild(st);
+                })();
+                """)
+                controller.addUserScript(WKUserScript(source: cssScript, injectionTime: .atDocumentStart, forMainFrameOnly: false))
+            }
+        }
+
+        if let earlyInit = readAsset("src/content/early-init.js") {
+            controller.addUserScript(WKUserScript(source: wrapForNewSIS(earlyInit), injectionTime: .atDocumentStart, forMainFrameOnly: false))
+        }
+
+        let endScripts = [
+            "src/core/settings.js",
+            "src/core/asset-cache.js",
+            "src/core/table-parser.js",
+            "src/core/finance.js",
+            "src/core/exporter.js",
+            "src/charts/chart-engine.js",
+            "src/features/login-enhancer.js",
+            "src/features/creation-enhancer.js",
+            "src/features/benefit-table-enhancer.js",
+            "src/content/main.js"
+        ]
+        for jsPath in endScripts {
+            if let js = readAsset(jsPath) {
+                controller.addUserScript(WKUserScript(source: wrapForNewSIS(js), injectionTime: .atDocumentEnd, forMainFrameOnly: false))
+            }
+        }
+
+        if let bridge = readAsset("src/content/my-proposals-bridge.js") {
+            let conditionalBridge = """
+            (function() {
+              try {
+                if (location.hostname.indexOf('aia.com.cn') === -1) return;
+                if (location.pathname.toLowerCase().indexOf('myrecommendation') === -1) return;
+              } catch (e) { return; }
+              \(bridge)
+            })();
+            """
+            controller.addUserScript(WKUserScript(source: conditionalBridge, injectionTime: .atDocumentEnd, forMainFrameOnly: false))
+        }
+    }
+
+    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
+        private let navModel: AppNavigationModel
+        var latestSettings: WonderSISSettings
+        private weak var webView: WKWebView?
+        private var observations: [NSKeyValueObservation] = []
+
+        init(navModel: AppNavigationModel, settings: WonderSISSettings) {
+            self.navModel = navModel
+            self.latestSettings = settings
+        }
+
+        func bind(webView: WKWebView) {
+            self.webView = webView
+            observations = [
+                webView.observe(\.canGoBack, options: [.new]) { [weak self] wv, _ in
+                    DispatchQueue.main.async { self?.navModel.canGoBack = wv.canGoBack }
+                },
+                webView.observe(\.canGoForward, options: [.new]) { [weak self] wv, _ in
+                    DispatchQueue.main.async { self?.navModel.canGoForward = wv.canGoForward }
+                },
+                webView.observe(\.isLoading, options: [.new]) { [weak self] wv, _ in
+                    DispatchQueue.main.async { self?.navModel.isLoading = wv.isLoading }
+                },
+                webView.observe(\.estimatedProgress, options: [.new]) { [weak self] wv, _ in
+                    DispatchQueue.main.async { self?.navModel.progress = wv.estimatedProgress }
+                },
+                webView.observe(\.url, options: [.new]) { [weak self] wv, _ in
+                    DispatchQueue.main.async { self?.navModel.currentURL = wv.url }
+                }
+            ]
+
+            navModel.goBackAction = { [weak webView] in
+                webView?.goBack()
+            }
+            navModel.goForwardAction = { [weak webView] in
+                webView?.goForward()
+            }
+            navModel.reloadAction = { [weak webView] in
+                guard let webView = webView else { return }
+                if webView.isLoading { webView.stopLoading() }
+                else { webView.reload() }
+            }
+            navModel.loadURLAction = { [weak webView] url in
+                webView?.load(URLRequest(url: url))
+            }
+            navModel.syncSettingsAction = { [weak webView] updated in
+                let json = updated.toJSONString()
+                webView?.evaluateJavaScript("window.__wsSyncAppSettings && window.__wsSyncAppSettings(\(json));", completionHandler: nil)
+            }
+        }
+
+        // MARK: - WKScriptMessageHandler (File Export / Share)
+        func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+            guard message.name == "wsDownload",
+                  let body = message.body as? [String: Any],
+                  let filename = body["filename"] as? String,
+                  let b64 = body["base64"] as? String,
+                  let data = Data(base64Encoded: b64) else {
+                return
+            }
+
+            let safeName = filename.replacingOccurrences(of: "/", with: "_")
+            let tempURL = FileManager.default.temporaryDirectory.appendingPathComponent(safeName)
+            do {
+                try data.write(to: tempURL, options: .atomic)
+                DispatchQueue.main.async {
+                    self.presentShareSheet(for: tempURL)
+                }
+            } catch {
+                // Ignore write error
+            }
+        }
+
+        private func presentShareSheet(for fileURL: URL) {
+            guard let presenter = topViewController() else { return }
+            let activity = UIActivityViewController(activityItems: [fileURL], applicationActivities: nil)
+            if let pop = activity.popoverPresentationController {
+                pop.sourceView = presenter.view
+                pop.sourceRect = CGRect(x: presenter.view.bounds.maxX - 60, y: 60, width: 1, height: 1)
+            }
+            presenter.present(activity, animated: true)
+        }
+
+        // MARK: - WKUIDelegate (Alerts, Confirms, Target="_blank")
+        func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
+            guard let presenter = topViewController() else {
+                completionHandler()
+                return
+            }
+            let alert = UIAlertController(title: "提示", message: message, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "确定", style: .default) { _ in completionHandler() })
+            presenter.present(alert, animated: true)
+        }
+
+        func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+            guard let presenter = topViewController() else {
+                completionHandler(false)
+                return
+            }
+            let alert = UIAlertController(title: "确认", message: message, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "取消", style: .cancel) { _ in completionHandler(false) })
+            alert.addAction(UIAlertAction(title: "确定", style: .default) { _ in completionHandler(true) })
+            presenter.present(alert, animated: true)
+        }
+
+        func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (String?) -> Void) {
+            guard let presenter = topViewController() else {
+                completionHandler(nil)
+                return
+            }
+            let alert = UIAlertController(title: prompt, message: nil, preferredStyle: .alert)
+            alert.addTextField { tf in tf.text = defaultText }
+            alert.addAction(UIAlertAction(title: "取消", style: .cancel) { _ in completionHandler(nil) })
+            alert.addAction(UIAlertAction(title: "确定", style: .default) { _ in
+                completionHandler(alert.textFields?.first?.text)
+            })
+            presenter.present(alert, animated: true)
+        }
+
+        func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+            if navigationAction.targetFrame == nil {
+                let popup = WKWebView(frame: .zero, configuration: configuration)
+                popup.customUserAgent = WebViewContainer.desktopSafariUA
+                popup.uiDelegate = self
+                DispatchQueue.main.async {
+                    self.navModel.popupWebView = WebPopupItem(webView: WKWebViewWrapperTarget(webView: popup))
+                }
+                return popup
+            }
+            return nil
+        }
+
+        private func topViewController() -> UIViewController? {
+            let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            let keyWindow = scenes.flatMap { $0.windows }.first { $0.isKeyWindow }
+            var vc = keyWindow?.rootViewController
+            while let presented = vc?.presentedViewController {
+                vc = presented
+            }
+            return vc
+        }
+    }
+}
+
+struct PopupWebSheet: View {
+    let webView: WKWebView
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationView {
+            RawWebView(webView: webView)
+                .navigationTitle("预览窗口")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .navigationBarLeading) {
+                        Button("关闭") { dismiss() }
+                    }
+                    ToolbarItem(placement: .navigationBarTrailing) {
+                        Button(action: { webView.reload() }) {
+                            Image(systemName: "arrow.clockwise")
+                        }
+                    }
+                }
+        }
+        .navigationViewStyle(.stack)
+    }
+}
+
+private struct RawWebView: UIViewRepresentable {
+    let webView: WKWebView
+    func makeUIView(context: Context) -> WKWebView { webView }
+    func updateUIView(_ uiView: WKWebView, context: Context) {}
+}

@@ -1,0 +1,76 @@
+import SwiftUI
+
+struct SettingsSheet: View {
+    @Binding var settings: WonderSISSettings
+    let onApply: (WonderSISSettings) -> Void
+    let onNavigate: (URL) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+
+    private var appVersion: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.45"
+    }
+
+    var body: some View {
+        NavigationView {
+            Form {
+                Section(header: Text("核心控制")) {
+                    Toggle("启用 WonderSIS 增强", isOn: $settings.enabled)
+                    Toggle("现代界面主题（私人银行风）", isOn: $settings.modernTheme)
+                        .disabled(!settings.enabled)
+                }
+
+                Section(header: Text("功能模块")) {
+                    Toggle("登录页优化与记住凭证", isOn: $settings.loginEnhance)
+                        .disabled(!settings.enabled)
+                    Toggle("会话超时自动重新登录", isOn: $settings.autoRelogin)
+                        .disabled(!settings.enabled || !settings.loginEnhance)
+                    Toggle("计划书创建与直通车增强", isOn: $settings.creationEnhance)
+                        .disabled(!settings.enabled)
+                    Toggle("利益表 IRR / 单利与图表分析", isOn: $settings.tableAnalytics)
+                        .disabled(!settings.enabled)
+                    Toggle("利益表内嵌 IRR / 单利列", isOn: $settings.injectTableIrrCols)
+                        .disabled(!settings.enabled || !settings.tableAnalytics)
+                }
+
+                Section(header: Text("快捷导航")) {
+                    Button("前往首页 / 登录页") {
+                        if let url = URL(string: "https://m.aia.com.cn/NewSIS/SIS/web/login/login.html") {
+                            onNavigate(url)
+                        }
+                    }
+                    Button("前往我的建议书") {
+                        if let url = URL(string: "https://m.aia.com.cn/NewSIS/SIS/web/myRecommendation/myRecommendationIndex.html") {
+                            onNavigate(url)
+                        }
+                    }
+                    Button("前往产品直通车") {
+                        if let url = URL(string: "https://m.aia.com.cn/NewSIS/SIS/web/productModem/productModemIndex.html") {
+                            onNavigate(url)
+                        }
+                    }
+                }
+
+                Section(footer: Text("WonderSIS iPadOS 独立版 v\(appVersion)\n修改开关后点击右上角“应用并刷新”立即生效。")) {
+                    EmptyView()
+                }
+            }
+            .navigationTitle("WonderSIS 设置")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button("取消") { dismiss() }
+                }
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("应用并刷新") {
+                        onApply(settings)
+                        dismiss()
+                    }
+                    .font(.body.weight(.semibold))
+                    .foregroundColor(Color(red: 200/255, green: 16/255, blue: 46/255))
+                }
+            }
+        }
+        .navigationViewStyle(.stack)
+    }
+}
