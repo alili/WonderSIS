@@ -393,3 +393,18 @@ test('Compliance: no 回本 text exists anywhere in src/ or popup/ and range sli
   assert.ok(compCss.includes('pointer-events: auto !important'), 'range slider must enforce pointer-events: auto');
   assert.ok(compCss.includes('touch-action: none !important'), 'range slider must enforce touch-action: none');
 });
+
+test('computeTableSignature ignores injected IRR/单利 columns so suite state does not reset', function () {
+  setupMockDocument();
+  [fixtures.FIXTURE_A_HTML, fixtures.FIXTURE_B_HTML, fixtures.FIXTURE_C_HTML].forEach(function (html) {
+    var tableEl = buildDomTable(html);
+    var sigBefore = BenefitTableEnhancer._computeTableSignature(tableEl);
+    var parsed = TableParser.parseTable(tableEl);
+    var analysis = Finance.analyzeIllustration(parsed, { premiumTiming: 'start', includeAnnuityFlow: true, realizationRate: 1.0 });
+
+    BenefitTableEnhancer._annotateTableCells(tableEl);
+    BenefitTableEnhancer._syncInjectedTableColumns(tableEl, parsed, analysis, true);
+    var sigAfter = BenefitTableEnhancer._computeTableSignature(tableEl);
+    assert.equal(sigAfter, sigBefore, 'Signature must remain unchanged after injecting IRR columns');
+  });
+});

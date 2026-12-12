@@ -61,12 +61,24 @@
     });
   }
 
+  function getRowOriginalText(tr) {
+    if (!tr) return '';
+    var parts = [];
+    var cells = tr.children || [];
+    for (var i = 0; i < cells.length; i++) {
+      if (!cells[i].classList || !cells[i].classList.contains('ws-injected-col')) {
+        parts.push(cells[i].textContent || '');
+      }
+    }
+    return parts.join(' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+  }
+
   function computeTableSignature(tableEl) {
     if (!tableEl) return '';
     var bodyRows = tableEl.querySelectorAll('tbody tr:not(.ws-injected-row)');
     if (!bodyRows.length) return '';
-    var first = bodyRows[0].textContent.replace(/\s+/g, ' ').trim().slice(0, 60);
-    var last = bodyRows[bodyRows.length - 1].textContent.replace(/\s+/g, ' ').trim().slice(0, 60);
+    var first = getRowOriginalText(bodyRows[0]);
+    var last = getRowOriginalText(bodyRows[bodyRows.length - 1]);
     return bodyRows.length + '|' + first + '|' + last;
   }
 
@@ -991,6 +1003,7 @@
     });
     irrColToggleBtn.addEventListener('click', function () {
       state.injectCols = !state.injectCols;
+      state.userToggledInjectCols = true;
       irrColToggleBtn.classList.toggle('ws-chip-active', state.injectCols);
       syncInjectedTableColumns(state.tableEl, state.parsed, state.analysis, state.injectCols);
       applyTableColumnView(state.tableEl, state.parsed, state.colView);
@@ -1281,7 +1294,7 @@
     activeSuiteInstances = [];
   }
 
-  function scanAndEnhance(settings) {
+  function scanAndEnhance(settings, fromSettingsUpdate) {
     if (isMutatingDom) return;
 
     syncTopTabsActiveState();
@@ -1334,7 +1347,9 @@
 
     if (matchesExisting) {
       activeSuiteInstances.forEach(function (inst) {
-        if (inst.state.injectCols !== Boolean(settings.injectTableIrrCols)) {
+        if ((fromSettingsUpdate || !inst.state.userToggledInjectCols) &&
+            inst.state.injectCols !== Boolean(settings.injectTableIrrCols)) {
+          inst.state.userToggledInjectCols = false;
           inst.setInjectCols(Boolean(settings.injectTableIrrCols));
         }
         if (inst.state.tableEl && inst.state.tableEl.offsetWidth > 0) {
@@ -1361,8 +1376,14 @@
 
     var container = document.getElementById('newContain') || document.body;
     if (container && !mainObserver) {
-      mainObserver = new MutationObserver(function () {
-        if (!isMutatingDom) debouncedScan();
+      mainObserver = new MutationObserver(function (mutations) {
+        if (isMutatingDom) return;
+        var hasExternalMutation = !mutations || mutations.some(function (m) {
+          var t = m.target;
+          if (!t || typeof t.closest !== 'function') return true;
+          return !t.closest('.ws-analytics-suite, .ws-table-toolbar, .ws-modal-overlay');
+        });
+        if (hasExternalMutation) debouncedScan();
       });
       mainObserver.observe(container, { childList: true, subtree: true });
     }
@@ -1390,7 +1411,7 @@
 
   function updateSettings(nextSettings) {
     currentSettingsRef = nextSettings;
-    scanAndEnhance(nextSettings);
+    scanAndEnhance(nextSettings, true);
   }
 
   var api = {
@@ -1400,6 +1421,7 @@
     },
     updateSettings: updateSettings,
     destroyAllSuites: destroyAllSuites,
+    _computeTableSignature: computeTableSignature,
     _annotateTableCells: annotateTableCells,
     _syncInjectedTableColumns: syncInjectedTableColumns,
     _applyTableColumnView: applyTableColumnView,
