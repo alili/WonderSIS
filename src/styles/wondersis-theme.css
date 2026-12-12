@@ -7376,10 +7376,7 @@ html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .tableSwitch > ul.cle 
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .tableSwitch > ul.cle > li:empty,
-html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .tableSwitch > ul.cle > li.jkyx-title,
-html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .tableSwitch > ul.cle > li#briefIntroduction,
-html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .tableSwitch > ul.cle > li.ws-tab-hidden,
-html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #newContain > .content.ws-removed-section {
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #newContain > .content img.ws-blocked-img {
   display: none !important;
 }
 

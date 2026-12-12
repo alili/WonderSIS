@@ -98,15 +98,7 @@
     }
   }
 
-  function isUnwantedProposalTab(li) {
-    if (!li) return false;
-    if (li.classList && (li.classList.contains('jkyx-title') || li.classList.contains('ws-tab-hidden'))) return true;
-    if (li.id === 'briefIntroduction') return true;
-    var text = String(li.textContent || '').replace(/\s+/g, '').trim();
-    return text === '友邦友享' || text === '公司简介';
-  }
-
-  function stripUnwantedProposalSections() {
+  function stripHeavyImagesInPromoSections() {
     var selectors = [
       '#newContain > .content.jkyx',
       '#newContain > .content[id*="jkyx"]',
@@ -118,13 +110,14 @@
     ];
     try {
       document.querySelectorAll(selectors.join(', ')).forEach(function (sec) {
-        if (sec.classList) sec.classList.add('ws-removed-section');
-        if (sec.style) sec.style.display = 'none';
-        if (typeof sec.querySelectorAll === 'function') {
-          sec.querySelectorAll('img[src]').forEach(function (img) {
-            img.removeAttribute('src');
-          });
-        }
+        if (typeof sec.querySelectorAll !== 'function') return;
+        sec.querySelectorAll('img[src]').forEach(function (img) {
+          var src = String(img.getAttribute('src') || '');
+          if (/(?:icon|arrow|logo|\.svg)/i.test(src)) return;
+          img.removeAttribute('src');
+          if (img.classList) img.classList.add('ws-blocked-img');
+          if (img.style) img.style.display = 'none';
+        });
       });
     } catch (e) {
       // Ignore querySelectorAll edge cases in mock DOM
@@ -133,9 +126,6 @@
 
   function syncTopTabsActiveState() {
     var tabs = document.querySelectorAll('.tableSwitch > ul.cle > li');
-    var removedTabWasActive = false;
-    var fallbackTab = null;
-
     tabs.forEach(function (li) {
       var st = li.getAttribute('style') || '';
       var borderBottom = (li.style && li.style.borderBottomStyle) || '';
@@ -144,26 +134,9 @@
         st.indexOf('178, 179, 180') !== -1 ||
         (borderBottom && borderBottom !== 'none') ||
         bg.indexOf('178') !== -1;
-
-      if (isUnwantedProposalTab(li)) {
-        if (li.classList) li.classList.add('ws-tab-hidden');
-        if (li.style) li.style.display = 'none';
-        if (isActive) removedTabWasActive = true;
-        li.classList.remove('ws-tab-active');
-        return;
-      }
-
-      if (!fallbackTab && (li.id === 'bzlytitId' || (li.textContent || '').indexOf('保障利益表') !== -1)) {
-        fallbackTab = li;
-      }
       li.classList.toggle('ws-tab-active', Boolean(isActive));
     });
-
-    stripUnwantedProposalSections();
-
-    if (removedTabWasActive && fallbackTab && typeof fallbackTab.click === 'function') {
-      fallbackTab.click();
-    }
+    stripHeavyImagesInPromoSections();
   }
 
   function getRowOriginalText(tr) {
