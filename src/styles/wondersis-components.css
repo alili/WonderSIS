@@ -1699,7 +1699,7 @@ td.ws-injected-col {
   margin: 0;
 }
 
-.ws-batch-select-all,
+input.ws-batch-select-all,
 .ws-batch-head-cb,
 .ws-batch-row-cb {
   width: 15px;
@@ -1909,10 +1909,15 @@ td.ws-injected-col {
   flex-wrap: wrap;
 }
 
-.ws-batch-select-all {
+label.ws-batch-select-all,
+.ws-customers-batch-left .ws-batch-select-all {
   display: inline-flex;
   align-items: center;
   gap: 7px;
+  width: auto;
+  height: auto;
+  white-space: nowrap;
+  flex-shrink: 0;
   font-size: 12.5px;
   font-weight: 600;
   color: #141821;

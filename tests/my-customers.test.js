@@ -571,4 +571,8 @@ test('wondersis-theme.css defines Stitch design overrides for my-customers', () 
   assert.match(css, /\[data-ws-page="my-customers"\] \.my_client_table/);
   assert.match(css, /\[data-ws-page="my-customers"\] table\.clienHuan/);
   assert.match(css, /\[data-ws-page="my-customers"\] #biuuu_city \.laypage_main/);
+
+  const compCss = fs.readFileSync(path.join(ROOT, 'src/styles/wondersis-components.css'), 'utf8');
+  assert.match(compCss, /input\.ws-batch-select-all/);
+  assert.match(compCss, /label\.ws-batch-select-all[\s\S]*width:\s*auto/);
 });
