@@ -730,13 +730,6 @@ html.ws-enabled .ws-attr-reset-btn:disabled {
   cursor: not-allowed !important;
 }
 
-.ws-coverage-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  margin-top: 0;
-}
-
 .ws-step-badge {
   display: inline-block;
   margin-left: 6px;

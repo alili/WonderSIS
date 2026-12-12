@@ -2615,44 +2615,6 @@
     }
   }
 
-  function injectCoverageChips() {
-    var amountInputs = document.querySelectorAll('input.testBF[placeholder*="保额"]');
-    amountInputs.forEach(function (inp) {
-      if (inp.dataset.wsChipsInjected) return;
-      isMutatingRidersDom = true;
-      try {
-        inp.dataset.wsChipsInjected = '1';
-        var chips = createEl('div', { className: 'ws-coverage-chips' });
-        var presets = [
-          { label: '10万', value: '100000' },
-          { label: '30万', value: '300000' },
-          { label: '50万', value: '500000' },
-          { label: '100万', value: '1000000' },
-          { label: '300万', value: '3000000' }
-        ];
-        presets.forEach(function (p) {
-          var btn = createEl('button', {
-            type: 'button',
-            className: 'ws-chip-btn',
-            textContent: p.label
-          });
-          btn.addEventListener('click', function () {
-            setInputValue(inp, p.value);
-          });
-          chips.appendChild(btn);
-        });
-        var inputBox = inp.closest('.input_box');
-        if (inputBox) {
-          inputBox.appendChild(chips);
-        } else {
-          inp.insertAdjacentElement('afterend', chips);
-        }
-      } finally {
-        isMutatingRidersDom = false;
-      }
-    });
-  }
-
   function getGzRiderItems(fujiaBox) {
     if (!fujiaBox || !fujiaBox.children) return [];
     return Array.prototype.slice.call(fujiaBox.children).filter(function (el) {
@@ -3095,7 +3057,7 @@
             }
 
             var titleChildren = [
-              createEl('span', { className: 'ws-gz-row-name', textContent: rec.title })
+              createEl('span', { className: 'ws-gz-row-name', title: rec.title, textContent: rec.title })
             ];
             if (rec.code) {
               titleChildren.push(createEl('span', { className: 'ws-gz-row-code', textContent: rec.code }));
@@ -3110,7 +3072,7 @@
             }, [
               createEl('div', { className: 'ws-gz-row-check' }, [checkNode]),
               createEl('div', { className: 'ws-gz-row-main' }, [
-                createEl('div', { className: 'ws-gz-row-title' }, titleChildren),
+                createEl('div', { className: 'ws-gz-row-title', title: rec.title }, titleChildren),
                 createEl('div', { className: 'ws-gz-row-sub', textContent: subText })
               ]),
               createEl('span', { className: 'ws-gz-row-arrow', textContent: '›' })
@@ -3570,7 +3532,6 @@
       document.querySelectorAll('.contain2 select').forEach(syncNativeSelectToRadios);
       var matrixRoot = document.getElementById('select_condition_lists');
       if (matrixRoot) syncAttrMatrixToolbar(matrixRoot);
-      injectCoverageChips();
       syncRidersCollapse();
     }
 

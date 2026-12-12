@@ -670,7 +670,7 @@ function buildGzMockDocument() {
   doc.createTextNode = (txt) => ({ nodeType: 3, nodeValue: String(txt || '') });
   doc.getElementById = (id) => doc.querySelector('#' + id);
 
-  function addGzRider({ id, cls = 'fujiaItem_0', title, boundMain = false, checked = false, disabled = false, payTerm = '', insTerm = '' }) {
+  function addGzRider({ id, cls = 'fujiaItem_0', title, boundMain = false, checked = false, disabled = false, payTerm = '', insTerm = '', withAmountInput = false }) {
     const item = createMockElement('div', { id, classes: [cls] });
     let cb = null;
     if (!boundMain) {
@@ -711,6 +711,17 @@ function buildGzMockDocument() {
       ul.appendChild(liIns);
     }
     bgBox.appendChild(ul);
+    if (withAmountInput) {
+      const inputBox = createMockElement('div', { classes: ['input_box'] });
+      const amountInp = createMockElement('input', {
+        classes: ['test1Tip', 'test2', 'testBF'],
+        attrs: { type: 'text', placeholder: '请输入保额' }
+      });
+      const unitSpan = createMockElement('span', { textContent: '元' });
+      inputBox.appendChild(amountInp);
+      inputBox.appendChild(unitSpan);
+      bgBox.appendChild(inputBox);
+    }
     item.appendChild(bgBox);
     fujiaBox.appendChild(item);
 
@@ -736,7 +747,8 @@ test('CreationEnhancer builds two-column layout for additionalRisks_gz.html with
     title: '友邦附加添益(2023)医疗保险',
     checked: true,
     payTerm: '1年交',
-    insTerm: '1年'
+    insTerm: '1年',
+    withAmountInput: true
   });
   const prwp = m.addGzRider({
     id: 'PRWP',
@@ -769,6 +781,8 @@ test('CreationEnhancer builds two-column layout for additionalRisks_gz.html with
     assert.equal(m.doc.getElementById('wsGzCountChecked').textContent, '2');
     assert.equal(rows[0].querySelector('.ws-gz-row-sub').textContent, '3年交 · 终身');
     assert.equal(rows[1].querySelector('.ws-gz-row-sub').textContent, '1年交 · 1年');
+    assert.equal(rows[0].querySelector('.ws-gz-row-name').getAttribute('title'), '友邦增利宝（2025）终身寿险（万能型）');
+    assert.equal(y23.item.querySelector('.ws-coverage-chips'), null);
 
     // 3. First checked checkbox rider (Y23LHR) is active by default, others hidden
     assert.equal(y23.item.classList.contains('ws-gz-item-active'), true);
@@ -814,6 +828,9 @@ test('wondersis-theme.css defines two-column split layout styles for additionalR
   assert.ok(css.includes('.ws-gz-riders-right'));
   assert.ok(css.includes('.ws-gz-item-hidden'));
   assert.ok(css.includes('.ws-gz-item-active'));
+  assert.ok(/\.ws-gz-row-name\s*\{[\s\S]*?white-space:\s*nowrap\s*!important;[\s\S]*?text-overflow:\s*ellipsis\s*!important;/.test(css));
+  assert.ok(/\.input_box\s+input\.testBF\s*\{[\s\S]*?position:\s*static\s*!important;[\s\S]*?float:\s*none\s*!important;/.test(css));
+  assert.ok(!css.includes('.ws-coverage-chips'));
 
   const prevNextRule = css.match(/\[data-ws-page="step-riders"\] \.prev_next_btn\s*\{([\s\S]*?)\}/);
   assert.ok(prevNextRule, 'must define [data-ws-page="step-riders"] .prev_next_btn rule');

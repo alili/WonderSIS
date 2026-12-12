@@ -5905,19 +5905,30 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .fujiaBox ul.select_list
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .input_box {
+  position: relative !important;
+  float: none !important;
+  clear: both !important;
   display: flex !important;
   flex-wrap: wrap !important;
   align-items: center !important;
   gap: 6px 8px !important;
+  margin: 6px 0 0 !important;
   padding: 6px 0 0 !important;
   width: 100% !important;
+  height: auto !important;
+  min-height: 0 !important;
   box-sizing: border-box !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .input_box input.testBF {
+  position: static !important;
+  float: none !important;
+  flex: 0 0 auto !important;
   width: 196px !important;
+  max-width: 100% !important;
   height: 30px !important;
   line-height: 28px !important;
+  margin: 0 !important;
   padding: 0 10px !important;
   text-indent: 0 !important;
   border: 1px solid var(--ws-border) !important;
@@ -5928,10 +5939,35 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .input_box input.testBF 
   box-sizing: border-box !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .input_box .ws-coverage-chips {
-  flex: 0 1 auto !important;
-  margin-top: 0 !important;
-  margin-left: 4px !important;
+html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .input_box > span,
+html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .input_box > label {
+  position: static !important;
+  float: none !important;
+  flex: 0 0 auto !important;
+  width: auto !important;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  line-height: 1.4 !important;
+  font-size: 12.5px !important;
+  color: var(--ws-text-secondary) !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .input_box > p.select_condition {
+  position: static !important;
+  float: none !important;
+  flex: 0 0 86px !important;
+  width: 86px !important;
+  min-height: 0 !important;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  color: var(--ws-text-secondary) !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  line-height: 1.4 !important;
+  text-align: left !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .fujiaBox .fujiaItem {
@@ -6202,11 +6238,15 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .ws-gz-row-title {
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .ws-gz-row-name {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
   font-size: 12.5px !important;
   font-weight: 600 !important;
   color: var(--ws-text) !important;
   line-height: 1.35 !important;
-  word-break: break-word !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .ws-gz-row-code {
