@@ -7375,7 +7375,11 @@ html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .tableSwitch > ul.cle 
   transition: background-color 0.14s ease, color 0.14s ease;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .tableSwitch > ul.cle > li:empty {
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .tableSwitch > ul.cle > li:empty,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .tableSwitch > ul.cle > li.jkyx-title,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .tableSwitch > ul.cle > li#briefIntroduction,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .tableSwitch > ul.cle > li.ws-tab-hidden,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #newContain > .content.ws-removed-section {
   display: none !important;
 }
 
