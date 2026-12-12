@@ -1616,6 +1616,51 @@
     }
   },
   {
+    "id": 41,
+    "priority": 3,
+    "action": {
+      "type": "modifyHeaders",
+      "responseHeaders": [
+        {
+          "header": "Cache-Control",
+          "operation": "set",
+          "value": "private, max-age=86400, immutable"
+        },
+        {
+          "header": "Pragma",
+          "operation": "remove"
+        },
+        {
+          "header": "Expires",
+          "operation": "remove"
+        },
+        {
+          "header": "ETag",
+          "operation": "remove"
+        },
+        {
+          "header": "Last-Modified",
+          "operation": "remove"
+        },
+        {
+          "header": "X-WonderSIS-Cache",
+          "operation": "set",
+          "value": "api-24h"
+        }
+      ]
+    },
+    "condition": {
+      "urlFilter": "||m.aia.com.cn/NewSIS/*getOssImages*",
+      "isUrlFilterCaseSensitive": false,
+      "resourceTypes": [
+        "xmlhttprequest",
+        "script",
+        "image",
+        "other"
+      ]
+    }
+  },
+  {
     "id": 100,
     "priority": 10,
     "action": {

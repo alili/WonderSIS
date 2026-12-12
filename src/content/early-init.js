@@ -12,9 +12,6 @@
     assetCache: true
   };
 
-  var PAGE_LARGE_JS_KEY = 'ws_page_large_js_v1';
-  var PAGE_PRELOAD_TTL_MS = 24 * 60 * 60 * 1000;
-
   function detectPage(pathname) {
     var p = String(pathname || window.location.pathname || '').toLowerCase();
     if (p.indexOf('/login/') !== -1 || p.endsWith('login.html')) return 'login';
@@ -39,38 +36,6 @@
     html.classList.toggle('ws-theme-on', Boolean(settings.enabled && settings.modernTheme));
   }
 
-  function injectEarlyLargeJsPreloads(settings) {
-    if (!settings || !settings.enabled || settings.assetCache === false) return;
-    if (!window.location || (window.location.protocol !== 'http:' && window.location.protocol !== 'https:')) return;
-
-    var urls = [];
-    try {
-      var raw = localStorage.getItem(PAGE_LARGE_JS_KEY);
-      if (!raw) return;
-      var store = JSON.parse(raw);
-      var rec = store && store[window.location.pathname];
-      if (!rec || !Array.isArray(rec.urls) || !rec.urls.length) return;
-      if (Date.now() - (Number(rec.updatedAt) || 0) > PAGE_PRELOAD_TTL_MS) return;
-      urls = rec.urls.slice(0, 6);
-    } catch (e) {
-      return;
-    }
-
-    if (!urls.length) return;
-
-    function warmCachedScripts() {
-      if (typeof fetch !== 'function') return;
-      urls.forEach(function (url) {
-        if (!url || typeof url !== 'string') return;
-        try {
-          fetch(url, { credentials: 'same-origin', cache: 'force-cache' }).catch(function () {});
-        } catch (e) {}
-      });
-    }
-
-    warmCachedScripts();
-  }
-
   var initial = Object.assign({}, DEFAULT_SETTINGS);
   try {
     var cached = localStorage.getItem('ws_settings_cache');
@@ -85,7 +50,6 @@
   }
 
   applyEarlyFlags(initial);
-  injectEarlyLargeJsPreloads(initial);
 
   try {
     if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {

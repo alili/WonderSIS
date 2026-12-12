@@ -604,7 +604,7 @@
             return;
           }
 
-          fetch(asset.url, { credentials: 'same-origin', cache: 'force-cache' })
+          fetch(asset.url, { mode: 'no-cors', credentials: 'same-origin', cache: 'force-cache' })
             .then(function (res) {
               if (!res || !res.ok) return null;
               return res.arrayBuffer();

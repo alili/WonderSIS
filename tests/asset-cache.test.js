@@ -92,10 +92,10 @@ function evaluateDnrRules(rules, url, resourceType = 'script') {
   return { modified: true, headers };
 }
 
-test('manifest.json declares v1.0.35, DNR ruleset, origin-wide host_permissions, and background worker', () => {
+test('manifest.json declares v1.0.36, DNR ruleset, origin-wide host_permissions, and background worker', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
 
-  assert.equal(manifest.version, '1.0.35');
+  assert.equal(manifest.version, '1.0.36');
   assert.ok(manifest.permissions.includes('declarativeNetRequest'));
   assert.ok(manifest.permissions.includes('webRequest'));
   assert.ok(manifest.permissions.includes('browsingData'));
@@ -217,6 +217,11 @@ test('src/rules/asset-cache-rules.json uses valid pure urlFilter rules with prop
     const res = evaluateDnrRules(rules, url, 'script');
     assert.equal(res.modified, false, `expected allow bypass for ${url}`);
   }
+
+  const ossRes = evaluateDnrRules(rules, 'https://m.aia.com.cn/NewSIS/SIS/api/getOssImages', 'xmlhttprequest');
+  assert.equal(ossRes.modified, true);
+  assert.equal(ossRes.headers['cache-control'], 'private, max-age=86400, immutable');
+  assert.equal(ossRes.headers['x-wondersis-cache'], 'api-24h');
 
   // External origins remain untouched
   const extRes = evaluateDnrRules(rules, 'https://cdn.example.com/NewSIS/jquery.min.js', 'script');
@@ -415,6 +420,11 @@ test('ServiceWorker cache telemetry tracks webRequest hits, avoids 10s duplicate
   assert.equal(snapAfterPng.cacheHits, 4);
   assert.equal(snapAfterPng.bytesSaved, 524288 + 95000 + 600000 + 120000);
   assert.equal(snapAfterPng.imageCount, 1);
+
+  assert.equal(ServiceWorker.isTrackableStaticUrl('https://m.aia.com.cn/NewSIS/SIS/api/getOssImages'), true);
+  assert.equal(ServiceWorker.classifyAssetType('https://m.aia.com.cn/NewSIS/SIS/api/getOssImages'), 'image');
+  const earlyInitSrc = fs.readFileSync(path.join(ROOT, 'src/content/early-init.js'), 'utf8');
+  assert.equal(earlyInitSrc.includes('fetch('), false);
   assert.ok(Array.isArray(snapAfterPng.cachedFiles));
   assert.equal(snapAfterPng.cachedFiles.length, 3);
   assert.equal(snapAfterPng.cachedFiles[0].name, 'echarts.min.js');
