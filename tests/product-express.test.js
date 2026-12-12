@@ -1,0 +1,324 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const Settings = require('../src/core/settings.js');
+const CreationEnhancer = require('../src/features/creation-enhancer.js');
+
+const ROOT = path.resolve(__dirname, '..');
+
+function createClassList(initial = []) {
+  const set = new Set(initial);
+  return {
+    add: (...cls) => cls.forEach((c) => c && set.add(c)),
+    remove: (...cls) => cls.forEach((c) => set.delete(c)),
+    contains: (c) => set.has(c),
+    toggle: (c, force) => {
+      if (force === undefined) {
+        if (set.has(c)) {
+          set.delete(c);
+          return false;
+        }
+        set.add(c);
+        return true;
+      }
+      if (force) set.add(c);
+      else set.delete(c);
+      return Boolean(force);
+    }
+  };
+}
+
+function matchesSimple(el, sel) {
+  if (!el || el.nodeType !== 1 || !sel) return false;
+  let rest = sel.trim();
+  let tag = null;
+  const tagMatch = /^([a-zA-Z0-9_-]+)/.exec(rest);
+  if (tagMatch) {
+    tag = tagMatch[1].toUpperCase();
+    rest = rest.slice(tagMatch[0].length);
+  }
+  if (tag && el.tagName !== tag) return false;
+
+  const ids = rest.match(/#[a-zA-Z0-9_-]+/g) || [];
+  for (const idTok of ids) {
+    if (el.id !== idTok.slice(1)) return false;
+  }
+  const classes = rest.match(/\.[a-zA-Z0-9_-]+/g) || [];
+  for (const clsTok of classes) {
+    if (!el.classList.contains(clsTok.slice(1))) return false;
+  }
+  return Boolean(tag || ids.length || classes.length);
+}
+
+function matchesSelector(el, selector) {
+  return selector.split(',').some((part) => {
+    const tokens = part.trim().replace(/\s*>\s*/g, ' > ').split(/\s+/);
+    let cur = el;
+    let i = tokens.length - 1;
+    if (!matchesSimple(cur, tokens[i])) return false;
+    i--;
+    while (i >= 0) {
+      if (tokens[i] === '>') {
+        i--;
+        cur = cur.parentNode;
+        if (!cur || !matchesSimple(cur, tokens[i])) return false;
+        i--;
+      } else {
+        let anc = cur.parentNode;
+        let ok = false;
+        while (anc) {
+          if (matchesSimple(anc, tokens[i])) {
+            ok = true;
+            cur = anc;
+            break;
+          }
+          anc = anc.parentNode;
+        }
+        if (!ok) return false;
+        i--;
+      }
+    }
+    return true;
+  });
+}
+
+function createFakeElement(tagName, ownerDocument) {
+  const attrs = Object.create(null);
+  const listeners = Object.create(null);
+  const el = {
+    nodeType: 1,
+    tagName: String(tagName || 'div').toUpperCase(),
+    ownerDocument,
+    parentNode: null,
+    children: [],
+    classList: createClassList(),
+    style: {},
+    dataset: {},
+    hidden: false,
+    disabled: false,
+    value: '',
+    _textContent: '',
+    get id() {
+      return attrs.id || '';
+    },
+    set id(v) {
+      attrs.id = String(v);
+    },
+    get className() {
+      return attrs.class || '';
+    },
+    set className(v) {
+      attrs.class = String(v);
+      el.classList = createClassList(String(v).split(/\s+/).filter(Boolean));
+    },
+    get textContent() {
+      if (el.children.length === 0) return el._textContent;
+      return el._textContent + el.children.map((c) => c.textContent).join('');
+    },
+    set textContent(v) {
+      el._textContent = v == null ? '' : String(v);
+      el.children = [];
+    },
+    setAttribute(k, v) {
+      if (k === 'class') el.className = v;
+      else attrs[k] = String(v);
+    },
+    getAttribute(k) {
+      if (k === 'class') return el.className;
+      return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null;
+    },
+    hasAttribute(k) {
+      return Object.prototype.hasOwnProperty.call(attrs, k);
+    },
+    appendChild(child) {
+      if (!child) return child;
+      if (child.parentNode && child.parentNode.children) {
+        const idx = child.parentNode.children.indexOf(child);
+        if (idx !== -1) child.parentNode.children.splice(idx, 1);
+      }
+      child.parentNode = el;
+      el.children.push(child);
+      return child;
+    },
+    insertBefore(newNode, refNode) {
+      if (!refNode) return el.appendChild(newNode);
+      if (newNode.parentNode && newNode.parentNode.children) {
+        const oldIdx = newNode.parentNode.children.indexOf(newNode);
+        if (oldIdx !== -1) newNode.parentNode.children.splice(oldIdx, 1);
+      }
+      const idx = el.children.indexOf(refNode);
+      newNode.parentNode = el;
+      if (idx === -1) el.children.push(newNode);
+      else el.children.splice(idx, 0, newNode);
+      return newNode;
+    },
+    addEventListener(type, fn) {
+      listeners[type] = listeners[type] || [];
+      listeners[type].push(fn);
+    },
+    dispatchEvent(evt) {
+      (listeners[evt.type] || []).forEach((fn) => fn(evt));
+    },
+    focus() {},
+    querySelectorAll(sel) {
+      const out = [];
+      const walk = (node) => {
+        for (const child of node.children) {
+          if (matchesSelector(child, sel)) out.push(child);
+          walk(child);
+        }
+      };
+      walk(el);
+      return out;
+    },
+    querySelector(sel) {
+      return el.querySelectorAll(sel)[0] || null;
+    }
+  };
+  return el;
+}
+
+function setupProductExpressDom() {
+  const doc = {
+    body: null,
+    createElement: (tag) => createFakeElement(tag, doc),
+    createTextNode: (txt) => ({ nodeType: 3, textContent: String(txt), parentNode: null, children: [] }),
+    getElementById: (id) => doc.body.querySelector('#' + id),
+    querySelector: (sel) => doc.body.querySelector(sel),
+    querySelectorAll: (sel) => doc.body.querySelectorAll(sel)
+  };
+  doc.body = createFakeElement('body', doc);
+
+  const contain = doc.createElement('div');
+  contain.className = 'contain allContain';
+  doc.body.appendChild(contain);
+
+  const contentChild = doc.createElement('div');
+  contentChild.className = 'contentChild';
+  contain.appendChild(contentChild);
+
+  const rsjd = doc.createElement('div');
+  rsjd.id = 'rsjdId';
+  contentChild.appendChild(rsjd);
+
+  const proc1 = doc.createElement('div');
+  proc1.className = 'contentProcess';
+  const tab1 = doc.createElement('div');
+  tab1.className = 'processact';
+  tab1.textContent = '税优';
+  const tabEmpty = doc.createElement('div');
+  proc1.appendChild(tab1);
+  proc1.appendChild(tabEmpty);
+  rsjd.appendChild(proc1);
+
+  const procEmpty = doc.createElement('div');
+  procEmpty.className = 'contentProcess';
+  rsjd.appendChild(procEmpty);
+
+  const listWrap = doc.createElement('div');
+  rsjd.appendChild(listWrap);
+
+  const listsEl = doc.createElement('ul');
+  listsEl.className = 'product_lists';
+  listWrap.appendChild(listsEl);
+
+  const li1 = doc.createElement('li');
+  li1.setAttribute('data-code', 'G_PPB');
+  const txt1 = doc.createElement('div');
+  txt1.className = 'product_txt';
+  txt1.textContent = '个人养老金产品组';
+  const img1 = doc.createElement('img');
+  li1.appendChild(txt1);
+  li1.appendChild(img1);
+  listsEl.appendChild(li1);
+
+  const li2 = doc.createElement('li');
+  li2.setAttribute('data-code', 'G_MED');
+  const txt2 = doc.createElement('div');
+  txt2.className = 'product_txt';
+  txt2.textContent = '友邦传世无忧（2026）高端医疗保险';
+  const img2 = doc.createElement('img');
+  li2.appendChild(txt2);
+  li2.appendChild(img2);
+  listsEl.appendChild(li2);
+
+  const liEmpty = doc.createElement('li');
+  listsEl.appendChild(liEmpty);
+
+  global.document = doc;
+  global.window = { location: { pathname: '/NewSIS/SIS/web/productModem/productModemIndex.html' } };
+  return { doc, proc1, procEmpty, tabEmpty, listsEl, li1, li2, liEmpty, img1 };
+}
+
+test('Settings.detectPage maps productModemIndex.html to product-express and main.js wires it', () => {
+  assert.equal(Settings.detectPage('/NewSIS/SIS/web/productModem/productModemIndex.html'), 'product-express');
+  const mainJs = fs.readFileSync(path.join(ROOT, 'src/content/main.js'), 'utf8');
+  assert.match(mainJs, /page\s*===\s*'product-express'/);
+});
+
+test('CreationEnhancer._enhanceProductExpress injects header, toolbar, card footers, cleans empty nodes, and is idempotent', () => {
+  const { doc, proc1, procEmpty, tabEmpty, li1, liEmpty, img1 } = setupProductExpressDom();
+
+  CreationEnhancer._enhanceProductExpress();
+  CreationEnhancer._enhanceProductExpress();
+
+  assert.equal(doc.querySelectorAll('#wsProductExpressHeader').length, 1);
+  assert.equal(doc.querySelectorAll('#wsProductExpressToolbar').length, 1);
+  assert.equal(doc.querySelectorAll('#wsProductExpressEmpty').length, 1);
+
+  assert.equal(proc1.classList.contains('ws-empty-process'), false);
+  assert.equal(procEmpty.classList.contains('ws-empty-process'), true);
+  assert.equal(tabEmpty.classList.contains('ws-empty-tab'), true);
+  assert.equal(liEmpty.classList.contains('ws-empty-item'), true);
+
+  assert.equal(li1.classList.contains('ws-express-card'), true);
+  const footer = li1.querySelector('.ws-express-card-footer');
+  assert.ok(footer);
+  assert.equal(footer.querySelector('.ws-express-card-code').textContent, 'G_PPB');
+  assert.equal(img1.parentNode, footer.querySelector('.ws-express-card-action'));
+
+  assert.equal(doc.getElementById('wsProductExpressCountBadge').textContent, '本类 2 项');
+});
+
+test('CreationEnhancer._enhanceProductExpress filters cards by name or code and toggles empty state', () => {
+  const { doc, li1, li2 } = setupProductExpressDom();
+
+  CreationEnhancer._enhanceProductExpress();
+
+  const searchInp = doc.querySelector('#wsProductExpressToolbar .ws-product-search-input');
+  const resetBtn = doc.querySelector('#wsProductExpressToolbar .ws-filter-reset-btn');
+  const emptyBox = doc.getElementById('wsProductExpressEmpty');
+
+  searchInp.value = 'G_PPB';
+  searchInp.dispatchEvent({ type: 'input' });
+
+  assert.equal(li1.classList.contains('ws-card-hidden'), false);
+  assert.equal(li2.classList.contains('ws-card-hidden'), true);
+  assert.equal(doc.getElementById('wsProductExpressCountBadge').textContent, '筛选 1 / 2 项');
+  assert.equal(resetBtn.disabled, false);
+  assert.equal(emptyBox.hidden, true);
+
+  searchInp.value = '不存在的产品';
+  searchInp.dispatchEvent({ type: 'input' });
+  assert.equal(li1.classList.contains('ws-card-hidden'), true);
+  assert.equal(li2.classList.contains('ws-card-hidden'), true);
+  assert.equal(emptyBox.hidden, false);
+
+  resetBtn.dispatchEvent({ type: 'click' });
+  assert.equal(searchInp.value, '');
+  assert.equal(li1.classList.contains('ws-card-hidden'), false);
+  assert.equal(li2.classList.contains('ws-card-hidden'), false);
+  assert.equal(emptyBox.hidden, true);
+  assert.equal(resetBtn.disabled, true);
+});
+
+test('wondersis-theme.css defines product-express layout, segmented tabs, grid cards, and bg_low_blue rail state', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'src/styles/wondersis-theme.css'), 'utf8');
+  assert.match(css, /ul\.left-header\s*>\s*li\.bg_low_blue/);
+  assert.match(css, /\[data-ws-page="product-express"\]\s+\.contain\.allContain/);
+  assert.match(css, /\[data-ws-page="product-express"\]\s+\.contentProcess/);
+  assert.match(css, /\[data-ws-page="product-express"\]\s+ul\.product_lists/);
+  assert.match(css, /grid-template-columns:\s*repeat\(auto-fill,\s*minmax\(260px,\s*1fr\)\)/);
+});

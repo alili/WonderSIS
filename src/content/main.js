@@ -47,6 +47,7 @@
     if (settings.creationEnhance && CreationEnhancer) {
       if (page === 'my-proposals' ||
           page === 'my-customers' ||
+          page === 'product-express' ||
           page === 'step-customer' ||
           page === 'step-product' ||
           page === 'step-riders' ||
