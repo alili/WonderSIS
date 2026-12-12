@@ -419,7 +419,7 @@ test('wondersis-theme.css constrains .print_div floating dock on narrow viewport
   assert.ok(css.includes('max-width: calc(100vw - 116px) !important'), '.print_div must bound width within viewport');
   assert.ok(css.includes('flex-wrap: wrap !important'), '.print_div must wrap buttons cleanly on narrow screens');
   assert.ok(css.includes('white-space: normal !important'), 'thead th must allow wrapping long header text');
-  assert.ok(css.includes('max-width: 108px !important'), 'leaf thead th must constrain width');
+  assert.ok(css.includes('width: 84px !important'), 'leaf thead th must enforce compact column width');
 });
 
 test('formatNonNegativePercent hides negative IRR/simpleRate as - for KPI cards and table cells', function () {
@@ -441,4 +441,105 @@ test('findExceedPremiumNode and formatSignedCurrencyDiff compute jump target and
   assert.equal(BenefitTableEnhancer._formatSignedCurrencyDiff(50000), '+50,000 元');
   assert.equal(BenefitTableEnhancer._formatSignedCurrencyDiff(-12000), '-12,000 元');
   assert.equal(BenefitTableEnhancer._formatSignedCurrencyDiff(0), '0 元');
+});
+
+test('wondersis-theme.css defines .print_div.ws-dock-hidden auto-hide transition', function () {
+  var css = fs.readFileSync(path.join(ROOT, 'src/styles/wondersis-theme.css'), 'utf8');
+  assert.ok(css.includes('.print_div.ws-dock-hidden'), 'must define .print_div.ws-dock-hidden rule');
+  assert.ok(css.includes('translateX(-50%) translateY(calc(100% + 24px)) !important'), 'must slide dock down while preserving center X');
+});
+
+test('BenefitTableEnhancer auto-hides .print_div when idle away from bottom and shows on scroll, bottom, hover, or theme off', function () {
+  BenefitTableEnhancer._resetDockControllerForTest();
+  var dockListeners = {};
+  var windowListeners = {};
+  var docListeners = {};
+
+  var dockEl = {
+    tagName: 'DIV',
+    classList: makeClassList('print_div'),
+    dataset: {},
+    contains: function (node) { return node === dockEl; },
+    addEventListener: function (ev, fn) { dockListeners[ev] = fn; }
+  };
+
+  var docEl = { scrollHeight: 2400, clientHeight: 800, scrollTop: 0 };
+  var bodyEl = { scrollHeight: 2400, scrollTop: 0 };
+  global.document = {
+    documentElement: docEl,
+    body: bodyEl,
+    activeElement: null,
+    getElementById: function () { return null; },
+    querySelector: function (sel) { return sel === '.print_div' ? dockEl : null; },
+    querySelectorAll: function () { return []; },
+    addEventListener: function (ev, fn) { docListeners[ev] = fn; }
+  };
+  global.window = global;
+  global.scrollY = 0;
+  global.innerHeight = 800;
+  global.addEventListener = function (ev, fn) { windowListeners[ev] = fn; };
+
+  var origSetTimeout = global.setTimeout;
+  var origClearTimeout = global.clearTimeout;
+  var origMutationObserver = global.MutationObserver;
+  var pendingTimers = [];
+  var nextTimerId = 1;
+  global.MutationObserver = function () {
+    return { observe: function () {}, disconnect: function () {} };
+  };
+  global.setTimeout = function (fn) {
+    var id = nextTimerId++;
+    pendingTimers.push({ id: id, fn: fn });
+    return id;
+  };
+  global.clearTimeout = function (id) {
+    pendingTimers = pendingTimers.filter(function (t) { return t.id !== id; });
+  };
+
+  try {
+    var enabledSettings = { enabled: true, modernTheme: true, tableAnalytics: false };
+    BenefitTableEnhancer.init(enabledSettings);
+
+    assert.equal(dockEl.classList.contains('ws-dock-hidden'), true, 'dock should be hidden initially when page is tall and at top');
+
+    // Scrolling reveals dock
+    global.scrollY = 300;
+    windowListeners.scroll();
+    assert.equal(dockEl.classList.contains('ws-dock-hidden'), false, 'dock should appear during scroll');
+    assert.equal(pendingTimers.length, 1, 'scroll should schedule auto-hide timer');
+
+    // Timer fires after idle -> dock hides again
+    pendingTimers.shift().fn();
+    assert.equal(dockEl.classList.contains('ws-dock-hidden'), true, 'dock should hide after scroll stops');
+
+    // Hover keeps dock visible
+    global.scrollY = 400;
+    windowListeners.scroll();
+    assert.equal(dockEl.classList.contains('ws-dock-hidden'), false);
+    dockListeners.mouseenter();
+    assert.equal(pendingTimers.length, 0, 'mouseenter should clear auto-hide timer');
+    dockListeners.mouseleave();
+    assert.equal(pendingTimers.length, 1, 'mouseleave should reschedule auto-hide');
+    pendingTimers.shift().fn();
+    assert.equal(dockEl.classList.contains('ws-dock-hidden'), true);
+
+    // Near page bottom keeps dock visible permanently
+    global.scrollY = 1560; // 1560 + 800 = 2360 >= 2400 - 48
+    windowListeners.scroll();
+    assert.equal(dockEl.classList.contains('ws-dock-hidden'), false, 'dock should stay visible near page bottom');
+    assert.equal(pendingTimers.length, 0, 'no hide timer should be scheduled at bottom');
+
+    // Moving away from bottom and disabling modernTheme restores dock visibility
+    global.scrollY = 200;
+    windowListeners.scroll();
+    pendingTimers.shift().fn();
+    assert.equal(dockEl.classList.contains('ws-dock-hidden'), true);
+    BenefitTableEnhancer.updateSettings({ enabled: true, modernTheme: false, tableAnalytics: false });
+    assert.equal(dockEl.classList.contains('ws-dock-hidden'), false, 'dock should remain visible when modernTheme is disabled');
+  } finally {
+    global.setTimeout = origSetTimeout;
+    global.clearTimeout = origClearTimeout;
+    global.MutationObserver = origMutationObserver;
+    BenefitTableEnhancer._resetDockControllerForTest();
+  }
 });

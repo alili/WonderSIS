@@ -11,6 +11,13 @@
   var activeSuiteInstances = [];
   var mainObserver = null;
   var tabObserver = null;
+  var DOCK_BOTTOM_THRESHOLD_PX = 48;
+  var DOCK_HIDE_DELAY_MS = 1600;
+  var dockHideTimer = null;
+  var dockHovering = false;
+  var dockFocused = false;
+  var dockListenersBound = false;
+  var currentSettingsRef = null;
 
   function findExceedPremiumNode(rows, scenarioKey) {
     if (!rows || !rows.length) return null;
@@ -1397,10 +1404,129 @@
     activeSuiteInstances = [];
   }
 
+  function isDockAutoHideEnabled(settings) {
+    return Boolean(settings && settings.enabled && settings.modernTheme);
+  }
+
+  function clearDockHideTimer() {
+    if (dockHideTimer) {
+      clearTimeout(dockHideTimer);
+      dockHideTimer = null;
+    }
+  }
+
+  function isNearPageBottom() {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return true;
+    var docEl = document.documentElement;
+    var body = document.body;
+    var scrollTop = (typeof window.scrollY === 'number' ? window.scrollY : 0) ||
+      (docEl && docEl.scrollTop) ||
+      (body && body.scrollTop) || 0;
+    var viewportHeight = window.innerHeight || (docEl && docEl.clientHeight) || 0;
+    var scrollHeight = Math.max(
+      docEl ? (docEl.scrollHeight || 0) : 0,
+      body ? (body.scrollHeight || 0) : 0
+    );
+    if (viewportHeight <= 0 || scrollHeight <= 0) return true;
+    if (scrollHeight <= viewportHeight + DOCK_BOTTOM_THRESHOLD_PX) return true;
+    return scrollTop + viewportHeight >= scrollHeight - DOCK_BOTTOM_THRESHOLD_PX;
+  }
+
+  function bindDockElementEvents(dock) {
+    if (!dock || (dock.dataset && dock.dataset.wsDockBound === '1')) return;
+    if (dock.dataset) dock.dataset.wsDockBound = '1';
+
+    dock.addEventListener('mouseenter', function () {
+      dockHovering = true;
+      clearDockHideTimer();
+      dock.classList.remove('ws-dock-hidden');
+    });
+
+    dock.addEventListener('mouseleave', function () {
+      dockHovering = false;
+      syncFloatingDockVisibility({ fromInteractionEnd: true });
+    });
+
+    dock.addEventListener('focusin', function () {
+      dockFocused = true;
+      clearDockHideTimer();
+      dock.classList.remove('ws-dock-hidden');
+    });
+
+    dock.addEventListener('focusout', function (e) {
+      if (e && e.relatedTarget && dock.contains(e.relatedTarget)) return;
+      dockFocused = false;
+      syncFloatingDockVisibility({ fromInteractionEnd: true });
+    });
+  }
+
+  function syncFloatingDockVisibility(options) {
+    if (typeof document === 'undefined') return;
+    var dock = document.querySelector('.print_div');
+    if (!dock) return;
+
+    bindDockElementEvents(dock);
+
+    if (!isDockAutoHideEnabled(currentSettingsRef)) {
+      clearDockHideTimer();
+      dock.classList.remove('ws-dock-hidden');
+      return;
+    }
+
+    var isFocusedInside = dockFocused || (document.activeElement && dock.contains(document.activeElement));
+    if (isNearPageBottom() || dockHovering || isFocusedInside) {
+      clearDockHideTimer();
+      dock.classList.remove('ws-dock-hidden');
+      return;
+    }
+
+    if (options && (options.fromScroll || options.fromInteractionEnd)) {
+      dock.classList.remove('ws-dock-hidden');
+      clearDockHideTimer();
+      dockHideTimer = setTimeout(function () {
+        dockHideTimer = null;
+        var currentDock = document.querySelector('.print_div');
+        if (!currentDock) return;
+        if (!isDockAutoHideEnabled(currentSettingsRef)) {
+          currentDock.classList.remove('ws-dock-hidden');
+          return;
+        }
+        var focusedNow = dockFocused || (document.activeElement && currentDock.contains(document.activeElement));
+        if (isNearPageBottom() || dockHovering || focusedNow) {
+          currentDock.classList.remove('ws-dock-hidden');
+          return;
+        }
+        currentDock.classList.add('ws-dock-hidden');
+      }, DOCK_HIDE_DELAY_MS);
+      return;
+    }
+
+    if (!dockHideTimer) {
+      dock.classList.add('ws-dock-hidden');
+    }
+  }
+
+  function ensureDockListeners() {
+    if (dockListenersBound || typeof window === 'undefined' || typeof document === 'undefined') return;
+    dockListenersBound = true;
+
+    var onScroll = function () {
+      syncFloatingDockVisibility({ fromScroll: true });
+    };
+    var onResize = function () {
+      syncFloatingDockVisibility();
+    };
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    document.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    window.addEventListener('resize', onResize, { passive: true });
+  }
+
   function scanAndEnhance(settings, fromSettingsUpdate) {
     if (isMutatingDom) return;
 
     syncTopTabsActiveState();
+    syncFloatingDockVisibility();
 
     // Capture proposal metadata whenever 首页 or 客户信息 tab renders
     if (document.getElementById('nojtxId') || document.getElementById('first_re_pad')) {
@@ -1471,6 +1597,7 @@
 
   function init(settings) {
     if (typeof document === 'undefined') return;
+    ensureDockListeners();
     scanAndEnhance(settings);
 
     var debouncedScan = Settings.debounce(function () {
@@ -1510,11 +1637,17 @@
     }
   }
 
-  var currentSettingsRef = null;
-
   function updateSettings(nextSettings) {
     currentSettingsRef = nextSettings;
     scanAndEnhance(nextSettings, true);
+  }
+
+  function resetDockControllerForTest() {
+    clearDockHideTimer();
+    dockHovering = false;
+    dockFocused = false;
+    dockListenersBound = false;
+    currentSettingsRef = null;
   }
 
   var api = {
@@ -1531,7 +1664,10 @@
     _annotateTableCells: annotateTableCells,
     _syncInjectedTableColumns: syncInjectedTableColumns,
     _applyTableColumnView: applyTableColumnView,
-    _clearInjectedCols: clearInjectedCols
+    _clearInjectedCols: clearInjectedCols,
+    _syncFloatingDockVisibility: syncFloatingDockVisibility,
+    _isNearPageBottom: isNearPageBottom,
+    _resetDockControllerForTest: resetDockControllerForTest
   };
 
   if (typeof root !== 'undefined') {
