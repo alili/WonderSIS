@@ -64,9 +64,26 @@
       if (!wrap) {
         wrap = document.createElement('div');
         wrap.id = 'wsTopLoader';
+        var card = document.createElement('div');
+        card.className = 'ws-loader-card';
+        var header = document.createElement('div');
+        header.className = 'ws-loader-header';
+        var title = document.createElement('span');
+        title.className = 'ws-loader-title';
+        title.textContent = '页面加载中…';
+        var pctEl = document.createElement('span');
+        pctEl.className = 'ws-loader-pct';
+        pctEl.textContent = '0%';
+        header.appendChild(title);
+        header.appendChild(pctEl);
+        var track = document.createElement('div');
+        track.className = 'ws-loader-track';
         var bar = document.createElement('div');
         bar.className = 'ws-top-loader-bar';
-        wrap.appendChild(bar);
+        track.appendChild(bar);
+        card.appendChild(header);
+        card.appendChild(track);
+        wrap.appendChild(card);
         root.appendChild(wrap);
       }
       return wrap;
@@ -75,8 +92,11 @@
     function applyWidth(nextPct) {
       var wrap = ensureEl();
       if (!wrap) return;
-      var bar = wrap.firstElementChild;
+      var bar = wrap.querySelector('.ws-top-loader-bar');
+      var pctEl = wrap.querySelector('.ws-loader-pct');
+      var rounded = Math.round(nextPct);
       if (bar) bar.style.width = nextPct + '%';
+      if (pctEl) pctEl.textContent = rounded + '%';
     }
 
     function clearTimers() {
