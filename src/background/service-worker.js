@@ -86,6 +86,7 @@
     if (u.hostname.toLowerCase() !== 'm.aia.com.cn') return false;
     var lowerPath = u.pathname.toLowerCase();
     if (lowerPath.indexOf('/newsis/') !== 0) return false;
+    if (lowerPath.indexOf('getossimages') !== -1) return true;
     if (!/\.(js|css|woff2|woff|ttf|eot|png)$/.test(lowerPath)) return false;
     if (isDynamicExcludedUrl(rawUrl)) return false;
     return true;
@@ -95,6 +96,7 @@
     var u = parseUrl(rawUrl);
     if (!u) return 'other';
     var lowerPath = u.pathname.toLowerCase();
+    if (lowerPath.indexOf('getossimages') !== -1) return 'image';
     if (lowerPath.endsWith('.js')) return 'js';
     if (lowerPath.endsWith('.css')) return 'css';
     if (lowerPath.endsWith('.png')) return 'image';
@@ -532,7 +534,7 @@
       },
       {
         urls: ['https://m.aia.com.cn/NewSIS/*', 'http://m.aia.com.cn/NewSIS/*'],
-        types: ['script', 'stylesheet', 'font', 'image']
+        types: ['script', 'stylesheet', 'font', 'image', 'xmlhttprequest']
       },
       ['responseHeaders']
     );

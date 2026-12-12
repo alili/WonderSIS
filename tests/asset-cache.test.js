@@ -92,10 +92,10 @@ function evaluateDnrRules(rules, url, resourceType = 'script') {
   return { modified: true, headers };
 }
 
-test('manifest.json declares v1.0.40, DNR ruleset, origin-wide host_permissions, and background worker', () => {
+test('manifest.json declares v1.0.41, DNR ruleset, origin-wide host_permissions, and background worker', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
 
-  assert.equal(manifest.version, '1.0.40');
+  assert.equal(manifest.version, '1.0.41');
   assert.ok(manifest.permissions.includes('declarativeNetRequest'));
   assert.ok(manifest.permissions.includes('webRequest'));
   assert.ok(manifest.permissions.includes('browsingData'));
@@ -221,16 +221,15 @@ test('src/rules/asset-cache-rules.json uses valid pure urlFilter rules with prop
   const restRes = evaluateDnrRules(rules, 'https://m.aia.com.cn/NewSIS/rest/time/getTime', 'xmlhttprequest');
   assert.equal(restRes.modified, false);
 
-  const ossRule = rules.find((r) => r.id === 41);
-  assert.ok(ossRule);
-  assert.equal(ossRule.action.type, 'redirect');
-  assert.equal(ossRule.action.redirect.url, 'data:application/json,%7B%7D');
-  assert.equal(ossRule.condition.urlFilter, '||m.aia.com.cn/NewSIS/*getOssImages*');
+  const ossRes = evaluateDnrRules(rules, 'https://m.aia.com.cn/NewSIS/SIS/api/getOssImages', 'xmlhttprequest');
+  assert.equal(ossRes.modified, true);
+  assert.equal(ossRes.headers['cache-control'], 'private, max-age=604800, immutable');
+  assert.equal(ossRes.headers['x-wondersis-cache'], 'api-7d');
 
   const cssTheme = fs.readFileSync(path.join(ROOT, 'src/styles/wondersis-theme.css'), 'utf8');
   assert.equal(cssTheme.includes('li.jkyx-title'), false);
   assert.equal(cssTheme.includes('li#briefIntroduction'), false);
-  assert.ok(cssTheme.includes('img.ws-blocked-img'));
+  assert.equal(cssTheme.includes('img.ws-blocked-img'), false);
 
   // External origins remain untouched
   const extRes = evaluateDnrRules(rules, 'https://cdn.example.com/NewSIS/jquery.min.js', 'script');
@@ -430,6 +429,8 @@ test('ServiceWorker cache telemetry tracks webRequest hits, avoids 10s duplicate
   assert.equal(snapAfterPng.bytesSaved, 524288 + 95000 + 600000 + 120000);
   assert.equal(snapAfterPng.imageCount, 1);
 
+  assert.equal(ServiceWorker.isTrackableStaticUrl('https://m.aia.com.cn/NewSIS/SIS/api/getOssImages'), true);
+  assert.equal(ServiceWorker.classifyAssetType('https://m.aia.com.cn/NewSIS/SIS/api/getOssImages'), 'image');
   const earlyInitSrc = fs.readFileSync(path.join(ROOT, 'src/content/early-init.js'), 'utf8');
   assert.equal(earlyInitSrc.includes('fetch('), false);
   assert.ok(Array.isArray(snapAfterPng.cachedFiles));

@@ -7375,8 +7375,7 @@ html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .tableSwitch > ul.cle 
   transition: background-color 0.14s ease, color 0.14s ease;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .tableSwitch > ul.cle > li:empty,
-html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #newContain > .content img.ws-blocked-img {
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .tableSwitch > ul.cle > li:empty {
   display: none !important;
 }
 

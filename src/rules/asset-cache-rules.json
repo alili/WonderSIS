@@ -1619,10 +1619,35 @@
     "id": 41,
     "priority": 11,
     "action": {
-      "type": "redirect",
-      "redirect": {
-        "url": "data:application/json,%7B%7D"
-      }
+      "type": "modifyHeaders",
+      "responseHeaders": [
+        {
+          "header": "Cache-Control",
+          "operation": "set",
+          "value": "private, max-age=604800, immutable"
+        },
+        {
+          "header": "Pragma",
+          "operation": "remove"
+        },
+        {
+          "header": "Expires",
+          "operation": "remove"
+        },
+        {
+          "header": "ETag",
+          "operation": "remove"
+        },
+        {
+          "header": "Last-Modified",
+          "operation": "remove"
+        },
+        {
+          "header": "X-WonderSIS-Cache",
+          "operation": "set",
+          "value": "api-7d"
+        }
+      ]
     },
     "condition": {
       "urlFilter": "||m.aia.com.cn/NewSIS/*getOssImages*",

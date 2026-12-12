@@ -98,32 +98,6 @@
     }
   }
 
-  function stripHeavyImagesInPromoSections() {
-    var selectors = [
-      '#newContain > .content.jkyx',
-      '#newContain > .content[id*="jkyx"]',
-      '#newContain > .content[class*="jkyx"]',
-      '#newContain > .content[id*="brief"]',
-      '#newContain > .content[class*="brief"]',
-      '#newContain > .content[id*="gsjj"]',
-      '#newContain > .content[id*="youxiang"]'
-    ];
-    try {
-      document.querySelectorAll(selectors.join(', ')).forEach(function (sec) {
-        if (typeof sec.querySelectorAll !== 'function') return;
-        sec.querySelectorAll('img[src]').forEach(function (img) {
-          var src = String(img.getAttribute('src') || '');
-          if (/(?:icon|arrow|logo|\.svg)/i.test(src)) return;
-          img.removeAttribute('src');
-          if (img.classList) img.classList.add('ws-blocked-img');
-          if (img.style) img.style.display = 'none';
-        });
-      });
-    } catch (e) {
-      // Ignore querySelectorAll edge cases in mock DOM
-    }
-  }
-
   function syncTopTabsActiveState() {
     var tabs = document.querySelectorAll('.tableSwitch > ul.cle > li');
     tabs.forEach(function (li) {
@@ -136,7 +110,6 @@
         bg.indexOf('178') !== -1;
       li.classList.toggle('ws-tab-active', Boolean(isActive));
     });
-    stripHeavyImagesInPromoSections();
   }
 
   function getRowOriginalText(tr) {
