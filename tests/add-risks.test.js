@@ -814,4 +814,9 @@ test('wondersis-theme.css defines two-column split layout styles for additionalR
   assert.ok(css.includes('.ws-gz-riders-right'));
   assert.ok(css.includes('.ws-gz-item-hidden'));
   assert.ok(css.includes('.ws-gz-item-active'));
+
+  const prevNextRule = css.match(/\[data-ws-page="step-riders"\] \.prev_next_btn\s*\{([\s\S]*?)\}/);
+  assert.ok(prevNextRule, 'must define [data-ws-page="step-riders"] .prev_next_btn rule');
+  assert.ok(prevNextRule[1].includes('position: static !important;'));
+  assert.ok(prevNextRule[1].includes('left: auto !important;'));
 });

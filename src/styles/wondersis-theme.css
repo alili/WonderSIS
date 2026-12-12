@@ -6462,15 +6462,21 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] [rel="result"]::before {
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .prev_next_btn {
+  position: static !important;
+  left: auto !important;
+  right: auto !important;
+  bottom: auto !important;
   display: flex !important;
   align-items: center !important;
   justify-content: flex-end !important;
   gap: 10px !important;
-  padding: 10px 0 4px !important;
+  padding: 12px 0 6px !important;
   border-top: 1px solid var(--ws-border-subtle) !important;
-  margin: 4px 0 0 !important;
+  margin: 6px 0 0 !important;
   height: auto !important;
   width: 100% !important;
+  background: transparent !important;
+  background-color: transparent !important;
   box-sizing: border-box !important;
 }
 
