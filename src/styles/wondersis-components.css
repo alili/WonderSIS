@@ -1578,6 +1578,227 @@ td.ws-injected-col {
   margin-top: 2px;
 }
 
+/* My Proposals Batch Delete Toolbar, Checkboxes & Confirmation Modal */
+.ws-proposals-batch-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 14px;
+  margin: 0 auto 10px;
+  background: #FFFFFF;
+  border: 1px solid #E6E4E0;
+  border-radius: 10px;
+  box-shadow: 0 1px 3px rgba(17, 24, 39, 0.04);
+  box-sizing: border-box;
+}
+
+.ws-batch-bar-left,
+.ws-batch-bar-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ws-batch-select-all-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #141821;
+  cursor: pointer;
+  user-select: none;
+  margin: 0;
+}
+
+.ws-batch-select-all,
+.ws-batch-head-cb,
+.ws-batch-row-cb {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: #C8102E;
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.ws-batch-count {
+  font-size: 12.5px;
+  color: #525866;
+  font-variant-numeric: tabular-nums;
+}
+
+.ws-batch-delete-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 7px;
+  background: #C8102E;
+  border: 1px solid #C8102E;
+  color: #FFFFFF;
+  font-size: 12.5px;
+  font-weight: 600;
+  font-family: inherit;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
+}
+
+.ws-batch-delete-btn:hover:not(:disabled) {
+  background: #9E001F;
+  border-color: #9E001F;
+}
+
+.ws-batch-delete-btn:disabled {
+  background: #F3F4F6;
+  border-color: #E5E7EB;
+  color: #9CA3AF;
+  cursor: not-allowed;
+}
+
+.ws-batch-th,
+.ws-batch-td {
+  width: 40px !important;
+  min-width: 40px !important;
+  max-width: 40px !important;
+  text-align: center !important;
+  padding-left: 12px !important;
+  padding-right: 6px !important;
+}
+
+.ws-batch-cb {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  margin: 0 4px 0 0;
+  border: 1.5px solid #9CA3AF;
+  border-radius: 4px;
+  background: #FFFFFF;
+  cursor: pointer;
+  flex: 0 0 auto;
+  vertical-align: middle;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.ws-batch-cb:hover {
+  border-color: #C8102E;
+}
+
+.ws-batch-cb.is-checked {
+  background: #C8102E;
+  border-color: #C8102E;
+}
+
+.ws-batch-cb.is-checked::after {
+  content: '';
+  width: 4px;
+  height: 8px;
+  border: solid #FFFFFF;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg) translate(-0.5px, -1px);
+}
+
+.ws-row-deleting {
+  opacity: 0.45;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.ws-batch-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(15, 23, 42, 0.48);
+  backdrop-filter: blur(2px);
+}
+
+.ws-batch-modal {
+  width: 100%;
+  max-width: 380px;
+  padding: 20px 22px;
+  background: #FFFFFF;
+  border: 1px solid #E6E4E0;
+  border-radius: 12px;
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.2);
+  box-sizing: border-box;
+}
+
+.ws-batch-modal-title {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 700;
+  color: #141821;
+}
+
+.ws-batch-modal-desc {
+  margin: 0 0 8px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: #374151;
+}
+
+.ws-batch-modal-preview {
+  margin: 0 0 18px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: #FAF9F7;
+  border: 1px solid #EFECE6;
+  font-size: 12px;
+  color: #525866;
+  word-break: break-all;
+}
+
+.ws-batch-modal-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.ws-batch-modal-cancel,
+.ws-batch-modal-confirm {
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.ws-batch-modal-cancel {
+  background: #FFFFFF;
+  border: 1px solid #D1D5DB;
+  color: #374151;
+}
+
+.ws-batch-modal-cancel:hover {
+  background: #F9FAFB;
+}
+
+.ws-batch-modal-confirm {
+  background: #C8102E;
+  border: 1px solid #C8102E;
+  color: #FFFFFF;
+}
+
+.ws-batch-modal-confirm:hover {
+  background: #9E001F;
+  border-color: #9E001F;
+}
+
 /* My Customers (myCustomerIndex.html) Helper Components */
 .ws-customers-batch-bar {
   display: flex;

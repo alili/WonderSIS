@@ -1309,6 +1309,19 @@
       });
     }
 
+    if (tableWrap) {
+      tableWrap.addEventListener('click', function (e) {
+        var target = e && e.target;
+        if (!target || !target.closest) return;
+        var delEl = target.closest('.icon_del, button.bg_black2');
+        if (!delEl) return;
+        var isDel = delEl.classList.contains('icon_del') || String(delEl.textContent || '').trim() === '删除';
+        if (!isDel) return;
+        var tr = delEl.closest('tr');
+        if (tr && tr.parentNode) tr.parentNode.removeChild(tr);
+      });
+    }
+
     WS.CreationEnhancer.init('my-proposals');
   }
 

@@ -148,6 +148,396 @@
     });
   }
 
+  function parseDeletePropArgs(onclickStr) {
+    if (!onclickStr || typeof onclickStr !== 'string') return null;
+    var m = /deletemyprop\(\s*['"]([^'"]*)['"]\s*,\s*['"]([^'"]*)['"]\s*,\s*['"]([^'"]*)['"]\s*,\s*([^)]*)\)/.exec(onclickStr);
+    if (!m) return null;
+    var rawGroup = String(m[4] || '').trim().replace(/^['"]|['"]$/g, '');
+    var groupId = (!rawGroup || rawGroup === 'null' || rawGroup === 'undefined')
+      ? null
+      : (/^\d+$/.test(rawGroup) ? Number(rawGroup) : rawGroup);
+    return {
+      propId: m[1],
+      stepNum: m[2],
+      page: m[3] || '1',
+      groupId: groupId
+    };
+  }
+
+  function findRowDeleteTrigger(tr) {
+    if (!tr || !tr.querySelector) return null;
+    var iconDel = tr.querySelector('.icon_del');
+    if (iconDel) return iconDel;
+    var btns = tr.querySelectorAll ? tr.querySelectorAll('button, .bg_black2') : [];
+    for (var i = 0; i < btns.length; i++) {
+      var btn = btns[i];
+      if (!btn) continue;
+      var onclick = btn.getAttribute ? (btn.getAttribute('onclick') || '') : '';
+      var text = String(btn.textContent || '').trim();
+      if (onclick.indexOf('deletemyprop') !== -1 || text === '删除') {
+        return btn;
+      }
+    }
+    return null;
+  }
+
+  function getRowSummaryLabel(tr, deleteArgs) {
+    if (deleteArgs && deleteArgs.propId) {
+      return '序号 ' + deleteArgs.propId;
+    }
+    if (!tr) return '建议书';
+    var nameEl = tr.querySelector('.plan_name, .mypronameClass');
+    var txt = String((nameEl && nameEl.textContent) || tr.textContent || '').replace(/\s+/g, ' ').trim();
+    return txt.length > 24 ? txt.slice(0, 24) + '...' : (txt || '建议书');
+  }
+
+  function getBatchTargetRows(activeTable, activeKey) {
+    if (!activeTable || activeKey === 'hot') return [];
+    var tbody = activeTable.querySelector('tbody');
+    if (!tbody) return [];
+    var rows = Array.prototype.slice.call(tbody.children || []).filter(hasRowDataCells);
+    var result = [];
+    rows.forEach(function (tr) {
+      var trigger = findRowDeleteTrigger(tr);
+      if (!trigger) return;
+      var control = null;
+      var checked = false;
+      if (activeKey === 'ed' || (tr.classList && tr.classList.contains('completed_tr'))) {
+        var nativeCb = tr.querySelector('.flx input[type="checkbox"]') || tr.querySelector('input[type="checkbox"]');
+        var isVisible = Boolean(nativeCb && !(nativeCb.style && nativeCb.style.display === 'none'));
+        if (isVisible) {
+          control = { kind: 'native-cb', el: nativeCb };
+          checked = Boolean(nativeCb.checked);
+        } else {
+          var customCb = tr.querySelector('.ws-batch-cb');
+          if (customCb) {
+            control = { kind: 'custom-cb', el: customCb };
+            checked = customCb.getAttribute('aria-checked') === 'true';
+          }
+        }
+      } else {
+        var rowCb = tr.querySelector('input.ws-batch-row-cb');
+        if (rowCb) {
+          control = { kind: 'row-cb', el: rowCb };
+          checked = Boolean(rowCb.checked);
+        }
+      }
+      if (!control) return;
+      var onclickStr = trigger.getAttribute ? trigger.getAttribute('onclick') : '';
+      var deleteArgs = parseDeletePropArgs(onclickStr);
+      result.push({
+        tr: tr,
+        trigger: trigger,
+        control: control,
+        checked: checked,
+        deleteArgs: deleteArgs,
+        summary: getRowSummaryLabel(tr, deleteArgs)
+      });
+    });
+    return result;
+  }
+
+  function syncBatchCheckboxes(activeTable, activeKey) {
+    if (!activeTable || activeKey === 'hot') return;
+    if (activeKey === 'ed') {
+      var cards = activeTable.querySelectorAll('tbody.tbodyEd tr.completed_tr');
+      cards.forEach(function (tr) {
+        if (!findRowDeleteTrigger(tr)) return;
+        var flx = tr.querySelector('.flx');
+        if (!flx) return;
+        var nativeCb = flx.querySelector('input[type="checkbox"]');
+        var isHidden = Boolean(nativeCb && nativeCb.style && nativeCb.style.display === 'none');
+        var existingCustom = flx.querySelector('.ws-batch-cb');
+        if (isHidden) {
+          if (!existingCustom) {
+            var btn = createEl('button', {
+              type: 'button',
+              role: 'checkbox',
+              'aria-checked': 'false',
+              'aria-label': '勾选用于批量删除',
+              title: '勾选用于批量删除',
+              className: 'ws-batch-cb'
+            });
+            if (nativeCb && nativeCb.nextSibling && flx.insertBefore) {
+              flx.insertBefore(btn, nativeCb.nextSibling);
+            } else if (flx.firstChild && flx.insertBefore) {
+              flx.insertBefore(btn, flx.firstChild);
+            } else {
+              flx.appendChild(btn);
+            }
+          }
+        } else if (existingCustom) {
+          if (typeof existingCustom.remove === 'function') existingCustom.remove();
+          else if (flx.removeChild) flx.removeChild(existingCustom);
+        }
+      });
+      return;
+    }
+
+    if (activeKey === 'ing' || activeKey === 'mine') {
+      var headTr = activeTable.querySelector('thead tr');
+      if (headTr && !headTr.querySelector('th.ws-batch-th')) {
+        var th = createEl('th', { className: 'ws-batch-th' }, [
+          createEl('input', {
+            type: 'checkbox',
+            className: 'ws-batch-head-cb',
+            'aria-label': '全选本页'
+          })
+        ]);
+        if (headTr.firstChild && headTr.insertBefore) {
+          headTr.insertBefore(th, headTr.firstChild);
+        } else {
+          headTr.appendChild(th);
+        }
+      }
+
+      var tbody = activeTable.querySelector('tbody');
+      if (!tbody) return;
+      var rows = Array.prototype.slice.call(tbody.children || []).filter(hasRowDataCells);
+      rows.forEach(function (tr) {
+        if (!findRowDeleteTrigger(tr)) return;
+        if (!tr.querySelector('td.ws-batch-td')) {
+          var td = createEl('td', { className: 'ws-batch-td' }, [
+            createEl('input', {
+              type: 'checkbox',
+              className: 'ws-batch-row-cb',
+              'aria-label': '选择此建议书'
+            })
+          ]);
+          if (tr.firstChild && tr.insertBefore) {
+            tr.insertBefore(td, tr.firstChild);
+          } else {
+            tr.appendChild(td);
+          }
+        }
+      });
+    }
+  }
+
+  function ensureBatchToolbar(tableWrap) {
+    if (!tableWrap) return null;
+    var bar = document.getElementById('wsProposalsBatchBar');
+    if (bar) return bar;
+    bar = createEl('div', { id: 'wsProposalsBatchBar', className: 'ws-proposals-batch-bar ws-hidden' }, [
+      createEl('div', { className: 'ws-batch-bar-left' }, [
+        createEl('label', { className: 'ws-batch-select-all-label' }, [
+          createEl('input', { type: 'checkbox', id: 'wsProposalsSelectAll', className: 'ws-batch-select-all' }),
+          createEl('span', { textContent: '全选本页' })
+        ]),
+        createEl('span', { id: 'wsProposalsBatchCount', className: 'ws-batch-count', textContent: '已选 0 项' })
+      ]),
+      createEl('div', { className: 'ws-batch-bar-right' }, [
+        createEl('button', {
+          type: 'button',
+          id: 'wsProposalsBatchDeleteBtn',
+          className: 'ws-batch-delete-btn',
+          textContent: '批量删除',
+          disabled: 'disabled'
+        })
+      ])
+    ]);
+    if (tableWrap.parentNode && tableWrap.parentNode.insertBefore) {
+      tableWrap.parentNode.insertBefore(bar, tableWrap);
+    }
+    return bar;
+  }
+
+  function setBatchAllChecked(activeTable, activeKey, targetChecked) {
+    var items = getBatchTargetRows(activeTable, activeKey);
+    items.forEach(function (item) {
+      var ctrl = item.control;
+      if (ctrl.kind === 'native-cb') {
+        if (Boolean(ctrl.el.checked) !== targetChecked) {
+          if (typeof ctrl.el.click === 'function') ctrl.el.click();
+          if (Boolean(ctrl.el.checked) !== targetChecked) {
+            ctrl.el.checked = targetChecked;
+          }
+        }
+      } else if (ctrl.kind === 'custom-cb') {
+        ctrl.el.setAttribute('aria-checked', targetChecked ? 'true' : 'false');
+        ctrl.el.classList.toggle('is-checked', targetChecked);
+      } else if (ctrl.kind === 'row-cb') {
+        ctrl.el.checked = targetChecked;
+      }
+    });
+    syncMyProposalsState();
+  }
+
+  function runDomFallbackBatchDelete(selectedItems, tableWrap, delBtn) {
+    var total = selectedItems.length;
+    var removedCount = 0;
+    selectedItems.forEach(function (item, idx) {
+      if (delBtn) delBtn.textContent = '删除中 (' + (idx + 1) + '/' + total + ')...';
+      if (item.tr && item.tr.parentNode) {
+        if (typeof item.tr.remove === 'function') item.tr.remove();
+        else item.tr.parentNode.removeChild(item.tr);
+        removedCount++;
+      }
+    });
+    if (tableWrap) delete tableWrap.dataset.wsBatchDeleting;
+    syncMyProposalsState();
+    toast('已删除 ' + removedCount + ' 项记录', 'success');
+  }
+
+  function executeBatchDelete(selectedItems, activeKey) {
+    var tableWrap = document.querySelector('.my_idea_table');
+    if (!selectedItems || selectedItems.length === 0) return;
+    if (tableWrap && tableWrap.dataset.wsBatchDeleting === '1') return;
+
+    var delBtn = document.getElementById('wsProposalsBatchDeleteBtn');
+    if (tableWrap) tableWrap.dataset.wsBatchDeleting = '1';
+    if (delBtn) {
+      delBtn.disabled = true;
+      delBtn.textContent = '删除中 (0/' + selectedItems.length + ')...';
+    }
+
+    var allHaveArgs = selectedItems.every(function (item) {
+      return Boolean(item.deleteArgs && item.deleteArgs.propId);
+    });
+
+    if (!allHaveArgs || typeof CustomEvent !== 'function') {
+      runDomFallbackBatchDelete(selectedItems, tableWrap, delBtn);
+      return;
+    }
+
+    var requestId = 'ws_bd_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+    var ackReceived = false;
+    var bridgeSupported = false;
+    var rowByPropId = {};
+    selectedItems.forEach(function (item) {
+      if (item.deleteArgs && item.deleteArgs.propId) {
+        rowByPropId[String(item.deleteArgs.propId)] = item.tr;
+      }
+    });
+
+    function cleanup() {
+      document.removeEventListener('ws-batch-delete-ack', onAck);
+      document.removeEventListener('ws-batch-delete-progress', onProgress);
+      document.removeEventListener('ws-batch-delete-done', onDone);
+    }
+
+    function parseDetail(ev) {
+      try {
+        return typeof ev.detail === 'string' ? JSON.parse(ev.detail) : ev.detail;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function onAck(ev) {
+      var data = parseDetail(ev);
+      if (!data || data.requestId !== requestId) return;
+      ackReceived = true;
+      bridgeSupported = Boolean(data.supported);
+    }
+
+    function onProgress(ev) {
+      var data = parseDetail(ev);
+      if (!data || data.requestId !== requestId) return;
+      if (delBtn) {
+        delBtn.textContent = '删除中 (' + data.done + '/' + data.total + ')...';
+      }
+      if (data.ok && data.propId && rowByPropId[String(data.propId)]) {
+        var tr = rowByPropId[String(data.propId)];
+        if (tr && tr.classList) tr.classList.add('ws-row-deleting');
+      }
+    }
+
+    function onDone(ev) {
+      var data = parseDetail(ev);
+      if (!data || data.requestId !== requestId) return;
+      cleanup();
+      if (tableWrap) delete tableWrap.dataset.wsBatchDeleting;
+      var okCount = (data.successIds && data.successIds.length) || 0;
+      var failCount = (data.failed && data.failed.length) || 0;
+      if (failCount === 0) {
+        toast('已成功删除 ' + okCount + ' 项记录', 'success');
+      } else if (okCount > 0) {
+        toast('成功删除 ' + okCount + ' 项，' + failCount + ' 项失败', 'warn');
+      } else {
+        var firstMsg = data.failed[0] && data.failed[0].message ? data.failed[0].message : '删除失败';
+        toast(firstMsg, 'error');
+      }
+      syncMyProposalsState();
+    }
+
+    document.addEventListener('ws-batch-delete-ack', onAck);
+    document.addEventListener('ws-batch-delete-progress', onProgress);
+    document.addEventListener('ws-batch-delete-done', onDone);
+
+    document.dispatchEvent(new CustomEvent('ws-batch-delete-req', {
+      detail: JSON.stringify({
+        requestId: requestId,
+        activeKey: activeKey,
+        items: selectedItems.map(function (item) { return item.deleteArgs; })
+      })
+    }));
+
+    if (!ackReceived || !bridgeSupported) {
+      cleanup();
+      runDomFallbackBatchDelete(selectedItems, tableWrap, delBtn);
+    }
+  }
+
+  function closeBatchDeleteConfirmModal() {
+    var existing = document.getElementById('wsBatchDeleteConfirmModal');
+    if (existing) {
+      if (typeof existing.remove === 'function') existing.remove();
+      else if (existing.parentNode) existing.parentNode.removeChild(existing);
+    }
+  }
+
+  function openBatchDeleteConfirmModal(selectedItems, activeKey) {
+    closeBatchDeleteConfirmModal();
+    if (!selectedItems || selectedItems.length === 0) return;
+    var noun = activeKey === 'mine' ? '个模板' : '份建议书';
+    var previewList = selectedItems.slice(0, 3).map(function (item) { return item.summary; }).join('、');
+    if (selectedItems.length > 3) previewList += ' 等';
+
+    var modal = createEl('div', { id: 'wsBatchDeleteConfirmModal', className: 'ws-batch-modal-backdrop' }, [
+      createEl('div', { className: 'ws-batch-modal', role: 'dialog', 'aria-modal': 'true' }, [
+        createEl('h3', { className: 'ws-batch-modal-title', textContent: '确认批量删除' }),
+        createEl('p', {
+          className: 'ws-batch-modal-desc',
+          textContent: '确定要删除选中的 ' + selectedItems.length + ' ' + noun + '吗？删除后将无法恢复。'
+        }),
+        createEl('p', { className: 'ws-batch-modal-preview', textContent: previewList }),
+        createEl('div', { className: 'ws-batch-modal-actions' }, [
+          createEl('button', {
+            type: 'button',
+            id: 'wsBatchDeleteCancelBtn',
+            className: 'ws-batch-modal-cancel',
+            textContent: '取消'
+          }),
+          createEl('button', {
+            type: 'button',
+            id: 'wsBatchDeleteConfirmBtn',
+            className: 'ws-batch-modal-confirm',
+            textContent: '确认删除 (' + selectedItems.length + ')'
+          })
+        ])
+      ])
+    ]);
+
+    modal.addEventListener('click', function (e) {
+      if (e && e.target === modal) closeBatchDeleteConfirmModal();
+    });
+    var cancelBtn = modal.querySelector('#wsBatchDeleteCancelBtn');
+    if (cancelBtn) {
+      cancelBtn.addEventListener('click', closeBatchDeleteConfirmModal);
+    }
+    var confirmBtn = modal.querySelector('#wsBatchDeleteConfirmBtn');
+    if (confirmBtn) {
+      confirmBtn.addEventListener('click', function () {
+        closeBatchDeleteConfirmModal();
+        executeBatchDelete(selectedItems, activeKey);
+      });
+    }
+    if (document.body) {
+      document.body.appendChild(modal);
+    }
+  }
+
   function syncMyProposalsState() {
     if (typeof document === 'undefined' || !document) return;
     var tableWrap = document.querySelector('.my_idea_table');
@@ -224,14 +614,57 @@
       var activeRows = activeTbody ? Array.prototype.slice.call(activeTbody.children || []).filter(hasRowDataCells) : [];
       var rowCount = activeRows.length;
 
+      syncBatchCheckboxes(activeTable, activeKey);
+      var batchItems = getBatchTargetRows(activeTable, activeKey);
+      var batchSelected = batchItems.filter(function (item) { return item.checked; });
+
+      if (activeKey === 'ing' || activeKey === 'mine') {
+        batchItems.forEach(function (item) {
+          if (item.tr && item.tr.classList) {
+            item.tr.classList.toggle('ws-row-selected', item.checked);
+          }
+        });
+      }
+
       var selectedCount = 0;
       document.querySelectorAll('tbody.tbodyEd tr.completed_tr').forEach(function (tr) {
         var cb = tr.querySelector('.flx input[type="checkbox"]') || tr.querySelector('input[type="checkbox"]');
         var isVisible = Boolean(cb && !(cb.style && cb.style.display === 'none'));
-        var isChecked = Boolean(isVisible && cb.checked);
-        tr.classList.toggle('ws-card-selected', isChecked);
-        if (isChecked) selectedCount++;
+        var isNativeChecked = Boolean(isVisible && cb.checked);
+        var customCb = tr.querySelector('.ws-batch-cb');
+        var isCustomChecked = Boolean(customCb && customCb.getAttribute('aria-checked') === 'true');
+        tr.classList.toggle('ws-card-selected', isNativeChecked || isCustomChecked);
+        if (isNativeChecked) selectedCount++;
       });
+
+      var batchBar = ensureBatchToolbar(tableWrap);
+      if (batchBar) {
+        var showBatchBar = activeKey !== 'hot' && batchItems.length > 0;
+        batchBar.classList.toggle('ws-hidden', !showBatchBar);
+        var selectAllEl = batchBar.querySelector('#wsProposalsSelectAll');
+        var headCbEl = activeTable ? activeTable.querySelector('input.ws-batch-head-cb') : null;
+        var allChecked = batchItems.length > 0 && batchSelected.length === batchItems.length;
+        var someChecked = batchSelected.length > 0 && batchSelected.length < batchItems.length;
+        [selectAllEl, headCbEl].forEach(function (cb) {
+          if (!cb) return;
+          cb.checked = allChecked;
+          cb.indeterminate = someChecked;
+        });
+
+        var countEl = batchBar.querySelector('#wsProposalsBatchCount');
+        if (countEl) {
+          countEl.textContent = batchSelected.length > 0
+            ? ('已选 ' + batchSelected.length + ' / ' + batchItems.length + ' 项')
+            : '已选 0 项';
+        }
+        var delBtn = batchBar.querySelector('#wsProposalsBatchDeleteBtn');
+        if (delBtn && tableWrap.dataset.wsBatchDeleting !== '1') {
+          delBtn.disabled = batchSelected.length === 0;
+          delBtn.textContent = batchSelected.length > 0
+            ? ('批量删除 (' + batchSelected.length + ')')
+            : '批量删除';
+        }
+      }
 
       var badge = document.getElementById('wsProposalsStatusBadge');
       if (badge) {
@@ -443,12 +876,33 @@
     if (tableWrap && !tableWrap.dataset.wsProposalsBound) {
       tableWrap.dataset.wsProposalsBound = '1';
       tableWrap.addEventListener('change', function (e) {
-        if (e && e.target && e.target.type === 'checkbox') {
+        if (!e || !e.target) return;
+        if (e.target.classList && e.target.classList.contains('ws-batch-head-cb')) {
+          var tables = Array.prototype.slice.call(tableWrap.querySelectorAll('table'));
+          var activeKey = tableWrap.dataset.wsActiveTab || 'ing';
+          var tabIdxMap = { ing: 0, ed: 1, hot: 2, mine: 3 };
+          var activeTable = tables[tabIdxMap[activeKey]] || tables.filter(function (tbl) {
+            return !(tbl.style && tbl.style.display === 'none');
+          })[0] || tables[0];
+          setBatchAllChecked(activeTable, activeKey, Boolean(e.target.checked));
+          return;
+        }
+        if (e.target.type === 'checkbox') {
           syncMyProposalsState();
         }
       });
       tableWrap.addEventListener('click', function (e) {
-        if (e && e.target && e.target.type === 'checkbox') {
+        if (!e || !e.target) return;
+        if (e.target.classList && e.target.classList.contains('ws-batch-cb')) {
+          e.preventDefault();
+          e.stopPropagation();
+          var nextChecked = e.target.getAttribute('aria-checked') !== 'true';
+          e.target.setAttribute('aria-checked', nextChecked ? 'true' : 'false');
+          e.target.classList.toggle('is-checked', nextChecked);
+          syncMyProposalsState();
+          return;
+        }
+        if (e.target.type === 'checkbox') {
           setTimeout(syncMyProposalsState, 0);
         }
       });
@@ -476,6 +930,38 @@
     }
 
     syncMyProposalsState();
+
+    var batchBar = document.getElementById('wsProposalsBatchBar');
+    if (batchBar && !batchBar.dataset.wsBatchBound) {
+      batchBar.dataset.wsBatchBound = '1';
+      var selectAllEl = batchBar.querySelector('#wsProposalsSelectAll');
+      if (selectAllEl) {
+        selectAllEl.addEventListener('change', function () {
+          var activeKey = (tableWrap && tableWrap.dataset.wsActiveTab) || 'ing';
+          var tables = tableWrap ? Array.prototype.slice.call(tableWrap.querySelectorAll('table')) : [];
+          var tabIdxMap = { ing: 0, ed: 1, hot: 2, mine: 3 };
+          var activeTable = tables[tabIdxMap[activeKey]] || tables.filter(function (tbl) {
+            return !(tbl.style && tbl.style.display === 'none');
+          })[0] || null;
+          setBatchAllChecked(activeTable, activeKey, Boolean(selectAllEl.checked));
+        });
+      }
+      var batchDelBtn = batchBar.querySelector('#wsProposalsBatchDeleteBtn');
+      if (batchDelBtn) {
+        batchDelBtn.addEventListener('click', function () {
+          var activeKey = (tableWrap && tableWrap.dataset.wsActiveTab) || 'ing';
+          var tables = tableWrap ? Array.prototype.slice.call(tableWrap.querySelectorAll('table')) : [];
+          var tabIdxMap = { ing: 0, ed: 1, hot: 2, mine: 3 };
+          var activeTable = tables[tabIdxMap[activeKey]] || tables.filter(function (tbl) {
+            return !(tbl.style && tbl.style.display === 'none');
+          })[0] || null;
+          var selectedItems = getBatchTargetRows(activeTable, activeKey).filter(function (item) {
+            return item.checked;
+          });
+          openBatchDeleteConfirmModal(selectedItems, activeKey);
+        });
+      }
+    }
   }
 
   var customerProposalCounts = Object.create(null);
@@ -3204,6 +3690,8 @@
     _syncAddRisksState: syncAddRisksState,
     _enhanceMyProposals: enhanceMyProposals,
     _syncMyProposalsState: syncMyProposalsState,
+    _parseDeletePropArgs: parseDeletePropArgs,
+    _getBatchTargetRows: getBatchTargetRows,
     _enhanceMyCustomers: enhanceMyCustomers,
     _syncMyCustomersState: syncMyCustomersState,
     _hydrateCustomerProposalCounts: hydrateCustomerProposalCounts,

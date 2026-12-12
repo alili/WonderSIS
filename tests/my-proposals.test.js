@@ -392,6 +392,14 @@ function buildMyProposalsMockDocument(opts = {}) {
       classes: ['bor_bot', 'td_pad20_0', 'bg_white', 'my_idea_td10'],
       style: idx === 0 ? {} : { display: 'none' }
     });
+    if (tbodyCls !== 'tbodyEd') {
+      const thead = createMockElement('thead');
+      const headTr = createMockElement('tr');
+      headTr.appendChild(createMockElement('th', { textContent: '序号' }));
+      headTr.appendChild(createMockElement('th', { textContent: '建议书名称' }));
+      thead.appendChild(headTr);
+      tbl.appendChild(thead);
+    }
     const tbody = createMockElement('tbody', { classes: [tbodyCls] });
     tbl.appendChild(tbody);
     tableWrap.appendChild(tbl);
@@ -402,11 +410,43 @@ function buildMyProposalsMockDocument(opts = {}) {
   if (!opts.startEmpty) {
     const ingRow = createMockElement('tr');
     ingRow.appendChild(createMockElement('td', { textContent: '880142' }));
+    const ingOps = createMockElement('td');
+    ingOps.appendChild(createMockElement('button', {
+      classes: ['bg_black2'],
+      textContent: '删除',
+      attributes: { onclick: "deletemyprop('880142','2','1',null)" }
+    }));
+    ingRow.appendChild(ingOps);
     tbodyPush(tbodies[0], ingRow);
+
+    if (opts.extraIngRow) {
+      const ingRow2 = createMockElement('tr');
+      ingRow2.appendChild(createMockElement('td', { textContent: '880139' }));
+      const ingOps2 = createMockElement('td');
+      ingOps2.appendChild(createMockElement('button', {
+        classes: ['bg_black2'],
+        textContent: '删除',
+        attributes: { onclick: "deletemyprop('880139','3','1',null)" }
+      }));
+      ingRow2.appendChild(ingOps2);
+      tbodyPush(tbodies[0], ingRow2);
+    }
   }
 
   // Empty placeholder row in tbodyMine (AIA has <tr class="trrr"></tr> with no <td>)
   tbodies[3].appendChild(createMockElement('tr', { classes: ['trrr'] }));
+  if (opts.withMineRow) {
+    const mineRow = createMockElement('tr');
+    mineRow.appendChild(createMockElement('td', { textContent: '50910' }));
+    const mineOps = createMockElement('td');
+    mineOps.appendChild(createMockElement('button', {
+      classes: ['bg_black2'],
+      textContent: '删除',
+      attributes: { onclick: "deletemyprop('50910','4','1',null)" }
+    }));
+    mineRow.appendChild(mineOps);
+    tbodies[3].appendChild(mineRow);
+  }
 
   // Completed proposal cards
   function addCompletedCard(id, { groupId = false } = {}) {
@@ -422,12 +462,17 @@ function buildMyProposalsMockDocument(opts = {}) {
       classes: ['groupIcon'],
       style: groupId ? { display: 'inline-block' } : {}
     });
+    const delIcon = createMockElement('span', {
+      classes: ['icon_del'],
+      attributes: { onclick: `deletemyprop('${id}','4','1',${groupId ? 777 : 'null'})` }
+    });
     flx.appendChild(cb);
     flx.appendChild(grp);
+    flx.appendChild(delIcon);
     td.appendChild(flx);
     tr.appendChild(td);
     tbodies[1].appendChild(tr);
-    return { tr, cb };
+    return { tr, cb, delIcon };
   }
 
   function tbodyPush(tbody, tr) {
@@ -473,7 +518,21 @@ function buildMyProposalsMockDocument(opts = {}) {
       return walk(htmlEl);
     },
     createElement: (tag) => createMockElement(tag),
-    createTextNode: (t) => createTextNode(t)
+    createTextNode: (t) => createTextNode(t),
+    addEventListener: (type, fn) => {
+      doc._docListeners = doc._docListeners || new Map();
+      if (!doc._docListeners.has(type)) doc._docListeners.set(type, []);
+      doc._docListeners.get(type).push(fn);
+    },
+    removeEventListener: (type, fn) => {
+      if (!doc._docListeners || !doc._docListeners.has(type)) return;
+      doc._docListeners.set(type, doc._docListeners.get(type).filter((f) => f !== fn));
+    },
+    dispatchEvent: (ev) => {
+      if (!doc._docListeners || !doc._docListeners.has(ev.type)) return true;
+      doc._docListeners.get(ev.type).slice().forEach((fn) => fn(ev));
+      return true;
+    }
   };
 
   return {
@@ -510,6 +569,7 @@ async function withMockBrowser(doc, fn) {
   const prevMO = global.MutationObserver;
   const prevLocal = global.localStorage;
   const prevSession = global.sessionStorage;
+  const prevRAF = global.requestAnimationFrame;
 
   global.document = doc;
   global.window = {
@@ -518,6 +578,7 @@ async function withMockBrowser(doc, fn) {
   global.MutationObserver = undefined;
   global.localStorage = { getItem: () => null, setItem: () => {} };
   global.sessionStorage = { getItem: () => null, setItem: () => {} };
+  global.requestAnimationFrame = (cb) => cb();
 
   try {
     return await fn();
@@ -527,6 +588,7 @@ async function withMockBrowser(doc, fn) {
     global.MutationObserver = prevMO;
     global.localStorage = prevLocal;
     global.sessionStorage = prevSession;
+    global.requestAnimationFrame = prevRAF;
   }
 }
 
@@ -708,4 +770,137 @@ test('wondersis-theme.css enforces global design overrides for my-proposals with
   assert.ok(foldRule && !/display\s*:/.test(foldRule[1]), '.fold_box rule must not force display');
 
   assert.ok(css.includes('.pin_desk:not([hidden]):not([style*="display: none"]):not([style*="display:none"])'));
+});
+
+test('CreationEnhancer._parseDeletePropArgs parses single, template, and group proposals cleanly', () => {
+  assert.deepEqual(
+    CreationEnhancer._parseDeletePropArgs("deletemyprop('880142','2','1',null)"),
+    { propId: '880142', stepNum: '2', page: '1', groupId: null }
+  );
+  assert.deepEqual(
+    CreationEnhancer._parseDeletePropArgs('deletemyprop("991188","4","2",777)'),
+    { propId: '991188', stepNum: '4', page: '2', groupId: 777 }
+  );
+  assert.equal(CreationEnhancer._parseDeletePropArgs('saveAs(1,2,3)'), null);
+});
+
+test('CreationEnhancer my-proposals supports batch selection across tabs, skips empty .trrr / hot tab, and executes DOM fallback batch delete', async () => {
+  const m = buildMyProposalsMockDocument({ extraIngRow: true, withMineRow: true });
+
+  await withMockBrowser(m.doc, async () => {
+    CreationEnhancer.init('my-proposals');
+
+    const batchBar = m.doc.getElementById('wsProposalsBatchBar');
+    const selectAll = m.doc.getElementById('wsProposalsSelectAll');
+    const countEl = m.doc.getElementById('wsProposalsBatchCount');
+    const delBtn = m.doc.getElementById('wsProposalsBatchDeleteBtn');
+
+    // Tab 0 (进行中) has 2 deletable rows -> batch bar visible, thead & rows got checkboxes
+    assert.ok(batchBar);
+    assert.equal(batchBar.classList.contains('ws-hidden'), false);
+    assert.ok(m.tables[0].querySelector('th.ws-batch-th'));
+    assert.equal(m.tables[0].querySelectorAll('td.ws-batch-td').length, 2);
+    assert.equal(countEl.textContent, '已选 0 项');
+    assert.equal(delBtn.disabled, true);
+
+    // Select all on Tab 0 -> selects 2 rows, enables delete button
+    selectAll.checked = true;
+    selectAll.dispatchEvent({ type: 'change', target: selectAll });
+    assert.equal(countEl.textContent, '已选 2 / 2 项');
+    assert.equal(delBtn.disabled, false);
+    assert.equal(delBtn.textContent, '批量删除 (2)');
+
+    // Click batch delete -> opens confirmation modal -> cancel keeps rows
+    delBtn.click();
+    let modal = m.doc.getElementById('wsBatchDeleteConfirmModal');
+    assert.ok(modal);
+    m.doc.getElementById('wsBatchDeleteCancelBtn').click();
+    assert.equal(m.doc.getElementById('wsBatchDeleteConfirmModal'), null);
+    assert.equal(m.tbodies[0].children.length, 2);
+
+    // Click batch delete -> confirm removes both selected rows
+    delBtn.click();
+    m.doc.getElementById('wsBatchDeleteConfirmBtn').click();
+    assert.equal(m.tbodies[0].children.length, 0);
+    assert.equal(batchBar.classList.contains('ws-hidden'), true);
+
+    // Switch to Tab 1 (已完成): card1 uses native checkbox, card2 (groupId) gets .ws-batch-cb
+    m.tables[0].style.display = 'none';
+    m.tables[1].style.display = 'table';
+    m.tabs[1].click();
+    await new Promise((r) => setTimeout(r, 10));
+
+    assert.equal(batchBar.classList.contains('ws-hidden'), false);
+    const customCb = m.card2.tr.querySelector('.ws-batch-cb');
+    assert.ok(customCb, 'hidden native checkbox card should get .ws-batch-cb');
+    assert.equal(m.card1.tr.querySelector('.ws-batch-cb'), null, 'visible native checkbox card should reuse native checkbox');
+
+    // Click custom checkbox on group card -> does NOT increment native merge count, DOES update batch bar
+    customCb.click();
+    assert.equal(customCb.getAttribute('aria-checked'), 'true');
+    assert.equal(m.card2.tr.classList.contains('ws-card-selected'), true);
+    assert.equal(countEl.textContent, '已选 1 / 2 项');
+    assert.equal(m.doc.getElementById('wsProposalsMergeHint').textContent, '勾选已完成卡片左上角复选框即可合并建议书');
+
+    // Switch to Tab 2 (人气模板) -> batch bar hidden
+    m.tables[1].style.display = 'none';
+    m.tables[2].style.display = 'table';
+    m.tabs[2].click();
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(batchBar.classList.contains('ws-hidden'), true);
+
+    // Switch to Tab 3 (我的模板) -> .trrr empty row is skipped, real row gets checkbox
+    m.tables[2].style.display = 'none';
+    m.tables[3].style.display = 'table';
+    m.tabs[3].click();
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(batchBar.classList.contains('ws-hidden'), false);
+    assert.equal(m.tables[3].querySelectorAll('td.ws-batch-td').length, 1);
+  });
+});
+
+test('CreationEnhancer my-proposals executes MAIN-world bridge batch delete protocol when supported', async () => {
+  const m = buildMyProposalsMockDocument({ extraIngRow: true });
+  const prevCustomEvent = global.CustomEvent;
+  global.CustomEvent = function (type, init) {
+    this.type = type;
+    this.detail = init ? init.detail : undefined;
+  };
+
+  try {
+    await withMockBrowser(m.doc, async () => {
+      CreationEnhancer.init('my-proposals');
+
+      let receivedReq = null;
+      m.doc.addEventListener('ws-batch-delete-req', (ev) => {
+        receivedReq = JSON.parse(ev.detail);
+        m.doc.dispatchEvent(new global.CustomEvent('ws-batch-delete-ack', {
+          detail: JSON.stringify({ requestId: receivedReq.requestId, supported: true })
+        }));
+        m.doc.dispatchEvent(new global.CustomEvent('ws-batch-delete-progress', {
+          detail: JSON.stringify({ requestId: receivedReq.requestId, done: 1, total: 2, propId: '880142', ok: true })
+        }));
+        m.doc.dispatchEvent(new global.CustomEvent('ws-batch-delete-done', {
+          detail: JSON.stringify({ requestId: receivedReq.requestId, successIds: ['880142', '880139'], failed: [] })
+        }));
+      });
+
+      const selectAll = m.doc.getElementById('wsProposalsSelectAll');
+      selectAll.checked = true;
+      selectAll.dispatchEvent({ type: 'change', target: selectAll });
+
+      m.doc.getElementById('wsProposalsBatchDeleteBtn').click();
+      m.doc.getElementById('wsBatchDeleteConfirmBtn').click();
+
+      assert.ok(receivedReq);
+      assert.equal(receivedReq.items.length, 2);
+      assert.deepEqual(
+        receivedReq.items.map((x) => x.propId),
+        ['880142', '880139']
+      );
+      assert.equal(m.tableWrap.dataset.wsBatchDeleting, undefined);
+    });
+  } finally {
+    global.CustomEvent = prevCustomEvent;
+  }
 });

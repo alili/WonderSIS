@@ -1397,11 +1397,19 @@ html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .my_idea_table .tbodyIn
   line-height: 1.45 !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .my_idea_table table.my_idea_td10:has(> tbody.tbodyIng) thead th:nth-child(3),
-html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .my_idea_table table.my_idea_td10:has(> tbody.tbodyIng) tbody td:nth-child(3),
-html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .my_idea_table table.my_idea_td10:has(> tbody.tbodyMine) thead th:nth-child(3),
-html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .my_idea_table table.my_idea_td10:has(> tbody.tbodyMine) tbody td:nth-child(3) {
+html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .my_idea_table table.my_idea_td10:not(:has(th.ws-batch-th)):has(> tbody.tbodyIng) thead th:nth-child(3),
+html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .my_idea_table table.my_idea_td10:not(:has(th.ws-batch-th)):has(> tbody.tbodyIng) tbody td:nth-child(3),
+html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .my_idea_table table.my_idea_td10:not(:has(th.ws-batch-th)):has(> tbody.tbodyMine) thead th:nth-child(3),
+html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .my_idea_table table.my_idea_td10:not(:has(th.ws-batch-th)):has(> tbody.tbodyMine) tbody td:nth-child(3),
+html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .my_idea_table table.my_idea_td10:has(th.ws-batch-th):has(> tbody.tbodyIng) thead th:nth-child(4),
+html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .my_idea_table table.my_idea_td10:has(th.ws-batch-th):has(> tbody.tbodyIng) tbody td:nth-child(4),
+html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .my_idea_table table.my_idea_td10:has(th.ws-batch-th):has(> tbody.tbodyMine) thead th:nth-child(4),
+html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .my_idea_table table.my_idea_td10:has(th.ws-batch-th):has(> tbody.tbodyMine) tbody td:nth-child(4) {
   text-align: right !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .my_idea_table table.my_idea_td10:not(.ws-completed-table):not(:has(> tbody.tbodyEd)) tbody tr.ws-row-selected td {
+  background: rgba(200, 16, 46, 0.05) !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .my_idea_table table.my_idea_td10:has(> tbody.tbodyHot) thead th:nth-child(3),
