@@ -92,10 +92,10 @@ function evaluateDnrRules(rules, url, resourceType = 'script') {
   return { modified: true, headers };
 }
 
-test('manifest.json declares v1.0.38, DNR ruleset, origin-wide host_permissions, and background worker', () => {
+test('manifest.json declares v1.0.39, DNR ruleset, origin-wide host_permissions, and background worker', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
 
-  assert.equal(manifest.version, '1.0.38');
+  assert.equal(manifest.version, '1.0.39');
   assert.ok(manifest.permissions.includes('declarativeNetRequest'));
   assert.ok(manifest.permissions.includes('webRequest'));
   assert.ok(manifest.permissions.includes('browsingData'));
@@ -217,6 +217,9 @@ test('src/rules/asset-cache-rules.json uses valid pure urlFilter rules with prop
     const res = evaluateDnrRules(rules, url, 'script');
     assert.equal(res.modified, false, `expected allow bypass for ${url}`);
   }
+
+  const restRes = evaluateDnrRules(rules, 'https://m.aia.com.cn/NewSIS/rest/time/getTime', 'xmlhttprequest');
+  assert.equal(restRes.modified, false);
 
   const ossRule = rules.find((r) => r.id === 41);
   assert.ok(ossRule);

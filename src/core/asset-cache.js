@@ -561,7 +561,7 @@
       }
 
       var htmlCursor = 0;
-      var htmlConcurrency = Math.min(2, htmlQueue.length);
+      var htmlConcurrency = 1;
       var activeHtmlWorkers = 0;
 
       function warmAssetsBatch() {
@@ -579,7 +579,7 @@
         }
 
         var assetCursor = 0;
-        var assetConcurrency = Math.min(2, assetQueue.length);
+        var assetConcurrency = 1;
         var activeAssetWorkers = 0;
         var discoveredMetrics = [];
 
@@ -612,7 +612,6 @@
             .then(function (buf) {
               if (buf) {
                 state.assets[asset.url] = Date.now();
-                injectPrefetchLink(asset.url, 'script');
                 if (buf.byteLength > 0) {
                   discoveredMetrics.push({
                     url: asset.url,
@@ -654,7 +653,6 @@
             }
             return res.text().then(function (html) {
               state.html[htmlUrl] = Date.now();
-              injectPrefetchLink(htmlUrl, 'document');
               var pageAssets = extractPageAssets(html, htmlUrl, loadedSet);
               for (var i = 0; i < pageAssets.length; i++) {
                 var a = pageAssets[i];
@@ -678,11 +676,13 @@
     }
 
     function scheduleIdle() {
-      if (typeof requestIdleCallback === 'function') {
-        requestIdleCallback(runWarm, { timeout: 2500 });
-      } else {
-        setTimeout(runWarm, 400);
-      }
+      setTimeout(function () {
+        if (typeof requestIdleCallback === 'function') {
+          requestIdleCallback(runWarm, { timeout: 2500 });
+        } else {
+          runWarm();
+        }
+      }, 1200);
     }
 
     if (document.readyState === 'complete') {

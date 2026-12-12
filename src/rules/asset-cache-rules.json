@@ -1617,7 +1617,7 @@
   },
   {
     "id": 41,
-    "priority": 3,
+    "priority": 11,
     "action": {
       "type": "redirect",
       "redirect": {
@@ -1931,6 +1931,25 @@
       "urlFilter": "||m.aia.com.cn/NewSIS/*verify*.png^",
       "isUrlFilterCaseSensitive": false,
       "resourceTypes": [
+        "image",
+        "xmlhttprequest",
+        "other"
+      ]
+    }
+  },
+  {
+    "id": 117,
+    "priority": 10,
+    "action": {
+      "type": "allow"
+    },
+    "condition": {
+      "urlFilter": "||m.aia.com.cn/NewSIS/rest/*",
+      "isUrlFilterCaseSensitive": false,
+      "resourceTypes": [
+        "script",
+        "stylesheet",
+        "font",
         "image",
         "xmlhttprequest",
         "other"
