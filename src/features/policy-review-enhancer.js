@@ -1,0 +1,454 @@
+(function (root) {
+  'use strict';
+
+  var Settings = root && root.WonderSIS && root.WonderSIS.Settings
+    ? root.WonderSIS.Settings
+    : null;
+
+  var WORKSPACE_ID = 'wsPolicyReviewWorkspace';
+  var FRAME_ID = 'wsPolicyReviewFrame';
+  var RAIL_TAB_CLASS = 'ws-policy-review-tab';
+  var HOME_CARD_CLASS = 'ws-home-poi-card';
+  var SUSPENDED_ACTIVE_CLASS = 'ws-rail-suspended-active';
+
+  var state = {
+    page: 'other',
+    settings: null,
+    open: false,
+    observer: null,
+    boundRails: typeof WeakSet === 'function' ? new WeakSet() : null
+  };
+
+  function createEl(tag, attrs, children) {
+    if (Settings && Settings.createEl) return Settings.createEl(tag, attrs, children);
+    var el = document.createElement(tag);
+    if (attrs) {
+      Object.keys(attrs).forEach(function (k) {
+        var val = attrs[k];
+        if (val === null || val === undefined) return;
+        if (k === 'className') el.className = val;
+        else if (k === 'textContent') el.textContent = val;
+        else el.setAttribute(k, val);
+      });
+    }
+    if (children !== undefined && children !== null) {
+      var list = Array.isArray(children) ? children : [children];
+      list.forEach(function (child) {
+        if (child === null || child === undefined) return;
+        if (typeof child === 'string' || typeof child === 'number') {
+          el.appendChild(document.createTextNode(String(child)));
+        } else {
+          el.appendChild(child);
+        }
+      });
+    }
+    return el;
+  }
+
+  function makeShieldSvg(clsName, color) {
+    var svgNS = 'http://www.w3.org/2000/svg';
+    var makeSvg = function (tag) {
+      return typeof document.createElementNS === 'function'
+        ? document.createElementNS(svgNS, tag)
+        : document.createElement(tag);
+    };
+    var svg = makeSvg('svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', color || 'currentColor');
+    svg.setAttribute('stroke-width', '1.75');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    if (clsName) svg.setAttribute('class', clsName);
+
+    var shield = makeSvg('path');
+    shield.setAttribute('d', 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z');
+    svg.appendChild(shield);
+
+    var check = makeSvg('polyline');
+    check.setAttribute('points', '9 12 11 14 15 10');
+    svg.appendChild(check);
+
+    return svg;
+  }
+
+  function resolvePoiUrl() {
+    if (typeof window !== 'undefined' && window.__wsPoiUrl) {
+      return String(window.__wsPoiUrl);
+    }
+    var runtimeApi = (typeof browser !== 'undefined' && browser.runtime && browser.runtime.getURL)
+      ? browser.runtime
+      : ((typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.getURL) ? chrome.runtime : null);
+    if (runtimeApi) {
+      try {
+        return runtimeApi.getURL('src/poi/index.html?embed=1');
+      } catch (e) {
+        // Fallback below
+      }
+    }
+    if (typeof window !== 'undefined' && window.location && window.location.hostname && window.location.hostname.indexOf('aia.com.cn') === -1) {
+      return '../../src/poi/index.html?embed=1';
+    }
+    return 'src/poi/index.html?embed=1';
+  }
+
+  function hasNativeIpadBridge() {
+    return typeof window !== 'undefined' &&
+      Boolean(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.wsPolicyReview);
+  }
+
+  function postNativeIpadAction(action, hasLeftRail) {
+    if (!hasNativeIpadBridge()) return false;
+    try {
+      window.webkit.messageHandlers.wsPolicyReview.postMessage({
+        action: action,
+        hasLeftRail: Boolean(hasLeftRail)
+      });
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function suspendOtherActiveRailItems(ul) {
+    if (!ul) return;
+    var items = ul.querySelectorAll('li');
+    for (var i = 0; i < items.length; i++) {
+      var li = items[i];
+      if (!li || !li.classList || li.classList.contains(RAIL_TAB_CLASS)) continue;
+      if (li.classList.contains('bg_orange') || li.classList.contains('bg_low_blue') || li.classList.contains('active')) {
+        li.classList.add(SUSPENDED_ACTIVE_CLASS);
+      }
+    }
+  }
+
+  function restoreOtherActiveRailItems() {
+    if (typeof document === 'undefined') return;
+    var items = document.querySelectorAll('ul.left-header > li.' + SUSPENDED_ACTIVE_CLASS);
+    for (var i = 0; i < items.length; i++) {
+      items[i].classList.remove(SUSPENDED_ACTIVE_CLASS);
+    }
+  }
+
+  function syncRailTabVisualState() {
+    if (typeof document === 'undefined') return;
+    var html = document.documentElement;
+    if (html) {
+      html.classList.toggle('ws-poi-open', Boolean(state.open));
+    }
+    var ul = document.querySelector('ul.left-header');
+    var tab = document.querySelector('.' + RAIL_TAB_CLASS);
+    if (state.open) {
+      if (ul) suspendOtherActiveRailItems(ul);
+      if (tab) {
+        tab.classList.add('active');
+        tab.setAttribute('aria-pressed', 'true');
+      }
+    } else {
+      restoreOtherActiveRailItems();
+      if (tab) {
+        tab.classList.remove('active');
+        tab.setAttribute('aria-pressed', 'false');
+      }
+    }
+  }
+
+  function ensureWorkspace(hasLeftRail) {
+    if (typeof document === 'undefined' || !document.body) return null;
+    var wrap = document.getElementById(WORKSPACE_ID);
+    if (!wrap) {
+      wrap = createEl('div', {
+        id: WORKSPACE_ID,
+        className: 'ws-poi-workspace' + (hasLeftRail ? '' : ' ws-poi-full'),
+        role: 'region',
+        'aria-label': '保单检视工作台'
+      });
+
+      if (!hasLeftRail) {
+        var topbar = createEl('div', { className: 'ws-poi-topbar' }, [
+          createEl('button', {
+            type: 'button',
+            className: 'ws-poi-back-btn',
+            textContent: '← 返回工作台首页'
+          }),
+          createEl('span', {
+            className: 'ws-poi-topbar-title',
+            textContent: '保单检视分析工作台'
+          })
+        ]);
+        var backBtn = topbar.querySelector('.ws-poi-back-btn');
+        if (backBtn) {
+          backBtn.addEventListener('click', function () {
+            close();
+          });
+        }
+        wrap.appendChild(topbar);
+      }
+
+      var iframe = createEl('iframe', {
+        id: FRAME_ID,
+        className: 'ws-poi-frame',
+        src: resolvePoiUrl(),
+        title: '保单检视工作台'
+      });
+      wrap.appendChild(iframe);
+      document.body.appendChild(wrap);
+    } else {
+      wrap.classList.toggle('ws-poi-full', !hasLeftRail);
+      var existingFrame = wrap.querySelector('#' + FRAME_ID);
+      if (existingFrame && !existingFrame.getAttribute('src')) {
+        existingFrame.setAttribute('src', resolvePoiUrl());
+      }
+    }
+    return wrap;
+  }
+
+  function open() {
+    if (typeof document === 'undefined') return;
+    var hasLeftRail = Boolean(document.querySelector('.left_bar'));
+    state.open = true;
+    syncRailTabVisualState();
+
+    if (postNativeIpadAction('open', hasLeftRail)) {
+      return;
+    }
+
+    var wrap = ensureWorkspace(hasLeftRail);
+    if (wrap) {
+      wrap.classList.add('ws-poi-visible');
+    }
+  }
+
+  function close() {
+    state.open = false;
+    syncRailTabVisualState();
+
+    if (postNativeIpadAction('close', Boolean(typeof document !== 'undefined' && document.querySelector('.left_bar')))) {
+      return;
+    }
+
+    if (typeof document !== 'undefined') {
+      var wrap = document.getElementById(WORKSPACE_ID);
+      if (wrap) {
+        wrap.classList.remove('ws-poi-visible');
+      }
+    }
+  }
+
+  function toggle() {
+    if (state.open) close();
+    else open();
+  }
+
+  function isOpen() {
+    return Boolean(state.open);
+  }
+
+  function bindRailContainerEvents(ul) {
+    if (!ul) return;
+    if (state.boundRails && state.boundRails.has(ul)) return;
+    if (state.boundRails) state.boundRails.add(ul);
+    else if (ul.dataset && ul.dataset.wsPoiRailBound === '1') return;
+    if (ul.dataset) ul.dataset.wsPoiRailBound = '1';
+
+    ul.addEventListener('click', function (e) {
+      var target = e.target;
+      var li = target && target.closest ? target.closest('li') : null;
+      if (!li || !ul.contains(li)) return;
+      if (li.classList && li.classList.contains(RAIL_TAB_CLASS)) return;
+      if (li.classList && (li.classList.contains('logoArea') || li.classList.contains('goodStart') || li.classList.contains('preOpen'))) {
+        return;
+      }
+      if (state.open) {
+        close();
+      }
+    });
+  }
+
+  function ensureLeftRailTab() {
+    if (typeof document === 'undefined') return false;
+    var ul = document.querySelector('ul.left-header');
+    if (!ul) return false;
+
+    bindRailContainerEvents(ul);
+
+    var existing = ul.querySelector('.' + RAIL_TAB_CLASS);
+    if (existing) {
+      syncRailTabVisualState();
+      return true;
+    }
+
+    // Wait until at least one primary nav item is present (e.g. after AIA async head.html load)
+    var hasNavItem = false;
+    var children = ul.children || [];
+    for (var i = 0; i < children.length; i++) {
+      var child = children[i];
+      if (!child || child.tagName !== 'LI') continue;
+      if (child.classList &&
+          !child.classList.contains('logoArea') &&
+          !child.classList.contains('goodStart') &&
+          !child.classList.contains('preOpen')) {
+        hasNavItem = true;
+        break;
+      }
+    }
+    if (!hasNavItem) return false;
+
+    var tab = createEl('li', {
+      className: RAIL_TAB_CLASS + ' left-header ws-rail-item',
+      role: 'button',
+      tabindex: '0',
+      'aria-pressed': state.open ? 'true' : 'false',
+      title: '保单检视分析工作台',
+      dataset: { wsPolicyReview: '1' }
+    }, [
+      createEl('span', { className: 'ws-rail-icon', 'aria-hidden': 'true' }, [
+        makeShieldSvg('ws-rail-svg')
+      ]),
+      createEl('p', { textContent: '保单检视' })
+    ]);
+
+    tab.addEventListener('click', function (e) {
+      if (e && typeof e.preventDefault === 'function') e.preventDefault();
+      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+      toggle();
+    });
+    tab.addEventListener('keydown', function (e) {
+      if (e && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        toggle();
+      }
+    });
+
+    var anchor = ul.querySelector('li.commentSet, li.goodStart, li.preOpen');
+    if (anchor && ul.insertBefore) {
+      ul.insertBefore(tab, anchor);
+    } else {
+      ul.appendChild(tab);
+    }
+
+    syncRailTabVisualState();
+    return true;
+  }
+
+  function makeHomeBadgeDataUri() {
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">' +
+      '<circle cx="32" cy="32" r="30" fill="#141821"/>' +
+      '<path d="M32 16l13 5v10c0 9.5-5.6 15.6-13 18.5C24.6 46.6 19 40.5 19 31V21l13-5z" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linejoin="round"/>' +
+      '<polyline points="26 32 30.5 36.5 38.5 27.5" fill="none" stroke="#C8102E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '</svg>';
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+
+  function ensureHomeCard() {
+    if (typeof document === 'undefined' || state.page !== 'home') return false;
+    var list = document.querySelector('.landing_page .landing_page_cont ul.cle');
+    if (!list) return false;
+    if (list.querySelector('.' + HOME_CARD_CLASS)) return true;
+
+    var card = createEl('li', {
+      className: 'fl font_cen ' + HOME_CARD_CLASS,
+      role: 'button',
+      tabindex: '0',
+      dataset: { wsPolicyReview: '1' }
+    }, [
+      createEl('img', {
+        src: makeHomeBadgeDataUri(),
+        alt: '保单检视',
+        width: '40%'
+      }),
+      createEl('h6', { className: 'font_cen', textContent: '保单检视' }),
+      createEl('p', { className: 'pad20_40' }, [
+        createEl('span', { textContent: 'PDF 全景分析 · 缺口诊断' })
+      ])
+    ]);
+
+    card.addEventListener('click', function (e) {
+      if (e && typeof e.preventDefault === 'function') e.preventDefault();
+      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+      open();
+    });
+    card.addEventListener('keydown', function (e) {
+      if (e && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        open();
+      }
+    });
+
+    list.appendChild(card);
+    return true;
+  }
+
+  function observeDom() {
+    if (typeof MutationObserver !== 'function' || typeof document === 'undefined') return;
+    var target = document.querySelector('.left_bar_lef') ||
+      document.querySelector('.headUl') ||
+      document.querySelector('.left_bar') ||
+      document.querySelector('.landing_page') ||
+      document.body;
+    if (!target) return;
+
+    if (state.observer) {
+      state.observer.disconnect();
+      state.observer = null;
+    }
+
+    state.observer = new MutationObserver(function () {
+      ensureLeftRailTab();
+      if (state.page === 'home') ensureHomeCard();
+    });
+    state.observer.observe(target, { childList: true, subtree: true });
+  }
+
+  function init(page, settings) {
+    state.page = page || (Settings ? Settings.detectPage() : 'other');
+    state.settings = settings || null;
+    if (state.page === 'login') return;
+
+    ensureLeftRailTab();
+    if (state.page === 'home') {
+      ensureHomeCard();
+    }
+    observeDom();
+  }
+
+  function destroy() {
+    close();
+    if (state.observer) {
+      state.observer.disconnect();
+      state.observer = null;
+    }
+    if (typeof document !== 'undefined') {
+      var tabs = document.querySelectorAll('.' + RAIL_TAB_CLASS);
+      for (var i = 0; i < tabs.length; i++) {
+        if (tabs[i].parentNode) tabs[i].parentNode.removeChild(tabs[i]);
+      }
+      var cards = document.querySelectorAll('.' + HOME_CARD_CLASS);
+      for (var j = 0; j < cards.length; j++) {
+        if (cards[j].parentNode) cards[j].parentNode.removeChild(cards[j]);
+      }
+      var wrap = document.getElementById(WORKSPACE_ID);
+      if (wrap && wrap.parentNode) {
+        wrap.parentNode.removeChild(wrap);
+      }
+    }
+  }
+
+  var api = {
+    init: init,
+    open: open,
+    close: close,
+    toggle: toggle,
+    isOpen: isOpen,
+    destroy: destroy,
+    resolvePoiUrl: resolvePoiUrl
+  };
+
+  if (typeof root !== 'undefined') {
+    root.WonderSIS = root.WonderSIS || {};
+    root.WonderSIS.PolicyReviewEnhancer = api;
+  }
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = api;
+  }
+})(typeof window !== 'undefined' ? window : globalThis);

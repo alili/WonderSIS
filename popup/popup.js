@@ -7,6 +7,7 @@
     loginEnhance: true,
     autoRelogin: true,
     creationEnhance: true,
+    policyReview: true,
     tableAnalytics: true,
     injectTableIrrCols: true,
     assetCache: true
@@ -454,6 +455,20 @@
           chrome.tabs.create({ url: NEWSIS_LOGIN_URL });
         } else {
           window.open(NEWSIS_LOGIN_URL, '_blank');
+        }
+      });
+    }
+
+    const openPoiBtn = getEl('openPolicyReviewBtn');
+    if (openPoiBtn) {
+      openPoiBtn.addEventListener('click', function () {
+        const poiUrl = (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.getURL === 'function')
+          ? chrome.runtime.getURL('src/poi/index.html')
+          : '../src/poi/index.html';
+        if (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.create) {
+          chrome.tabs.create({ url: poiUrl });
+        } else {
+          window.open(poiUrl, '_blank');
         }
       });
     }

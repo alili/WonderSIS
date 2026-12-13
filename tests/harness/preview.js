@@ -4,6 +4,7 @@
   var mount = document.getElementById('previewMount');
   var switcher = document.getElementById('previewSwitcher');
   var WS = window.WonderSIS;
+  window.__wsPoiUrl = '../../src/poi/index.html?embed=1';
 
   function buildFixtureBTableHtml() {
     var rows = [];
@@ -181,6 +182,9 @@
     if (WS.CreationEnhancer && typeof WS.CreationEnhancer.enhanceLeftRail === 'function') {
       WS.CreationEnhancer.enhanceLeftRail();
     }
+    if (WS.PolicyReviewEnhancer) {
+      WS.PolicyReviewEnhancer.init('proposal-view');
+    }
 
     WS.Settings.loadSettings().then(function (s) {
       WS.BenefitTableEnhancer.init(s);
@@ -262,6 +266,9 @@
       '<p class="pad20_40" style="height: 34px;">本月新增客户数量:<span class="myCu">165</span></p>' +
       '</li>' +
       '</ul></div></div>';
+    if (WS.PolicyReviewEnhancer) {
+      WS.PolicyReviewEnhancer.init('home');
+    }
   }
 
   function renderCustomerScene() {
@@ -1057,6 +1064,9 @@
     document.querySelectorAll('[data-ws-preview-extra="1"]').forEach(function (el) {
       el.remove();
     });
+    if (WS.PolicyReviewEnhancer) {
+      WS.PolicyReviewEnhancer.destroy();
+    }
   }
 
   function renderMyProposalsScene() {
@@ -1335,6 +1345,16 @@
     }
 
     WS.CreationEnhancer.init('my-proposals');
+    if (WS.PolicyReviewEnhancer) {
+      WS.PolicyReviewEnhancer.init('my-proposals');
+    }
+  }
+
+  function renderPolicyReviewScene() {
+    renderMyProposalsScene();
+    if (WS.PolicyReviewEnhancer) {
+      WS.PolicyReviewEnhancer.open();
+    }
   }
 
   switcher.querySelectorAll('button').forEach(function (btn) {
@@ -1353,6 +1373,7 @@
       else if (scene === 'riders-gz') renderRidersScene('gz');
       else if (scene === 'riders-add') renderAddRisksScene();
       else if (scene === 'premium') renderPremiumScene();
+      else if (scene === 'policy-review') renderPolicyReviewScene();
     });
   });
 

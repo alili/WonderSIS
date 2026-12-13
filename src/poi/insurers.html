@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="yellow">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>保险公司全景资料库 · 不太保险</title>
+  <style>
+    /* ==================== 多套主题变量 ==================== */
+    :root,
+    [data-theme="yellow"] {
+      --theme-id: "yellow";
+      --deep: #18191C;
+      --mid: #F5B800;
+      --light: #FFF6D6;
+      --primary: #FFCB26;
+      --primary-hover: #EBB512;
+      --primary-text: #18191C;
+      --gold: #D99B00;
+      --red: #E63946;
+      --green: #2A9D8F;
+      --amber: #F4A261;
+      --bg: #EEF2F6;
+      --card: #FFFFFF;
+      --ink: #18191C;
+      --gray: #5A6A80;
+      --line: #DCE3EB;
+      --header-bg: linear-gradient(135deg, #18191C 0%, #2A2D34 100%);
+      --header-text: #FFFFFF;
+      --header-sub: #FFDC73;
+    }
+
+    [data-theme="red"] {
+      --theme-id: "red";
+      --deep: #D31145;
+      --mid: #E83865;
+      --light: #FCE8EE;
+      --primary: #D31145;
+      --primary-hover: #B80C38;
+      --primary-text: #FFFFFF;
+      --gold: #C8A15C;
+      --red: #D31145;
+      --green: #2F855A;
+      --amber: #DD6B20;
+      --bg: #FDF9FA;
+      --card: #FFFFFF;
+      --ink: #1F2328;
+      --gray: #718096;
+      --line: #F1DCE2;
+      --header-bg: linear-gradient(135deg, #8A0A2E 0%, #D31145 100%);
+      --header-text: #FFFFFF;
+      --header-sub: #FCE4EC;
+    }
+
+    [data-theme="blue"] {
+      --theme-id: "blue";
+      --deep: #12456E;
+      --mid: #2E6DA4;
+      --light: #A8CBE4;
+      --primary: #2E6DA4;
+      --primary-hover: #12456E;
+      --primary-text: #FFFFFF;
+      --gold: #C8A15C;
+      --red: #C0504D;
+      --green: #4C8C5C;
+      --amber: #C8922E;
+      --bg: #F3F6FA;
+      --card: #FFFFFF;
+      --ink: #1F2D3D;
+      --gray: #6B7A8C;
+      --line: #D9E2EC;
+      --header-bg: linear-gradient(135deg, #0F3A5F 0%, #1D5A8F 100%);
+      --header-text: #FFFFFF;
+      --header-sub: #C9DDF0;
+    }
+
+    [data-theme="dark"] {
+      --theme-id: "dark";
+      --deep: #FFCB26;
+      --mid: #D9A300;
+      --light: #2A2E38;
+      --primary: #FFCB26;
+      --primary-hover: #FFD659;
+      --primary-text: #111111;
+      --gold: #FFCB26;
+      --red: #FF5A5F;
+      --green: #38B000;
+      --amber: #FFB703;
+      --bg: #111317;
+      --card: #1B1E24;
+      --ink: #F0F2F5;
+      --gray: #9BA3AF;
+      --line: #2C313C;
+      --header-bg: linear-gradient(135deg, #0D0F12 0%, #1B1E26 100%);
+      --header-text: #FFFFFF;
+      --header-sub: #FFDC73;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.5;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 16px 24px 40px;
+      width: 100%;
+      flex: 1;
+      transition: max-width 0.2s ease;
+    }
+
+    body.page-width-compact .container {
+      max-width: 1100px;
+    }
+
+    /* 顶部导航 Header */
+    header {
+      background: var(--header-bg);
+      color: var(--header-text);
+      padding: 14px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+      flex-wrap: wrap;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+    }
+
+    .brand-section {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-logo {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      text-decoration: none;
+      color: inherit;
+    }
+
+    .brand-icon {
+      font-size: 24px;
+    }
+
+    .brand-title {
+      font-size: 17px;
+      font-weight: 900;
+      letter-spacing: -0.2px;
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--header-sub);
+      font-weight: 500;
+      margin-left: 6px;
+    }
+
+    .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .search-input-box {
+      position: relative;
+      min-width: 320px;
+    }
+
+    .search-input {
+      width: 100%;
+      padding: 7px 12px 7px 32px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.12);
+      color: #FFFFFF;
+      font-size: 12.5px;
+      outline: none;
+      transition: all 0.2s;
+    }
+
+    .search-input::placeholder {
+      color: rgba(255, 255, 255, 0.65);
+    }
+
+    .search-input:focus {
+      background: rgba(255, 255, 255, 0.2);
+      border-color: var(--primary);
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.65);
+      pointer-events: none;
+    }
+
+    .btn-nav {
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.12);
+      color: #FFFFFF;
+    }
+
+    .btn-nav:hover {
+      background: rgba(255, 255, 255, 0.22);
+      border-color: rgba(255, 255, 255, 0.4);
+    }
+
+    .btn-back {
+      background: var(--primary);
+      color: var(--primary-text);
+      border-color: var(--primary);
+    }
+
+    .btn-back:hover {
+      background: var(--primary-hover);
+    }
+
+    /* 筛选 Bar */
+    .filter-bar {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px 18px;
+      margin-bottom: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
+    }
+
+    .category-pills {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pill-btn {
+      padding: 6px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: var(--light);
+      color: var(--deep);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .pill-btn:hover {
+      border-color: var(--primary);
+    }
+
+    .pill-btn.active {
+      background: var(--primary);
+      color: var(--primary-text);
+      border-color: var(--primary);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+    }
+
+    .stat-badge {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--gray);
+      background: var(--light);
+      padding: 5px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+    }
+
+    /* 保司卡片网格 */
+    .insurers-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+      gap: 18px;
+    }
+
+    .ins-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 18px 20px;
+      transition: all 0.25s ease;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.02);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .ins-card:hover {
+      border-color: var(--primary);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+      transform: translateY(-2px);
+    }
+
+    .ins-card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 12px;
+      border-bottom: 1px dashed var(--line);
+    }
+
+    .ins-brand-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .ins-brand-logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 13px;
+      letter-spacing: -0.3px;
+      flex-shrink: 0;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+    }
+
+    .ins-brand-info {
+      min-width: 0;
+    }
+
+    .ins-title {
+      font-size: 15.5px;
+      font-weight: 900;
+      color: var(--deep);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .ins-subtitle {
+      font-size: 11.5px;
+      color: var(--gray);
+      margin-top: 1px;
+    }
+
+    .tag-rating {
+      padding: 3px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 900;
+      white-space: nowrap;
+    }
+
+    .rating-ok {
+      background: rgba(16, 185, 129, 0.12);
+      color: #047857;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+
+    .rating-warn {
+      background: rgba(245, 158, 11, 0.12);
+      color: #B45309;
+      border: 1px solid rgba(245, 158, 11, 0.35);
+    }
+
+    .rating-bad {
+      background: rgba(239, 68, 68, 0.12);
+      color: #DC2626;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+    }
+
+    .rating-mid {
+      background: rgba(100, 116, 139, 0.12);
+      color: #475569;
+      border: 1px solid rgba(100, 116, 139, 0.35);
+    }
+
+    /* 资本属性标签 */
+    .tag-cap {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 800;
+      letter-spacing: -0.2px;
+      white-space: nowrap;
+      user-select: none;
+      line-height: 1.4;
+    }
+
+    .tag-cap-central {
+      background: rgba(220, 38, 38, 0.12);
+      color: #B91C1C;
+      border: 1px solid rgba(220, 38, 38, 0.35);
+    }
+
+    .tag-cap-local {
+      background: rgba(217, 119, 6, 0.12);
+      color: #B45309;
+      border: 1px solid rgba(217, 119, 6, 0.35);
+    }
+
+    .tag-cap-foreign {
+      background: rgba(124, 58, 237, 0.12);
+      color: #6D28D9;
+      border: 1px solid rgba(124, 58, 237, 0.35);
+    }
+
+    .tag-cap-jv {
+      background: rgba(2, 132, 199, 0.12);
+      color: #0369A1;
+      border: 1px solid rgba(2, 132, 199, 0.35);
+    }
+
+    .tag-cap-private {
+      background: rgba(71, 85, 105, 0.12);
+      color: #334155;
+      border: 1px solid rgba(71, 85, 105, 0.3);
+    }
+
+    .tag-cap-mutual {
+      background: rgba(16, 185, 129, 0.12);
+      color: #047857;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+
+    /* 指标矩阵 */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      background: var(--light);
+      border-radius: 10px;
+      padding: 10px 14px;
+      border: 1px solid var(--line);
+    }
+
+    .metric-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .metric-label {
+      font-size: 11px;
+      color: var(--gray);
+    }
+
+    .metric-val {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: var(--deep);
+    }
+
+    /* 评价与特色 */
+    .ins-note-box {
+      font-size: 12px;
+      color: var(--deep);
+      line-height: 1.65;
+      background: rgba(0, 0, 0, 0.02);
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+    }
+
+    .toggle-detail-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      width: 100%;
+      padding: 6px 0;
+      border-radius: 8px;
+      border: 1px dashed var(--line);
+      background: transparent;
+      color: var(--deep);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .toggle-detail-btn:hover {
+      background: var(--light);
+      border-color: var(--primary);
+    }
+
+    .ins-detail-pane {
+      display: none;
+      padding-top: 10px;
+      border-top: 1px dashed var(--line);
+      font-size: 12px;
+      color: var(--deep);
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .detail-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .detail-label {
+      color: var(--gray);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .detail-content {
+      color: var(--ink);
+    }
+
+    .shareholders-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-top: 4px;
+    }
+
+    .sh-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 4px 8px;
+      background: var(--light);
+      border-radius: 6px;
+      font-size: 11.5px;
+    }
+
+    /* 趋势表格 */
+    .solvency-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11.5px;
+      margin-top: 6px;
+    }
+
+    .solvency-table th {
+      background: var(--light);
+      padding: 4px 6px;
+      border: 1px solid var(--line);
+      color: var(--deep);
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .solvency-table td {
+      padding: 4px 6px;
+      border: 1px solid var(--line);
+      text-align: center;
+    }
+
+    /* 底部 Footer */
+    footer {
+      text-align: center;
+      padding: 24px 0 30px;
+      color: var(--gray);
+      font-size: 12px;
+      border-top: 1px solid var(--line);
+      background: var(--card);
+      margin-top: auto;
+    }
+  </style>
+</head>
+
+<body>
+  <!-- 顶部导航栏 -->
+  <header>
+    <div class="brand-section">
+      <a href="index.html" class="brand-logo" title="返回保单检视报告">
+        <span class="brand-icon">🏛️</span>
+        <div>
+          <span class="brand-title">不太保险</span>
+          <span class="brand-sub">· 保险公司全景资料库</span>
+        </div>
+      </a>
+    </div>
+
+    <div class="header-controls">
+      <!-- 快速搜索框 -->
+      <div class="search-input-box">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="searchInput" class="search-input" placeholder="快速检索 82 家在册保司名称、股东、总部、评级..."
+          data-ins-input="search">
+      </div>
+
+      <a href="index.html" class="btn-nav btn-back">
+        <span>← 返回保单检视报告</span>
+      </a>
+
+      <button class="btn-nav" id="btnWidth" data-ins-action="toggle-width">
+        <span id="txtWidth">📱 紧凑</span>
+      </button>
+
+      <button class="btn-nav" id="btnTheme" data-ins-action="toggle-theme">
+        <span>🎨 主题</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 主体内容 -->
+  <div class="container">
+    <!-- 顶部筛选 Bar -->
+    <div class="filter-bar">
+      <div class="category-pills">
+        <button class="pill-btn active" id="pill-all" data-ins-action="category" data-ins-arg="all">全部保司</button>
+        <button class="pill-btn" id="pill-life" data-ins-action="category" data-ins-arg="人身寿险">人身寿险</button>
+        <button class="pill-btn" id="pill-prop" data-ins-action="category" data-ins-arg="财产保险">财产保险</button>
+        <button class="pill-btn" id="pill-pension" data-ins-action="category" data-ins-arg="养老保险">养老保险</button>
+        <button class="pill-btn" id="pill-foreign" data-ins-action="category" data-ins-arg="外资合资">外资/合资</button>
+        <button class="pill-btn" id="pill-state" data-ins-action="category" data-ins-arg="央企国资">央企/国资</button>
+      </div>
+
+      <div class="stat-badge" id="statBadge">
+        正在加载在册保险公司数据库...
+      </div>
+    </div>
+
+    <!-- 保司卡片列表 -->
+    <div class="insurers-grid" id="insurersGrid">
+      <!-- 动态填充 -->
+    </div>
+  </div>
+
+  <!-- 底部说明 -->
+  <footer>
+    <div>🏛️ 不太保险 · 保险公司全景数据中心 | 数据来源：金融监管总局公开披露、各保司季度偿付能力报告与官网信息披露</div>
+    <div style="margin-top:4px;color:var(--gray);font-size:11px;">声明：数据仅供保单检视与风险防御分析参考，具体保障与偿付责任以保司正式合同及官方最新公告为准。</div>
+  </footer>
+
+  <script type="module" src="./static/insurers.mjs"></script>
+</body>
+
+</html>

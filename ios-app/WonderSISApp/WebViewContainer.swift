@@ -27,6 +27,7 @@ struct WebViewContainer: UIViewRepresentable {
 
         let contentController = WKUserContentController()
         contentController.add(context.coordinator, name: "wsDownload")
+        contentController.add(context.coordinator, name: "wsPolicyReview")
         injectWonderSISScripts(into: contentController, settings: settings)
         config.userContentController = contentController
 
@@ -169,6 +170,7 @@ struct WebViewContainer: UIViewRepresentable {
             "src/charts/chart-engine.js",
             "src/features/login-enhancer.js",
             "src/features/creation-enhancer.js",
+            "src/features/policy-review-enhancer.js",
             "src/features/benefit-table-enhancer.js",
             "src/content/main.js"
         ]
@@ -243,8 +245,19 @@ struct WebViewContainer: UIViewRepresentable {
             }
         }
 
-        // MARK: - WKScriptMessageHandler (File Export / Share)
+        // MARK: - WKScriptMessageHandler (File Export / Share & Policy Review)
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+            if message.name == "wsPolicyReview",
+               let body = message.body as? [String: Any],
+               let action = body["action"] as? String {
+                let hasLeftRail = body["hasLeftRail"] as? Bool ?? true
+                DispatchQueue.main.async {
+                    self.navModel.policyReviewHasLeftRail = hasLeftRail
+                    self.navModel.showPolicyReview = (action == "open")
+                }
+                return
+            }
+
             guard message.name == "wsDownload",
                   let body = message.body as? [String: Any],
                   let filename = body["filename"] as? String,
@@ -363,5 +376,115 @@ struct PopupWebSheet: View {
 private struct RawWebView: UIViewRepresentable {
     let webView: WKWebView
     func makeUIView(context: Context) -> WKWebView { webView }
+    func updateUIView(_ uiView: WKWebView, context: Context) {}
+}
+
+final class BundleAssetSchemeHandler: NSObject, WKURLSchemeHandler {
+    private let baseURL: URL = Bundle.main.bundleURL.appendingPathComponent("ExtensionAssets")
+
+    func webView(_ webView: WKWebView, start urlSchemeTask: WKURLSchemeTask) {
+        guard let reqURL = urlSchemeTask.request.url else {
+            urlSchemeTask.didFailWithError(NSError(domain: "WonderSISBundle", code: 400))
+            return
+        }
+        let rawPath = reqURL.path
+        let trimmed = rawPath.hasPrefix("/") ? String(rawPath.dropFirst()) : rawPath
+        let fileURL = baseURL.appendingPathComponent(trimmed).standardizedFileURL
+        guard fileURL.path.hasPrefix(baseURL.standardizedFileURL.path),
+              let data = try? Data(contentsOf: fileURL) else {
+            urlSchemeTask.didFailWithError(NSError(domain: "WonderSISBundle", code: 404))
+            return
+        }
+
+        let mime = Self.mimeType(for: fileURL.pathExtension.lowercased())
+        let response = URLResponse(url: reqURL, mimeType: mime, expectedContentLength: data.count, textEncodingName: mime.hasPrefix("text/") || mime.contains("javascript") || mime.contains("json") ? "utf-8" : nil)
+        urlSchemeTask.didReceive(response)
+        urlSchemeTask.didReceive(data)
+        urlSchemeTask.didFinish()
+    }
+
+    func webView(_ webView: WKWebView, stop urlSchemeTask: WKURLSchemeTask) {}
+
+    private static func mimeType(for ext: String) -> String {
+        switch ext {
+        case "html": return "text/html"
+        case "js", "mjs": return "application/javascript"
+        case "css": return "text/css"
+        case "json": return "application/json"
+        case "png": return "image/png"
+        case "jpg", "jpeg": return "image/jpeg"
+        case "svg": return "image/svg+xml"
+        case "bcmap": return "application/octet-stream"
+        default: return "application/octet-stream"
+        }
+    }
+}
+
+struct PolicyReviewWebView: UIViewRepresentable {
+    @ObservedObject var navModel: AppNavigationModel
+
+    func makeCoordinator() -> WebViewContainer.Coordinator {
+        WebViewContainer.Coordinator(navModel: navModel, settings: WonderSISSettings.load())
+    }
+
+    func makeUIView(context: Context) -> WKWebView {
+        let config = WKWebViewConfiguration()
+        config.setURLSchemeHandler(BundleAssetSchemeHandler(), forURLScheme: "wondersis-app")
+
+        let controller = WKUserContentController()
+        controller.add(context.coordinator, name: "wsDownload")
+        let downloadBridge = """
+        (function() {
+          if (window.__wsPoiDownloadBridge) return;
+          window.__wsPoiDownloadBridge = true;
+          function sendBase64(filename, dataUrlOrBase64) {
+            var idx = dataUrlOrBase64.indexOf(',');
+            var b64 = idx !== -1 ? dataUrlOrBase64.slice(idx + 1) : dataUrlOrBase64;
+            if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.wsDownload) {
+              window.webkit.messageHandlers.wsDownload.postMessage({
+                filename: filename || 'policy-review-export',
+                base64: b64
+              });
+            }
+          }
+          var origClick = HTMLAnchorElement.prototype.click;
+          HTMLAnchorElement.prototype.click = function() {
+            try {
+              var href = this.getAttribute('href') || this.href || '';
+              var dl = this.getAttribute('download');
+              if (dl && (href.indexOf('blob:') === 0 || href.indexOf('data:') === 0)) {
+                var filename = dl || 'policy-review-export';
+                if (href.indexOf('data:') === 0) {
+                  sendBase64(filename, href);
+                  return;
+                }
+                fetch(href).then(function(r) { return r.blob(); }).then(function(blob) {
+                  var reader = new FileReader();
+                  reader.onloadend = function() {
+                    if (typeof reader.result === 'string') {
+                      sendBase64(filename, reader.result);
+                    }
+                  };
+                  reader.readAsDataURL(blob);
+                }).catch(function() {});
+                return;
+              }
+            } catch (e) {}
+            return origClick.apply(this, arguments);
+          };
+        })();
+        """
+        controller.addUserScript(WKUserScript(source: downloadBridge, injectionTime: .atDocumentStart, forMainFrameOnly: false))
+        config.userContentController = controller
+
+        let webView = WKWebView(frame: .zero, configuration: config)
+        webView.uiDelegate = context.coordinator
+        webView.backgroundColor = UIColor(red: 238/255, green: 242/255, blue: 246/255, alpha: 1)
+        if let url = URL(string: "wondersis-app://bundle/src/poi/index.html?embed=1") {
+            webView.load(URLRequest(url: url))
+        }
+        return webView
+    }
+
     func updateUIView(_ uiView: WKWebView, context: Context) {}
 }

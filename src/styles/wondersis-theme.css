@@ -526,7 +526,7 @@ html.ws-enabled.ws-theme-on[data-ws-page="home"] .landing_page .landing_page_con
   left: auto !important;
   transform: none !important;
   width: 100% !important;
-  max-width: 1080px !important;
+  max-width: 1180px !important;
   height: auto !important;
   margin: 0 auto !important;
   padding: 0 !important;
@@ -550,7 +550,7 @@ html.ws-enabled.ws-theme-on[data-ws-page="home"] .landing_page .landing_page_con
   margin: 0 !important;
   padding: 0 !important;
   display: grid !important;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)) !important;
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)) !important;
   gap: 20px !important;
   overflow: visible !important;
   box-sizing: border-box !important;
@@ -788,6 +788,24 @@ html.ws-enabled.ws-theme-on ul.left-header > li.active::before {
   height: 22px;
   border-radius: 0 3px 3px 0;
   background: var(--ws-crimson);
+}
+
+html.ws-enabled.ws-theme-on ul.left-header > li.ws-rail-suspended-active:not(.ws-policy-review-tab) {
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #94A3B8 !important;
+}
+
+html.ws-enabled.ws-theme-on ul.left-header > li.ws-rail-suspended-active:not(.ws-policy-review-tab)::before {
+  display: none !important;
+}
+
+html.ws-enabled.ws-theme-on.ws-poi-open .left_bar {
+  width: 96px !important;
+}
+
+html.ws-enabled.ws-theme-on.ws-poi-open .left_bar_rig {
+  display: none !important;
 }
 
 html.ws-enabled.ws-theme-on ul.left-header > li .ws-rail-icon {

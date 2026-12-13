@@ -14,6 +14,7 @@
     loginEnhance: true,
     autoRelogin: true,
     creationEnhance: true,
+    policyReview: true,
     tableAnalytics: true,
     injectTableIrrCols: true,
     assetCache: true

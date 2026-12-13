@@ -14,7 +14,7 @@
         <div class="brand-meta">
           <div class="brand-title-row">
             <h1 class="brand-title">WonderSIS</h1>
-            <span id="versionPill" class="version-pill">v1.0.48</span>
+            <span id="versionPill" class="version-pill">v1.0.49</span>
           </div>
           <p class="brand-subtitle">友邦 NewSIS 计划书增强助手</p>
         </div>
@@ -87,6 +87,17 @@
           </div>
           <label class="switch">
             <input type="checkbox" id="opt-creationEnhance">
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="toggle-row">
+          <div class="toggle-info">
+            <div class="toggle-title">保单检视选项卡</div>
+            <div class="toggle-desc">在左侧导航栏与首页新增保单检视入口，本地解析 PDF 报告</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="opt-policyReview">
             <span class="slider"></span>
           </label>
         </div>
@@ -166,6 +177,7 @@
 
       <div class="actions-row">
         <button type="button" id="openNewSisBtn" class="btn-primary">打开 AIA NewSIS</button>
+        <button type="button" id="openPolicyReviewBtn" class="btn-ghost" title="在新标签页打开保单检视分析工作台">保单检视</button>
         <button type="button" id="resetSettingsBtn" class="btn-ghost" title="恢复默认设置">恢复默认</button>
       </div>
     </main>

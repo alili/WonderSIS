@@ -6,9 +6,29 @@ struct WonderSISSettings: Codable, Equatable {
     var loginEnhance: Bool = true
     var autoRelogin: Bool = true
     var creationEnhance: Bool = true
+    var policyReview: Bool = true
     var tableAnalytics: Bool = true
     var injectTableIrrCols: Bool = true
     var assetCache: Bool = true
+
+    enum CodingKeys: String, CodingKey {
+        case enabled, modernTheme, loginEnhance, autoRelogin, creationEnhance, policyReview, tableAnalytics, injectTableIrrCols, assetCache
+    }
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
+        modernTheme = try c.decodeIfPresent(Bool.self, forKey: .modernTheme) ?? true
+        loginEnhance = try c.decodeIfPresent(Bool.self, forKey: .loginEnhance) ?? true
+        autoRelogin = try c.decodeIfPresent(Bool.self, forKey: .autoRelogin) ?? true
+        creationEnhance = try c.decodeIfPresent(Bool.self, forKey: .creationEnhance) ?? true
+        policyReview = try c.decodeIfPresent(Bool.self, forKey: .policyReview) ?? true
+        tableAnalytics = try c.decodeIfPresent(Bool.self, forKey: .tableAnalytics) ?? true
+        injectTableIrrCols = try c.decodeIfPresent(Bool.self, forKey: .injectTableIrrCols) ?? true
+        assetCache = try c.decodeIfPresent(Bool.self, forKey: .assetCache) ?? true
+    }
 
     static let storageKey = "ws_ipad_app_settings"
 
@@ -42,6 +62,8 @@ final class AppNavigationModel: ObservableObject {
     @Published var progress: Double = 0.0
     @Published var currentURL: URL? = nil
     @Published var showSettings: Bool = false
+    @Published var showPolicyReview: Bool = false
+    @Published var policyReviewHasLeftRail: Bool = true
     @Published var popupWebView: WebPopupItem? = nil
 
     var goBackAction: (() -> Void)?
@@ -80,6 +102,34 @@ struct ContentView: View {
             WebViewContainer(navModel: navModel, settings: $settings)
                 .ignoresSafeArea(edges: .bottom)
 
+            if navModel.showPolicyReview {
+                VStack(spacing: 0) {
+                    if !navModel.policyReviewHasLeftRail {
+                        HStack(spacing: 12) {
+                            Button(action: { navModel.showPolicyReview = false }) {
+                                Text("← 返回工作台首页")
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundColor(.white)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 6)
+                                    .background(Color.white.opacity(0.12))
+                                    .cornerRadius(8)
+                            }
+                            Text("保单检视分析工作台")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundColor(Color(white: 0.9))
+                            Spacer()
+                        }
+                        .padding(.horizontal, 16)
+                        .frame(height: 46)
+                        .background(Color(red: 20/255, green: 24/255, blue: 33/255))
+                    }
+                    PolicyReviewWebView(navModel: navModel)
+                        .ignoresSafeArea(edges: .bottom)
+                }
+                .padding(.leading, navModel.policyReviewHasLeftRail ? 96 : 0)
+            }
+
             if navModel.isLoading && navModel.progress > 0 && navModel.progress < 1.0 {
                 GeometryReader { geo in
                     Rectangle()
@@ -102,6 +152,11 @@ struct ContentView: View {
                 onNavigate: { url in
                     navModel.showSettings = false
                     navModel.loadURLAction?(url)
+                },
+                onOpenPolicyReview: {
+                    navModel.showSettings = false
+                    navModel.policyReviewHasLeftRail = false
+                    navModel.showPolicyReview = true
                 }
             )
         }

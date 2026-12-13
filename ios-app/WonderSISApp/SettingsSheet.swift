@@ -5,6 +5,8 @@ struct SettingsSheet: View {
     let onApply: (WonderSISSettings) -> Void
     let onNavigate: (URL) -> Void
 
+    var onOpenPolicyReview: (() -> Void)? = nil
+
     @Environment(\.dismiss) private var dismiss
 
     private var appVersion: String {
@@ -27,6 +29,8 @@ struct SettingsSheet: View {
                         .disabled(!settings.enabled || !settings.loginEnhance)
                     Toggle("计划书创建与直通车增强", isOn: $settings.creationEnhance)
                         .disabled(!settings.enabled)
+                    Toggle("保单检视选项卡", isOn: $settings.policyReview)
+                        .disabled(!settings.enabled)
                     Toggle("利益表 IRR / 单利与图表分析", isOn: $settings.tableAnalytics)
                         .disabled(!settings.enabled)
                     Toggle("利益表内嵌 IRR / 单利列", isOn: $settings.injectTableIrrCols)
@@ -48,6 +52,10 @@ struct SettingsSheet: View {
                         if let url = URL(string: "https://m.aia.com.cn/NewSIS/SIS/web/productModem/productModemIndex.html") {
                             onNavigate(url)
                         }
+                    }
+                    Button("打开保单检视") {
+                        onOpenPolicyReview?()
+                        dismiss()
                     }
                 }
 

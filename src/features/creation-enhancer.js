@@ -4223,6 +4223,10 @@
         ['polyline', { points: '16 17 21 12 16 7' }],
         ['line', { x1: '21', y1: '12', x2: '9', y2: '12' }]
       ],
+      'shield-check': [
+        ['path', { d: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z' }],
+        ['polyline', { points: '9 12 11 14 15 10' }]
+      ],
       grid: [
         ['rect', { x: '3', y: '3', width: '7', height: '7', rx: '1.5' }],
         ['rect', { x: '14', y: '3', width: '7', height: '7', rx: '1.5' }],
@@ -4249,6 +4253,7 @@
     if (cls.indexOf('remittanceExpress') !== -1 || txt.indexOf('产品直通车') !== -1) return 'compass';
     if (cls.indexOf('myNewSis') !== -1 || txt.indexOf('我的建议书') !== -1) return 'file-text';
     if (cls.indexOf('myCustomer1') !== -1 || txt.indexOf('我的客户') !== -1) return 'users';
+    if (cls.indexOf('ws-policy-review-tab') !== -1 || txt.indexOf('保单检视') !== -1) return 'shield-check';
     if (cls.indexOf('commentSet') !== -1 || txt.indexOf('通用设置') !== -1) return 'sliders';
     return 'grid';
   }

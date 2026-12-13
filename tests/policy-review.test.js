@@ -1,0 +1,431 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+
+const PolicyReviewEnhancer = require('../src/features/policy-review-enhancer.js');
+const CreationEnhancer = require('../src/features/creation-enhancer.js');
+const Settings = require('../src/core/settings.js');
+
+const ROOT = path.resolve(__dirname, '..');
+
+function createMockElement(tagName, opts = {}) {
+  const listeners = new Map();
+  const children = [];
+  const attrs = new Map(Object.entries(opts.attrs || {}));
+  const classSet = new Set(opts.classes || []);
+  const dataset = Object.assign({}, opts.dataset || {});
+
+  const el = {
+    tagName: String(tagName || 'div').toUpperCase(),
+    id: opts.id || '',
+    children,
+    childNodes: children,
+    parentNode: null,
+    style: Object.assign({}, opts.style || {}),
+    dataset,
+    _textContent: opts.textContent || '',
+    get textContent() {
+      if (children.length === 0) return el._textContent;
+      return el._textContent + children.map((c) => c.textContent || '').join('');
+    },
+    set textContent(v) {
+      el._textContent = String(v == null ? '' : v);
+    },
+    get className() {
+      return Array.from(classSet).join(' ');
+    },
+    set className(v) {
+      classSet.clear();
+      String(v || '').split(/\s+/).filter(Boolean).forEach((c) => classSet.add(c));
+    },
+    classList: {
+      add: (...cls) => cls.filter(Boolean).forEach((c) => classSet.add(c)),
+      remove: (...cls) => cls.forEach((c) => classSet.delete(c)),
+      contains: (c) => classSet.has(c),
+      toggle: (c, force) => {
+        const next = force === undefined ? !classSet.has(c) : Boolean(force);
+        if (next) classSet.add(c);
+        else classSet.delete(c);
+        return next;
+      }
+    },
+    setAttribute(k, v) {
+      if (k === 'id') el.id = String(v);
+      else if (k === 'class') el.className = String(v);
+      else attrs.set(k, String(v));
+    },
+    getAttribute(k) {
+      if (k === 'id') return el.id || null;
+      if (k === 'class') return el.className || null;
+      return attrs.has(k) ? attrs.get(k) : null;
+    },
+    removeAttribute(k) {
+      attrs.delete(k);
+    },
+    hasAttribute(k) {
+      return k === 'id' ? Boolean(el.id) : attrs.has(k);
+    },
+    appendChild(child) {
+      if (!child) return child;
+      child.parentNode = el;
+      children.push(child);
+      return child;
+    },
+    insertBefore(newNode, refNode) {
+      if (!newNode) return newNode;
+      newNode.parentNode = el;
+      const idx = refNode ? children.indexOf(refNode) : -1;
+      if (idx === -1) children.push(newNode);
+      else children.splice(idx, 0, newNode);
+      return newNode;
+    },
+    removeChild(child) {
+      const idx = children.indexOf(child);
+      if (idx !== -1) {
+        children.splice(idx, 1);
+        child.parentNode = null;
+      }
+      return child;
+    },
+    addEventListener(type, fn) {
+      if (!listeners.has(type)) listeners.set(type, []);
+      listeners.get(type).push(fn);
+    },
+    dispatchEvent(evt) {
+      const eventObj = Object.assign({
+        type: evt.type,
+        target: evt.target || el,
+        defaultPrevented: false,
+        preventDefault() { this.defaultPrevented = true; },
+        stopPropagation() {}
+      }, evt);
+      let cur = el;
+      while (cur) {
+        const list = cur._listeners && cur._listeners.get(eventObj.type);
+        if (list) list.slice().forEach((fn) => fn.call(cur, eventObj));
+        cur = cur.parentNode;
+      }
+      return !eventObj.defaultPrevented;
+    },
+    click() {
+      el.dispatchEvent({ type: 'click', target: el });
+    },
+    contains(target) {
+      if (target === el) return true;
+      return children.some((c) => c.contains && c.contains(target));
+    },
+    _listeners: listeners
+  };
+
+  function matchesAtom(node, atom) {
+    if (!node || !node.classList) return false;
+    let s = atom.trim();
+    if (!s) return false;
+    const notMatch = s.match(/:not\(([^)]+)\)/);
+    if (notMatch) {
+      if (matchesAtom(node, notMatch[1])) return false;
+      s = s.replace(/:not\([^)]+\)/g, '').trim();
+    }
+    if (!s) return true;
+    const tagMatch = s.match(/^[a-zA-Z0-9_-]+/);
+    if (tagMatch && node.tagName.toLowerCase() !== tagMatch[0].toLowerCase()) return false;
+    const idMatch = s.match(/#([a-zA-Z0-9_-]+)/);
+    if (idMatch && node.id !== idMatch[1]) return false;
+    const clsMatches = [...s.matchAll(/\.([a-zA-Z0-9_-]+)/g)].map((m) => m[1]);
+    return clsMatches.every((c) => node.classList.contains(c));
+  }
+
+  function matchesSelector(node, sel) {
+    const parts = sel.trim().split(',');
+    return parts.some((part) => {
+      const tokens = part.trim().replace(/\s*>\s*/g, ' > ').split(/\s+/).filter(Boolean);
+      if (!tokens.length) return false;
+      if (!matchesAtom(node, tokens[tokens.length - 1])) return false;
+      let cur = node;
+      for (let i = tokens.length - 2; i >= 0; i--) {
+        if (tokens[i] === '>') {
+          const parentAtom = tokens[i - 1];
+          cur = cur && cur.parentNode;
+          if (!cur || !matchesAtom(cur, parentAtom)) return false;
+          i--;
+        } else {
+          let p = cur && cur.parentNode;
+          while (p && !matchesAtom(p, tokens[i])) p = p.parentNode;
+          if (!p) return false;
+          cur = p;
+        }
+      }
+      return true;
+    });
+  }
+
+  el.matches = (sel) => matchesSelector(el, sel);
+  el.closest = (sel) => {
+    let cur = el;
+    while (cur && cur.matches) {
+      if (cur.matches(sel)) return cur;
+      cur = cur.parentNode;
+    }
+    return null;
+  };
+  el.querySelectorAll = (sel) => {
+    const out = [];
+    function walk(node) {
+      for (const c of node.children || []) {
+        if (matchesSelector(c, sel)) out.push(c);
+        walk(c);
+      }
+    }
+    walk(el);
+    return out;
+  };
+  el.querySelector = (sel) => el.querySelectorAll(sel)[0] || null;
+  return el;
+}
+
+function buildMockDoc() {
+  const html = createMockElement('html');
+  const head = createMockElement('head');
+  const body = createMockElement('body');
+  html.appendChild(head);
+  html.appendChild(body);
+
+  return {
+    documentElement: html,
+    head,
+    body,
+    createElement: (tag) => createMockElement(tag),
+    createElementNS: (_ns, tag) => createMockElement(tag),
+    createTextNode: (t) => createMockElement('#text', { textContent: t }),
+    getElementById: (id) => html.querySelector('#' + id),
+    querySelector: (sel) => html.querySelector(sel),
+    querySelectorAll: (sel) => html.querySelectorAll(sel)
+  };
+}
+
+async function withMockEnv(doc, fn) {
+  const prevDoc = global.document;
+  const prevWin = global.window;
+  const prevChrome = global.chrome;
+  const prevMut = global.MutationObserver;
+
+  global.document = doc;
+  global.window = {
+    location: { hostname: 'm.aia.com.cn', pathname: '/NewSIS/SIS/web/myRecommendation/myRecommendationIndex.html' }
+  };
+  global.chrome = {
+    runtime: {
+      getURL: (p) => 'chrome-extension://test-ext-id/' + p
+    }
+  };
+  global.MutationObserver = class {
+    observe() {}
+    disconnect() {}
+  };
+
+  try {
+    return await fn();
+  } finally {
+    PolicyReviewEnhancer.destroy();
+    global.document = prevDoc;
+    global.window = prevWin;
+    global.chrome = prevChrome;
+    global.MutationObserver = prevMut;
+  }
+}
+
+test('PolicyReviewEnhancer injects left-rail tab before .goodStart/.preOpen, toggles workspace, and cleans up on destroy', async () => {
+  const doc = buildMockDoc();
+  const leftBar = createMockElement('div', { classes: ['left_bar'] });
+  const leftBarLef = createMockElement('div', { classes: ['left_bar_lef', 'headUl'] });
+  const ul = createMockElement('ul', { classes: ['left-header'] });
+
+  const logoLi = createMockElement('li', { classes: ['logoArea'] });
+  const propLi = createMockElement('li', { classes: ['myNewSis', 'left-header', 'bg_orange'] });
+  propLi.appendChild(createMockElement('p', { textContent: '我的建议书' }));
+  const custLi = createMockElement('li', { classes: ['myCustomer1', 'left-header'] });
+  custLi.appendChild(createMockElement('p', { textContent: '我的客户' }));
+  const goodStartLi = createMockElement('li', { classes: ['goodStart', 'left-header'] });
+
+  ul.appendChild(logoLi);
+  ul.appendChild(propLi);
+  ul.appendChild(custLi);
+  ul.appendChild(goodStartLi);
+  leftBarLef.appendChild(ul);
+  leftBar.appendChild(leftBarLef);
+  doc.body.appendChild(leftBar);
+
+  await withMockEnv(doc, async () => {
+    PolicyReviewEnhancer.init('my-proposals', { enabled: true, policyReview: true });
+    PolicyReviewEnhancer.init('my-proposals', { enabled: true, policyReview: true });
+    CreationEnhancer.enhanceLeftRail();
+
+    const tabs = ul.querySelectorAll('.ws-policy-review-tab');
+    assert.equal(tabs.length, 1);
+    const tab = tabs[0];
+    assert.equal(ul.children.indexOf(tab), 3, 'tab should be inserted right after 我的客户 and before .goodStart');
+    assert.equal(tab.querySelectorAll('.ws-rail-icon').length, 1);
+
+    // Click to open
+    tab.click();
+    assert.equal(PolicyReviewEnhancer.isOpen(), true);
+    assert.equal(doc.documentElement.classList.contains('ws-poi-open'), true);
+    assert.equal(tab.classList.contains('active'), true);
+    assert.equal(propLi.classList.contains('ws-rail-suspended-active'), true);
+
+    const workspace = doc.getElementById('wsPolicyReviewWorkspace');
+    assert.ok(workspace);
+    assert.equal(workspace.classList.contains('ws-poi-visible'), true);
+    const frame = doc.getElementById('wsPolicyReviewFrame');
+    assert.ok(frame);
+    assert.equal(frame.getAttribute('src'), 'chrome-extension://test-ext-id/src/poi/index.html?embed=1');
+
+    // Clicking another rail item closes Policy Review
+    propLi.click();
+    assert.equal(PolicyReviewEnhancer.isOpen(), false);
+    assert.equal(doc.documentElement.classList.contains('ws-poi-open'), false);
+    assert.equal(workspace.classList.contains('ws-poi-visible'), false);
+    assert.equal(propLi.classList.contains('ws-rail-suspended-active'), false);
+
+    // Destroy removes injected DOM cleanly
+    PolicyReviewEnhancer.destroy();
+    assert.equal(ul.querySelectorAll('.ws-policy-review-tab').length, 0);
+    assert.equal(doc.getElementById('wsPolicyReviewWorkspace'), null);
+  });
+});
+
+test('PolicyReviewEnhancer injects 5th home card on home page and opens full workspace with back button', async () => {
+  const doc = buildMockDoc();
+  const landing = createMockElement('div', { classes: ['landing_page'] });
+  const cont = createMockElement('div', { classes: ['landing_page_cont'] });
+  const ul = createMockElement('ul', { classes: ['cle'] });
+  ul.appendChild(createMockElement('li', { classes: ['fl'] }));
+  cont.appendChild(ul);
+  landing.appendChild(cont);
+  doc.body.appendChild(landing);
+
+  await withMockEnv(doc, async () => {
+    PolicyReviewEnhancer.init('home', { enabled: true, policyReview: true });
+    const card = ul.querySelector('.ws-home-poi-card');
+    assert.ok(card);
+    assert.equal(card.querySelector('h6').textContent, '保单检视');
+
+    card.click();
+    assert.equal(PolicyReviewEnhancer.isOpen(), true);
+    const workspace = doc.getElementById('wsPolicyReviewWorkspace');
+    assert.ok(workspace);
+    assert.equal(workspace.classList.contains('ws-poi-full'), true);
+    const backBtn = workspace.querySelector('.ws-poi-back-btn');
+    assert.ok(backBtn);
+    backBtn.click();
+    assert.equal(PolicyReviewEnhancer.isOpen(), false);
+  });
+});
+
+test('src/content/main.js excludes Policy Review elements from navigation loader trigger', () => {
+  const mainSrc = fs.readFileSync(path.join(ROOT, 'src/content/main.js'), 'utf8');
+  assert.ok(mainSrc.includes('PolicyReviewEnhancer'));
+  assert.ok(mainSrc.includes('.ws-policy-review-tab'));
+  assert.ok(mainSrc.includes('.ws-home-poi-card'));
+  assert.ok(mainSrc.includes('.ws-poi-workspace'));
+});
+
+test('Migrated src/poi assets satisfy MV3 CSP, pure local offline mode, and zero personal password hardcoding', () => {
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'src/poi/index.html'), 'utf8');
+  const insurersHtml = fs.readFileSync(path.join(ROOT, 'src/poi/insurers.html'), 'utf8');
+  const appJs = fs.readFileSync(path.join(ROOT, 'src/poi/static/app.js'), 'utf8');
+  const insurersMjs = fs.readFileSync(path.join(ROOT, 'src/poi/static/insurers.mjs'), 'utf8');
+  const bootstrapMjs = fs.readFileSync(path.join(ROOT, 'src/poi/static/bootstrap.mjs'), 'utf8');
+  const engineJs = fs.readFileSync(path.join(ROOT, 'src/poi/static/poi_engine.js'), 'utf8');
+
+  for (const [name, content] of [
+    ['src/poi/index.html', indexHtml],
+    ['src/poi/insurers.html', insurersHtml]
+  ]) {
+    assert.equal(/<script(?![^>]*\bsrc=)[^>]*>/i.test(content), false, `${name} must not contain inline <script>`);
+    assert.equal(/\bon[a-z]+\s*=/i.test(content), false, `${name} must not contain inline on*= handlers`);
+    assert.equal(/javascript:/i.test(content), false, `${name} must not contain javascript: URLs`);
+    assert.equal(/['"]\/static\//i.test(content), false, `${name} must use relative ./static/ paths`);
+  }
+
+  assert.equal(/\bon(?:click|change|input|keyup|keydown|blur|mouseover|mouseout)=["']/i.test(appJs), false);
+  assert.equal(/\bon[a-z]+\s*=/i.test(insurersMjs), false);
+  assert.equal(/\/api\//.test(appJs), false, 'app.js must not call /api/*');
+  assert.equal(/['"`]\/static\//.test(appJs), false, 'app.js must not use root-relative /static/ paths');
+  assert.equal(/zouqiong/i.test(engineJs), false, 'poi_engine.js must not hardcode personal password');
+  assert.ok(engineJs.includes('isEvalSupported: false'));
+  assert.ok(engineJs.includes("new URL('./cmaps/', import.meta.url).href"));
+  assert.ok(bootstrapMjs.includes("new URL('./pdf.worker.min.mjs', import.meta.url).href"));
+});
+
+test('POI local analysis engine builds model and enriches AIA company metadata', async () => {
+  const engineUrl = pathToFileURL(path.join(ROOT, 'src/poi/static/poi_engine.js')).href;
+  const engine = await import(engineUrl);
+
+  const aia = engine.lookupCompany('友邦人寿');
+  assert.ok(aia);
+  assert.equal(aia.short, '友邦人寿');
+
+  const sampleRaw = {
+    meta: { 客户姓名: '测试客户', 生成日期: '2026-12-01' },
+    overview: {},
+    insured_policies: [
+      {
+        团个: '个人',
+        公司: '友邦人寿',
+        险种类别: '重大疾病保险',
+        保险条款名称: '友邦友如意顺心佳重大疾病保险',
+        保单号: 'A100****01',
+        生效日期: '2024-01-15',
+        状态: '有效',
+        基本保额: '500,000',
+        年交保费: '12,000',
+        已交保费: '36,000',
+        现金价值: '18,000'
+      }
+    ],
+    applicant_policies: [],
+    coverage_summary: [],
+    monthly: [],
+    annual: [],
+    policy_details: [],
+    family_list: [],
+    coverage_detail: [],
+    future_detail: []
+  };
+
+  const model = engine.enrichModel(engine.build(sampleRaw));
+  assert.ok(model);
+  assert.ok(model.person);
+  assert.equal(model.person.personal.length, 1);
+  assert.equal(model.person.personal[0].company_info.short, '友邦人寿');
+  assert.ok(model.health_score);
+  assert.ok(Array.isArray(model.insights));
+
+  const merged = engine.mergeFamilyRawReports([sampleRaw]);
+  assert.ok(merged);
+  assert.equal(merged.insured_policies.length, 1);
+});
+
+test('Extension version, manifest web_accessible_resources, popup, and iOS config are aligned', () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
+  const popupHtml = fs.readFileSync(path.join(ROOT, 'popup/popup.html'), 'utf8');
+  const popupJs = fs.readFileSync(path.join(ROOT, 'popup/popup.js'), 'utf8');
+  const projectYml = fs.readFileSync(path.join(ROOT, 'ios-app/project.yml'), 'utf8');
+  const webViewSwift = fs.readFileSync(path.join(ROOT, 'ios-app/WonderSISApp/WebViewContainer.swift'), 'utf8');
+
+  assert.equal(Settings.DEFAULT_SETTINGS.policyReview, true);
+  assert.ok(popupHtml.includes('id="opt-policyReview"'));
+  assert.ok(popupHtml.includes('id="openPolicyReviewBtn"'));
+  assert.ok(popupJs.includes('policyReview: true'));
+  assert.ok(projectYml.includes(`MARKETING_VERSION: "${manifest.version}"`));
+  assert.ok(webViewSwift.includes('src/features/policy-review-enhancer.js'));
+  assert.ok(webViewSwift.includes('wondersis-app://bundle/src/poi/index.html?embed=1'));
+
+  const idleScripts = manifest.content_scripts.find((cs) => cs.run_at === 'document_idle').js;
+  assert.ok(idleScripts.includes('src/features/policy-review-enhancer.js'));
+  const war = manifest.web_accessible_resources || [];
+  assert.ok(war.some((entry) => Array.isArray(entry.resources) && entry.resources.includes('src/poi/*')));
+});

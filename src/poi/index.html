@@ -1,0 +1,5731 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="yellow">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>不太保险 · 保单检视分析仪表盘</title>
+  <style>
+    .poi-hover-row:hover { background: var(--light); }
+    /* ==================== 多套主题变量 ==================== */
+
+    /* 1. 默认：不太保险 (警示黄黑 NONINSURANCE) */
+    :root,
+    [data-theme="yellow"] {
+      --theme-id: "yellow";
+      --deep: #18191C;
+      --mid: #F5B800;
+      --light: #FFF6D6;
+      --primary: #FFCB26;
+      --primary-hover: #EBB512;
+      --primary-text: #18191C;
+      --gold: #D99B00;
+      --red: #E63946;
+      --green: #2A9D8F;
+      --amber: #F4A261;
+      --bg: #EEF2F6;
+      --card: #FFFFFF;
+      --ink: #18191C;
+      --gray: #5A6A80;
+      --line: #DCE3EB;
+      --header-bg: linear-gradient(135deg, #18191C 0%, #2A2D34 100%);
+      --header-text: #FFFFFF;
+      --header-sub: #FFDC73;
+      --kpi-border: #FFCB26;
+      --brand-tag-bg: #FFCB26;
+      --brand-tag-text: #18191C;
+      --active-nav-bg: #18191C;
+      --active-nav-text: #FFCB26;
+    }
+
+    /* 2. 友邦红 (AIA Heritage Red) */
+    [data-theme="red"] {
+      --theme-id: "red";
+      --deep: #D31145;
+      --mid: #E83865;
+      --light: #FCE8EE;
+      --primary: #D31145;
+      --primary-hover: #B80C38;
+      --primary-text: #FFFFFF;
+      --gold: #C8A15C;
+      --red: #D31145;
+      --green: #2F855A;
+      --amber: #DD6B20;
+      --bg: #FDF9FA;
+      --card: #FFFFFF;
+      --ink: #1F2328;
+      --gray: #718096;
+      --line: #F1DCE2;
+      --header-bg: linear-gradient(135deg, #8A0A2E 0%, #D31145 100%);
+      --header-text: #FFFFFF;
+      --header-sub: #FCE4EC;
+      --kpi-border: #D31145;
+      --brand-tag-bg: #FFFFFF;
+      --brand-tag-text: #D31145;
+      --active-nav-bg: #D31145;
+      --active-nav-text: #FFFFFF;
+    }
+
+    /* 3. 经典海蓝 (Classic Deep Ocean) */
+    [data-theme="blue"] {
+      --theme-id: "blue";
+      --deep: #12456E;
+      --mid: #2E6DA4;
+      --light: #A8CBE4;
+      --primary: #2E6DA4;
+      --primary-hover: #12456E;
+      --primary-text: #FFFFFF;
+      --gold: #C8A15C;
+      --red: #C0504D;
+      --green: #4C8C5C;
+      --amber: #C8922E;
+      --bg: #F3F6FA;
+      --card: #FFFFFF;
+      --ink: #1F2D3D;
+      --gray: #6B7A8C;
+      --line: #D9E2EC;
+      --header-bg: linear-gradient(135deg, #0F3A5F 0%, #1D5A8F 100%);
+      --header-text: #FFFFFF;
+      --header-sub: #C9DDF0;
+      --kpi-border: #C8A15C;
+      --brand-tag-bg: #C8A15C;
+      --brand-tag-text: #FFFFFF;
+      --active-nav-bg: #12456E;
+      --active-nav-text: #FFFFFF;
+    }
+
+    /* 4. 暗夜黑金 (Dark Obsidian) */
+    [data-theme="dark"] {
+      --theme-id: "dark";
+      --deep: #FFCB26;
+      --mid: #D9A300;
+      --light: #2A2E38;
+      --primary: #FFCB26;
+      --primary-hover: #FFD659;
+      --primary-text: #111111;
+      --gold: #FFCB26;
+      --red: #FF5A5F;
+      --green: #38B000;
+      --amber: #FFB703;
+      --bg: #111317;
+      --card: #1B1E24;
+      --ink: #F0F2F5;
+      --gray: #9BA3AF;
+      --line: #2C313C;
+      --header-bg: linear-gradient(135deg, #0D0F12 0%, #1B1E26 100%);
+      --header-text: #FFFFFF;
+      --header-sub: #FFDC73;
+      --kpi-border: #FFCB26;
+      --brand-tag-bg: #FFCB26;
+      --brand-tag-text: #111111;
+      --active-nav-bg: #FFCB26;
+      --active-nav-text: #111111;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      transition: background-color .2s, border-color .2s, color .15s;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+    }
+
+    #page {
+      max-width: 1560px;
+      margin: 0 auto;
+      padding: 16px 24px 60px;
+      transition: max-width .2s ease;
+    }
+
+    /* 紧凑宽度模式 (1080px，长图与手机分享推荐) */
+    #page.page-compact {
+      max-width: 1080px;
+    }
+
+    #page.page-compact .card {
+      min-width: 0;
+      box-sizing: border-box;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+    }
+
+    /* 紧凑版的时候 保障维度和保障额度分两行布局 */
+    #page.page-compact .coverage-overview-row {
+      grid-template-columns: 1fr !important;
+      gap: 12px;
+    }
+
+    #page.page-compact .coverage-gap-subblock .dim-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+      gap: 10px;
+    }
+
+    #page.page-compact .payment-plans-grid {
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    #page.page-compact .payment-timeline-wrapper,
+    #page.page-compact #monthly-timeline-container,
+    #page.page-compact #annual-timeline-container,
+    #page.page-compact .detail-scroll-body,
+    #page.page-compact .survival-timeline-scroll {
+      width: 100%;
+      min-width: 0;
+      max-height: 420px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding-right: 6px;
+      box-sizing: border-box;
+    }
+
+    #page.page-compact .kpi-row {
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    #page.page-compact .kpi {
+      padding: 12px 14px;
+    }
+
+    #page.page-compact .kpi .k {
+      font-size: 11.5px;
+    }
+
+    #page.page-compact .kpi .v {
+      font-size: 20px;
+      margin-top: 4px;
+      white-space: nowrap;
+    }
+
+    #page.page-compact .kpi .v .unit {
+      font-size: 11.5px;
+    }
+
+    #page.page-compact .kpi-sparkline {
+      width: 62px;
+      height: 32px;
+    }
+
+    #page.page-compact .pyramid-row-grid-4 {
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    #page.page-compact .footer-divider-v {
+      display: none;
+    }
+
+    #page.page-compact .footer-grid {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    #page.page-compact .footer-qrcode-img {
+      width: 96px;
+      height: 96px;
+      border-radius: 10px;
+      padding: 4px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+    }
+
+    #page.page-compact .footer-qrcode-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--deep);
+    }
+
+    header {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 18px 24px;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 14px;
+      border: 1px solid var(--line);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, .05);
+      margin-bottom: 24px;
+    }
+
+    .brand-box {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-logo {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--brand-tag-bg);
+      color: var(--brand-tag-text);
+      font-weight: 900;
+      font-size: 15px;
+      letter-spacing: 0.5px;
+      padding: 7px 12px;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, .2);
+      line-height: 1;
+      transform: rotate(-1deg);
+    }
+
+    header .t1 {
+      font-size: 21px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      color: var(--deep);
+    }
+
+    header .t2 {
+      font-size: 12.5px;
+      color: var(--gray);
+      margin-top: 5px;
+    }
+
+    header .actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    /* 导航栏宽度切换器 */
+    .width-selector {
+      display: inline-flex;
+      align-items: center;
+      background: var(--light);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .width-btn {
+      border: none;
+      background: transparent;
+      padding: 5px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--gray);
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all .15s ease;
+    }
+
+    .width-btn:hover {
+      color: var(--deep);
+    }
+
+    .width-btn.active {
+      background: var(--primary) !important;
+      color: var(--deep) !important;
+      box-shadow: 0 1px 6px rgba(255, 203, 38, 0.35) !important;
+      font-weight: 800;
+    }
+
+    /* 主题切换器 */
+    .theme-selector {
+      display: flex;
+      align-items: center;
+      background: rgba(255, 255, 255, .14);
+      border: 1px solid rgba(255, 255, 255, .3);
+      border-radius: 8px;
+      padding: 3px 6px;
+      gap: 4px;
+    }
+
+    .theme-selector span {
+      font-size: 11.5px;
+      color: rgba(255, 255, 255, .85);
+      margin-left: 4px;
+    }
+
+    .theme-select {
+      background: transparent;
+      color: #fff;
+      border: none;
+      outline: none;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 4px 2px;
+    }
+
+    .theme-select option {
+      background: #222;
+      color: #fff;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 8px;
+      padding: 9px 16px;
+      font-size: 13px;
+      cursor: pointer;
+      font-weight: 700;
+      transition: .15s;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: var(--primary-text);
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+      transform: translateY(-1px);
+    }
+
+    .btn-line {
+      background: rgba(255, 255, 255, .14);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, .35);
+    }
+
+    .btn-line:hover {
+      background: rgba(255, 255, 255, .24);
+    }
+
+    nav {
+      display: flex;
+      gap: 8px;
+      margin: 16px 0 14px;
+      flex-wrap: wrap;
+    }
+
+    nav button {
+      background: var(--card);
+      border: 1.5px solid var(--line);
+      border-radius: 9px;
+      padding: 9px 20px;
+      font-size: 13.5px;
+      cursor: pointer;
+      color: var(--ink);
+      font-weight: 700;
+      transition: all .18s;
+    }
+
+    nav button:hover {
+      background: var(--light);
+      border-color: var(--primary);
+    }
+
+    nav button.active {
+      background: var(--primary);
+      color: var(--deep);
+      border-color: var(--primary);
+      box-shadow: 0 2px 8px rgba(255, 203, 38, .3);
+      font-weight: 800;
+    }
+
+    .tab {
+      display: none;
+    }
+
+    .tab.active {
+      display: block;
+      animation: fade .25s;
+    }
+
+    @keyframes fade {
+      from {
+        opacity: 0;
+        transform: translateY(4px);
+      }
+
+      to {
+        opacity: 1;
+        transform: none;
+      }
+    }
+
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-left: 5px solid var(--kpi-border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, .03);
+      min-width: 0;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .kpi .k {
+      font-size: 12.5px;
+      color: var(--gray);
+      white-space: nowrap;
+    }
+
+    .kpi .v {
+      font-size: clamp(20px, 2.2vw, 25px);
+      font-weight: 800;
+      color: var(--ink);
+      margin-top: 5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-feature-settings: "tnum";
+      font-variant-numeric: tabular-nums;
+      display: flex;
+      align-items: baseline;
+      gap: 2px;
+      line-height: 1.15;
+    }
+
+    .kpi .v .unit {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--gray);
+      margin-left: 2px;
+    }
+
+    .kpi-text-wrap {
+      min-width: 0;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    .kpi .s {
+      font-size: 11.5px;
+      color: var(--gray);
+      margin-top: 4px;
+    }
+
+    .grid2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    .grid3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 12px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+      transition: all .2s ease;
+    }
+
+    .card.card-collapsed {
+      padding-top: 12px !important;
+      padding-bottom: 12px !important;
+    }
+
+    .card.card-collapsed .card-header-row,
+    .card.card-collapsed .list-filter-bar {
+      margin-bottom: 0 !important;
+      padding-bottom: 0 !important;
+    }
+
+    .card-header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .card-title-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .block-collapse-btn {
+      border: none !important;
+      background: transparent !important;
+      box-shadow: none !important;
+      outline: none !important;
+      cursor: pointer;
+      font-size: 14px;
+      line-height: 1;
+      color: var(--ink);
+      padding: 0 4px 0 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.2s ease, color 0.15s;
+      user-select: none;
+    }
+
+    .card-title-wrap:hover .block-collapse-btn,
+    .block-collapse-btn:hover {
+      color: var(--primary-text, #18191C);
+      background: transparent !important;
+    }
+
+    .card h3 {
+      font-size: 16px;
+      color: var(--ink);
+      margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+    }
+
+    .card .sub {
+      font-size: 12px;
+      color: var(--gray);
+      margin-bottom: 12px;
+    }
+
+    .chart {
+      width: 100%;
+      height: 340px;
+    }
+
+    .chart-sm {
+      width: 100%;
+      height: 300px;
+    }
+
+    .mini-btn {
+      font-size: 11.5px;
+      padding: 5px 11px;
+      border-radius: 6px;
+      background: var(--light);
+      border: 1px solid var(--line);
+      color: var(--deep);
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    .mini-btn:hover {
+      filter: brightness(0.95);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+
+    th {
+      background: var(--light);
+      color: var(--ink);
+      font-weight: 700;
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 2px solid var(--line);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--line);
+      color: var(--ink);
+      white-space: nowrap;
+      vertical-align: middle;
+    }
+
+    #tbl-list {
+      width: 100%;
+      white-space: nowrap;
+    }
+
+    #tbl-list th,
+    #tbl-list td {
+      white-space: nowrap !important;
+      vertical-align: middle;
+    }
+
+    #tbl-list .tag {
+      white-space: nowrap !important;
+    }
+
+    tr:hover td {
+      background: rgba(0, 0, 0, .02);
+    }
+
+    .tag {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+
+    .tag-ok {
+      background: #E3F2E7;
+      color: #2F6B43;
+    }
+
+    .tag-warn {
+      background: #FFF3D6;
+      color: #9A6B12;
+    }
+
+    .tag-bad {
+      background: #FBE5E3;
+      color: #A33B38;
+    }
+
+    .tag-mid {
+      background: var(--light);
+      color: var(--deep);
+    }
+
+    .tag-family {
+      background: #F3E8FF;
+      color: #6B21A8;
+      border: 1px solid #DDD6FE;
+    }
+
+    .tag-group {
+      background: #EEF2FF;
+      color: #4338CA;
+      border: 1px solid #C7D2FE;
+    }
+
+    /* 月度缴费备忘录纵向时间轴样式 */
+    .monthly-timeline-box {
+      position: relative;
+      padding-left: 10px;
+      padding-top: 6px;
+    }
+
+    .monthly-timeline-item {
+      position: relative;
+      padding-bottom: 9px;
+      padding-left: 16px;
+      border-left: 2px solid var(--line);
+    }
+
+    .monthly-timeline-item:last-child {
+      border-left: 2px solid transparent;
+      padding-bottom: 0;
+    }
+
+    .monthly-timeline-dot {
+      position: absolute;
+      left: -6px;
+      top: 3px;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--line);
+      border: 2px solid var(--card);
+      box-shadow: 0 0 0 1px var(--line);
+    }
+
+    .monthly-timeline-item.has-fee .monthly-timeline-dot {
+      background: var(--primary);
+      box-shadow: 0 0 0 2px rgba(255, 203, 38, 0.45);
+    }
+
+    /* 显著高于均值的高峰月份高亮样式 */
+    .monthly-timeline-item.is-peak-month {
+      border-left-color: var(--red) !important;
+    }
+
+    .monthly-timeline-item.is-peak-month .monthly-timeline-dot {
+      background: var(--red) !important;
+      box-shadow: 0 0 0 3px rgba(230, 57, 70, 0.3) !important;
+      transform: scale(1.15);
+    }
+
+    .monthly-timeline-item.is-peak-month .monthly-timeline-month {
+      color: var(--red) !important;
+    }
+
+    .monthly-timeline-item.is-peak-month .monthly-timeline-amount {
+      color: var(--red) !important;
+      font-size: 13.5px !important;
+      font-weight: 900 !important;
+    }
+
+    .peak-month-badge {
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--red);
+      background: rgba(230, 57, 70, 0.08);
+      border: 1px solid rgba(230, 57, 70, 0.3);
+      padding: 1px 5px;
+      border-radius: 4px;
+      margin-left: 6px;
+      display: inline-flex;
+      align-items: center;
+      line-height: 1.2;
+    }
+
+    .monthly-timeline-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .monthly-timeline-month {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--deep);
+    }
+
+    .monthly-timeline-amount {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--red);
+    }
+
+    .monthly-timeline-details {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      margin-top: 4px;
+    }
+
+    .monthly-timeline-detail-chip {
+      font-size: 11px;
+      color: var(--ink);
+      background: var(--card, #FFFFFF);
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    /* 年度缴费计划纵向时间轴样式 */
+    .annual-timeline-box {
+      position: relative;
+      padding-left: 10px;
+      padding-top: 6px;
+    }
+
+    .annual-timeline-item {
+      position: relative;
+      padding-bottom: 9px;
+      padding-left: 16px;
+      border-left: 2px solid var(--line);
+    }
+
+    .annual-timeline-item:last-child {
+      border-left: 2px solid transparent;
+      padding-bottom: 0;
+    }
+
+    .annual-timeline-dot {
+      position: absolute;
+      left: -6px;
+      top: 3px;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--primary);
+      border: 2px solid var(--card);
+      box-shadow: 0 0 0 2px rgba(255, 203, 38, 0.45);
+    }
+
+    .annual-timeline-item.first-year .annual-timeline-dot {
+      background: var(--red);
+      box-shadow: 0 0 0 2px rgba(230, 57, 70, 0.4);
+    }
+
+    .annual-timeline-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .annual-timeline-year {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--deep);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .annual-timeline-tag {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 3px;
+      background: var(--card, #FFFFFF);
+      border: 1px solid var(--line);
+      color: var(--gray);
+    }
+
+    .annual-timeline-tag.tag-current {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #18191C;
+    }
+
+    .annual-timeline-amount {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--deep);
+    }
+
+    .annual-timeline-details {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      margin-top: 5px;
+    }
+
+    .annual-timeline-detail-chip {
+      font-size: 11px;
+      color: var(--ink);
+      background: var(--card, #FFFFFF);
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .annual-prod-info {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .annual-prod-comp {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 9.5px;
+      font-weight: 700;
+      color: #2563EB;
+      background: #EFF6FF;
+      border: 1px solid #DBEAFE;
+      padding: 0 4px;
+      border-radius: 3px;
+      flex: none;
+      white-space: nowrap;
+      line-height: 1.3;
+    }
+
+    .annual-prod-name {
+      font-weight: 700;
+      color: var(--ink);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 11px;
+    }
+
+    .annual-prod-amt {
+      font-weight: 800;
+      color: var(--deep);
+      white-space: nowrap;
+      flex-shrink: 0;
+      font-size: 11px;
+    }
+
+    .annual-timeline-empty {
+      font-size: 10.5px;
+      color: var(--gray);
+      margin-top: 3px;
+      font-style: italic;
+    }
+
+    /* 缴费计划合并 Block 左右两列布局（纯白底色，重点色点缀） */
+    .payment-plans-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+
+    .payment-plan-col {
+      background: var(--card, #FFFFFF);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 14px;
+      min-width: 0;
+      box-sizing: border-box;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+    }
+
+    .payment-plan-subhead {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--line);
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .payment-plan-subhead .subhead-title {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: var(--deep);
+    }
+
+    .payment-plan-subhead .subhead-desc {
+      font-size: 11.5px;
+      color: var(--gray);
+    }
+
+    .payment-timeline-wrapper {
+      width: 100%;
+      min-width: 0;
+      max-height: 440px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding-right: 6px;
+      box-sizing: border-box;
+      scroll-behavior: smooth;
+    }
+
+    /* 现代精美极细纵向滚动条 */
+    .payment-timeline-wrapper::-webkit-scrollbar {
+      width: 5px;
+    }
+
+    .payment-timeline-wrapper::-webkit-scrollbar-track {
+      background: rgba(0, 0, 0, 0.03);
+      border-radius: 4px;
+    }
+
+    .payment-timeline-wrapper::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 4px;
+    }
+
+    .payment-timeline-wrapper::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+
+    #annual-timeline-container,
+    #monthly-timeline-container {
+      max-height: 480px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding-right: 6px;
+      box-sizing: border-box;
+    }
+
+    /* ========================================================
+       保障责任明细（医疗责任分栏 + 生存责任时间轴）统一视觉规范
+       ======================================================== */
+    .coverage-detail-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    @media (max-width: 992px) {
+      .coverage-detail-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .detail-plan-col {
+      background: var(--card, #FFFFFF);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 14px;
+      min-width: 0;
+      box-sizing: border-box;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .detail-plan-subhead {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--line);
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .detail-plan-subhead .subhead-title {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: var(--deep);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .detail-plan-subhead .subhead-badges {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .detail-badge-pill {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--deep);
+      background: var(--light, #F8FAFC);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 2px 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .detail-badge-pill b {
+      color: #B45309; /* 深琥珀金黄，加深对比度，确保在浅色背景上清晰可见 */
+      font-weight: 800;
+    }
+
+    .detail-scroll-body {
+      width: 100%;
+      min-width: 0;
+      max-height: 440px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding-right: 6px;
+      box-sizing: border-box;
+    }
+
+    .detail-scroll-body::-webkit-scrollbar {
+      width: 5px;
+    }
+
+    .detail-scroll-body::-webkit-scrollbar-track {
+      background: rgba(0, 0, 0, 0.03);
+      border-radius: 4px;
+    }
+
+    .detail-scroll-body::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 4px;
+    }
+
+    /* ---------- 医疗责任分栏 (一般医疗 / 意外医疗 / 其他特定医疗：三个维度横向并排) ---------- */
+    .med-categories-wrap {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      align-items: stretch;
+    }
+
+    @media (max-width: 900px) {
+      .med-categories-wrap {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .med-cat-card {
+      background: #FFFFFF;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 12px 14px;
+      transition: all 0.2s ease;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      box-sizing: border-box;
+    }
+
+    .med-cat-card:hover {
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.04);
+    }
+
+    .med-cat-card.cat-general {
+      border-left: 3.5px solid #3B82F6;
+    }
+
+    .med-cat-card.cat-accident {
+      border-left: 3.5px solid #B45309;
+    }
+
+    .med-cat-card.cat-accident .med-cat-name {
+      color: #78350F;
+      font-weight: 800;
+    }
+
+    .med-cat-card.cat-accident .med-cat-total {
+      color: #92400E;
+      font-weight: 900;
+    }
+
+    .med-cat-card.cat-other {
+      border-left: 3.5px solid #8B5CF6;
+    }
+
+    .med-cat-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      padding-bottom: 6px;
+      border-bottom: 1px dashed rgba(0, 0, 0, 0.06);
+    }
+
+    .med-cat-name {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--deep);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .med-cat-total {
+      font-size: 13px;
+      font-weight: 800;
+      color: #0F172A;
+    }
+
+    .med-cat-card.cat-general .med-cat-total {
+      color: #1D4ED8;
+    }
+
+    .med-cat-card.cat-other .med-cat-total {
+      color: #6D28D9;
+    }
+
+    .med-items-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .med-item-row {
+      background: var(--light, #F8FAFC);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+
+    .med-item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .med-item-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .med-item-amt {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--deep);
+      white-space: nowrap;
+    }
+
+    .med-sub-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(0, 0, 0, 0.05);
+    }
+
+    .med-sub-tag {
+      font-size: 11px;
+      background: #FFFFFF;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 2px 6px;
+      color: var(--gray);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .med-sub-tag b {
+      color: var(--deep);
+      font-weight: 700;
+    }
+
+    /* ---------- 生存责任 (表头满期/年金 + 纵向领取时间轴) ---------- */
+    .surv-kpi-banner {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .surv-kpi-box {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.12), rgba(217, 119, 6, 0.04));
+      border: 1px solid rgba(180, 83, 9, 0.35);
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .surv-kpi-box.kpi-annuity {
+      background: linear-gradient(135deg, rgba(59, 130, 246, 0.06), rgba(37, 99, 235, 0.02));
+      border: 1px solid rgba(59, 130, 246, 0.2);
+    }
+
+    .surv-kpi-title {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #78350F;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .surv-kpi-box.kpi-annuity .surv-kpi-title {
+      color: var(--gray);
+    }
+
+    .surv-kpi-val {
+      font-size: 16px;
+      font-weight: 900;
+      color: #78350F;
+      margin-top: 2px;
+    }
+
+    .surv-kpi-box.kpi-annuity .surv-kpi-val {
+      color: var(--deep);
+    }
+
+    .surv-kpi-desc {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #92400E;
+      margin-top: 1px;
+    }
+
+    .surv-kpi-box.kpi-annuity .surv-kpi-desc {
+      color: var(--gray);
+    }
+
+    .survival-timeline-box {
+      position: relative;
+      padding-left: 10px;
+      padding-top: 6px;
+    }
+
+    .survival-timeline-scroll {
+      max-height: 440px;
+      overflow-y: auto;
+      padding-right: 6px;
+      border: 1px solid #E5E7EB;
+      border-radius: 10px;
+      background: #FBFFFE;
+      padding-top: 2px;
+      padding-bottom: 4px;
+    }
+
+    .survival-maturity-detail {
+      border: 1px solid #FDE68A;
+      background: #FFFBEB;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .maturity-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 14px;
+      font-size: 12px;
+      border-top: 1px solid #FEF3C7;
+    }
+
+    .maturity-row:first-child {
+      border-top: none;
+    }
+
+    .maturity-row-head {
+      background: #FEF3C7;
+      font-weight: 800;
+      color: #78350F;
+      font-size: 11.5px;
+    }
+
+    .maturity-amt {
+      font-weight: 800;
+      color: #B45309;
+    }
+
+    .survival-timeline-item {
+      position: relative;
+      padding-bottom: 9px;
+      padding-left: 16px;
+      border-left: 2px solid #A7F3D0;
+    }
+
+    .survival-timeline-item:last-child {
+      border-left: 2px solid transparent;
+      padding-bottom: 0;
+    }
+
+    .survival-timeline-dot {
+      position: absolute;
+      left: -6px;
+      top: 3px;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #10B981;
+      border: 2px solid #FFFFFF;
+      box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.25);
+    }
+
+    .survival-timeline-item.is-mature .survival-timeline-dot {
+      background: #B45309;
+      box-shadow: 0 0 0 2px rgba(180, 83, 9, 0.35);
+      transform: scale(1.15);
+    }
+
+    .survival-timeline-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .survival-timeline-year {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--deep);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .survival-timeline-amt {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #047857;
+    }
+
+    .survival-timeline-chip {
+      font-size: 11px;
+      color: var(--ink);
+      background: #F0FDF4;
+      border: 1px solid #DCFCE7;
+      padding: 3px 8px;
+      border-radius: 6px;
+      margin-top: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .survival-timeline-note {
+      font-size: 11.5px;
+      color: var(--gray);
+      background: #F8FAFC;
+      border: 1px dashed var(--line);
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-top: 10px;
+      line-height: 1.45;
+    }
+
+    /* 客户生日与时间轴年龄微标 */
+    .timeline-age-tag {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #1D4ED8;
+      background: #EFF6FF;
+      border: 1px solid #BFDBFE;
+      padding: 1px 5px;
+      border-radius: 4px;
+      display: inline-flex;
+      align-items: center;
+      line-height: 1.2;
+      vertical-align: middle;
+      margin-left: 4px;
+    }
+
+    .birthday-edit-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      background: #F8FAFC;
+      border: 1px dashed #CBD5E1;
+      padding: 1px 7px;
+      border-radius: 5px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--deep);
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.15s ease;
+    }
+
+    .birthday-edit-pill:hover {
+      background: #EFF6FF;
+      border-color: #3B82F6;
+      color: #1D4ED8;
+    }
+
+    @media (max-width: 768px) {
+      .payment-plans-grid {
+        grid-template-columns: 1fr;
+        gap: 14px;
+      }
+    }
+
+    .dim-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 12px;
+    }
+
+    .dim {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 14px;
+      text-align: center;
+      border-top: 4px solid #ccc;
+    }
+
+    .dim.ok {
+      border-top-color: var(--green);
+    }
+
+    .dim.warn {
+      border-top-color: var(--amber);
+    }
+
+    .dim.bad {
+      border-top-color: var(--red);
+    }
+
+    .dim .dn {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+
+    .dim .dv {
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--deep);
+      margin: 8px 0 4px;
+    }
+
+    .dim .ds {
+      font-size: 11.5px;
+      color: var(--gray);
+    }
+
+    .badge {
+      display: inline-block;
+      min-width: 20px;
+      height: 20px;
+      line-height: 20px;
+      border-radius: 6px;
+      text-align: center;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .badge-2 {
+      background: #E3F2E7;
+      color: #2F6B43;
+    }
+
+    .badge-1 {
+      background: #FFF3D6;
+      color: #9A6B12;
+    }
+
+    .badge-0 {
+      background: #F0F1F4;
+      color: #9AA5B1;
+    }
+
+    /* 洞察报告红黄绿三色视觉卡片 */
+    .insights-category-title {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--deep);
+      margin-top: 10px;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .insights-category-title:first-child {
+      margin-top: 0;
+    }
+
+    .insight {
+      display: flex;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      margin-bottom: 6px;
+      border: 1px solid var(--line);
+      background: var(--card);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .insight:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.04);
+    }
+
+    .insight .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-top: 5px;
+      flex: none;
+    }
+
+    /* 🟢 优势亮点 (正面评价) */
+    .insight.positive,
+    .insight.success {
+      background: rgba(16, 185, 129, 0.05);
+      border-color: rgba(16, 185, 129, 0.25);
+    }
+
+    .insight.positive .dot,
+    .insight.success .dot {
+      background: #10B981;
+      box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
+    }
+
+    .insight.positive .it,
+    .insight.success .it {
+      color: #065F46;
+    }
+
+    /* 🟡 关注提示 (优化空间) */
+    .insight.warn,
+    .insight.yellow,
+    .insight.info {
+      background: rgba(245, 158, 11, 0.05);
+      border-color: rgba(245, 158, 11, 0.25);
+    }
+
+    .insight.warn .dot,
+    .insight.yellow .dot,
+    .insight.info .dot {
+      background: #F59E0B;
+      box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.2);
+    }
+
+    .insight.warn .it,
+    .insight.yellow .it,
+    .insight.info .it {
+      color: #92400E;
+    }
+
+    /* 🔴 重点预警 (核心缺口) */
+    .insight.danger,
+    .insight.red {
+      background: rgba(239, 68, 68, 0.05);
+      border-color: rgba(239, 68, 68, 0.25);
+    }
+
+    .insight.danger .dot,
+    .insight.red .dot {
+      background: #EF4444;
+      box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.2);
+    }
+
+    .insight.danger .it,
+    .insight.red .it {
+      color: #991B1B;
+    }
+
+    .insight-badge {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 1px 5px;
+      border-radius: 4px;
+      margin-left: 4px;
+      display: inline-block;
+    }
+
+    .insight.positive .insight-badge,
+    .insight.success .insight-badge {
+      background: rgba(16, 185, 129, 0.15);
+      color: #065F46;
+    }
+
+    .insight.warn .insight-badge,
+    .insight.yellow .insight-badge,
+    .insight.info .insight-badge {
+      background: rgba(245, 158, 11, 0.15);
+      color: #92400E;
+    }
+
+    .insight.danger .insight-badge,
+    .insight.red .insight-badge {
+      background: rgba(239, 68, 68, 0.15);
+      color: #991B1B;
+    }
+
+    .insight .it {
+      font-weight: 800;
+      font-size: 13.5px;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .insight .id {
+      font-size: 12px;
+      color: var(--deep);
+      margin-top: 3px;
+      line-height: 1.5;
+    }
+
+    /* 🎯 结构化产品补充配置指引卡片 (紧凑版) */
+    .insight-guide-box {
+      margin-top: 6px;
+      padding: 7px 11px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px dashed rgba(0, 0, 0, 0.1);
+      font-size: 11.5px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    [data-theme="dark"] .insight-guide-box {
+      background: rgba(30, 34, 42, 0.85);
+      border-color: rgba(255, 255, 255, 0.12);
+    }
+
+    .insight.positive .insight-guide-box {
+      border-left: 3px solid #10B981;
+      background: rgba(16, 185, 129, 0.04);
+    }
+
+    .insight.warn .insight-guide-box {
+      border-left: 3px solid #F59E0B;
+      background: rgba(245, 158, 11, 0.04);
+    }
+
+    .insight.danger .insight-guide-box {
+      border-left: 3px solid #EF4444;
+      background: rgba(239, 68, 68, 0.04);
+    }
+
+    .guide-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .guide-type-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-weight: 800;
+      font-size: 11px;
+      padding: 1px 7px;
+      border-radius: 5px;
+      background: var(--ink);
+      color: var(--primary);
+    }
+
+    .insight.danger .guide-type-badge {
+      background: #991B1B;
+      color: #FFFFFF;
+    }
+
+    .insight.warn .guide-type-badge {
+      background: #92400E;
+      color: #FFFFFF;
+    }
+
+    .insight.positive .guide-type-badge {
+      background: #065F46;
+      color: #FFFFFF;
+    }
+
+    .guide-goal-tag {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--deep);
+      background: rgba(0, 0, 0, 0.05);
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+
+    [data-theme="dark"] .guide-goal-tag {
+      background: rgba(255, 255, 255, 0.1);
+      color: #E2E8F0;
+    }
+
+    .guide-action-text {
+      color: var(--ink);
+      line-height: 1.45;
+      font-size: 11px;
+    }
+
+    /* ✏️ TODO 可编辑与隐藏控制样式 */
+    .insight {
+      position: relative;
+    }
+
+    .todo-item-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      margin-left: auto;
+      opacity: 0.72;
+      transition: opacity 0.15s ease;
+    }
+
+    .insight:hover .todo-item-actions {
+      opacity: 1;
+    }
+
+    .todo-action-btn {
+      appearance: none;
+      border: 1px solid rgba(0, 0, 0, 0.12);
+      background: rgba(255, 255, 255, 0.9);
+      color: var(--deep);
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 5px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      transition: all 0.15s ease;
+      line-height: 1.3;
+    }
+
+    [data-theme="dark"] .todo-action-btn {
+      background: rgba(30, 34, 42, 0.9);
+      border-color: rgba(255, 255, 255, 0.15);
+      color: #E2E8F0;
+    }
+
+    .todo-action-btn:hover {
+      background: var(--ink);
+      color: var(--primary);
+      border-color: var(--ink);
+    }
+
+    .todo-action-btn.hide-btn:hover {
+      background: #EF4444;
+      color: #FFFFFF;
+      border-color: #EF4444;
+    }
+
+    .todo-editable {
+      border-radius: 3px;
+      padding: 0 2px;
+      margin: 0 -2px;
+      transition: background 0.15s ease, box-shadow 0.15s ease;
+      cursor: text;
+    }
+
+    .todo-editable:hover {
+      background: rgba(255, 203, 38, 0.14);
+      box-shadow: 0 0 0 1px dashed rgba(217, 119, 6, 0.45);
+    }
+
+    .todo-editable:focus {
+      outline: none;
+      background: #FFFFFF;
+      color: #111827 !important;
+      box-shadow: 0 0 0 2px var(--primary);
+      padding: 1px 4px;
+    }
+
+    [data-theme="dark"] .todo-editable:focus {
+      background: #1E293B;
+      color: #F8FAFC !important;
+    }
+
+    .card.todo-card-muted {
+      opacity: 0.55;
+      border-style: dashed;
+    }
+
+    .dim-eval-card-tools {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+    }
+
+    .radar-dim-eval-card:hover .dim-eval-card-tools {
+      opacity: 1;
+    }
+
+    .dim-point-del-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--gray);
+      font-size: 11px;
+      cursor: pointer;
+      padding: 0 3px;
+      margin-left: auto;
+      opacity: 0;
+      transition: opacity 0.15s ease, color 0.15s ease;
+      line-height: 1;
+    }
+
+    .dim-eval-point:hover .dim-point-del-btn {
+      opacity: 0.85;
+    }
+
+    .dim-point-del-btn:hover {
+      color: #EF4444;
+      opacity: 1 !important;
+    }
+
+    /* 📊 六维健康度评估布局：左侧评分与综合评价，右侧雷达图 (高质感仪表盘) */
+    .health-overview-container {
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) 290px;
+      gap: 16px;
+      background: linear-gradient(145deg, rgba(248, 249, 250, 0.9), rgba(255, 255, 255, 0.98));
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 14px 16px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02);
+      align-items: center;
+    }
+
+    [data-theme="dark"] .health-overview-container {
+      background: linear-gradient(145deg, rgba(25, 28, 36, 0.92), rgba(20, 23, 30, 0.98));
+      border-color: rgba(255, 255, 255, 0.08);
+    }
+
+    @media (max-width: 860px) {
+      .health-overview-container {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* 📊 六维健康度评估布局：左侧评分与综合评价，右侧雷达图 (高质感仪表盘) */
+    .health-overview-container {
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) 290px;
+      gap: 18px;
+      background: linear-gradient(145deg, rgba(248, 249, 250, 0.9), rgba(255, 255, 255, 0.98));
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 16px 18px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02);
+      align-items: center;
+    }
+
+    [data-theme="dark"] .health-overview-container {
+      background: linear-gradient(145deg, rgba(25, 28, 36, 0.92), rgba(20, 23, 30, 0.98));
+      border-color: rgba(255, 255, 255, 0.08);
+    }
+
+    @media (max-width: 860px) {
+      .health-overview-container {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .health-score-summary-panel {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    .score-main-row {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .score-circle-badge {
+      width: 66px;
+      height: 66px;
+      border-radius: 50%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #FFFFFF;
+      font-weight: 900;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
+      flex: none;
+    }
+
+    .score-circle-num {
+      font-size: 26px;
+      line-height: 1;
+    }
+
+    .score-circle-unit {
+      font-size: 9.5px;
+      opacity: 0.9;
+      font-weight: 600;
+      margin-top: 2px;
+    }
+
+    .score-meta-box {
+      flex: 1;
+    }
+
+    .score-grade-title {
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .score-summary-desc {
+      font-size: 12.5px;
+      color: var(--ink);
+      margin-top: 4px;
+      line-height: 1.6;
+      background: rgba(0, 0, 0, 0.025);
+      border-left: 3.5px solid var(--primary);
+      padding: 8px 12px;
+      border-radius: 0 6px 6px 0;
+    }
+
+    [data-theme="dark"] .score-summary-desc {
+      background: rgba(255, 255, 255, 0.04);
+      color: #E2E8F0;
+    }
+
+    .radar-dim-chips {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    @media (max-width: 600px) {
+      .radar-dim-chips {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .radar-dim-chip {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 5px 9px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+    }
+
+    .radar-dim-chip .dim-name {
+      color: var(--deep);
+      font-weight: 700;
+    }
+
+    .radar-dim-chip .dim-score {
+      font-weight: 800;
+      color: var(--ink);
+    }
+
+    .radar-dim-chip.high .dim-score { color: #10B981; }
+    .radar-dim-chip.med .dim-score { color: #F59E0B; }
+    .radar-dim-chip.low .dim-score { color: #EF4444; }
+
+    /* 🛡️ 六维健康度独立维度优势/劣势/点评网格 (3x2 大屏 / 2x3 中屏) */
+    .radar-dim-eval-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-top: 14px;
+    }
+
+    @media (max-width: 1080px) {
+      .radar-dim-eval-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media (max-width: 680px) {
+      .radar-dim-eval-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .radar-dim-eval-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      transition: all 0.15s ease;
+    }
+
+    .radar-dim-eval-card:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+    }
+
+    .dim-eval-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px dashed var(--line);
+      padding-bottom: 6px;
+    }
+
+    .dim-eval-title {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .dim-eval-score-pill {
+      font-size: 11.5px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 12px;
+      background: rgba(0, 0, 0, 0.05);
+    }
+
+    .dim-eval-score-pill.high { background: rgba(16, 185, 129, 0.15); color: #065F46; }
+    .dim-eval-score-pill.med { background: rgba(245, 158, 11, 0.15); color: #92400E; }
+    .dim-eval-score-pill.low { background: rgba(239, 68, 68, 0.15); color: #991B1B; }
+
+    .dim-eval-point {
+      font-size: 11.5px;
+      line-height: 1.5;
+      display: flex;
+      align-items: flex-start;
+      gap: 5px;
+    }
+
+    .dim-eval-point.str { color: #065F46; }
+    [data-theme="dark"] .dim-eval-point.str { color: #34D399; }
+    .dim-eval-point.wk { color: #991B1B; }
+    [data-theme="dark"] .dim-eval-point.wk { color: #F87171; }
+
+    .dim-eval-comment {
+      font-size: 11.5px;
+      color: var(--deep);
+      background: rgba(0, 0, 0, 0.02);
+      border-left: 2.5px solid var(--primary);
+      padding: 5px 9px;
+      border-radius: 0 5px 5px 0;
+      margin-top: 2px;
+      line-height: 1.5;
+    }
+
+    [data-theme="dark"] .dim-eval-comment {
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    /* Nav 更多设置中的 Skill 策略项样式 */
+    .dropdown-item.skill-dropdown-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: all .15s ease;
+    }
+
+    .dropdown-item.skill-dropdown-item.active {
+      background: rgba(255, 203, 38, 0.2) !important;
+      font-weight: 800;
+      color: var(--deep) !important;
+      border-left: 3px solid var(--primary);
+    }
+
+    /* 产品标签与险种分类可视化管理 Modal 样式 */
+    .tag-manager-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 12px;
+      margin-top: 0;
+    }
+
+    .tag-manager-table th {
+      background: var(--light);
+      color: var(--deep);
+      font-weight: 700;
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--line);
+      position: sticky;
+      top: 0;
+      z-index: 2;
+    }
+
+    .tag-manager-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: middle;
+      background: #ffffff;
+    }
+
+    .tag-manager-table tr:hover td {
+      background: rgba(37, 99, 235, 0.025);
+    }
+
+    .cat-select {
+      background: #ffffff;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--deep);
+      outline: none;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .cat-select:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+    }
+
+    .tax-toggle-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 10px;
+      font-size: 11.5px;
+      font-weight: 700;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.2s;
+      border: 1px solid #D1D5DB;
+      background: #F9FAFB;
+      color: #6B7280;
+      user-select: none;
+    }
+
+    .tax-toggle-btn.active {
+      background: #ECFDF5;
+      color: #059669;
+      border-color: #A7F3D0;
+      box-shadow: 0 1px 2px rgba(16, 185, 129, 0.1);
+    }
+
+    .dim-chips-container {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      align-items: center;
+    }
+
+    .dim-chip-toggle {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      font-size: 11px;
+      font-weight: 600;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.15s;
+      border: 1px solid #E2E8F0;
+      background: #F8FAFC;
+      color: #64748B;
+      user-select: none;
+    }
+
+    .dim-chip-toggle:hover {
+      border-color: #CBD5E1;
+      color: #334155;
+    }
+
+    .dim-chip-toggle.active {
+      background: #FEF08A;
+      color: #854D0E;
+      border-color: #EAB308;
+      font-weight: 800;
+      box-shadow: 0 1px 4px rgba(234, 179, 8, 0.35);
+    }
+
+    .dim-chip-toggle.active:hover {
+      background: #FDE047;
+      border-color: #CA8A04;
+      color: #713F12;
+    }
+
+    /* 默认未上传时的居中上传引导卡片 */
+    .hero-upload-card {
+      background: var(--card);
+      border: 2px dashed var(--line);
+      border-radius: 16px;
+      padding: 56px 24px;
+      text-align: center;
+      margin: 20px 0 28px;
+      transition: all 0.25s ease;
+      cursor: pointer;
+      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
+    }
+
+    .hero-upload-card:hover {
+      border-color: var(--primary);
+      background: rgba(255, 203, 38, 0.04);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 28px rgba(255, 203, 38, 0.15);
+    }
+
+    .hero-upload-inner {
+      max-width: 640px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .hero-upload-icon {
+      font-size: 52px;
+      line-height: 1;
+      filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.08));
+    }
+
+    .hero-upload-title {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--deep);
+      letter-spacing: 0.5px;
+    }
+
+    .hero-upload-sub {
+      font-size: 13.5px;
+      color: var(--gray);
+      line-height: 1.5;
+    }
+
+    .hero-upload-tags {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin: 6px 0 8px;
+    }
+
+    .hero-tag {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--ink);
+      background: var(--light);
+      border: 1px solid var(--line);
+      padding: 4px 10px;
+      border-radius: 20px;
+    }
+
+    .hero-upload-btn {
+      padding: 11px 28px;
+      font-size: 14px;
+      font-weight: 800;
+      border-radius: 10px;
+      box-shadow: 0 4px 14px rgba(255, 203, 38, 0.4);
+      margin-top: 6px;
+    }
+
+    .file-input {
+      display: none;
+    }
+
+    .drop-zone {
+      border: 1.5px dashed var(--line);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 12.5px;
+      color: var(--deep);
+      background: var(--light);
+      cursor: pointer;
+      font-weight: 700;
+      transition: all .2s;
+    }
+
+    .drop-zone:hover {
+      background: rgba(255, 203, 38, .2);
+      border-color: var(--primary);
+    }
+
+    /* Footer 专属代理人名片与不太保险 */
+    .report-footer-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 22px 26px 16px;
+      margin-top: 20px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+      border-bottom: 4px solid var(--primary);
+    }
+
+    .footer-grid {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+
+    .footer-agent-box {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex: 1;
+      min-width: 320px;
+    }
+
+    .footer-agent-avatar-wrap {
+      position: relative;
+      cursor: pointer;
+      flex-shrink: 0;
+      display: inline-block;
+    }
+
+    .footer-agent-avatar-wrap:hover .avatar-edit-badge {
+      opacity: 1;
+    }
+
+    .avatar-edit-badge {
+      position: absolute;
+      bottom: -2px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(24, 25, 28, 0.85);
+      color: #FFF;
+      font-size: 9px;
+      padding: 1px 5px;
+      border-radius: 8px;
+      white-space: nowrap;
+      opacity: 0;
+      transition: opacity 0.2s;
+      pointer-events: none;
+    }
+
+    .footer-agent-avatar {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      border: 2.5px solid var(--primary);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+      object-fit: cover;
+      display: block;
+    }
+
+    .footer-agent-info {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1;
+    }
+
+    .footer-agent-name-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .footer-agent-name {
+      font-size: 15.5px;
+      font-weight: 800;
+      color: var(--deep);
+      outline: none;
+      border-bottom: 1px dashed transparent;
+      padding: 0 2px;
+    }
+
+    .footer-agent-name:focus,
+    .footer-agent-name:hover {
+      border-bottom-color: var(--primary);
+    }
+
+    .footer-agent-detail {
+      font-size: 12.5px;
+      color: var(--ink);
+      font-weight: 600;
+      outline: none;
+      border-bottom: 1px dashed transparent;
+      padding: 0 2px;
+    }
+
+    .footer-agent-detail:focus,
+    .footer-agent-detail:hover {
+      border-bottom-color: var(--primary);
+    }
+
+    .footer-agent-desc {
+      font-size: 11.5px;
+      color: var(--gray);
+      line-height: 1.4;
+    }
+
+    .footer-qrcode-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .footer-agent-qrcode-wrap {
+      position: relative;
+      cursor: pointer;
+    }
+
+    .footer-agent-qrcode-wrap:hover .qr-edit-badge {
+      opacity: 1;
+    }
+
+    .qr-edit-badge {
+      position: absolute;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(24, 25, 28, 0.85);
+      color: #FFF;
+      font-size: 9px;
+      padding: 1px 5px;
+      border-radius: 8px;
+      white-space: nowrap;
+      opacity: 0;
+      transition: opacity 0.2s;
+      pointer-events: none;
+    }
+
+    .footer-qrcode-img {
+      width: 80px;
+      height: 80px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      padding: 3px;
+      background: #FFFFFF;
+      object-fit: contain;
+    }
+
+    .footer-qrcode-label {
+      font-size: 11px;
+      color: var(--gray);
+      font-weight: 600;
+    }
+
+    .footer-divider-v {
+      width: 1px;
+      height: 70px;
+      background: var(--line);
+    }
+
+    .footer-brand-box {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-shrink: 0;
+    }
+
+    .footer-brand-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .footer-brand-logo {
+      height: 38px;
+      object-fit: contain;
+    }
+
+    .footer-brand-title {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: var(--deep);
+    }
+
+    .footer-brand-sub {
+      font-size: 11.5px;
+      color: var(--gray);
+      margin-top: 2px;
+    }
+
+    .footer-bottom-disclaimer {
+      margin-top: 16px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--line);
+      font-size: 11px;
+      color: var(--gray);
+      text-align: center;
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .note {
+      font-size: 12px;
+      color: var(--gray);
+      line-height: 1.7;
+      background: var(--light);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+
+    @media (max-width:1000px) {
+      .kpi-row {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .grid2,
+      .grid3,
+      .dim-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+
+    /* KPI Sparkline 微趋势图容器 */
+    .kpi-with-spark {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 6px;
+      min-width: 0;
+      width: 100%;
+    }
+
+    .kpi-sparkline {
+      width: 70px;
+      height: 36px;
+      flex-shrink: 0;
+    }
+
+
+    .kpi-faint-watermark {
+      opacity: 0.35;
+      font-weight: 900;
+      color: var(--gray);
+      line-height: 1.2;
+      user-select: none;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 2px;
+    }
+
+    .kpi-faint-watermark .faint-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 13.5px;
+      line-height: 1.15;
+    }
+
+    .kpi-faint-watermark .faint-lbl {
+      display: inline-block;
+      width: 1.1em;
+      text-align: left;
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+
+    .kpi-faint-watermark .faint-val {
+      display: inline-block;
+      min-width: 1.5em;
+      text-align: right;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", Roboto, sans-serif;
+      font-feature-settings: "tnum";
+      font-variant-numeric: tabular-nums;
+      font-size: 13.5px;
+      font-weight: 800;
+    }
+
+
+
+    /* 保单构成：传承/生存/风险 三行排列 */
+    .pyramid-wrapper {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      width: 100%;
+      margin-top: 6px;
+      box-sizing: border-box;
+    }
+
+    .pyramid-row {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      width: 100%;
+      margin-bottom: 20px;
+    }
+
+    .pyramid-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .pyramid-row-header {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--deep);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    /* 第一行：传承保障 (1格满宽) */
+    .pyramid-row-grid-1 {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 10px;
+      width: 100%;
+    }
+
+    /* 第二行：生存保障 (2格等宽) */
+    .pyramid-row-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      width: 100%;
+    }
+
+    /* 第三行：风险保障 (4格等宽) */
+    .pyramid-row-grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      width: 100%;
+    }
+
+    @media (max-width: 960px) {
+      .pyramid-row-grid-4 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+
+    /* Brand Logo 图片 */
+    .brand-logo-img {
+      height: 42px;
+      width: 42px;
+      border-radius: 8px;
+      object-fit: cover;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, .2);
+      flex: none;
+      border: 1px solid rgba(255, 255, 255, .2);
+    }
+
+
+    /* DeepSeek AI 权益解读与紧凑型多色剖析样式 */
+    .dimension-holistic-banner {
+      background: linear-gradient(135deg, var(--card) 0%, var(--light) 100%);
+      border: 1.5px solid var(--primary);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03);
+    }
+
+    .holistic-stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .holistic-stat-item {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px 12px;
+    }
+
+    .ai-compact-policy-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 8px;
+      transition: all 0.2s ease;
+    }
+
+    .ai-compact-policy-card:hover {
+      border-color: var(--primary);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
+    }
+
+    .ai-compact-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+      padding-bottom: 6px;
+      border-bottom: 1px dashed var(--line);
+      flex-wrap: wrap;
+    }
+
+    .ai-compact-title {
+      font-weight: 800;
+      font-size: 13px;
+      color: var(--deep);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .ai-compact-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .ai-pill-block {
+      padding: 7px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      line-height: 1.5;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .ai-pill-green {
+      background: rgba(16, 185, 129, 0.06);
+      border-left: 3px solid #10B981;
+      color: #065F46;
+    }
+
+    .ai-pill-cyan {
+      background: rgba(6, 182, 212, 0.06);
+      border-left: 3px solid #06B6D4;
+      color: #0E7490;
+    }
+
+    .ai-pill-amber {
+      background: rgba(245, 158, 11, 0.06);
+      border-left: 3px solid #F59E0B;
+      color: #92400E;
+    }
+
+    .ai-pill-blue {
+      background: rgba(59, 130, 246, 0.06);
+      border-left: 3px solid #3B82F6;
+      color: #1E40AF;
+    }
+
+    .ai-pill-red {
+      background: rgba(239, 68, 68, 0.06);
+      border-left: 3px solid #EF4444;
+      color: #991B1B;
+    }
+
+    .policy-modal-table-wrap {
+      overflow-x: auto;
+      margin-bottom: 16px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: var(--card);
+    }
+
+    .policy-modal-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      min-width: 680px;
+    }
+
+    .policy-modal-table th {
+      background: var(--light, #F8FAFC);
+      padding: 9px 12px;
+      font-weight: 700;
+      color: var(--deep);
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    .policy-modal-table td {
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--line);
+      color: var(--ink);
+      vertical-align: middle;
+    }
+
+    .policy-toggle-expand-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: var(--light);
+      border: 1px solid var(--line);
+      color: var(--deep);
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .policy-toggle-expand-btn:hover {
+      background: var(--line);
+      border-color: var(--gray);
+    }
+
+    /* 保司资料库样式 */
+    .insurers-lib-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+      gap: 14px;
+    }
+
+    .ins-lib-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 14px 16px;
+      transition: all 0.2s ease;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .ins-lib-card:hover {
+      border-color: var(--primary);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.06);
+      transform: translateY(-1px);
+    }
+
+    .ins-lib-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding-bottom: 8px;
+      border-bottom: 1px dashed var(--line);
+    }
+
+    .ins-lib-name-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .ins-lib-name {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--deep);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .ins-lib-metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      background: var(--light, #F8FAFC);
+      border-radius: 8px;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+    }
+
+    .ins-lib-metric-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .ins-lib-metric-label {
+      font-size: 11px;
+      color: var(--gray);
+    }
+
+    .ins-lib-metric-val {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--deep);
+    }
+
+    .ai-pill-label {
+      font-weight: 800;
+      font-size: 11.5px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .ai-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 800;
+      background: #18191C;
+      color: #FFCB26;
+      flex: none;
+    }
+
+    /* 缺口分析两列网格 */
+    .gap-advice-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 8px;
+    }
+
+    @media (max-width: 800px) {
+      .gap-advice-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .gap-advice-item {
+      padding: 12px 14px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: var(--light);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      box-sizing: border-box;
+    }
+
+    .gap-advice-item-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+
+
+
+    /* 保障缺口多人模式成员切换 Tab */
+    .gap-members-bar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+      background: var(--light);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 14px;
+      flex-wrap: wrap;
+    }
+
+    .gap-members-label {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--deep);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .gap-tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .gap-tab-btn {
+      padding: 6px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--ink);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all .15s;
+    }
+
+    .gap-tab-btn:hover {
+      border-color: var(--deep);
+    }
+
+    .gap-tab-btn.active {
+      background: var(--deep);
+      color: #fff;
+      border-color: var(--deep);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, .12);
+    }
+
+    /* 成员专属背景色体系与表格行微底色 */
+    .member-row-0 {
+      background: rgba(59, 130, 246, 0.045);
+    }
+
+    .member-row-0:hover {
+      background: rgba(59, 130, 246, 0.09) !important;
+    }
+
+    .member-row-1 {
+      background: rgba(236, 72, 153, 0.045);
+    }
+
+    .member-row-1:hover {
+      background: rgba(236, 72, 153, 0.09) !important;
+    }
+
+    .member-row-2 {
+      background: rgba(16, 185, 129, 0.045);
+    }
+
+    .member-row-2:hover {
+      background: rgba(16, 185, 129, 0.09) !important;
+    }
+
+    .member-row-3 {
+      background: rgba(245, 158, 11, 0.045);
+    }
+
+    .member-row-3:hover {
+      background: rgba(245, 158, 11, 0.09) !important;
+    }
+
+    /* 排序工具条 */
+    .list-sort-bar {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--light);
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      padding: 2px 4px;
+    }
+
+    .sort-label {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--gray);
+      padding: 0 4px;
+    }
+
+    .sort-btn {
+      border: none;
+      background: transparent;
+      color: var(--gray);
+      padding: 3px 8px;
+      border-radius: 5px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all .15s;
+    }
+
+    .sort-btn:hover {
+      color: var(--deep);
+    }
+
+    .sort-btn.active {
+      background: var(--card);
+      color: var(--deep);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, .08);
+    }
+
+    /* 可排序表头 */
+    th.sortable-th {
+      cursor: pointer;
+      user-select: none;
+      transition: background .15s;
+    }
+
+    th.sortable-th:hover {
+      background: var(--light);
+      color: var(--deep);
+    }
+
+    th.sortable-th.sorted {
+      color: var(--deep);
+      font-weight: 900;
+    }
+
+
+
+    /* 保障概览双栏与左右排版 */
+    .coverage-overview-row {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+      align-items: stretch;
+      width: 100%;
+    }
+
+    @media (min-width: 992px) {
+      .coverage-overview-row {
+        grid-template-columns: minmax(320px, 4.4fr) minmax(420px, 6.6fr);
+        gap: 16px;
+      }
+    }
+
+    .coverage-sub-block {
+      background: #ffffff;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      box-sizing: border-box;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+    }
+
+    .coverage-sub-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .coverage-sub-header .sub-title {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: var(--deep);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .member-coverage-section {
+      margin-bottom: 22px;
+    }
+
+    .member-coverage-section:last-child {
+      margin-bottom: 0;
+    }
+
+    .coverage-gap-subblock .dim-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      flex: 1;
+      width: 100%;
+    }
+
+    /* 窄视口 / 平板 / 移动端：自动切换为 2*3 (2列 x 3行) 布局 */
+    @media (max-width: 768px) {
+      .coverage-gap-subblock .dim-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 8px;
+      }
+    }
+
+    /* 保障额度块内具体产品及额度列表（无白底，融入卡片） */
+    .dim-products-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin: 6px 0;
+      padding: 5px 6px;
+      background: rgba(0, 0, 0, 0.025);
+      border: 1px dashed rgba(0, 0, 0, 0.1);
+      border-radius: 6px;
+      max-height: 85px;
+      overflow-y: auto;
+      box-sizing: border-box;
+    }
+
+    .dim-product-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      line-height: 1.35;
+      text-align: left;
+      width: 100%;
+      min-width: 0;
+      padding: 1px 2px;
+      border-radius: 4px;
+      transition: background 0.15s ease;
+      cursor: default;
+    }
+
+    .dim-product-row:hover {
+      background: rgba(255, 255, 255, 0.45);
+    }
+
+    .dim-product-row:hover .dim-prod-name {
+      color: var(--ink);
+      font-weight: 700;
+    }
+
+    /* 保障额度中公司名：微标徽章，颜色与字号与产品名区分 */
+    .dim-prod-company {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 700;
+      color: #2563EB;
+      background: #EFF6FF;
+      border: 1px solid #DBEAFE;
+      padding: 0 4px;
+      border-radius: 3px;
+      flex: none;
+      white-space: nowrap;
+      line-height: 1.35;
+    }
+
+    .dim-prod-name {
+      color: var(--ink);
+      font-weight: 600;
+      font-size: 11px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      text-align: left;
+      flex: 1;
+      min-width: 0;
+      cursor: default;
+      transition: color 0.15s ease;
+    }
+
+    .dim-prod-amt {
+      color: var(--deep);
+      font-weight: 700;
+      white-space: nowrap;
+      flex-shrink: 0;
+      font-size: 11px;
+      text-align: left;
+    }
+
+    .dim-prod-group {
+      opacity: 0.9;
+    }
+
+    .dim-empty-products {
+      font-size: 11px;
+      color: var(--gray);
+      margin: 6px 0;
+      padding: 4px 6px;
+      font-style: italic;
+      text-align: left;
+    }
+
+    /* 保障维度紧凑布局、半透明水印印章与右上角单数胶囊 */
+    .member-dim-block {
+      margin-bottom: 20px;
+    }
+
+    .member-dim-block:last-child {
+      margin-bottom: 0;
+    }
+
+    .member-dim-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 8px 12px;
+      background: #ffffff;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      margin-bottom: 10px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    /* 保单构成 · 保司聚合视图样式（每行一个保司） */
+    .company-struct-list {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      width: 100%;
+    }
+
+    .company-struct-card {
+      position: relative;
+      overflow: hidden;
+      border: 1.5px solid var(--line);
+      border-radius: 14px;
+      background: var(--card);
+      padding: 18px 22px;
+      box-sizing: border-box;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.03);
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .company-struct-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.07);
+      border-color: var(--primary);
+    }
+
+    /* 保司资本背景属性标签 (国资/外资/合资/民营/相互) */
+    .tag-cap {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 800;
+      letter-spacing: -0.2px;
+      white-space: nowrap;
+      user-select: none;
+      line-height: 1.4;
+    }
+
+    .tag-cap-central {
+      background: rgba(220, 38, 38, 0.12);
+      color: #B91C1C;
+      border: 1px solid rgba(220, 38, 38, 0.35);
+    }
+
+    .tag-cap-local {
+      background: rgba(217, 119, 6, 0.12);
+      color: #B45309;
+      border: 1px solid rgba(217, 119, 6, 0.35);
+    }
+
+    .tag-cap-foreign {
+      background: rgba(124, 58, 237, 0.12);
+      color: #6D28D9;
+      border: 1px solid rgba(124, 58, 237, 0.35);
+    }
+
+    .tag-cap-jv {
+      background: rgba(2, 132, 199, 0.12);
+      color: #0369A1;
+      border: 1px solid rgba(2, 132, 199, 0.35);
+    }
+
+    .tag-cap-private {
+      background: rgba(71, 85, 105, 0.12);
+      color: #334155;
+      border: 1px solid rgba(71, 85, 105, 0.3);
+    }
+
+    .tag-cap-mutual {
+      background: rgba(16, 185, 129, 0.12);
+      color: #047857;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+
+    /* 半透明大字风险评级印章 */
+    .comp-watermark-rating {
+      position: absolute;
+      right: 24px;
+      top: 8px;
+      font-size: 64px;
+      font-weight: 900;
+      letter-spacing: 2px;
+      line-height: 1;
+      pointer-events: none;
+      user-select: none;
+      z-index: 0;
+      transform: rotate(-3deg);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", Roboto, sans-serif;
+    }
+
+    .comp-watermark-rating.rating-green {
+      color: #10B981;
+      opacity: 0.16;
+    }
+
+    .comp-watermark-rating.rating-amber {
+      color: #F59E0B;
+      opacity: 0.20;
+    }
+
+    .comp-watermark-rating.rating-red {
+      color: #EF4444;
+      opacity: 0.18;
+    }
+
+    .comp-watermark-rating.rating-gray {
+      color: #94A3B8;
+      opacity: 0.14;
+    }
+
+    .company-card-inner {
+      position: relative;
+      z-index: 1;
+    }
+
+    .company-struct-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 12px;
+    }
+
+    .company-title-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .company-name-main {
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--deep);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .company-name-sub {
+      font-size: 12px;
+      color: var(--gray);
+    }
+
+    .company-head-badges {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .company-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 8px;
+      background: var(--light);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px 12px;
+      margin-bottom: 12px;
+      text-align: center;
+    }
+
+    .company-kpi-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .company-kpi-label {
+      font-size: 11px;
+      color: var(--gray);
+    }
+
+    .company-kpi-value {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+
+    /* 险种类别分布 */
+    .company-cat-dist-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .company-dist-title {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--deep);
+      margin-right: 4px;
+    }
+
+    .company-dist-chips {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .company-dist-chip {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .company-note-box {
+      background: rgba(245, 158, 11, 0.06);
+      border-left: 3px solid #F59E0B;
+      border-radius: 0 6px 6px 0;
+      padding: 7px 12px;
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--ink);
+      margin-bottom: 14px;
+    }
+
+    /* 旗下产品列表 */
+    .company-products-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .company-product-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 12px;
+      background: #ffffff;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      font-size: 12.5px;
+      gap: 12px;
+      transition: background .15s;
+    }
+
+    .company-product-item:hover {
+      background: #fafafa;
+    }
+
+    .comp-prod-expiry {
+      font-size: 11px;
+      font-weight: 700;
+      color: #475569;
+      background: #F1F5F9;
+      border: 1px solid #E2E8F0;
+      padding: 2px 7px;
+      border-radius: 5px;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      line-height: 1.2;
+    }
+    /* 1. 一年期：显红色 */
+    .comp-prod-expiry.expiry-annual {
+      color: #DC2626;
+      background: #FEF2F2;
+      border-color: #FECACA;
+    }
+    /* 2. 长期(XX年后)：黄色/琥珀色 */
+    .comp-prod-expiry.expiry-longterm {
+      color: #92400E;
+      background: #FFFBEB;
+      border-color: #FDE68A;
+    }
+    /* 3. 终身：绿色 */
+    .comp-prod-expiry.expiry-lifetime {
+      color: #065F46;
+      background: #ECFDF5;
+      border-color: #A7F3D0;
+    }
+
+    .dim-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+    }
+
+    @media (min-width: 1200px) {
+      .dim-grid {
+        grid-template-columns: repeat(6, 1fr);
+      }
+    }
+
+    @media (min-width: 768px) and (max-width: 1199px) {
+      .dim-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    .dim {
+      position: relative;
+      overflow: hidden;
+      border: 1.5px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 12px;
+      background: var(--card);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-sizing: border-box;
+      min-height: 115px;
+      transition: all .2s cubic-bezier(0.4, 0, 0.2, 1);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+    }
+
+    .dim:hover {
+      transform: translateY(-1.5px);
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+    }
+
+    .dim.ok {
+      border-color: var(--gap-ok, #10B981);
+      border-top: 3.5px solid var(--gap-ok, #10B981);
+      background: linear-gradient(180deg, rgba(var(--gap-ok-rgb, 16, 185, 129), 0.14) 0%, rgba(var(--gap-ok-rgb, 16, 185, 129), 0.03) 100%);
+    }
+
+    .dim.ok .dim-name-title {
+      color: var(--gap-ok, #065F46);
+      filter: brightness(0.75);
+    }
+
+    .dim.ok .dim-val-text {
+      color: var(--gap-ok, #047857);
+    }
+
+    .dim.warn {
+      border-color: var(--gap-warn, #F59E0B);
+      border-top: 3.5px solid var(--gap-warn, #F59E0B);
+      background: linear-gradient(180deg, rgba(var(--gap-warn-rgb, 245, 158, 11), 0.15) 0%, rgba(var(--gap-warn-rgb, 245, 158, 11), 0.03) 100%);
+    }
+
+    .dim.warn .dim-name-title {
+      color: var(--gap-warn, #92400E);
+      filter: brightness(0.7);
+    }
+
+    .dim.warn .dim-val-text {
+      color: var(--gap-warn, #D97706);
+    }
+
+    .dim.bad {
+      border-color: var(--gap-bad, #EF4444);
+      border-top: 3.5px solid var(--gap-bad, #EF4444);
+      background: linear-gradient(180deg, rgba(var(--gap-bad-rgb, 239, 68, 68), 0.14) 0%, rgba(var(--gap-bad-rgb, 239, 68, 68), 0.02) 100%);
+    }
+
+    .dim.bad .dim-name-title {
+      color: var(--gap-bad, #991B1B);
+      filter: brightness(0.7);
+    }
+
+    .dim.bad .dim-val-text {
+      color: var(--gap-bad, #DC2626);
+    }
+
+    /* 半透明背景水印印章 */
+    .dim-bg-watermark {
+      position: absolute;
+      right: 6px;
+      bottom: 2px;
+      font-size: 26px;
+      font-weight: 900;
+      letter-spacing: 1.5px;
+      pointer-events: none;
+      user-select: none;
+      z-index: 0;
+      line-height: 1;
+      transform: rotate(-6deg);
+    }
+
+    .dim-bg-watermark.ok {
+      color: var(--gap-ok, #10B981);
+      opacity: 0.22;
+    }
+
+    .dim-bg-watermark.warn {
+      color: var(--gap-warn, #F59E0B);
+      opacity: 0.24;
+    }
+
+    .dim-bg-watermark.bad {
+      color: var(--gap-bad, #EF4444);
+      opacity: 0.20;
+    }
+
+    /* 卡片内容层置于水印上方 */
+    .dim-content-box {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+    }
+
+    .dim-top-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 2px;
+    }
+
+    .dim-name-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* 右上角个单数/团单数徽章 */
+    .dim-count-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: var(--light);
+      border: 1px solid var(--line);
+      color: var(--gray);
+      white-space: nowrap;
+    }
+
+    .dim-count-pill .cnt-p {
+      color: var(--deep);
+    }
+
+    .dim-count-pill .cnt-g {
+      color: #B45309;
+    }
+
+    .dim-val-text {
+      font-size: 15px;
+      font-weight: 900;
+      color: var(--deep);
+      line-height: 1.25;
+      margin: 1px 0 3px 0;
+    }
+
+    /* 解读文字 */
+    .dim-detail-adv {
+      font-size: 11px;
+      line-height: 1.4;
+      color: var(--ink);
+      opacity: 0.9;
+      border-top: 1px dashed rgba(0, 0, 0, 0.06);
+      padding-top: 4px;
+      margin-top: auto;
+    }
+
+
+
+    /* 保障维度与节税专属彩色标签 */
+    .dim-badge-list {
+      display: flex;
+      flex-wrap: nowrap;
+      gap: 4px;
+      align-items: center;
+      white-space: nowrap;
+    }
+
+    .dim-badge {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--light);
+      color: var(--deep);
+      border: 1px solid var(--line);
+      white-space: nowrap;
+    }
+
+    .tax-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 800;
+      background: linear-gradient(135deg, #FFFBEB 0%, #FEF3C7 100%);
+      color: #B45309;
+      border: 1px solid #FCD34D;
+      white-space: nowrap;
+      box-shadow: 0 1px 3px rgba(180, 83, 9, 0.12);
+    }
+
+    /* 矩阵折叠容器 */
+    .matrix-collapse-wrap {
+      transition: max-height 0.3s ease, opacity 0.3s ease;
+      overflow: hidden;
+    }
+
+    .matrix-collapse-wrap.collapsed {
+      max-height: 0 !important;
+      opacity: 0;
+      margin: 0;
+    }
+
+
+    /* 全屏解析蒙版进度指示层 */
+    .upload-progress-mask {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: rgba(15, 23, 42, 0.75);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      z-index: 99999;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .upload-progress-mask.active {
+      display: flex !important;
+    }
+
+    .upload-mask-card {
+      background: #ffffff;
+      border-radius: 16px;
+      padding: 32px 36px;
+      width: 90%;
+      max-width: 440px;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35);
+      text-align: center;
+      box-sizing: border-box;
+      animation: zoomIn .2s ease-out;
+    }
+
+    .mask-spinner {
+      width: 44px;
+      height: 44px;
+      border: 4px solid #E2E8F0;
+      border-top-color: #FFCB26;
+      border-radius: 50%;
+      margin: 0 auto 16px auto;
+      animation: maskSpin 0.8s linear infinite;
+    }
+
+    @keyframes maskSpin {
+      0% {
+        transform: rotate(0deg);
+      }
+
+      100% {
+        transform: rotate(360deg);
+      }
+    }
+
+    .mask-title {
+      font-size: 17px;
+      font-weight: 800;
+      color: #0F172A;
+      margin: 0 0 16px 0;
+    }
+
+    .mask-progress-bar-bg {
+      width: 100%;
+      height: 10px;
+      background: #E2E8F0;
+      border-radius: 5px;
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+
+    .mask-progress-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #FFCB26 0%, #F59E0B 100%);
+      border-radius: 5px;
+      transition: width 0.35s ease;
+    }
+
+    .mask-status-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+      color: #64748B;
+      font-weight: 600;
+    }
+
+    /* 全局文件拖拽覆盖层 */
+    .drag-drop-overlay {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(24, 25, 28, 0.78);
+      backdrop-filter: blur(6px);
+      z-index: 99999;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .drag-drop-overlay.active {
+      display: flex;
+    }
+
+    .drag-drop-box {
+      border: 3px dashed var(--primary);
+      border-radius: 18px;
+      padding: 46px 60px;
+      text-align: center;
+      background: rgba(24, 25, 28, 0.92);
+      color: #fff;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+      animation: zoomIn .18s ease;
+      pointer-events: none;
+    }
+
+    .drag-icon {
+      font-size: 52px;
+      margin-bottom: 12px;
+      animation: bounce 1s infinite alternate ease-in-out;
+    }
+
+    @keyframes bounce {
+      from {
+        transform: translateY(0);
+      }
+
+      to {
+        transform: translateY(-8px);
+      }
+    }
+
+    .drag-title {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--primary);
+      margin-bottom: 6px;
+    }
+
+    .drag-sub {
+      font-size: 13px;
+      color: #CBD5E1;
+    }
+
+    /* 顶部 drop-zone 拖拽高亮 */
+    .drop-zone.drag-over {
+      border-color: #FFCB26 !important;
+      background: rgba(255, 203, 38, 0.28) !important;
+      transform: scale(1.03);
+    }
+
+    /* 配色方案二级折叠下拉菜单 */
+    .dropdown-menu-wrap {
+      position: relative;
+      display: inline-block;
+    }
+
+    .dropdown-btn {
+      background: var(--light);
+      color: var(--deep);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 7px 13px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all .15s;
+    }
+
+    .dropdown-btn:hover {
+      background: rgba(255, 203, 38, .2);
+      border-color: var(--primary);
+      color: var(--deep);
+    }
+
+    .dropdown-arrow {
+      font-size: 10px;
+      transition: transform .2s;
+    }
+
+    .dropdown-menu-wrap.open .dropdown-arrow {
+      transform: rotate(180deg);
+    }
+
+    .dropdown-menu {
+      display: none;
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, .22);
+      min-width: 220px;
+      padding: 8px 6px;
+      z-index: 1000;
+      animation: fadeIn .15s ease;
+    }
+
+    .dropdown-menu-wrap.open .dropdown-menu,
+    .dropdown-menu.show,
+    .dropdown-wrapper.open .dropdown-menu {
+      display: block !important;
+    }
+
+    .dropdown-group-title {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--gray);
+      padding: 6px 10px 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .dropdown-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border: none;
+      background: transparent;
+      color: var(--ink);
+      font-size: 12.5px;
+      font-weight: 600;
+      border-radius: 6px;
+      cursor: pointer;
+      text-align: left;
+      transition: all .12s;
+    }
+
+    .dropdown-item:hover {
+      background: var(--light);
+      color: var(--deep);
+    }
+
+    .dropdown-item.active {
+      background: var(--light);
+      color: var(--deep);
+      font-weight: 800;
+    }
+
+    .dropdown-item.custom-link {
+      color: var(--deep);
+      font-weight: 700;
+      border-top: 1px dashed var(--line);
+      border-radius: 0 0 6px 6px;
+      margin-top: 4px;
+      padding-top: 8px;
+    }
+
+    .dropdown-divider {
+      height: 1px;
+      background: var(--line);
+      margin: 6px 4px;
+    }
+
+    .dropdown-submenu-wrap {
+      position: relative;
+      width: 100%;
+    }
+
+    .dropdown-submenu-wrap:hover .dropdown-submenu {
+      display: flex;
+    }
+
+    .dropdown-submenu {
+      display: none;
+      position: absolute;
+      top: 0;
+      right: 100%;
+      margin-right: 6px;
+      min-width: 220px;
+      background: var(--card);
+      border: 1.5px solid var(--line);
+      border-radius: 8px;
+      padding: 6px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.16);
+      flex-direction: column;
+      gap: 2px;
+      z-index: 10001;
+      animation: fadeIn .15s ease;
+    }
+
+    .theme-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      flex: none;
+    }
+
+    .color-pair {
+      display: flex;
+      gap: 3px;
+      align-items: center;
+    }
+
+    .color-pair i {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+    }
+
+    /* 金字塔格子与背景半透明保单数 */
+    .pyr-box {
+      background: var(--card);
+      border: 1.5px solid var(--line);
+      border-radius: 9px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      text-align: left;
+      position: relative;
+      transition: all .2s;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, .02);
+      min-height: 84px;
+      box-sizing: border-box;
+      width: 100%;
+      min-width: 0;
+      cursor: pointer;
+      overflow: hidden;
+    }
+
+    .pyr-box:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, .09);
+    }
+
+    .pyr-box.missing {
+      border-style: dashed;
+      background: rgba(0, 0, 0, .015);
+      opacity: 0.8;
+    }
+
+    .pyr-box .box-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      margin-bottom: 6px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .pyr-box .cat-name {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .cat-policies-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      width: 100%;
+      position: relative;
+      z-index: 1;
+    }
+
+    .policy-row-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      line-height: 1.35;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .company-highlight {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 700;
+      color: #1D4ED8;
+      background: #EFF6FF;
+      border: 1px solid #DBEAFE;
+      padding: 0 4px;
+      border-radius: 3px;
+      flex: none;
+      letter-spacing: 0.1px;
+      line-height: 1.35;
+      white-space: nowrap;
+    }
+
+    .policy-name-text {
+      color: var(--ink);
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1;
+    }
+
+    .cat-empty-tip {
+      font-size: 11.5px;
+      color: var(--gray);
+      margin-top: 4px;
+      font-style: normal;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* 背景大号半透明保单数水印 */
+    .pyr-box-bg-count {
+      position: absolute;
+      right: 8px;
+      bottom: 2px;
+      font-size: 54px;
+      font-weight: 900;
+      font-family: "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1;
+      pointer-events: none;
+      user-select: none;
+      z-index: 0;
+      transition: all .2s ease;
+      letter-spacing: -2px;
+    }
+
+    .pyr-box:hover .pyr-box-bg-count {
+      transform: scale(1.08) translateY(-2px);
+    }
+
+
+
+    /* 模态弹窗 */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, .55);
+      backdrop-filter: blur(4px);
+      z-index: 9999;
+      align-items: center;
+      justify-content: center;
+      animation: fadeIn .2s;
+    }
+
+    .modal-overlay.active {
+      display: flex;
+    }
+
+    .modal-card {
+      background: var(--card);
+      border-radius: 14px;
+      width: 90%;
+      max-width: 860px;
+      max-height: 85vh;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, .3);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      animation: zoomIn .2s;
+    }
+
+    .modal-header {
+      padding: 16px 22px;
+      background: var(--card) !important;
+      color: var(--deep) !important;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .modal-title {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--deep) !important;
+    }
+
+    .modal-close,
+    .modal-close-btn {
+      background: transparent;
+      border: none;
+      color: var(--gray);
+      font-size: 20px;
+      cursor: pointer;
+      line-height: 1;
+      padding: 0 4px;
+      transition: color .15s ease;
+    }
+
+    .modal-close:hover,
+    .modal-close-btn:hover {
+      color: var(--deep);
+    }
+
+    .modal-body {
+      padding: 18px 20px;
+      overflow-y: auto;
+    }
+
+    /* 险种多彩标签样式 */
+    .cat-tag {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    /* 险种多彩标签：终身寿绿色，重疾黄色 */
+    .cat-tag-life {
+      background: #D1FAE5;
+      color: #065F46;
+      border: 1px solid #A7F3D0;
+    }
+
+    .cat-tag-illness {
+      background: #FEF3C7;
+      color: #92400E;
+      border: 1px solid #FDE68A;
+    }
+
+    .cat-tag-annuity {
+      background: #EDE9FE;
+      color: #5B21B6;
+      border: 1px solid #DDD6FE;
+    }
+
+    .cat-tag-term {
+      background: #DBEAFE;
+      color: #1E40AF;
+      border: 1px solid #BFDBFE;
+    }
+
+    .cat-tag-medical {
+      background: #CFFAFE;
+      color: #0E7490;
+      border: 1px solid #A5F3FC;
+    }
+
+    .cat-tag-accident {
+      background: #FFE4E6;
+      color: #9F1239;
+      border: 1px solid #FECDD3;
+    }
+
+    .cat-tag-nursing {
+      background: #FFEDD5;
+      color: #9A3412;
+      border: 1px solid #FED7AA;
+    }
+
+    .cat-tag-default {
+      background: #F1F5F9;
+      color: #475569;
+      border: 1px solid #E2E8F0;
+    }
+
+    /* 保单清单 Tab 筛选器 */
+    .list-filter-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .list-tabs {
+      display: flex;
+      gap: 6px;
+    }
+
+    .list-tab-btn {
+      padding: 5px 12px;
+      border-radius: 7px;
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--gray);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .list-tab-btn.active {
+      background: var(--deep);
+      color: #fff;
+      border-color: var(--deep);
+    }
+
+    /* 主险与附加险层级展示样式 */
+    .tag-main {
+      background: #EFF6FF;
+      color: #1D4ED8;
+      border: 1px solid #BFDBFE;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      vertical-align: middle;
+    }
+
+    .tag-rider {
+      background: #F1F5F9;
+      color: #475569;
+      border: 1px solid #CBD5E1;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      vertical-align: middle;
+      line-height: 1.2;
+    }
+
+    .rider-count-pill {
+      background: rgba(217, 119, 6, 0.12);
+      color: #B45309;
+      border: 1px solid rgba(217, 119, 6, 0.28);
+      border-radius: 12px;
+      padding: 1px 7px;
+      font-size: 11px;
+      font-weight: 600;
+      margin-left: 6px;
+      display: inline-flex;
+      align-items: center;
+      vertical-align: middle;
+    }
+
+    .policy-main-row {
+      font-weight: 600;
+      background: var(--card);
+    }
+
+    .policy-rider-row {
+      background: rgba(248, 250, 252, 0.7);
+    }
+
+    .policy-rider-row td {
+      border-top: 1px dashed rgba(226, 232, 240, 0.85) !important;
+      padding-top: 7px !important;
+      padding-bottom: 7px !important;
+      font-size: 12.5px;
+    }
+
+    .tree-connector {
+      color: #94A3B8;
+      font-family: monospace;
+      font-size: 13px;
+      font-weight: 700;
+      margin-right: 4px;
+      user-select: none;
+    }
+
+    .policy-name-cell {
+      display: flex;
+      align-items: center;
+      flex-wrap: nowrap;
+      white-space: nowrap;
+      gap: 6px;
+    }
+
+    .parent-main-desc {
+      font-size: 11px;
+      color: var(--gray);
+      margin-top: 2px;
+    }
+
+    /* 附加险折叠与展开胶囊样式 */
+    .rider-toggle-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      background: rgba(100, 116, 139, 0.1);
+      color: #475569;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 10px;
+      padding: 1px 7px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.15s ease;
+      vertical-align: middle;
+      margin-left: 6px;
+    }
+
+    .rider-toggle-pill:hover {
+      background: rgba(100, 116, 139, 0.2);
+      color: var(--deep);
+      border-color: rgba(100, 116, 139, 0.5);
+      transform: translateY(-0.5px);
+    }
+
+    .rider-toggle-pill.expanded {
+      background: rgba(14, 116, 144, 0.12);
+      color: #0E7490;
+      border-color: rgba(14, 116, 144, 0.38);
+    }
+
+    .rider-pill-arrow {
+      font-size: 9px;
+      transition: transform 0.18s ease;
+      display: inline-block;
+    }
+
+    .rider-toggle-pill.expanded .rider-pill-arrow {
+      transform: rotate(180deg);
+    }
+
+    .company-product-rider {
+      background: rgba(248, 250, 252, 0.6);
+      border-left: 2.5px solid #CBD5E1 !important;
+      margin-left: 12px;
+      padding-left: 10px !important;
+      border-radius: 4px;
+    }
+
+    /* JSON 管理器样式 */
+    .json-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .json-btn-group {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .json-type-selector {
+      display: flex;
+      background: var(--light);
+      border-radius: 8px;
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .json-type-btn {
+      padding: 6px 12px;
+      border: none;
+      background: transparent;
+      color: var(--deep);
+      border-radius: 6px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all .15s;
+    }
+
+    .json-type-btn.active {
+      background: var(--card);
+      color: var(--ink);
+      box-shadow: 0 2px 5px rgba(0, 0, 0, .08);
+    }
+
+    .json-editor-box {
+      position: relative;
+      border: 1.5px solid var(--line);
+      border-radius: 10px;
+      overflow: hidden;
+      background: #1E1E1E;
+    }
+
+    .json-editor-textarea {
+      width: 100%;
+      height: 540px;
+      padding: 16px 18px;
+      font-family: "SFMono-Regular", Consolas, Monaco, "Courier New", monospace;
+      font-size: 13px;
+      line-height: 1.55;
+      background: #18191C;
+      color: #E2E8F0;
+      border: none;
+      outline: none;
+      resize: vertical;
+      box-sizing: border-box;
+      tab-size: 2;
+    }
+
+    .json-status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 14px;
+      background: #111317;
+      color: #94A3B8;
+      font-size: 12px;
+      border-top: 1px solid #2D3748;
+    }
+
+    .json-search-input {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 12px;
+      color: var(--ink);
+      outline: none;
+      width: 180px;
+    }
+  </style>
+</head>
+
+<body>
+  <div id="page">
+    <div id="report-export-wrap">
+      <header>
+        <div class="brand-box">
+          <img src="./static/logo.png" alt="不太保险 NONINSURANCE" class="brand-logo-img">
+          <div id="head-client-wrap">
+            <div class="t1">
+              <span id="head-client-name"
+                style="cursor:pointer;user-select:none;border-bottom:1.5px dashed var(--gray);padding:0 2px;transition:opacity .15s;"
+                data-poi-click="toggleClientNameMask" title="点击隐藏/显示客户姓名">客户</span>
+              <span> 的保单检视报告</span>
+            </div>
+            <div class="t2" id="head-sub">报告日期：--</div>
+          </div>
+        </div>
+        <div class="actions">
+          <!-- 1. 下载/导出图片按钮 (放在上传文件左边) -->
+          <button class="btn btn-primary" id="btn-export-page" data-poi-click="exportPage">📷 保存图片</button>
+
+          <!-- 2. 上传保单报告区域 -->
+          <label class="drop-zone" id="dz">📄 上传保单报告 (支持多选PDF)</label>
+          <input type="file" id="file" class="file-input" accept=".pdf" multiple>
+
+          <!-- 3. 页面宽度切换 (宽屏 vs 紧凑，不写长图) -->
+          <div class="width-selector">
+            <button class="width-btn active" id="btn-width-wide" data-poi-click="setPageWidth" data-arg="wide"
+              title="宽屏展示（默认 1560px）">🖥️ 宽屏</button>
+            <button class="width-btn" id="btn-width-compact" data-poi-click="setPageWidth" data-arg="compact" title="紧凑版面（1080px）">📱
+              紧凑</button>
+          </div>
+
+          <!-- 4. 更多设置折叠入口 (内含客户生日配置) -->
+          <div class="dropdown-menu-wrap" id="toolsDropdownWrap">
+            <button class="dropdown-btn" id="btnToolsDropdown" data-poi-click="toggleToolsDropdown">
+              <span>⚙️ 更多设置</span>
+              <span class="dropdown-arrow">▾</span>
+            </button>
+            <div class="dropdown-menu" id="toolsDropdownMenu" style="min-width:185px;">
+              <button class="dropdown-item" data-poi-click="openProductTagModal">
+                <span>🏷️ 标签配置</span>
+              </button>
+              <button class="dropdown-item" data-poi-click="openSkillModal">
+                <span>📝 Skill配置</span>
+              </button>
+              <a href="insurers.html" target="_blank" class="dropdown-item" data-poi-click="closeToolsDropdown" style="text-decoration:none;display:flex;align-items:center;width:100%;color:inherit;">
+                <span>🏛️ 保司资料库 ↗</span>
+              </a>
+              <button class="dropdown-item" data-poi-click="openColorModal">
+                <span>🎨 配色调整</span>
+              </button>
+              <button class="dropdown-item" data-poi-click="openJsonViewFromTop">
+                <span>📊 JSON编辑</span>
+              </button>
+              <button class="dropdown-item" data-poi-click="openClientBirthdayModal">
+                <span>🎂 客户生日与年龄配置</span>
+              </button>
+              <button class="dropdown-item" data-poi-click="clearSavedReport">
+                <span>🗑️ 清空当前报告</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- 默认未上传时的中央文件上传卡片 -->
+      <div id="hero-upload-section" class="hero-upload-card" style="display:block;">
+        <div class="hero-upload-inner" data-poi-click="triggerFileUpload">
+          <div class="hero-upload-icon">📄</div>
+          <div class="hero-upload-title">上传保单检视报告，开启全景智能分析</div>
+          <div class="hero-upload-sub">点击此处选择文件，或直接将 PDF 报告拖拽至页面任意区域</div>
+          <div class="hero-upload-tags">
+            <span class="hero-tag">✨ 支持中国银保信与保司官方在案合同</span>
+            <span class="hero-tag">👨‍👩‍👧 支持多选 PDF 自动识别合并家庭方案</span>
+            <span class="hero-tag">🔒 本地安全解析 · 隐私数据不离身</span>
+          </div>
+          <button class="btn btn-primary hero-upload-btn"
+            data-poi-click="triggerFileUpload" data-stop="1">
+            📤 立即选择保单报告 (PDF)
+          </button>
+        </div>
+      </div>
+
+      <!-- 保单总览（默认隐藏，上传 PDF 后展示） -->
+      <section class="tab" id="t-overview" style="display:none;">
+
+        <!-- 家庭成员指示条 (多报告时展示) -->
+        <div id="family-members-bar"
+          style="display:none;margin-bottom:12px;background:var(--light);border:1px solid var(--line);border-radius:10px;padding:10px 14px;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="font-size:13px;font-weight:800;color:var(--deep);">👨‍👩‍👧 家庭合并方案成员：</span>
+            <div id="family-members-chips" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+          </div>
+          <div style="font-size:12px;color:var(--gray);" id="family-members-stats"></div>
+        </div>
+
+        <!-- 顶部横排 4 个 KPI 卡片 -->
+        <div class="kpi-row" id="kpi-row" style="margin-bottom:12px;"></div>
+
+        <!-- 1. 保障概览（整合 保障维度金字塔、保障额度覆盖、医疗责任、生存责任，按被保人动态聚合渲染四个子模块） -->
+        <div id="coverage-overview-container"></div>
+
+        <!-- 2. 缴费计划（月度缴费计划 与 年度缴费计划 左右合并排版） -->
+        <div class="card" style="margin-bottom:12px;">
+          <div class="card-header-row">
+            <div class="card-title-wrap"
+              data-poi-click="toggleBlockCollapse" data-arg="block-payment-plans">
+              <button class="block-collapse-btn" title="收起/展开"><span class="collapse-icon">▾</span></button>
+              <h3>缴费计划</h3>
+            </div>
+            <div id="annual-summary-badges" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
+          </div>
+          <div id="block-payment-plans" class="collapsible-block-content">
+            <div class="payment-plans-grid">
+              <!-- 左侧：月度缴费计划（未来12个月） -->
+              <div class="payment-plan-col">
+                <div class="payment-plan-subhead">
+                  <span class="subhead-title">📅 月度缴费计划</span>
+                </div>
+                <div id="monthly-timeline-container" class="payment-timeline-wrapper"></div>
+              </div>
+
+              <!-- 右侧：年度缴费计划（未来十年） -->
+              <div class="payment-plan-col">
+                <div class="payment-plan-subhead">
+                  <span class="subhead-title">📈 年度缴费计划</span>
+                </div>
+                <div id="annual-timeline-container" class="payment-timeline-wrapper"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. 保单清单（支持个人被保 / 团体被保 / 作为投保人 筛选） -->
+        <div class="card" style="margin-bottom:12px;">
+          <div class="list-filter-bar">
+            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+              <div class="card-title-wrap"
+                data-poi-click="toggleBlockCollapse" data-arg="block-policy-list">
+                <button class="block-collapse-btn" title="收起/展开"><span class="collapse-icon">▾</span></button>
+                <h3>保单清单</h3>
+              </div>
+              <div class="list-tabs">
+                <button class="list-tab-btn active" id="btn-list-all" data-poi-click="filterPolicyList" data-arg="all">全部保单 (<span
+                    id="count-all">0</span>)</button>
+                <button class="list-tab-btn" id="btn-list-personal" data-poi-click="filterPolicyList" data-arg="personal">本人 (<span
+                    id="count-personal">0</span>)</button>
+                <button class="list-tab-btn" id="btn-list-group" data-poi-click="filterPolicyList" data-arg="group">团体 (<span
+                    id="count-group">0</span>)</button>
+                <button class="list-tab-btn" id="btn-list-family" data-poi-click="filterPolicyList" data-arg="family">家人 (<span
+                    id="count-family">0</span>)</button>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <!-- 排序切换器 -->
+              <div class="list-sort-bar">
+                <span class="sort-label">排序:</span>
+                <button class="sort-btn" id="btn-sort-member" style="display:none;"
+                  data-poi-click="setPolicySort" data-arg="member">成员</button>
+                <button class="sort-btn active" id="btn-sort-category" data-poi-click="setPolicySort" data-arg="category">险种</button>
+                <button class="sort-btn" id="btn-sort-date" data-poi-click="setPolicySort" data-arg="date">生效日期</button>
+              </div>
+              <!-- 一键展开/折叠附加险 -->
+              <button class="mini-btn" id="btn-toggle-all-riders"
+                style="padding:4px 10px;font-size:12px;display:flex;align-items:center;gap:4px;"
+                data-poi-click="toggleAllListRiders">
+                <span>➕ 展开附加险</span>
+              </button>
+              <!-- 自定义显示列下拉菜单 -->
+              <div class="dropdown-wrapper" id="col-settings-dropdown-wrapper" style="position:relative;">
+                <button class="mini-btn" id="btn-col-settings"
+                  style="padding:4px 10px;font-size:12px;display:flex;align-items:center;gap:4px;"
+                  data-poi-click="toggleColSettingsDropdown">
+                  ⚙️ 显示字段 ▾
+                </button>
+                <div class="dropdown-menu" id="col-settings-dropdown"
+                  style="right:0;left:auto;min-width:210px;padding:8px 10px;">
+                  <div class="dropdown-group-title"
+                    style="padding:4px 6px;display:flex;justify-content:space-between;align-items:center;">
+                    <span>表格显示字段</span>
+                    <button type="button" data-poi-click="resetDefaultColumns"
+                      style="font-size:11px;color:var(--primary);background:none;border:none;cursor:pointer;padding:0;">重置</button>
+                  </div>
+                  <div id="col-checkboxes-container"
+                    style="display:flex;flex-direction:column;gap:6px;max-height:300px;overflow-y:auto;padding:4px 2px;">
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="block-policy-list" class="collapsible-block-content">
+            <div id="policy-table-wrapper" style="overflow:auto;">
+              <table id="tbl-list"></table>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5. 保司解析 (保司聚合透视，置于保单清单下方) -->
+        <div class="card" style="margin-bottom:12px;">
+          <div class="card-header-row"
+            style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <div class="card-title-wrap"
+              data-poi-click="toggleBlockCollapse" data-arg="block-comp-struct">
+              <button class="block-collapse-btn" title="收起/展开"><span class="collapse-icon">▾</span></button>
+              <h3>保司解析</h3>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <button class="mini-btn" id="btn-toggle-comp-all-riders"
+                style="padding:4px 10px;font-size:12px;display:flex;align-items:center;gap:4px;"
+                data-poi-click="toggleAllCompStructureRiders">
+                <span>➕ 展开附加险</span>
+              </button>
+            </div>
+          </div>
+          <div id="block-comp-struct" class="collapsible-block-content">
+            <div id="company-structure-view"></div>
+          </div>
+        </div>
+
+        <!-- 6. 六维保障健康度评估与全景雷达模型 -->
+        <div class="card" id="card-health-radar">
+          <div class="card-header-row" style="flex-wrap:wrap;gap:8px;">
+            <div class="card-title-wrap"
+              data-poi-click="toggleBlockCollapse" data-arg="block-health-radar">
+              <button class="block-collapse-btn" title="收起/展开"><span class="collapse-icon">▾</span></button>
+              <h3>六维保障健康度评估</h3>
+            </div>
+            <div class="card-actions" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span class="no-export" style="font-size:11px;color:var(--gray);">💡 点击分数或点评文字可直接修改</span>
+              <button type="button" class="mini-btn no-export" id="btn-reset-health-radar" style="padding:3px 9px;font-size:11.5px;display:none;" data-poi-click="resetHealthRadarData" title="恢复初始计算的六维评分与点评内容">
+                🔄 重置评分
+              </button>
+              <div id="health-score-badge-wrap"></div>
+            </div>
+          </div>
+          <div id="block-health-radar" class="collapsible-block-content">
+            <!-- 📊 上部布局：左侧评分与综合评价，右上角六维雷达图 -->
+            <div class="health-overview-container" id="health-overview-container">
+              <div class="health-score-summary-panel" id="health-score-summary-panel"></div>
+              <div class="health-radar-panel">
+                <div id="ch-radar" style="width:100%;height:235px;"></div>
+              </div>
+            </div>
+            <!-- 🛡️ 下部布局：六大维度评分与优缺点深度点评网格 -->
+            <div id="radar-dim-eval-grid" class="radar-dim-eval-grid"></div>
+          </div>
+        </div>
+
+        <!-- 7. 保障优化待办与产品配置指引 (TODO 提示与行为指南) -->
+        <div class="card" id="card-todo-insights">
+          <div class="card-header-row" style="flex-wrap:wrap;gap:8px;">
+            <div class="card-title-wrap"
+              data-poi-click="toggleBlockCollapse" data-arg="block-insights">
+              <button class="block-collapse-btn" title="收起/展开"><span class="collapse-icon">▾</span></button>
+              <h3>保障优化待办与产品配置指引 (TODO)</h3>
+            </div>
+            <div class="card-actions no-export" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span style="font-size:11px;color:var(--gray);margin-right:2px;">💡 点击任意文字可直接修改</span>
+              <button type="button" class="mini-btn" style="padding:3px 9px;font-size:11.5px;" data-poi-click="addCustomTodoItem" title="手动新增一条自定义待办与配置建议">
+                ➕ 新增待办
+              </button>
+              <button type="button" class="mini-btn" id="btn-restore-hidden-todos" style="padding:3px 9px;font-size:11.5px;display:none;color:#D97706;border-color:#FCD34D;background:#FFFBEB;" data-poi-click="restoreAllHiddenTodos" title="恢复所有已隐藏的待办项">
+                🔄 恢复已隐藏 (<span id="hidden-todos-count">0</span>)
+              </button>
+              <button type="button" class="mini-btn" id="btn-toggle-todo-export" style="padding:3px 9px;font-size:11.5px;" data-poi-click="toggleTodoModuleExport" title="切换是否在导出图片时隐藏整个待办模块">
+                🙈 隐藏本模块
+              </button>
+            </div>
+          </div>
+          <div id="block-insights" class="collapsible-block-content">
+            <div id="insights"></div>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- 专属顾问名片与不太保险 Footer -->
+      <footer id="report-footer" class="report-footer-card">
+        <div class="footer-grid">
+          <!-- 代理人 / 规划顾问名片 -->
+          <div class="footer-agent-box">
+            <div class="footer-agent-avatar-wrap" data-poi-click="triggerAvatarUpload" title="点击更换顾问头像">
+              <img src="./static/agent_avatar.png" id="footer-agent-avatar-img" alt="代理人卡通形象"
+                class="footer-agent-avatar">
+              <span class="avatar-edit-badge">📷 换头像</span>
+              <input type="file" id="input-agent-avatar" accept="image/*" style="display:none;"
+                data-poi-change="handleAgentAvatarUpload">
+            </div>
+            <div class="footer-agent-info">
+              <div class="footer-agent-name-row">
+                <span class="footer-agent-name" id="footer-agent-name" contenteditable="true"
+                  title="点击直接修改顾问姓名">专属保险规划顾问</span>
+              </div>
+              <div class="footer-agent-detail">📱 联系方式：<span id="footer-agent-contact" contenteditable="true"
+                  title="点击直接修改联系方式">138-0000-0000</span></div>
+              <div class="footer-agent-desc">专注家庭重疾、医疗防线与年金财富传承规划，提供独立客观中立的保单检视咨询</div>
+            </div>
+            <div class="footer-qrcode-box footer-agent-qrcode-wrap" data-poi-click="triggerQrUpload" title="点击更换个人微信二维码">
+              <img src="./static/agent_qrcode.png" id="footer-agent-qrcode-img" alt="代理人二维码" class="footer-qrcode-img">
+              <span class="qr-edit-badge">📷 换二维码</span>
+              <div class="footer-qrcode-label">扫码添加微信</div>
+              <input type="file" id="input-agent-qr" accept="image/*" style="display:none;"
+                data-poi-change="handleAgentQrUpload">
+            </div>
+          </div>
+
+          <div class="footer-divider-v"></div>
+
+          <!-- 不太保险 品牌标示（无需二维码） -->
+          <div class="footer-brand-box">
+            <div class="footer-brand-header">
+              <img src="./static/logo.png" alt="不太保险" class="footer-brand-logo">
+              <div>
+                <div class="footer-brand-title">Powered by 不太保险</div>
+                <div class="footer-brand-sub">通俗看懂保单 · 科学规划保障</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="footer-bottom-disclaimer">
+          <span>数据来源：中国银保信及保险公司官方在案合同文本</span>
+          <span>·</span>
+          <span>AI 智能检视辅助生成</span>
+          <span>·</span>
+          <span>本报告仅供投保检视与缺口分析参考，最终保单权益以正式保险合同载明为准</span>
+        </div>
+      </footer>
+    </div>
+
+  </div>
+
+  <!-- PDF 密码弹窗 Modal -->
+  <div class="modal-overlay" id="pdfPasswordModal" style="display:none;z-index:9999;">
+    <div class="modal-card"
+      style="max-width:440px;border:1.5px solid var(--primary);padding:24px 28px;border-radius:14px;">
+      <div class="modal-header">
+        <div class="modal-title">🔐 PDF 报告密码保护</div>
+        <button class="modal-close" data-poi-click="closePdfPasswordModal">✕</button>
+      </div>
+      <div style="font-size:13px;color:var(--gray);margin-bottom:14px;line-height:1.6;">
+        检测到上传的保单报告设有加密密码（通常为被保人证件号后 6 位或出生年月）。请输入密码后继续：
+      </div>
+      <div style="margin-bottom:14px;">
+        <input type="password" id="modal-pdf-pwd" class="json-search-input" placeholder="请输入 PDF 打开密码"
+          style="width:100%;box-sizing:border-box;padding:9px 12px;font-size:14px;border-radius:8px;"
+          data-poi-enter="submitPdfPassword">
+        <div id="modal-pdf-pwd-err" style="color:var(--red);font-size:12px;margin-top:6px;display:none;"></div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;">
+        <button class="mini-btn" data-poi-click="closePdfPasswordModal">取消</button>
+        <button class="btn btn-primary" style="padding:8px 18px;font-size:13px;"
+          data-poi-click="submitPdfPassword">确定并重新解析</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 保单分类详情模态弹窗 -->
+  <div class="modal-overlay" id="policyModal" data-poi-backdrop="closePolicyModal">
+    <div class="modal-card" style="padding:24px 28px;border-radius:14px;max-width:1040px;width:95%;max-height:88vh;">
+      <div class="modal-header">
+        <div class="modal-title" id="modalTitle">维度保单详情</div>
+        <button class="modal-close" data-poi-click="closePolicyModal">✕</button>
+      </div>
+      <div class="modal-body" id="modalBody">
+        <!-- 动态填充 -->
+      </div>
+    </div>
+  </div>
+
+  <!-- 🏛️ 保司资料库全景模态弹窗 -->
+  <div class="modal-overlay" id="insurersLibraryModal" style="display:none;z-index:9999;" data-poi-backdrop="closeInsurersLibraryModal">
+    <div class="modal-card" style="padding:24px 28px;border-radius:14px;max-width:1120px;width:95%;max-height:90vh;display:flex;flex-direction:column;">
+      <div class="modal-header" style="padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span style="font-size:17px;font-weight:800;color:var(--deep);">🏛️ 保险公司全景资料库</span>
+          <span class="tag tag-ok" id="insurers-lib-count-badge" style="font-weight:700;font-size:11.5px;">加载中...</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;flex:1;max-width:460px;min-width:260px;">
+          <input type="text" id="insurers-lib-search-input" placeholder="🔍 搜索保司名称、简称、股东、总部、评级..."
+            data-poi-input="filterInsurersLibrary"
+            style="width:100%;padding:7px 12px;border-radius:8px;border:1px solid var(--line);font-size:12.5px;background:var(--light);color:var(--deep);outline:none;">
+        </div>
+        <button class="modal-close" data-poi-click="closeInsurersLibraryModal">✕</button>
+      </div>
+
+      <!-- 分类标签过滤器 -->
+      <div style="display:flex;gap:6px;margin-bottom:14px;overflow-x:auto;padding-bottom:4px;flex-shrink:0;">
+        <button class="list-tab-btn active" id="btn-ins-cat-all" data-poi-click="filterInsurersByCategory" data-arg="all" style="padding:4px 12px;font-size:12px;">全部保司</button>
+        <button class="list-tab-btn" id="btn-ins-cat-life" data-poi-click="filterInsurersByCategory" data-arg="人身寿险" style="padding:4px 12px;font-size:12px;">人身寿险</button>
+        <button class="list-tab-btn" id="btn-ins-cat-prop" data-poi-click="filterInsurersByCategory" data-arg="财产保险" style="padding:4px 12px;font-size:12px;">财产保险</button>
+        <button class="list-tab-btn" id="btn-ins-cat-pension" data-poi-click="filterInsurersByCategory" data-arg="养老保险" style="padding:4px 12px;font-size:12px;">养老保险</button>
+        <button class="list-tab-btn" id="btn-ins-cat-foreign" data-poi-click="filterInsurersByCategory" data-arg="外资合资" style="padding:4px 12px;font-size:12px;">外资/合资</button>
+        <button class="list-tab-btn" id="btn-ins-cat-state" data-poi-click="filterInsurersByCategory" data-arg="央企国资" style="padding:4px 12px;font-size:12px;">央企/国资</button>
+      </div>
+
+      <!-- 保司卡片列表容器 -->
+      <div id="insurers-lib-list-container" style="flex:1;overflow-y:auto;padding-right:4px;">
+        <!-- 动态渲染 -->
+      </div>
+    </div>
+  </div>
+
+  <!-- 保障建议与着色标准设置 Modal -->
+  <div class="modal-overlay" id="benchmarkSettingsModal" style="display:none;z-index:9999;">
+    <div class="modal-card"
+      style="max-width:580px;border:1.5px solid var(--primary);padding:26px 30px;border-radius:16px;box-shadow:0 12px 36px rgba(0,0,0,0.18);">
+      <div class="modal-header" style="margin-bottom:18px;">
+        <div class="modal-title" style="font-size:17px;font-weight:800;color:var(--deep);">🎯 保障建议与着色标准设置</div>
+        <button class="modal-close" data-poi-click="closeBenchmarkModal">✕</button>
+      </div>
+
+      <!-- 内部切换标签 -->
+      <div class="list-tabs" style="margin-bottom:18px;">
+        <button class="list-tab-btn active" id="btn-bm-tab-amount" data-poi-click="switchBenchmarkTab" data-arg="amount"
+          style="padding:6px 16px;font-size:13px;">📊 额度达标基准</button>
+        <button class="list-tab-btn" id="btn-bm-tab-color" data-poi-click="switchBenchmarkTab" data-arg="color"
+          style="padding:6px 16px;font-size:13px;">🎨 缺口着色标准</button>
+      </div>
+
+      <!-- 1. 额度达标基准面板 -->
+      <div id="bm-panel-amount">
+        <div style="font-size:12.5px;color:var(--gray);margin-bottom:16px;line-height:1.6;">
+          自定义客户生日与各保障维度的分析基准线。系统将自动联动推算当年客户年龄，并以卡片着色智能预警缺口。
+        </div>
+        <div style="display:flex;flex-direction:column;gap:12px;margin-bottom:24px;">
+          <div
+            style="display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:#EFF6FF;border-radius:10px;border:1px solid #BFDBFE;">
+            <div>
+              <div style="font-size:13.5px;font-weight:700;color:#1E40AF;">🎂 客户出生日期 (计算各年度年龄)</div>
+              <div style="font-size:11.5px;color:#3B82F6;margin-top:2px;">用于生存责任与年度缴费计划中推算展示当年客户年龄</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <input type="text" id="bm-client-birthday" class="json-search-input" placeholder="如 1989-05-12 或 1989"
+                style="width:145px;text-align:right;font-weight:700;font-size:13px;padding:6px 10px;">
+            </div>
+          </div>
+
+          <div
+            style="display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:var(--light);border-radius:10px;border:1px solid var(--line);">
+            <div>
+              <div style="font-size:13.5px;font-weight:700;color:var(--ink);">🛡️ 重疾保障达标基准</div>
+              <div style="font-size:11.5px;color:var(--gray);margin-top:2px;">低于此额度判定为「需补充」</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <input type="number" id="bm-disease" class="json-search-input"
+                style="width:88px;text-align:right;font-weight:700;font-size:14px;padding:6px 10px;" min="1" max="1000"
+                step="5">
+              <span style="font-size:13px;font-weight:700;color:var(--deep);">万元</span>
+            </div>
+          </div>
+
+          <div
+            style="display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:var(--light);border-radius:10px;border:1px solid var(--line);">
+            <div>
+              <div style="font-size:13.5px;font-weight:700;color:var(--ink);">🏥 医疗保障达标基准</div>
+              <div style="font-size:11.5px;color:var(--gray);margin-top:2px;">百万医疗险保障覆盖标杆</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <input type="number" id="bm-medical" class="json-search-input"
+                style="width:88px;text-align:right;font-weight:700;font-size:14px;padding:6px 10px;" min="10" max="2000"
+                step="50">
+              <span style="font-size:13px;font-weight:700;color:var(--deep);">万元</span>
+            </div>
+          </div>
+
+          <div
+            style="display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:var(--light);border-radius:10px;border:1px solid var(--line);">
+            <div>
+              <div style="font-size:13.5px;font-weight:700;color:var(--ink);">💰 节税满额标准（年）</div>
+              <div style="font-size:11.5px;color:var(--gray);margin-top:2px;">个人养老金与税优健康险限额</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <input type="number" id="bm-tax" class="json-search-input"
+                style="width:88px;text-align:right;font-weight:700;font-size:14px;padding:6px 10px;" min="1000"
+                max="100000" step="1200">
+              <span style="font-size:13px;font-weight:700;color:var(--deep);">元</span>
+            </div>
+          </div>
+
+          <div
+            style="display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:var(--light);border-radius:10px;border:1px solid var(--line);">
+            <div>
+              <div style="font-size:13.5px;font-weight:700;color:var(--ink);">🕊️ 身故保障达标基准</div>
+              <div style="font-size:11.5px;color:var(--gray);margin-top:2px;">家庭支柱寿险责任基准</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <input type="number" id="bm-death" class="json-search-input"
+                style="width:88px;text-align:right;font-weight:700;font-size:14px;padding:6px 10px;" min="10" max="5000"
+                step="50">
+              <span style="font-size:13px;font-weight:700;color:var(--deep);">万元</span>
+            </div>
+          </div>
+
+          <div
+            style="display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:var(--light);border-radius:10px;border:1px solid var(--line);">
+            <div>
+              <div style="font-size:13.5px;font-weight:700;color:var(--ink);">⚡ 意外身故伤残基准</div>
+              <div style="font-size:11.5px;color:var(--gray);margin-top:2px;">综合意外风险保额基准</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <input type="number" id="bm-accident" class="json-search-input"
+                style="width:88px;text-align:right;font-weight:700;font-size:14px;padding:6px 10px;" min="10" max="2000"
+                step="10">
+              <span style="font-size:13px;font-weight:700;color:var(--deep);">万元</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. 缺口着色标准面板 -->
+      <div id="bm-panel-color" style="display:none;">
+        <div style="font-size:12.5px;color:var(--gray);margin-bottom:16px;line-height:1.6;">
+          自定义保障维度卡片、印章与图表在不同责任覆盖状态下的着色标准。
+        </div>
+
+        <!-- 快捷配色预设 -->
+        <div
+          style="margin-bottom:16px;padding:12px 16px;background:var(--light);border-radius:10px;border:1px solid var(--line);">
+          <div style="font-size:12px;font-weight:700;color:var(--gray);margin-bottom:8px;">🎨 快捷配色方案</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="mini-btn" data-poi-click="applyGapColorPreset" data-arg="classic"
+              style="padding:4px 12px;font-size:12px;">经典红黄绿</button>
+            <button class="mini-btn" data-poi-click="applyGapColorPreset" data-arg="vibrant"
+              style="padding:4px 12px;font-size:12px;">活力蓝橙红</button>
+            <button class="mini-btn" data-poi-click="applyGapColorPreset" data-arg="morandi"
+              style="padding:4px 12px;font-size:12px;">莫兰迪雅致</button>
+          </div>
+        </div>
+
+        <!-- 自定义色块选择 -->
+        <div style="display:flex;flex-direction:column;gap:12px;margin-bottom:24px;">
+          <div
+            style="display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:var(--light);border-radius:10px;border:1px solid var(--line);">
+            <div>
+              <div style="font-size:13.5px;font-weight:700;color:var(--ink);">🟢 达标 / 已覆盖（充足）</div>
+              <div style="font-size:11.5px;color:var(--gray);margin-top:2px;">保额达到或超过建议基准</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <input type="color" id="gap-col-ok"
+                style="width:38px;height:32px;border:none;border-radius:6px;cursor:pointer;background:transparent;">
+              <span id="gap-col-ok-txt" style="font-size:13px;font-weight:700;font-family:monospace;">#10B981</span>
+            </div>
+          </div>
+
+          <div
+            style="display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:var(--light);border-radius:10px;border:1px solid var(--line);">
+            <div>
+              <div style="font-size:13.5px;font-weight:700;color:var(--ink);">🟡 需补充 / 未满额（预警）</div>
+              <div style="font-size:11.5px;color:var(--gray);margin-top:2px;">有覆盖但低于基准或仅团险</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <input type="color" id="gap-col-warn"
+                style="width:38px;height:32px;border:none;border-radius:6px;cursor:pointer;background:transparent;">
+              <span id="gap-col-warn-txt" style="font-size:13px;font-weight:700;font-family:monospace;">#F59E0B</span>
+            </div>
+          </div>
+
+          <div
+            style="display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:var(--light);border-radius:10px;border:1px solid var(--line);">
+            <div>
+              <div style="font-size:13.5px;font-weight:700;color:var(--ink);">🔴 缺失 / 未覆盖（缺口）</div>
+              <div style="font-size:11.5px;color:var(--gray);margin-top:2px;">未配置任何有效保障责任</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <input type="color" id="gap-col-bad"
+                style="width:38px;height:32px;border:none;border-radius:6px;cursor:pointer;background:transparent;">
+              <span id="gap-col-bad-txt" style="font-size:13px;font-weight:700;font-family:monospace;">#EF4444</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div
+        style="display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid var(--line);">
+        <button class="mini-btn" data-poi-click="resetDefaultBenchmarks"
+          style="padding:6px 14px;font-size:12.5px;">恢复默认设置</button>
+        <div style="display:flex;gap:10px;">
+          <button class="mini-btn" data-poi-click="closeBenchmarkModal"
+            style="padding:6px 14px;font-size:12.5px;">取消</button>
+          <button class="btn btn-primary" style="padding:9px 22px;font-size:13.5px;font-weight:700;"
+            data-poi-click="submitBenchmarkSettings">💾 保存并应用</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 自定义保单分析 Skill (Markdown) 编辑器 Modal -->
+  <div class="modal-overlay" id="skillEditorModal" style="display:none;z-index:9999;">
+    <div class="modal-card"
+      style="max-width:980px;width:92vw;border:1.5px solid var(--primary);padding:24px 30px;border-radius:16px;box-shadow:0 12px 36px rgba(0,0,0,0.22);">
+      <div class="modal-header"
+        style="margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span style="font-size:22px;">📝</span>
+          <div>
+            <div class="modal-title" style="font-size:17px;font-weight:800;color:var(--deep);">自定义保单分析 Skill (Markdown)
+            </div>
+            <div style="font-size:11.5px;color:var(--gray);margin-top:2px;">
+              文件路径：<code>.agents/skills/policy-analyzer/SKILL.md</code></div>
+          </div>
+        </div>
+        <button class="modal-close" data-poi-click="closeSkillModal">✕</button>
+      </div>
+
+      <div class="json-toolbar"
+        style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button class="mini-btn active" id="btn-skill-tab-edit" data-poi-click="setSkillEditorTab" data-arg="edit"
+            style="padding:5px 12px;font-size:12px;">✏️ 编辑 Markdown</button>
+          <button class="mini-btn" id="btn-skill-tab-preview" data-poi-click="setSkillEditorTab" data-arg="preview"
+            style="padding:5px 12px;font-size:12px;">👁️ 规约预览</button>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button class="mini-btn" data-poi-click="reloadSkillContent" style="padding:5px 12px;font-size:12px;">🔄
+            重新加载</button>
+          <button class="btn btn-primary" style="padding:7px 18px;font-size:12.5px;font-weight:700;"
+            data-poi-click="saveSkillContent">💾 保存并应用 Skill</button>
+        </div>
+      </div>
+
+      <div id="skill-edit-pane" class="json-editor-box">
+        <textarea id="skill-markdown-textarea" class="json-editor-textarea"
+          style="height:460px;font-size:13px;line-height:1.6;" spellcheck="false"
+          placeholder="正在读取 Skill Markdown 内容..."></textarea>
+        <div class="json-status-bar" style="display:flex;justify-content:space-between;padding:8px 14px;">
+          <span id="skill-file-status" style="font-size:11.5px;color:#94A3B8;">就绪 · 支持实时保存至本地工作区</span>
+          <span id="skill-word-count" style="font-size:11.5px;color:#94A3B8;">0 字符</span>
+        </div>
+      </div>
+
+      <div id="skill-preview-pane"
+        style="display:none;height:480px;overflow-y:auto;padding:18px 24px;background:var(--light);border:1.5px solid var(--line);border-radius:10px;line-height:1.8;color:var(--deep);box-sizing:border-box;">
+        <div id="skill-preview-content"
+          style="white-space:pre-wrap;font-family:-apple-system,BlinkMacSystemFont,sans-serif;font-size:13px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 产品标签与险种分类可视化管理 Modal 弹窗 -->
+  <div class="modal-overlay" id="productTagModal" style="display:none;z-index:9999;">
+    <div class="modal-card"
+      style="max-width:1180px;width:95vw;border:1.5px solid var(--primary);padding:24px 30px;border-radius:16px;box-shadow:0 12px 36px rgba(0,0,0,0.22);">
+      <div class="modal-header"
+        style="margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span style="font-size:22px;">🏷️</span>
+          <div>
+            <div class="modal-title" style="font-size:17px;font-weight:800;color:var(--deep);">产品标签与险种分类管理</div>
+            <div style="font-size:11.5px;color:var(--gray);margin-top:2px;">可视化调整在案保单险种类别（如重疾险 ⇄ 医疗险）、增减保障维度、以及一键切换税优标签
+            </div>
+          </div>
+        </div>
+        <button class="modal-close" data-poi-click="closeProductTagModal">✕</button>
+      </div>
+
+      <!-- 顶部搜索与快捷筛选栏 -->
+      <div
+        style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;padding:10px 14px;background:var(--light);border-radius:10px;border:1px solid var(--line);">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <input type="text" id="ptag-search-input" class="json-search-input" placeholder="🔍 搜索条款名、保司、保单号..."
+            style="width:210px;font-size:12px;padding:6px 10px;" data-poi-input="renderProductTagList">
+          <div id="ptag-member-filters" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;"></div>
+          <!-- 筛选无维度产品快捷按钮 -->
+          <button id="btn-ptag-no-dims" class="mini-btn"
+            style="padding:5px 12px;font-size:12px;display:flex;align-items:center;gap:6px;cursor:pointer;"
+            data-poi-click="toggleOnlyNoDimsFilter">
+            <span>⚠️ 仅看无维度产品</span>
+            <span id="ptag-no-dims-badge"
+              style="background:#EF4444;color:#ffffff;font-size:10.5px;padding:1px 6px;border-radius:10px;font-weight:800;display:none;">0</span>
+          </button>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span id="ptag-stats-info" style="font-size:12px;font-weight:700;color:var(--deep);">共 0 份在案产品</span>
+          <button class="mini-btn" data-poi-click="resetProductTagsModal" style="padding:5px 12px;font-size:12px;"
+            title="重置为当前模型初始状态">🔄 撤销未保存修改</button>
+        </div>
+      </div>
+
+      <!-- 产品列表表格容器 -->
+      <div style="max-height:56vh;overflow-y:auto;border:1px solid var(--line);border-radius:10px;background:#ffffff;">
+        <table class="tag-manager-table">
+          <thead>
+            <tr>
+              <th style="width:70px;white-space:nowrap;">成员</th>
+              <th style="width:90px;white-space:nowrap;">保司</th>
+              <th style="min-width:180px;">保险条款名称</th>
+              <th style="width:125px;">保单号</th>
+              <th style="width:145px;">险种大类 (分类)</th>
+              <th style="width:125px;">税优政策标签</th>
+              <th style="min-width:240px;">覆盖保障维度</th>
+            </tr>
+          </thead>
+          <tbody id="ptag-table-body">
+            <!-- 动态生成每条保单产品的标签编辑器行 -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 底部操作按钮 -->
+      <div
+        style="display:flex;justify-content:space-between;align-items:center;padding-top:16px;margin-top:14px;border-top:1px solid var(--line);">
+        <div style="font-size:12px;color:var(--gray);">
+          💡 提示：修改险种大类或增减税优/维度标签后，点击保存将<b>自动重新运行分析模型</b>并刷新全景看板。
+        </div>
+        <div style="display:flex;gap:10px;">
+          <button class="mini-btn" data-poi-click="closeProductTagModal" style="padding:8px 18px;font-size:13px;">取消</button>
+          <button class="btn btn-primary" id="btn-save-ptags" style="padding:9px 24px;font-size:13.5px;font-weight:700;"
+            data-poi-click="saveProductTagsModal">💾 保存并重新分析</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 数据管理 (JSON 编辑与重算) Modal 弹窗 -->
+  <div class="modal-overlay" id="jsonDataModal" style="display:none;z-index:9999;">
+    <div class="modal-card"
+      style="max-width:1080px;width:94vw;border:1.5px solid var(--primary);padding:24px 30px;border-radius:16px;box-shadow:0 12px 36px rgba(0,0,0,0.22);">
+      <div class="modal-header"
+        style="margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span style="font-size:22px;">📊</span>
+          <div>
+            <div class="modal-title" style="font-size:17px;font-weight:800;color:var(--deep);">保单数据管理 (JSON 编辑与重算)</div>
+            <div style="font-size:11.5px;color:var(--gray);margin-top:2px;">实时查看与修改原始提取数据 (raw.json) 或分析模型
+              (analysis.json)</div>
+          </div>
+        </div>
+        <button class="modal-close" data-poi-click="closeJsonModal">✕</button>
+      </div>
+
+      <div class="json-toolbar"
+        style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+        <div class="json-btn-group" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <div class="json-type-selector"
+            style="display:flex;background:var(--light);border:1px solid var(--line);border-radius:8px;padding:2px;">
+            <button class="json-type-btn active" id="btn-show-raw" data-poi-click="switchJsonView" data-arg="raw"
+              style="padding:5px 12px;font-size:12px;">📄 原始解析数据 (raw.json)</button>
+            <button class="json-type-btn" id="btn-show-analysis" data-poi-click="switchJsonView" data-arg="analysis"
+              style="padding:5px 12px;font-size:12px;">📊 分析结果模型 (analysis.json)</button>
+          </div>
+          <input type="text" class="json-search-input" id="json-search-kw" placeholder="🔍 搜索字段或保单..."
+            style="padding:5px 10px;font-size:12px;width:150px;" data-poi-enter="searchJsonText">
+          <button class="mini-btn" data-poi-click="searchJsonText" style="padding:5px 10px;font-size:12px;">查找</button>
+        </div>
+        <div class="json-btn-group" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <button class="mini-btn" data-poi-click="formatJsonEditor" style="padding:5px 12px;font-size:12px;">✨ 格式化</button>
+          <button class="mini-btn" data-poi-click="downloadCurrentJson" style="padding:5px 12px;font-size:12px;">⬇ 导出
+            JSON</button>
+          <button class="mini-btn" data-poi-click="loadJsonDataForce" style="padding:5px 12px;font-size:12px;">🔄
+            重新加载</button>
+          <button class="btn btn-primary" style="padding:7px 18px;font-size:12.5px;font-weight:700;" id="btn-save-json"
+            data-poi-click="saveRawJsonData">💾 保存修改并重新分析</button>
+        </div>
+      </div>
+      <div class="sub" id="json-hint" style="font-size:12px;color:var(--gray);margin-bottom:8px;">当前正在查看原始解析数据
+        (raw.json)，可在此直接编辑修改并点击右上角「保存修改并重新分析」。</div>
+
+      <div class="json-editor-box">
+        <textarea class="json-editor-textarea" id="json-editor" style="height:460px;font-size:12.5px;line-height:1.55;"
+          spellcheck="false" placeholder="正在加载 JSON 数据..."></textarea>
+        <div class="json-status-bar" style="display:flex;justify-content:space-between;padding:8px 14px;">
+          <div id="json-info-left" style="font-size:11.5px;color:#94A3B8;">字符数: 0 | 大小: 0 KB</div>
+          <div id="json-info-right" style="font-size:11.5px;color:#10B981;font-weight:700;">✓ 格式正确</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 配色调整 Modal 弹窗 -->
+  <div class="modal-overlay" id="colorModal" style="display:none;z-index:9999;">
+    <div class="modal-card"
+      style="max-width:680px;width:92vw;border:1.5px solid var(--primary);padding:24px 28px;border-radius:16px;box-shadow:0 12px 36px rgba(0,0,0,0.22);">
+      <div class="modal-header"
+        style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span style="font-size:22px;">🎨</span>
+          <div>
+            <div class="modal-title" style="font-size:17px;font-weight:800;color:var(--deep);">配色与保障额度区间配置</div>
+            <div style="font-size:11.5px;color:var(--gray);margin-top:2px;">自定义系统主题、险种标签色彩以及保障额度达标与三色呈现区间</div>
+          </div>
+        </div>
+        <button class="modal-close" data-poi-click="closeColorModal">✕</button>
+      </div>
+
+      <!-- Tab 切换头 -->
+      <div style="display:flex;gap:8px;margin-bottom:16px;border-bottom:1px solid var(--line);padding-bottom:8px;">
+        <button class="mini-btn active" id="btn-colortab-theme" data-poi-click="switchColorModalTab" data-arg="theme" style="padding:6px 14px;font-size:12.5px;font-weight:700;">🎨 险种与主题配色</button>
+        <button class="mini-btn" id="btn-colortab-gap" data-poi-click="switchColorModalTab" data-arg="gap" style="padding:6px 14px;font-size:12.5px;font-weight:700;">📊 保障额度区间与三色配色</button>
+      </div>
+
+      <!-- Tab 1: 险种与主题配色 -->
+      <div id="panel-colortab-theme">
+        <!-- 1. 全局系统主题切换 -->
+        <div
+          style="margin-bottom:16px;background:var(--light);padding:12px 16px;border-radius:10px;border:1px solid var(--line);">
+          <div
+            style="font-size:12.5px;font-weight:800;color:var(--deep);margin-bottom:8px;display:flex;align-items:center;gap:6px;">
+            <span>🖥️ 系统整体主题风格</span>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(4, 1fr);gap:8px;" id="theme-selector-group">
+            <button class="theme-btn" id="theme-card-yellow"
+              data-poi-click="selectTheme" data-arg="yellow"
+              style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 6px;border-radius:8px;border:1.5px solid var(--line);background:var(--card);cursor:pointer;transition:all .15s;">
+              <span
+                style="display:inline-block;width:16px;height:16px;border-radius:50%;background:#FFCB26;border:1px solid rgba(0,0,0,0.1);"></span>
+              <span style="font-size:12px;font-weight:700;color:var(--ink);">暖阳黄</span>
+            </button>
+            <button class="theme-btn" id="theme-card-red" data-poi-click="selectTheme" data-arg="red"
+              style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 6px;border-radius:8px;border:1.5px solid var(--line);background:var(--card);cursor:pointer;transition:all .15s;">
+              <span
+                style="display:inline-block;width:16px;height:16px;border-radius:50%;background:#D31145;border:1px solid rgba(0,0,0,0.1);"></span>
+              <span style="font-size:12px;font-weight:700;color:var(--ink);">珊瑚红</span>
+            </button>
+            <button class="theme-btn" id="theme-card-blue" data-poi-click="selectTheme" data-arg="blue"
+              style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 6px;border-radius:8px;border:1.5px solid var(--line);background:var(--card);cursor:pointer;transition:all .15s;">
+              <span
+                style="display:inline-block;width:16px;height:16px;border-radius:50%;background:#2E6DA4;border:1px solid rgba(0,0,0,0.1);"></span>
+              <span style="font-size:12px;font-weight:700;color:var(--ink);">商务蓝</span>
+            </button>
+            <button class="theme-btn" id="theme-card-dark" data-poi-click="selectTheme" data-arg="dark"
+              style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 6px;border-radius:8px;border:1.5px solid var(--line);background:var(--card);cursor:pointer;transition:all .15s;">
+              <span
+                style="display:inline-block;width:16px;height:16px;border-radius:50%;background:#1E222B;border:1px solid rgba(255,255,255,0.2);"></span>
+              <span style="font-size:12px;font-weight:700;color:var(--ink);">极客黑</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 2. 险种颜色微调与预设方案 -->
+        <div style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:12.5px;font-weight:800;color:var(--deep);">🏷️ 险种类别标签配色</span>
+          <div style="display:flex;gap:6px;">
+            <button class="mini-btn" data-poi-click="applyColorPreset" data-arg="default"
+              style="padding:4px 10px;font-size:11.5px;">默认方案</button>
+            <button class="mini-btn" data-poi-click="applyColorPreset" data-arg="vibrant"
+              style="padding:4px 10px;font-size:11.5px;">高饱和</button>
+            <button class="mini-btn" data-poi-click="applyColorPreset" data-arg="morandi"
+              style="padding:4px 10px;font-size:11.5px;">莫兰迪</button>
+          </div>
+        </div>
+
+        <div id="color-pickers-grid"
+          style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;max-height:220px;overflow-y:auto;padding-right:4px;">
+          <!-- 动态注入险种取色器 -->
+        </div>
+      </div>
+
+      <!-- Tab 2: 保障额度区间与三色配色 -->
+      <div id="panel-colortab-gap" style="display:none;">
+        <div style="background:var(--light);border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin-bottom:14px;">
+          <div style="font-size:12.5px;font-weight:800;color:var(--deep);margin-bottom:4px;">🎯 各维度保障额度达标基准（区间上限）</div>
+          <div style="font-size:11.5px;color:var(--gray);margin-bottom:10px;">≥ 达标基准呈绿色「已达标」；未达标呈黄色「未满额/需补充」；0 呈红色「缺失」</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <div style="background:var(--card);padding:8px 10px;border-radius:8px;border:1px solid var(--line);">
+              <label style="font-size:12px;font-weight:700;color:var(--ink);display:block;margin-bottom:4px;">🛡️ 重大疾病达标额度</label>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <input type="number" id="cfg-bm-disease" class="json-search-input" style="width:90px;padding:4px 8px;font-size:13px;font-weight:700;" value="20" min="0" step="5">
+                <span style="font-size:12px;color:var(--gray);">万元</span>
+              </div>
+            </div>
+            <div style="background:var(--card);padding:8px 10px;border-radius:8px;border:1px solid var(--line);">
+              <label style="font-size:12px;font-weight:700;color:var(--ink);display:block;margin-bottom:4px;">🏥 医疗保障达标额度</label>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <input type="number" id="cfg-bm-medical" class="json-search-input" style="width:90px;padding:4px 8px;font-size:13px;font-weight:700;" value="100" min="0" step="10">
+                <span style="font-size:12px;color:var(--gray);">万元</span>
+              </div>
+            </div>
+            <div style="background:var(--card);padding:8px 10px;border-radius:8px;border:1px solid var(--line);">
+              <label style="font-size:12px;font-weight:700;color:var(--ink);display:block;margin-bottom:4px;">☂️ 身故保障达标额度</label>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <input type="number" id="cfg-bm-death" class="json-search-input" style="width:90px;padding:4px 8px;font-size:13px;font-weight:700;" value="100" min="0" step="10">
+                <span style="font-size:12px;color:var(--gray);">万元</span>
+              </div>
+            </div>
+            <div style="background:var(--card);padding:8px 10px;border-radius:8px;border:1px solid var(--line);">
+              <label style="font-size:12px;font-weight:700;color:var(--ink);display:block;margin-bottom:4px;">⚡ 意外伤害达标额度</label>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <input type="number" id="cfg-bm-accident" class="json-search-input" style="width:90px;padding:4px 8px;font-size:13px;font-weight:700;" value="50" min="0" step="10">
+                <span style="font-size:12px;color:var(--gray);">万元</span>
+              </div>
+            </div>
+            <div style="background:var(--card);padding:8px 10px;border-radius:8px;border:1px solid var(--line);grid-column:span 2;">
+              <label style="font-size:12px;font-weight:700;color:var(--ink);display:block;margin-bottom:4px;">💰 节税保障达标额度（个人养老金 + 税优健康险）</label>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <input type="number" id="cfg-bm-tax" class="json-search-input" style="width:120px;padding:4px 8px;font-size:13px;font-weight:700;" value="14400" min="0" step="1200">
+                <span style="font-size:12px;color:var(--gray);">元/年（≥ 14400 呈绿色，未满 14400 呈黄色未满额）</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 三色呈现配色取色器 -->
+        <div style="margin-bottom:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <span style="font-size:12.5px;font-weight:800;color:var(--deep);">🎨 保障状态三色呈现配色</span>
+            <div style="display:flex;gap:6px;">
+              <button class="mini-btn" data-poi-click="applyCfgGapColorPreset" data-arg="classic" style="padding:3px 8px;font-size:11px;">经典方案</button>
+              <button class="mini-btn" data-poi-click="applyCfgGapColorPreset" data-arg="vibrant" style="padding:3px 8px;font-size:11px;">鲜明对比</button>
+              <button class="mini-btn" data-poi-click="applyCfgGapColorPreset" data-arg="morandi" style="padding:3px 8px;font-size:11px;">莫兰迪</button>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+            <div style="background:var(--light);padding:8px 10px;border-radius:8px;border:1px solid var(--line);display:flex;flex-direction:column;gap:6px;">
+              <span style="font-size:12px;font-weight:700;color:#10B981;">🟢 已达标 / 已覆盖</span>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <input type="color" id="cfg-col-ok" value="#10B981" style="width:32px;height:26px;border:none;border-radius:4px;cursor:pointer;background:transparent;">
+                <span id="cfg-col-ok-txt" style="font-family:monospace;font-size:11px;color:var(--gray);">#10B981</span>
+              </div>
+            </div>
+            <div style="background:var(--light);padding:8px 10px;border-radius:8px;border:1px solid var(--line);display:flex;flex-direction:column;gap:6px;">
+              <span style="font-size:12px;font-weight:700;color:#F59E0B;">🟡 未满额 / 可补充</span>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <input type="color" id="cfg-col-warn" value="#F59E0B" style="width:32px;height:26px;border:none;border-radius:4px;cursor:pointer;background:transparent;">
+                <span id="cfg-col-warn-txt" style="font-family:monospace;font-size:11px;color:var(--gray);">#F59E0B</span>
+              </div>
+            </div>
+            <div style="background:var(--light);padding:8px 10px;border-radius:8px;border:1px solid var(--line);display:flex;flex-direction:column;gap:6px;">
+              <span style="font-size:12px;font-weight:700;color:#EF4444;">🔴 缺失 / 未配置</span>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <input type="color" id="cfg-col-bad" value="#EF4444" style="width:32px;height:26px;border:none;border-radius:4px;cursor:pointer;background:transparent;">
+                <span id="cfg-col-bad-txt" style="font-family:monospace;font-size:11px;color:var(--gray);">#EF4444</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding-top:14px;">
+        <button class="mini-btn" data-poi-click="resetAllColorsAndBenchmarks" style="padding:7px 14px;font-size:12px;">🔄 恢复默认值</button>
+        <div style="display:flex;gap:10px;">
+          <button class="mini-btn" data-poi-click="closeColorModal" style="padding:7px 16px;font-size:12.5px;">取消</button>
+          <button class="btn btn-primary" data-poi-click="saveCustomColorsAndBenchmarks"
+            style="padding:7px 20px;font-size:13px;font-weight:700;">💾 保存配色与区间设置</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 客户生日快捷设置 Modal -->
+  <div class="modal-overlay" id="clientBirthdayModal" style="display:none;z-index:9999;">
+    <div class="modal-card"
+      style="max-width:440px;border:1.5px solid var(--primary);padding:22px 26px;border-radius:16px;box-shadow:0 12px 36px rgba(0,0,0,0.18);">
+      <div class="modal-header" style="margin-bottom:14px;">
+        <div class="modal-title" style="font-size:16px;font-weight:800;color:var(--deep);">🎂 配置客户出生日期</div>
+        <button class="modal-close" data-poi-click="closeClientBirthdayModal">✕</button>
+      </div>
+      <div style="font-size:12.5px;color:var(--gray);margin-bottom:16px;line-height:1.6;">
+        配置客户生日后，系统将在<b>生存责任领取时间轴</b>与<b>未来年度缴费计划</b>中，自动联动推算并展示当年的客户年龄。
+      </div>
+      <div style="margin-bottom:16px;">
+        <label style="display:block;font-size:12.5px;font-weight:700;color:var(--deep);margin-bottom:6px;">客户出生日期 /
+          年份：</label>
+        <input type="text" id="modal-client-birthday-input" class="json-search-input" placeholder="例如：1989-05-12 或 1989"
+          style="width:100%;box-sizing:border-box;padding:8px 12px;font-size:14px;border-radius:8px;font-weight:700;"
+          data-poi-input="previewModalBirthdayAge" data-poi-enter="saveClientBirthdayFromModal">
+        <div id="modal-client-birthday-preview"
+          style="font-size:12px;color:#1D4ED8;margin-top:6px;font-weight:700;min-height:18px;"></div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;">
+        <button class="btn btn-line" data-poi-click="closeClientBirthdayModal" style="padding:6px 16px;">取消</button>
+        <button class="btn btn-primary" data-poi-click="saveClientBirthdayFromModal" style="padding:6px 18px;">💾
+          保存并更新图表</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./static/echarts.min.js"></script>
+  <script src="./static/html2canvas.min.js"></script>
+  <script src="./static/default-skill.js"></script>
+  <script type="module" src="./static/bootstrap.mjs"></script>
+  <script src="./static/app.js"></script>
+
+  <!-- 全屏拖拽上传遮罩层 -->
+  <div class="drag-drop-overlay" id="dragDropOverlay">
+    <div class="drag-drop-box">
+      <div class="drag-icon">📥</div>
+      <div class="drag-title">释放文件立即上传分析</div>
+      <div class="drag-sub">支持单份或多选 PDF 报告拖入 · 自动识别并合并家庭方案</div>
+    </div>
+  </div>
+
+
+  <!-- 全屏解析蒙版进度指示层 -->
+  <div id="uploadProgressMask" class="upload-progress-mask">
+    <div class="upload-mask-card">
+      <div class="mask-spinner"></div>
+      <h3 id="maskTitle" class="mask-title">正在解析保单检视报告</h3>
+      <div class="mask-progress-bar-bg">
+        <div id="maskProgressBar" class="mask-progress-bar-fill" style="width: 15%;"></div>
+      </div>
+      <div class="mask-status-row">
+        <span id="maskStepText" class="mask-step-text">正在读取文件并推导密码...</span>
+        <span id="maskPercentText" class="mask-percent-text">15%</span>
+      </div>
+    </div>
+  </div>
+
+</body>
+
+</html>
