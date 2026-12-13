@@ -7166,7 +7166,7 @@ const FALLBACK_INSURER_HOTLINES = [
   ['华夏', '400-818-5588'],
   ['众安', '1010-9955'],
   ['中意', '400-888-9888'],
-  ['同方全球', '400-888-8288'],
+  ['同方全球', '95105768'],
   ['中信保诚', '95558'],
   ['工银安盛', '400-888-8080'],
   ['中宏', '400-883-8038'],
@@ -7355,8 +7355,38 @@ function buildEventInsurerContacts(model) {
         tag: roleTag,
       });
     }
-    return { key: ev.key, title: ev.title, policies };
-  }).filter(ev => ev.policies.length > 0);
+    const groupMap = new Map();
+    const groups = [];
+    for (const pol of policies) {
+      const hotline = String(pol.hotline || '').trim();
+      const normTel = hotline.replace(/[\s\-()（）]/g, '');
+      const hasValidTel = /\d{4,}/.test(normTel) && !hotline.includes('官方客服热线');
+      const groupKey = hasValidTel ? `tel:${normTel}` : `comp:${pol.company}`;
+      let grp = groupMap.get(groupKey);
+      if (!grp) {
+        grp = {
+          key: groupKey,
+          hotline,
+          companies: [],
+          company: pol.company,
+          policies: [],
+        };
+        groupMap.set(groupKey, grp);
+        groups.push(grp);
+      }
+      if (pol.company) {
+        const coveredIdx = grp.companies.findIndex(c => c === pol.company || c.startsWith(pol.company) || pol.company.startsWith(c));
+        if (coveredIdx === -1) {
+          grp.companies.push(pol.company);
+        } else if (pol.company.length > grp.companies[coveredIdx].length) {
+          grp.companies[coveredIdx] = pol.company;
+        }
+        grp.company = grp.companies.join(' / ');
+      }
+      grp.policies.push(pol);
+    }
+    return { key: ev.key, title: ev.title, policies, groups };
+  }).filter(ev => ev.groups.length > 0);
 }
 
 function buildHealthCardHtml(model) {
@@ -7495,11 +7525,23 @@ function buildHealthCardHtml(model) {
           ${events.length > 0 ? events.map(ev => `
             <div class="hc-event-row">
               <div class="hc-event-name">${esc(ev.title)}</div>
-              <div class="hc-event-policies">
-                ${ev.policies.map(pol => `
-                  <div class="hc-event-policy-item">
-                    <span><b>${esc(pol.company)}</b> · ${esc(pol.name)}${pol.policyNo ? ` (${esc(pol.policyNo)})` : ''}${pol.tag ? ` <span class="fm-sub-tag">${esc(pol.tag)}</span>` : ''}</span>
-                    <span class="hc-hotline-badge">☎️ ${esc(pol.hotline)}</span>
+              <div class="hc-event-groups">
+                ${(ev.groups || []).map(grp => `
+                  <div class="hc-event-group">
+                    <div class="hc-event-group-head">
+                      <span class="hc-event-group-comp">
+                        <b>${esc(grp.company)}</b>
+                        ${grp.policies.length > 1 ? `<span class="hc-event-group-cnt">${grp.policies.length} 件</span>` : ''}
+                      </span>
+                      <span class="hc-hotline-badge">☎️ ${esc(grp.hotline)}</span>
+                    </div>
+                    <div class="hc-event-group-policies">
+                      ${grp.policies.map(pol => `
+                        <div class="hc-event-policy-item">
+                          <span>• ${esc(pol.name)}${pol.policyNo ? ` (${esc(pol.policyNo)})` : ''}${pol.tag ? ` <span class="fm-sub-tag">${esc(pol.tag)}</span>` : ''}</span>
+                        </div>
+                      `).join('')}
+                    </div>
                   </div>
                 `).join('')}
               </div>

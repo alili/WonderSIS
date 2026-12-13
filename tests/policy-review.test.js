@@ -3146,3 +3146,101 @@ test('POI engine attributes multi-policy survival payouts to products and app.js
   const fallbackHtml = els.get('survival-responsibility-container').innerHTML;
   assert.ok(fallbackHtml.includes('年金领取 (确定性现金流)'), 'without policies, should fall back cleanly');
 });
+
+test('Policy Review health card deduplicates insurer hotline per event category and aggregates policies', () => {
+  const vm = require('node:vm');
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'src/poi/index.html'), 'utf8');
+  const appSrc = fs.readFileSync(path.join(ROOT, 'src/poi/static/app.js'), 'utf8');
+
+  assert.ok(indexHtml.includes('.hc-event-group') && indexHtml.includes('.hc-event-group-cnt'), 'index.html must style aggregated health card groups');
+
+  const els = new Map();
+  const makeNode = (id = '') => ({
+    id,
+    innerHTML: '',
+    textContent: '',
+    style: {},
+    classList: { add() {}, remove() {}, contains: () => false, toggle() {} },
+    getAttribute: () => null,
+    setAttribute() {},
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    appendChild() {},
+    addEventListener() {},
+  });
+  for (const id of ['healthCardModal', 'health-card-capture', 'footer-agent-name', 'footer-agent-contact', 'footer-agent-avatar-img', 'footer-agent-qrcode-wrap', 'footer-agent-qrcode-img']) {
+    els.set(id, makeNode(id));
+  }
+
+  const fakeDoc = {
+    documentElement: { style: { setProperty() {} } },
+    body: makeNode('body'),
+    title: '',
+    getElementById: (id) => els.get(id) || null,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener() {},
+    createElement: (tag) => makeNode(tag),
+  };
+
+  const sandbox = {
+    console, Math, Date, Set, Map, Array, Object, String, Number, Boolean, JSON, RegExp,
+    parseInt, parseFloat, isNaN, encodeURIComponent, decodeURIComponent,
+    setTimeout: (fn) => { if (typeof fn === 'function') fn(); return 0; },
+    clearTimeout: () => {},
+    alert: () => {},
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    indexedDB: undefined,
+    document: fakeDoc,
+    navigator: { userAgent: 'node' },
+    location: { search: '', href: 'http://localhost/' },
+    getComputedStyle: () => ({ getPropertyValue: () => '' }),
+    addEventListener() {}, removeEventListener() {},
+    echarts: { init: () => ({ setOption() {}, resize() {}, dispose() {} }), graphic: { LinearGradient: function () {} } },
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(appSrc, sandbox);
+  vm.runInContext('globalThis.state = state; globalThis.buildEventInsurerContacts = buildEventInsurerContacts; globalThis.buildHealthCardHtml = buildHealthCardHtml;', sandbox);
+
+  const model = {
+    meta: { 客户姓名: '王道含', 生成日期: '2026-12-13' },
+    overview: { 现金价值万元: '100.00' },
+    person: {
+      name: '王道含',
+      personal: [
+        { 保单号: 'H101**01', 公司: '友邦', 保险条款名称: '友邦传世无忧医疗保险', 险种类别: '健康-医疗保险', 团个: '个人', 主附险: '主险', company_info: { hotline: '400-820-5588' } },
+        { 保单号: 'H101**02', 公司: '友邦人寿', 保险条款名称: '友邦住院津贴医疗保险', 险种类别: '健康-医疗保险', 团个: '个人', 主附险: '主险', company_info: { hotline: '4008205588' } },
+        { 保单号: 'H202**01', 公司: '招商信诺', 保险条款名称: '招商信诺臻享住院医疗保险', 险种类别: '健康-医疗保险', 团个: '个人', 主附险: '主险', company_info: { hotline: '400-888-8288' } },
+        { 保单号: 'A301**01', 公司: '友邦人寿', 保险条款名称: '友邦优享年年年金保险', 险种类别: '年金-年金保险', 团个: '个人', 主附险: '主险', company_info: { hotline: '400-820-5588' } },
+      ],
+      group: [],
+      applicant: [],
+      dimensions: {},
+    },
+    coverage_detail: {},
+    financials: { 现金价值合计: 1000000, monthly: [], annual: { years: [], values: [], details: {} } },
+    company_catalog: {},
+  };
+
+  const events = sandbox.buildEventInsurerContacts(model);
+  const medEvent = events.find(e => e.key === 'medical');
+  const survEvent = events.find(e => e.key === 'survival');
+  assert.ok(medEvent && survEvent);
+  assert.equal(medEvent.groups.length, 2, 'medical event must aggregate 3 policies into 2 phone groups');
+  assert.equal(medEvent.groups[0].company, '友邦人寿');
+  assert.equal(medEvent.groups[0].policies.length, 2);
+  assert.equal(medEvent.groups[1].company, '招商信诺');
+  assert.equal(medEvent.groups[1].policies.length, 1);
+
+  const html = sandbox.buildHealthCardHtml(model);
+  const medSection = html.split('🏥 住院 / 门急诊医疗理赔')[1].split('class="hc-event-row"')[0];
+  assert.equal((medSection.match(/400-820-5588/g) || []).length, 1, 'same phone must appear only once in medical category');
+  assert.equal((medSection.match(/4008205588/g) || []).length, 0, 'normalized duplicate phone must be merged');
+  assert.ok(medSection.includes('2 件') && medSection.includes('友邦传世无忧医疗保险') && medSection.includes('友邦住院津贴医疗保险'));
+  assert.equal((medSection.match(/400-888-8288/g) || []).length, 1);
+
+  const survSection = html.split('💰 年金领取 / 满期金 / 保全')[1];
+  assert.equal((survSection.match(/400-820-5588/g) || []).length, 1, 'survival category independently shows its own hotline once');
+});
