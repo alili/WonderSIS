@@ -2003,6 +2003,7 @@ async function loadData() {
 }
 
 function switchTab(tabId) {
+  window.closeQuickProposalPicker?.();
   state.activeTab = tabId;
   document.querySelectorAll('#nav button').forEach(x => {
     if (x.dataset.t === tabId) x.classList.add('active');
@@ -2079,6 +2080,12 @@ function getClientAge() {
       const age = new Date().getFullYear() - parseInt(mYear[1], 10);
       if (age >= 0 && age <= 105) return age;
     }
+  }
+  const m = state.model;
+  const fallbackAgeRaw = m?.meta?.当前年龄 ?? m?.meta?.客户年龄 ?? m?.person?.age ?? m?.person?.年龄;
+  if (fallbackAgeRaw !== undefined && fallbackAgeRaw !== null && fallbackAgeRaw !== '') {
+    const parsedFallback = parseInt(fallbackAgeRaw, 10);
+    if (Number.isFinite(parsedFallback) && parsedFallback >= 0 && parsedFallback <= 105) return parsedFallback;
   }
   return null;
 }
@@ -2266,71 +2273,56 @@ const POI_QUICK_PROPOSAL_MAP = {
   '意外医疗': { expressTab: '医疗意外', searchHint: '意外', label: '意外医疗' },
 };
 
-const POI_PRODUCT_CATALOG = {
-  '终身寿险': [
-    { name: '友邦传世经典系列终身寿险', tag: '财富传承', desc: '高净值家族资产隔离、指定受益人定向传承', expressTab: '财富', searchHint: '传世' },
-    { name: '友邦传世如意终身寿险', tag: '稳健增值', desc: '兼顾身故杠杆与长期现价增长', expressTab: '财富', searchHint: '传世如意' },
-    { name: '友邦盈御多元/添益终身寿险', tag: '长期储备', desc: '中长期现金流规划与灵活减保', expressTab: '财富', searchHint: '寿险' },
-  ],
-  '养老年金': [
-    { name: '友邦自在未来养老年金保险', tag: '养老现金流', desc: '锁定终身领取现金流，对冲长寿风险', expressTab: '财富', searchHint: '自在未来' },
-    { name: '友邦个人养老金 / 税优年金', tag: '税优养老', desc: '享受个人所得税税前扣除优惠', expressTab: '税优', searchHint: '养老' },
-    { name: '友邦充裕未来年金规划', tag: '品质养老', desc: '稳健积累养老储备，多阶段领取灵活', expressTab: '财富', searchHint: '年金' },
-  ],
-  '教育金/年金': [
-    { name: '友邦优享未来教育年金', tag: '专款专用', desc: '精准匹配升学、深造阶段教育金领取', expressTab: '财富', searchHint: '年金' },
-    { name: '友邦增富/创富年金保险', tag: '中短期储备', desc: '定期返还生存金，兼顾灵活性', expressTab: '财富', searchHint: '年金' },
-  ],
-  '意外伤害': [
-    { name: '友邦畅行无忧综合意外险', tag: '交通+综合', desc: '覆盖一般意外身故伤残及海陆空交通额外给付', expressTab: '医疗意外', searchHint: '意外' },
-    { name: '友邦安益长期意外伤害保险', tag: '长期杠杆', desc: '高性价比意外伤残与身故杠杆保障', expressTab: '医疗意外', searchHint: '意外' },
-  ],
-  '重疾/疾病': [
-    { name: '友邦友如意星享/顺心版重疾险', tag: '旗舰重疾', desc: '轻/中/重疾全覆盖，可选核心或重度额外多次赔付', expressTab: '保障', searchHint: '友如意' },
-    { name: '友邦如意悠享重疾保障计划', tag: '高性价比', desc: '灵活选择保障期限与缴费期，夯实重疾防线', expressTab: '保障', searchHint: '如意' },
-    { name: '友邦安康/防癌疾病保障', tag: '专项补充', desc: '针对恶性肿瘤或特定高发疾病加强保额', expressTab: '保障', searchHint: '重疾' },
-  ],
-  '医疗保险': [
-    { name: '友邦康惠医疗保险（百万医疗）', tag: '住院报销', desc: '高额住院及门诊手术医疗报销，衔接医保', expressTab: '医疗意外', searchHint: '康惠' },
-    { name: '友邦智选康逸中端/特需医疗', tag: '特需/国际部', desc: '覆盖公立特需部、国际部及私立医院就医', expressTab: '医疗意外', searchHint: '医疗' },
-    { name: '友邦防癌特药医疗保险', tag: '院外特药', desc: '重点报销院外抗癌靶向药与质子重离子', expressTab: '医疗意外', searchHint: '医疗' },
-  ],
-  '定期寿险': [
-    { name: '友邦护身符/擎天柱定期寿险', tag: '家庭支柱', desc: '低保费撬动高身故保额，覆盖房贷与家庭责任期', expressTab: '保障', searchHint: '寿险' },
-    { name: '友邦优选定期寿险', tag: '高保额杠杆', desc: '聚焦责任高峰期早亡风险防御', expressTab: '保障', searchHint: '定期' },
-  ],
-  '一般医疗': [
-    { name: '友邦康惠百万医疗保险', tag: '一般住院', desc: '补充百万级住院医疗及特殊门诊保障', expressTab: '医疗意外', searchHint: '康惠' },
-    { name: '友邦智选康逸中端医疗', tag: '升级就医体验', desc: '扩展特需/国际部床位费与住院医疗', expressTab: '医疗意外', searchHint: '医疗' },
-  ],
-  '重疾医疗': [
-    { name: '友邦重大疾病住院津贴/医疗', tag: '重疾医疗', desc: '专门应对重大疾病高额住院与手术费用', expressTab: '医疗意外', searchHint: '医疗' },
-    { name: '友邦康惠特需重疾医疗扩展', tag: '特需直付', desc: '确诊重疾享特需就医通道及高额报销', expressTab: '医疗意外', searchHint: '医疗' },
-  ],
-  '恶性肿瘤医疗': [
-    { name: '友邦恶性肿瘤院外特药医疗', tag: '特药直付', desc: '覆盖高价抗癌特药、CAR-T 及质子重离子', expressTab: '医疗意外', searchHint: '医疗' },
-    { name: '友邦防癌医疗保险', tag: '慢病/长辈可投', desc: '投保门槛宽松，专注恶性肿瘤医疗报销', expressTab: '医疗意外', searchHint: '医疗' },
-  ],
-  '意外医疗': [
-    { name: '友邦意外门急诊及住院医疗', tag: '低免赔报销', desc: '覆盖猫抓狗咬、跌打扭伤门急诊与住院费用', expressTab: '医疗意外', searchHint: '意外' },
-  ],
-};
-
 let quickPickerContext = {
   planKey: '',
   planSource: 'pyramid',
   memberIdx: null,
   mode: 'config',
+  anchorEl: null,
   products: [],
+  allExpressProducts: [],
   filteredProducts: [],
 };
 
+function mergeExpressProductsCache(rawObj) {
+  if (!rawObj || typeof rawObj !== 'object') return null;
+  const next = Object.assign({}, state.expressProductsCache || {});
+  let hasAny = false;
+  for (const [tabName, list] of Object.entries(rawObj)) {
+    if (!tabName || !Array.isArray(list) || list.length === 0) continue;
+    next[tabName] = list.filter((item) => item && item.name);
+    if (next[tabName].length > 0) hasAny = true;
+  }
+  if (!hasAny) return state.expressProductsCache || null;
+  state.expressProductsCache = next;
+  try {
+    localStorage.setItem('ws_express_products_cache_v1', JSON.stringify(next));
+  } catch (e) {
+    // ignore storage errors
+  }
+  return next;
+}
+
 function readExpressProductsCache() {
+  if (state.expressProductsCache && typeof state.expressProductsCache === 'object') {
+    return state.expressProductsCache;
+  }
+  try {
+    if (typeof window !== 'undefined' && window.__wsNativeExpressProductsCache && typeof window.__wsNativeExpressProductsCache === 'object') {
+      const merged = mergeExpressProductsCache(window.__wsNativeExpressProductsCache);
+      if (merged) return merged;
+    }
+  } catch (e) {
+    // ignore
+  }
   try {
     const raw = localStorage.getItem('ws_express_products_cache_v1');
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === 'object') return parsed;
+      if (parsed && typeof parsed === 'object') {
+        state.expressProductsCache = parsed;
+        return parsed;
+      }
     }
   } catch (e) {
     // ignore
@@ -2338,94 +2330,180 @@ function readExpressProductsCache() {
   return null;
 }
 
+function refreshOpenQuickPopoverIfVisible() {
+  const popover = document.getElementById('quickProductPopover');
+  if (!popover || popover.style.display === 'none' || !quickPickerContext.planKey) return;
+  const products = window.getQuickProposalProducts(quickPickerContext.planKey);
+  quickPickerContext.products = products;
+  quickPickerContext.allExpressProducts = collectAllExpressProducts();
+  const searchEl = document.getElementById('quickPickerSearchInput');
+  const q = searchEl ? String(searchEl.value || '').trim() : '';
+  if (q) {
+    window.filterQuickProposalProducts(q);
+  } else {
+    quickPickerContext.filteredProducts = products;
+    renderQuickPickerList();
+  }
+}
+
+function hydrateExpressProductsCacheAsync() {
+  try {
+    if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local && typeof chrome.storage.local.get === 'function') {
+      chrome.storage.local.get('ws_express_products_cache_v1', (res) => {
+        const cached = res && res.ws_express_products_cache_v1;
+        if (cached && typeof cached === 'object') {
+          mergeExpressProductsCache(cached);
+          refreshOpenQuickPopoverIfVisible();
+        }
+      });
+    }
+  } catch (e) {
+    // ignore extension storage errors
+  }
+}
+
+function collectAllExpressProducts() {
+  const cache = readExpressProductsCache();
+  if (!cache || typeof cache !== 'object') return [];
+  const all = [];
+  const seen = new Set();
+  for (const [tabName, list] of Object.entries(cache)) {
+    if (!Array.isArray(list)) continue;
+    for (const item of list) {
+      if (!item || !item.name) continue;
+      const key = `${item.code || ''}::${item.name}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      all.push({
+        name: item.name,
+        code: item.code || '',
+        tag: tabName,
+        expressTab: tabName,
+        searchHint: item.code || item.name,
+      });
+    }
+  }
+  return all;
+}
+
 window.getQuickProposalProducts = function (planKey) {
   const rule = POI_QUICK_PROPOSAL_MAP[planKey] || { expressTab: '保障', searchHint: '', label: planKey || '产品计划书' };
-  const presets = (POI_PRODUCT_CATALOG[planKey] || []).slice();
-  const cache = readExpressProductsCache();
-  const results = [];
-  const seenNames = new Set();
+  const allReal = collectAllExpressProducts();
+  if (allReal.length === 0) return [];
 
-  if (cache && typeof cache === 'object') {
-    const tabEntries = Object.entries(cache);
-    for (const [tabName, list] of tabEntries) {
-      if (!Array.isArray(list)) continue;
-      if (rule.expressTab && !tabName.includes(rule.expressTab)) continue;
-      for (const item of list) {
-        if (!item || !item.name) continue;
-        const hint = String(rule.searchHint || '').toLowerCase();
-        const text = (String(item.name) + ' ' + String(item.code || '')).toLowerCase();
-        if (!hint || text.includes(hint)) {
-          if (!seenNames.has(item.name)) {
-            seenNames.add(item.name);
-            results.push({
-              name: item.name,
-              code: item.code || '',
-              tag: item.code ? `直通车 ${item.code}` : '在售组合',
-              desc: `来自 AIA 产品直通车（${tabName}）`,
-              expressTab: rule.expressTab,
-              searchHint: item.code || item.name,
-            });
-          }
-        }
-      }
+  const hint = String(rule.searchHint || '').toLowerCase();
+  const preferredTab = String(rule.expressTab || '');
+
+  const sameTab = allReal.filter((p) => !preferredTab || String(p.expressTab || '').includes(preferredTab));
+  if (sameTab.length > 0) {
+    if (!hint) return sameTab;
+    const hintMatched = [];
+    const restInTab = [];
+    for (const p of sameTab) {
+      const hay = `${p.name || ''} ${p.code || ''}`.toLowerCase();
+      if (hay.includes(hint)) hintMatched.push(p);
+      else restInTab.push(p);
     }
+    return hintMatched.concat(restInTab);
   }
 
-  for (const p of presets) {
-    if (!seenNames.has(p.name)) {
-      seenNames.add(p.name);
-      results.push(p);
-    }
+  if (hint) {
+    const crossMatched = allReal.filter((p) => `${p.name || ''} ${p.code || ''}`.toLowerCase().includes(hint));
+    if (crossMatched.length > 0) return crossMatched;
   }
 
-  if (results.length === 0) {
-    results.push({
-      name: `${rule.label}标准测算方案`,
-      tag: rule.expressTab,
-      desc: `前往产品直通车「${rule.expressTab}」分类浏览并选择产品`,
-      expressTab: rule.expressTab,
-      searchHint: rule.searchHint,
-    });
-  }
-  return results;
+  return allReal;
 };
+
+function positionQuickPopover(popover, anchorEl) {
+  if (!popover || !popover.style) return;
+  const vw = typeof window !== 'undefined' ? (window.innerWidth || 1024) : 1024;
+  const vh = typeof window !== 'undefined' ? (window.innerHeight || 768) : 768;
+  const popWidth = Math.min(340, vw - 24);
+  const maxPopHeight = 410;
+
+  if (!anchorEl || typeof anchorEl.getBoundingClientRect !== 'function') {
+    popover.style.left = Math.max(12, Math.round((vw - popWidth) / 2)) + 'px';
+    popover.style.top = Math.max(12, Math.round((vh - Math.min(maxPopHeight, vh - 24)) / 2)) + 'px';
+    return;
+  }
+
+  const rect = anchorEl.getBoundingClientRect();
+  let left = rect.left;
+  if (left + popWidth > vw - 12) {
+    left = rect.right - popWidth;
+  }
+  left = Math.max(12, Math.min(left, vw - popWidth - 12));
+
+  const spaceBelow = vh - rect.bottom - 12;
+  const spaceAbove = rect.top - 12;
+  let top = rect.bottom + 6;
+  if (spaceBelow < 240 && spaceAbove > spaceBelow) {
+    const estimatedHeight = Math.min(popover.offsetHeight || 340, maxPopHeight);
+    top = Math.max(12, rect.top - estimatedHeight - 6);
+  } else {
+    top = Math.max(12, Math.min(top, vh - 180));
+  }
+
+  popover.style.left = Math.round(left) + 'px';
+  popover.style.top = Math.round(top) + 'px';
+}
 
 function renderQuickPickerList() {
   const listEl = document.getElementById('quickPickerList');
+  const searchWrap = document.getElementById('quickPopoverSearchWrap');
   if (!listEl) return;
+
+  const hasAnyCache = (quickPickerContext.allExpressProducts || []).length > 0;
+  if (searchWrap && searchWrap.style) {
+    searchWrap.style.display = hasAnyCache ? '' : 'none';
+  }
+
   const items = quickPickerContext.filteredProducts || [];
+  if (!hasAnyCache) {
+    listEl.innerHTML = `<div class="quick-popover-empty">暂未同步产品直通车在售清单<br>点击下方按钮前往「产品直通车」浏览后，将自动同步真实产品到此处</div>`;
+    return;
+  }
   if (items.length === 0) {
-    listEl.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:24px;color:var(--gray);font-size:12.5px;">未找到匹配的产品，可点击右下角前往产品直通车浏览全部</div>`;
+    listEl.innerHTML = `<div class="quick-popover-empty">未在已同步的产品直通车清单中找到匹配项，可清空关键词或点击下方前往产品直通车浏览全部</div>`;
     return;
   }
   listEl.innerHTML = items.map((p, idx) => `
-    <button type="button" class="quick-picker-card" data-poi-click="selectQuickProposalProduct" data-idx="${idx}">
-      <div class="quick-picker-card-top">
-        <span class="quick-picker-card-name">${esc(p.name)}</span>
-        ${p.tag ? `<span class="quick-picker-card-tag">${esc(p.tag)}</span>` : ''}
+    <button type="button" class="quick-popover-item" role="menuitem" data-poi-click="selectQuickProposalProduct" data-idx="${idx}">
+      <div class="quick-popover-item-main">
+        <span class="quick-popover-item-name">${esc(p.name)}</span>
+        <div class="quick-popover-item-meta">
+          ${p.tag ? `<span class="quick-popover-item-badge">${esc(p.tag)}</span>` : ''}
+          ${p.code ? `<span>代码: ${esc(p.code)}</span>` : ''}
+        </div>
       </div>
-      ${p.desc ? `<div class="quick-picker-card-desc">${esc(p.desc)}</div>` : ''}
-      <div class="quick-picker-card-foot">
-        <span>${p.code ? `代码: ${esc(p.code)}` : `分类: ${esc(p.expressTab || '')}`}</span>
-        <span>选择并测算 →</span>
-      </div>
+      <span class="quick-popover-item-arrow">→</span>
     </button>
   `).join('');
 }
 
-window.openQuickProposalPicker = function (planKey, planSource = 'pyramid', memberIdx = null, mode = 'config') {
-  const modal = document.getElementById('quickProductPickerModal');
+window.openQuickProposalPicker = function (planKey, planSource = 'pyramid', memberIdx = null, mode = 'config', anchorEl = null) {
+  const popover = document.getElementById('quickProductPopover');
+  if (popover && popover.style && popover.style.display !== 'none' && anchorEl && quickPickerContext.anchorEl === anchorEl) {
+    window.closeQuickProposalPicker();
+    return;
+  }
+
+  hydrateExpressProductsCacheAsync();
+  const allExpressProducts = collectAllExpressProducts();
   const products = window.getQuickProposalProducts(planKey);
   quickPickerContext = {
     planKey,
     planSource,
     memberIdx,
     mode: mode === 'supplement' ? 'supplement' : 'config',
+    anchorEl: anchorEl || null,
     products,
+    allExpressProducts,
     filteredProducts: products,
   };
 
-  if (!modal) {
+  if (!popover) {
     return window.quickCreateProposalFromCard(planKey, planSource, memberIdx, products[0] || null);
   }
 
@@ -2436,26 +2514,30 @@ window.openQuickProposalPicker = function (planKey, planSource = 'pyramid', memb
   const previewPayload = window.buildQuickProposalPayload(planKey, planSource, memberIdx);
 
   if (titleEl) {
-    titleEl.textContent = `${quickPickerContext.mode === 'supplement' ? '⚡ 补充' : '＋ 配置'}【${rule.label}】产品`;
+    titleEl.textContent = `${quickPickerContext.mode === 'supplement' ? '⚡ 补充' : '＋ 配置'} · ${rule.label}`;
   }
   if (clientBarEl) {
     const c = previewPayload.client || {};
     const nameStr = c.name || '当前客户';
-    const ageStr = (c.age !== null && c.age !== undefined) ? `${c.age} 岁` : '未设年龄';
-    const genderStr = c.gender === 'F' ? '女' : (c.gender === 'M' ? '男' : '未识别性别');
-    clientBarEl.innerHTML = `<span>👤 目标被保人：<b>${esc(nameStr)}</b>（${esc(genderStr)} · ${esc(ageStr)}）</span><span style="color:var(--primary);font-weight:700;">直通车分类：${esc(rule.expressTab)}</span>`;
+    const hasAge = c.age !== null && c.age !== undefined;
+    const ageStr = hasAge ? `${c.age} 岁` : '未设年龄';
+    const genderStr = c.gender === 'F' ? '女' : (c.gender === 'M' ? '男' : '');
+    const clientSummary = genderStr ? `${esc(nameStr)}（${esc(genderStr)} · ${esc(ageStr)}）` : `${esc(nameStr)}（${esc(ageStr)}）`;
+    const fillHint = hasAge ? '自动填表 · AA1 · 本人' : `直通车：${esc(rule.expressTab)}`;
+    clientBarEl.innerHTML = `<span>👤 ${clientSummary}</span><span style="color:var(--primary);font-weight:700;">${fillHint}</span>`;
   }
   if (searchEl) searchEl.value = '';
   renderQuickPickerList();
-  modal.style.display = 'flex';
+  popover.style.display = 'flex';
+  positionQuickPopover(popover, anchorEl);
 };
 
 window.filterQuickProposalProducts = function (query) {
   const q = String(query || '').trim().toLowerCase();
-  const all = quickPickerContext.products || [];
+  const pool = q ? (quickPickerContext.allExpressProducts || quickPickerContext.products || []) : (quickPickerContext.products || []);
   quickPickerContext.filteredProducts = !q
-    ? all
-    : all.filter((p) => `${p.name || ''} ${p.code || ''} ${p.tag || ''} ${p.desc || ''}`.toLowerCase().includes(q));
+    ? pool
+    : pool.filter((p) => `${p.name || ''} ${p.code || ''} ${p.tag || ''}`.toLowerCase().includes(q));
   renderQuickPickerList();
 };
 
@@ -2482,8 +2564,9 @@ window.launchAllExpressProducts = function () {
 };
 
 window.closeQuickProposalPicker = function () {
-  const modal = document.getElementById('quickProductPickerModal');
-  if (modal) modal.style.display = 'none';
+  const popover = document.getElementById('quickProductPopover');
+  if (popover) popover.style.display = 'none';
+  quickPickerContext.anchorEl = null;
 };
 
 window.buildQuickProposalPayload = function (planKey, planSource = 'dim', memberIdx = null, selectedProduct = null) {
@@ -2505,7 +2588,13 @@ window.buildQuickProposalPayload = function (planKey, planSource = 'dim', member
   let resolvedBday = targetBday || getClientBirthday() || '';
   let resolvedAge = getClientAge();
 
-  if (targetBday) {
+  const memberAgeRaw = targetModel?.meta?.当前年龄 ?? targetModel?.meta?.客户年龄 ?? targetModel?.person?.age ?? targetModel?.person?.年龄;
+  if (memberAgeRaw !== undefined && memberAgeRaw !== null && memberAgeRaw !== '') {
+    const parsedMemAge = parseInt(memberAgeRaw, 10);
+    if (Number.isFinite(parsedMemAge) && parsedMemAge >= 0 && parsedMemAge <= 105) {
+      resolvedAge = parsedMemAge;
+    }
+  } else if (targetBday) {
     const ym = String(targetBday).match(/(\d{4})/);
     if (ym) {
       const memAge = new Date().getFullYear() - parseInt(ym[1], 10);
@@ -2563,6 +2652,15 @@ window.quickCreateProposalFromCard = function (planKey, planSource = 'dim', memb
     } catch (e) {
       // Fallback to standalone open below
     }
+  }
+
+  try {
+    if (typeof window !== 'undefined' && window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.wsQuickProposal) {
+      window.webkit.messageHandlers.wsQuickProposal.postMessage(payload);
+      return payload;
+    }
+  } catch (e) {
+    // Fallback to standalone open below
   }
 
   const expressUrl = 'https://m.aia.com.cn/NewSIS/SIS/web/productModem/productModemIndex.html';
@@ -8510,6 +8608,9 @@ window.addEventListener('message', (e) => {
         window.refreshPoiAccountBadge();
       });
     }
+  } else if (e && e.data && e.data.type === 'WS_EXPRESS_PRODUCTS_SYNC' && e.data.productsCache) {
+    mergeExpressProductsCache(e.data.productsCache);
+    refreshOpenQuickPopoverIfVisible();
   }
 });
 
@@ -8520,6 +8621,7 @@ window.addEventListener('DOMContentLoaded', () => {
   setPageWidth(savedWidth);
   initAgentInfo();
   window.refreshPoiAccountBadge();
+  hydrateExpressProductsCacheAsync();
 
   if (typeof window.location !== 'undefined' && window.location.search.includes('account=1')) {
     setTimeout(() => { window.WonderSIS?.AccountCenter?.open?.('profile'); }, 150);
@@ -9670,6 +9772,24 @@ function renderInsurersLibraryList() {
   window.__poiDelegatedEventsBound = true;
 
   document.addEventListener("click", (e) => {
+    const popover = document.getElementById("quickProductPopover");
+    if (popover && popover.style && popover.style.display !== "none") {
+      const target = e.target;
+      const insidePopover = target && typeof target.closest === "function" && target.closest("#quickProductPopover");
+      const isTriggerBtn = target && typeof target.closest === "function" && target.closest(".quick-plan-btn");
+      if (!insidePopover && !isTriggerBtn) {
+        window.closeQuickProposalPicker?.();
+      }
+    }
+  }, true);
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      window.closeQuickProposalPicker?.();
+    }
+  });
+
+  document.addEventListener("click", (e) => {
     const backdropEl = e.target && e.target.closest ? e.target.closest("[data-poi-backdrop]") : null;
     if (backdropEl && e.target === backdropEl) {
       const fnName = backdropEl.getAttribute("data-poi-backdrop");
@@ -9769,7 +9889,7 @@ function renderInsurersLibraryList() {
         window.openPolicyDetailModal?.(arg, idxStr !== null ? idx : null);
         break;
       case "openQuickProposalPicker":
-        window.openQuickProposalPicker?.(arg, el.getAttribute("data-plan-source") || "pyramid", idxStr !== null ? idx : null, el.getAttribute("data-plan-mode") || "config");
+        window.openQuickProposalPicker?.(arg, el.getAttribute("data-plan-source") || "pyramid", idxStr !== null ? idx : null, el.getAttribute("data-plan-mode") || "config", el);
         break;
       case "selectQuickProposalProduct":
         window.selectQuickProposalProduct?.(idx);

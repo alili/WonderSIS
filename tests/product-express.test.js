@@ -269,6 +269,8 @@ test('Settings.detectPage maps productModemIndex.html to product-express and mai
 test('CreationEnhancer._enhanceProductExpress injects header, toolbar, card footers, cleans empty nodes, and is idempotent', () => {
   const { doc, proc1, procEmpty, tabEmpty, li1, liEmpty, img1 } = setupProductExpressDom();
   const prevLS = global.localStorage;
+  const prevRAF = global.requestAnimationFrame;
+  global.requestAnimationFrame = (fn) => { if (typeof fn === 'function') fn(); return 0; };
   const lsMap = new Map([['directData', '{"optionalCode":"G_PPB"}']]);
   global.localStorage = {
     getItem: (k) => (lsMap.has(k) ? lsMap.get(k) : null),
@@ -404,6 +406,47 @@ test('CreationEnhancer._enhanceProductExpress renders quick banner, auto-switche
     assert.equal(doc.getElementById('wsExpressQuickBanner'), null);
   } finally {
     global.localStorage = prevLS;
+  }
+});
+
+test('CreationEnhancer._enhanceProductExpress auto-clicks exact productCode card once when selected from POI popover', async () => {
+  const { li1, li2 } = setupProductExpressDom();
+  let li1Clicks = 0;
+  let li2Clicks = 0;
+  li1.click = () => { li1Clicks += 1; };
+  li2.click = () => { li2Clicks += 1; };
+
+  const prevLS = global.localStorage;
+  const prevRAF = global.requestAnimationFrame;
+  global.requestAnimationFrame = (fn) => { if (typeof fn === 'function') fn(); return 0; };
+  const lsMap = new Map([[
+    'ws_poi_quick_proposal',
+    JSON.stringify({
+      type: 'ws_poi_quick_proposal',
+      timestamp: Date.now(),
+      planKey: '节税',
+      planLabel: '个人养老金产品组',
+      productCode: 'G_PPB',
+      productName: '个人养老金产品组',
+      expressTab: '税优',
+      searchHint: 'G_PPB',
+      client: { name: '林女士', age: 35, birthday: '1991-06-18', gender: 'F' }
+    })
+  ]]);
+  global.localStorage = {
+    getItem: (k) => (lsMap.has(k) ? lsMap.get(k) : null),
+    setItem: (k, v) => lsMap.set(k, String(v)),
+    removeItem: (k) => lsMap.delete(k)
+  };
+
+  try {
+    CreationEnhancer._enhanceProductExpress();
+    await new Promise((r) => setTimeout(r, 120));
+    assert.equal(li1Clicks, 1, 'must auto-click matching productCode card once');
+    assert.equal(li2Clicks, 0, 'must not click non-matching cards');
+  } finally {
+    global.localStorage = prevLS;
+    global.requestAnimationFrame = prevRAF;
   }
 });
 

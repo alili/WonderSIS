@@ -257,11 +257,43 @@
           // ignore
         }
       };
+      var syncExpressProductsToFrame = function () {
+        if (!iframe.contentWindow) return;
+        try {
+          if (typeof localStorage !== 'undefined' && localStorage) {
+            var raw = localStorage.getItem('ws_express_products_cache_v1');
+            if (raw) {
+              var parsed = JSON.parse(raw);
+              if (parsed && typeof parsed === 'object') {
+                iframe.contentWindow.postMessage({ type: 'WS_EXPRESS_PRODUCTS_SYNC', productsCache: parsed }, '*');
+                return;
+              }
+            }
+          }
+        } catch (e) {
+          // ignore
+        }
+        try {
+          if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local && typeof chrome.storage.local.get === 'function') {
+            chrome.storage.local.get('ws_express_products_cache_v1', function (res) {
+              var cached = res && res.ws_express_products_cache_v1;
+              if (cached && typeof cached === 'object' && iframe.contentWindow) {
+                try {
+                  iframe.contentWindow.postMessage({ type: 'WS_EXPRESS_PRODUCTS_SYNC', productsCache: cached }, '*');
+                } catch (err) {}
+              }
+            });
+          }
+        } catch (e2) {
+          // ignore
+        }
+      };
       iframe.addEventListener('load', function () {
         var ac = root && root.WonderSIS && root.WonderSIS.AccountClient;
         if (ac && typeof ac.loadSession === 'function') {
           ac.loadSession().then(syncSessionToFrame);
         }
+        syncExpressProductsToFrame();
       });
       var acClient = root && root.WonderSIS && root.WonderSIS.AccountClient;
       if (acClient && typeof acClient.onSessionChange === 'function') {
@@ -301,6 +333,20 @@
     var wrap = ensureWorkspace(hasLeftRail);
     if (wrap) {
       wrap.classList.add('ws-poi-visible');
+      var frameEl = wrap.querySelector ? wrap.querySelector('#' + FRAME_ID) : null;
+      if (frameEl && frameEl.contentWindow) {
+        try {
+          var rawCache = typeof localStorage !== 'undefined' && localStorage ? localStorage.getItem('ws_express_products_cache_v1') : null;
+          if (rawCache) {
+            var parsedCache = JSON.parse(rawCache);
+            if (parsedCache && typeof parsedCache === 'object') {
+              frameEl.contentWindow.postMessage({ type: 'WS_EXPRESS_PRODUCTS_SYNC', productsCache: parsedCache }, '*');
+            }
+          }
+        } catch (e) {
+          // ignore
+        }
+      }
     }
   }
 

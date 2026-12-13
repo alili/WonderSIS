@@ -482,7 +482,7 @@ test('CreationEnhancer auto-fills adult/child quick proposal client info on step
     assert.equal(dom1.rel0.checked, true);
     assert.equal(dom1.getNextClickCount(), 1, 'must auto-advance to product config when age is known');
 
-    // 2. Child client (5岁男) -> policyholder 32 parent + relation 3 (子女) + insured RE3 + auto-advance
+    // 2. Client with age (5岁男) -> still defaults to relation 0 (本人) + job AA1 + auto-advance
     const dom2 = buildCustomerFormDom();
     CreationEnhancer._applyQuickProposalOnCustomer({
       type: 'ws_poi_quick_proposal',
@@ -492,10 +492,10 @@ test('CreationEnhancer auto-fills adult/child quick proposal client info on step
     });
     await new Promise((r) => setTimeout(r, 260));
 
-    assert.equal(dom2.rel3.checked, true);
-    assert.equal(dom2.bbrName.value, '小宝');
-    assert.equal(dom2.bbrAge.value, '5');
-    assert.equal(dom2.bbrjobId.value, 'RE3');
+    assert.equal(dom2.rel0.checked, true);
+    assert.equal(dom2.userName.value, '小宝');
+    assert.equal(dom2.userAge.value, '5');
+    assert.equal(dom2.jobId.value, 'AA1');
     assert.equal(dom2.getNextClickCount(), 1);
 
     // 3. Name only without age -> fill name & default job, do NOT auto-submit

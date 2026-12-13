@@ -3972,9 +3972,35 @@ test('Policy Review header age input syncs with birthday and coverage cards laun
   assert.ok(covHtml.includes('⚡ 补充'));
   assert.ok(covHtml.includes('data-poi-click="openQuickProposalPicker"'));
 
-  // 3b. Product picker lists products and selecting one sends productName & searchHint
+  // 3b. No fabricated products: empty express cache yields [], only real express cache items are shown
+  assert.equal(sandbox.getQuickProposalProducts('重疾/疾病').length, 0, 'must not fabricate products when express cache is empty');
+  assert.equal(appSrc.includes('POI_PRODUCT_CATALOG'), false, 'fabricated POI_PRODUCT_CATALOG must be completely removed');
+
+  // Inject real Product Express cache into POI localStorage & test anchored popover open/toggle
+  store.set('ws_express_products_cache_v1', JSON.stringify({
+    '保障': [
+      { code: 'G_YRYSX', name: '友邦友如意星享珍藏版重大疾病保险' },
+      { code: 'G_YRYYX', name: '友邦如意悠享重疾保险' }
+    ],
+    '医疗意外': [
+      { code: 'G_KHMZ', name: '友邦康惠医疗保险' }
+    ]
+  }));
   const pickerProducts = sandbox.getQuickProposalProducts('重疾/疾病');
-  assert.ok(Array.isArray(pickerProducts) && pickerProducts.length >= 2);
+  assert.equal(pickerProducts.length, 2);
+  assert.equal(pickerProducts[0].name, '友邦友如意星享珍藏版重大疾病保险');
+  assert.equal(pickerProducts[0].code, 'G_YRYSX');
+
+  const anchorBtn = { getBoundingClientRect: () => ({ left: 120, right: 190, top: 200, bottom: 226 }) };
+  sandbox.openQuickProposalPicker('重疾/疾病', 'pyramid', null, 'config', anchorBtn);
+  const popover = els.get('quickProductPopover');
+  assert.equal(popover.style.display, 'flex');
+  assert.ok(popover.style.left && popover.style.top, 'popover must be anchored near button');
+  assert.ok(els.get('quickPickerList').innerHTML.includes('友邦如意悠享重疾保险'));
+  // Clicking same anchor button again toggles popover closed
+  sandbox.openQuickProposalPicker('重疾/疾病', 'pyramid', null, 'config', anchorBtn);
+  assert.equal(popover.style.display, 'none');
+
   const picked = pickerProducts[0];
 
   // 4. Launching quick proposal from picked product posts payload to parent window with unmasked client info

@@ -2149,36 +2149,18 @@
       return false;
     }
 
-    var isChild = resolvedAge < 18;
-    var displayClientName = resolvedName || (isChild ? '宝宝' : '客户');
-    var preset = isChild
-      ? {
-          label: displayClientName + '·' + resolvedAge + '岁（快捷测算）',
-          relation: 3,
-          tName: (resolvedName ? resolvedName.charAt(0) : '王') + '家长',
-          tAge: 32,
-          tGender: 'M',
-          tJobName: '企业内勤人员(不从事危险工作)',
-          tJobCode: 'AA1',
-          bName: displayClientName,
-          bAge: resolvedAge,
-          bBirthDate: resolvedBirth,
-          bGender: resolvedGender,
-          bJobName: '儿童',
-          bJobCode: 'RE3',
-          customRemark: displayClientName + '_' + resolvedAge + '岁_' + (payload.planLabel || '快捷测算')
-        }
-      : {
-          label: displayClientName + '·' + resolvedAge + '岁（快捷测算）',
-          relation: 0,
-          tName: displayClientName,
-          tAge: resolvedAge,
-          tBirthDate: resolvedBirth,
-          tGender: resolvedGender,
-          tJobName: '企业内勤人员(不从事危险工作)',
-          tJobCode: 'AA1',
-          customRemark: displayClientName + '_' + resolvedAge + '岁_' + (payload.planLabel || '快捷测算')
-        };
+    var displayClientName = resolvedName || '客户';
+    var preset = {
+      label: displayClientName + '·' + resolvedAge + '岁（快捷测算）',
+      relation: 0,
+      tName: displayClientName,
+      tAge: resolvedAge,
+      tBirthDate: resolvedBirth,
+      tGender: resolvedGender,
+      tJobName: '企业内勤人员(不从事危险工作)',
+      tJobCode: 'AA1',
+      customRemark: displayClientName + '_' + resolvedAge + '岁_' + (payload.planLabel || '快捷测算')
+    };
 
     applyCustomerPreset(preset);
 
@@ -2186,12 +2168,7 @@
       var tNameOk = Boolean(document.getElementById('userNameId')?.value?.trim());
       var tAgeOk = Boolean(document.getElementById('userAgeId')?.value?.trim());
       var tJobOk = Boolean(document.getElementById('jobId')?.value?.trim());
-      var insuredOk = !isChild || (
-        Boolean(document.getElementById('bbrNameId')?.value?.trim()) &&
-        Boolean(document.getElementById('bbrAgeId')?.value?.trim()) &&
-        Boolean(document.getElementById('bbrjobId')?.value?.trim())
-      );
-      if (tNameOk && tAgeOk && tJobOk && insuredOk) {
+      if (tNameOk && tAgeOk && tJobOk) {
         var nextBtn = document.querySelector('.next_tap');
         if (nextBtn) {
           toast('已自动填充客户信息，正在前往产品配置测算…', 'info');
@@ -2646,18 +2623,62 @@
           try {
             var nextTabJson = JSON.stringify(cachedProductsForTab);
             var sig = activeTabName + '::' + nextTabJson;
-            if (sig !== lastExpressCacheSig) {
-              var prevRaw = localStorage.getItem('ws_express_products_cache_v1');
+            var prevRaw = localStorage.getItem('ws_express_products_cache_v1');
+            if (!prevRaw || sig !== lastExpressCacheSig) {
               var cacheMap = prevRaw ? JSON.parse(prevRaw) : {};
               if (!cacheMap || typeof cacheMap !== 'object') cacheMap = {};
               if (JSON.stringify(cacheMap[activeTabName] || null) !== nextTabJson) {
                 cacheMap[activeTabName] = cachedProductsForTab;
                 localStorage.setItem('ws_express_products_cache_v1', JSON.stringify(cacheMap));
+                try {
+                  if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local && typeof chrome.storage.local.set === 'function') {
+                    chrome.storage.local.set({ ws_express_products_cache_v1: cacheMap });
+                  }
+                } catch (extErr) {
+                  // Ignore extension storage errors
+                }
+                try {
+                  if (typeof window !== 'undefined' && window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.wsExpressProducts) {
+                    window.webkit.messageHandlers.wsExpressProducts.postMessage({ action: 'save', cache: cacheMap });
+                  }
+                } catch (iosErr) {
+                  // Ignore native bridge errors
+                }
               }
               lastExpressCacheSig = sig;
             }
           } catch (e) {
             // Ignore storage errors
+          }
+        }
+
+        if (expressQuickPayload && !rsjd._wsExpressAutoClicked && (expressQuickPayload.productCode || expressQuickPayload.productName) && items.length > 0) {
+          var targetCode = String(expressQuickPayload.productCode || '').trim();
+          var targetName = String(expressQuickPayload.productName || '').replace(/\s+/g, ' ').trim();
+          var matchedLi = null;
+          var matchedTitle = '';
+          for (var mi = 0; mi < items.length; mi++) {
+            var cand = items[mi];
+            if (cand.classList && cand.classList.contains('ws-empty-item')) continue;
+            var candCode = String(cand.getAttribute('data-code') || '').trim();
+            var candTitleEl = cand.querySelector('.product_txt');
+            var candTitle = String(candTitleEl ? candTitleEl.textContent : cand.textContent || '').replace(/\s+/g, ' ').trim();
+            if (targetCode && candCode && candCode === targetCode) {
+              matchedLi = cand;
+              matchedTitle = candTitle || candCode;
+              break;
+            }
+            if (!matchedLi && targetName && candTitle && candTitle === targetName) {
+              matchedLi = cand;
+              matchedTitle = candTitle;
+            }
+          }
+          if (matchedLi && typeof matchedLi.click === 'function') {
+            rsjd._wsExpressAutoClicked = true;
+            toast('已定位产品：' + matchedTitle + '，正在进入客户信息页…', 'info');
+            (function (targetCard) {
+              setTimeout(function () { targetCard.click(); }, 80);
+            })(matchedLi);
           }
         }
       }

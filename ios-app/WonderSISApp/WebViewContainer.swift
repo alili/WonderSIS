@@ -29,6 +29,7 @@ struct WebViewContainer: UIViewRepresentable {
         contentController.add(context.coordinator, name: "wsDownload")
         contentController.add(context.coordinator, name: "wsPolicyReview")
         contentController.add(context.coordinator, name: "wsAccountSync")
+        contentController.add(context.coordinator, name: "wsExpressProducts")
         injectWonderSISScripts(into: contentController, settings: settings)
         config.userContentController = contentController
 
@@ -260,6 +261,44 @@ struct WebViewContainer: UIViewRepresentable {
                 return
             }
 
+            if message.name == "wsExpressProducts",
+               let body = message.body as? [String: Any],
+               let action = body["action"] as? String,
+               action == "save",
+               let cacheObj = body["cache"],
+               let jsonData = try? JSONSerialization.data(withJSONObject: cacheObj) {
+                UserDefaults.standard.set(jsonData, forKey: "ws_native_express_products_cache")
+                return
+            }
+
+            if message.name == "wsQuickProposal",
+               let payloadObj = message.body as? [String: Any],
+               let jsonData = try? JSONSerialization.data(withJSONObject: payloadObj),
+               let jsonStr = String(data: jsonData, encoding: .utf8) {
+                let encodedLiteral: String
+                if let litData = try? JSONEncoder().encode(jsonStr),
+                   let litStr = String(data: litData, encoding: .utf8) {
+                    encodedLiteral = litStr
+                } else {
+                    encodedLiteral = "\"\""
+                }
+                DispatchQueue.main.async {
+                    self.navModel.showPolicyReview = false
+                    let injectScript = """
+                    try {
+                      localStorage.setItem('ws_poi_quick_proposal', \(encodedLiteral));
+                      localStorage.removeItem('directData');
+                    } catch (e) {}
+                    """
+                    self.webView?.evaluateJavaScript(injectScript) { _, _ in
+                        if let expressURL = URL(string: "https://m.aia.com.cn/NewSIS/SIS/web/productModem/productModemIndex.html") {
+                            self.navModel.loadURLAction?(expressURL)
+                        }
+                    }
+                }
+                return
+            }
+
             if message.name == "wsPolicyReview",
                let body = message.body as? [String: Any],
                let action = body["action"] as? String {
@@ -447,10 +486,16 @@ struct PolicyReviewWebView: UIViewRepresentable {
         let controller = WKUserContentController()
         controller.add(context.coordinator, name: "wsDownload")
         controller.add(context.coordinator, name: "wsAccountSync")
+        controller.add(context.coordinator, name: "wsQuickProposal")
         if let savedSessionData = UserDefaults.standard.data(forKey: "ws_native_account_session"),
            let savedSessionJson = String(data: savedSessionData, encoding: .utf8) {
             let sessionInject = "window.__wsNativeAccountSession = \(savedSessionJson);"
             controller.addUserScript(WKUserScript(source: sessionInject, injectionTime: .atDocumentStart, forMainFrameOnly: false))
+        }
+        if let savedExpressData = UserDefaults.standard.data(forKey: "ws_native_express_products_cache"),
+           let savedExpressJson = String(data: savedExpressData, encoding: .utf8) {
+            let expressInject = "window.__wsNativeExpressProductsCache = \(savedExpressJson);"
+            controller.addUserScript(WKUserScript(source: expressInject, injectionTime: .atDocumentStart, forMainFrameOnly: false))
         }
         let downloadBridge = """
         (function() {
