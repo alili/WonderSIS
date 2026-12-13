@@ -1522,6 +1522,27 @@ test('Policy Review Bento Grid, side-by-side survival/payment layout, and 产品
   assert.ok(indexHtml.includes('id="survival-responsibility-container"'), 'index.html must have survival-responsibility-container');
   assert.ok(indexHtml.includes('id="block-payment-plans"'), 'index.html must have block-payment-plans');
 
+  // Unified Bento card styles without thick accent borders
+  assert.equal(appJs.includes('📊 保障额度 · 🏥 医疗责任'), false, 'section title must not include 🏥 医疗责任');
+  const medCardMatch = indexHtml.match(/\.med-cat-card\s*\{[\s\S]*?\}/);
+  assert.ok(medCardMatch, 'index.html must define .med-cat-card');
+  assert.ok(medCardMatch[0].includes('border: 1px solid var(--line);'), '.med-cat-card must use 1px solid var(--line)');
+  assert.ok(medCardMatch[0].includes('border-radius: 10px;'), '.med-cat-card must use border-radius: 10px');
+  assert.ok(medCardMatch[0].includes('padding: 10px 12px;'), '.med-cat-card must use padding: 10px 12px');
+
+  const medVariantMatches = indexHtml.match(/\.med-cat-card\.cat-(?:general|accident|other)\s*\{[\s\S]*?\}/g) || [];
+  assert.equal(medVariantMatches.length, 3, 'all 3 .med-cat-card category variants must be defined');
+  for (const rule of medVariantMatches) {
+    assert.equal(rule.includes('border-left: 3.5px'), false, 'medical card must not use thick border-left');
+  }
+
+  const dimMatches = indexHtml.match(/\.dim(?:\.(?:ok|warn|bad))?\s*\{[\s\S]*?\}/g) || [];
+  assert.ok(dimMatches.length >= 4, 'dim and dim status rules must be defined');
+  for (const rule of dimMatches) {
+    assert.equal(rule.includes('border-top: 3.5px'), false, 'dim card must not use thick border-top: 3.5px');
+    assert.equal(rule.includes('border-top: 4px'), false, 'dim card must not use thick border-top: 4px');
+  }
+
   const nameTextCss = indexHtml.match(/\.policy-name-cell\s+\.policy-list-name-text\s*\{[\s\S]*?\}/);
   assert.ok(nameTextCss, 'index.html must define .policy-name-cell .policy-list-name-text');
   assert.ok(nameTextCss[0].includes('text-overflow: ellipsis'));
@@ -1602,6 +1623,8 @@ test('Policy Review Bento Grid, side-by-side survival/payment layout, and 产品
 
   sandbox.renderCoverageOverview();
   const overviewHtml = els.get('coverage-overview-container').innerHTML;
+  assert.ok(overviewHtml.includes('<span class="sub-title">📊 保障额度</span>'), 'coverage overview title must be 📊 保障额度');
+  assert.equal(overviewHtml.includes('保障额度 · 🏥 医疗责任'), false, 'coverage overview title must not contain 🏥 医疗责任');
   assert.ok(overviewHtml.includes('class="bento-coverage-grid"'), 'coverage overview must render Bento Grid');
   assert.ok(overviewHtml.includes('class="med-cat-card cat-general"'), 'Bento Grid must mix in medical responsibility cards');
   assert.equal(overviewHtml.includes('class="dim-products-list"'), false, 'coverage quota cards must not show product list details');

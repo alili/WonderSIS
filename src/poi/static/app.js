@@ -1830,6 +1830,9 @@ async function loadData() {
     state.model = m;
     showAnalysisOverview();
     renderAll();
+    if (typeof recomputePortfolioEvaluation === 'function') {
+      recomputePortfolioEvaluation({ silent: true });
+    }
   } catch (e) {
     showEmptyUploadHero();
   }
@@ -1957,6 +1960,9 @@ window.saveClientBirthdayFromModal = function () {
   const val = (inputEl?.value || '').trim();
   setClientBirthday(val);
   closeClientBirthdayModal();
+  if (typeof recomputePortfolioEvaluation === 'function') {
+    recomputePortfolioEvaluation();
+  }
 };
 
 window.promptEditClientBirthday = function () {
@@ -3231,11 +3237,17 @@ function renderCoverageBarChart() {
 
 /* ---------- 自定义保障维度建议标准与着色标准管理 ---------- */
 const DEFAULT_BENCHMARKS = {
-  disease_wan: 20,
+  disease_wan: 30,
   medical_wan: 100,
   tax_yuan: 14400,
   death_wan: 100,
   accident_wan: 50,
+};
+
+const DEFAULT_FAMILY_PROFILE = {
+  annual_income_wan: '',
+  debt_wan: '',
+  member_roles: {},
 };
 
 const DEFAULT_GAP_COLORS = {
@@ -3279,6 +3291,74 @@ function saveBenchmarks(bm) {
   state.benchmarks = bm;
 }
 
+function getFamilyProfile() {
+  try {
+    const saved = localStorage.getItem('poi_family_profile');
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      return {
+        ...DEFAULT_FAMILY_PROFILE,
+        ...parsed,
+        member_roles: { ...(parsed?.member_roles || {}) },
+      };
+    }
+  } catch { }
+  return { ...DEFAULT_FAMILY_PROFILE, member_roles: {} };
+}
+
+function saveFamilyProfile(fp) {
+  try {
+    localStorage.setItem('poi_family_profile', JSON.stringify(fp));
+  } catch { }
+  state.familyProfile = fp;
+}
+
+function getEffectiveEvalProfile() {
+  const fp = state.familyProfile || getFamilyProfile();
+  let clientAge = null;
+  const bday = typeof getClientBirthday === 'function' ? getClientBirthday() : '';
+  if (bday) {
+    const mYear = String(bday).match(/(\d{4})/);
+    if (mYear) {
+      const age = new Date().getFullYear() - parseInt(mYear[1], 10);
+      if (age >= 0 && age <= 120) clientAge = age;
+    }
+  }
+  return {
+    annual_income_wan: fp.annual_income_wan !== '' && fp.annual_income_wan != null ? Number(fp.annual_income_wan) : null,
+    debt_wan: fp.debt_wan !== '' && fp.debt_wan != null ? Number(fp.debt_wan) : null,
+    client_age: clientAge,
+    member_roles: { ...(fp.member_roles || {}) },
+  };
+}
+
+async function recomputePortfolioEvaluation(opts = {}) {
+  const m = state.model;
+  if (!m) return;
+  try {
+    const engine = await (window.__loadPoiEngine ? window.__loadPoiEngine() : import("./static/poi_engine.js"));
+    if (typeof engine?.evaluatePolicyPortfolio !== 'function') return;
+    if (m.health_score?._edited && !opts.force) {
+      if (!opts.silent) {
+        showToast('检测到您曾手动修改过评分，已保留手调结果（点击「重置评分」可恢复自动重算）', 'info');
+      }
+      return;
+    }
+    const evalRes = engine.evaluatePolicyPortfolio(m, {
+      benchmarks: state.benchmarks || getBenchmarks(),
+      profile: getEffectiveEvalProfile(),
+    });
+    m.health_score = evalRes.health_score;
+    m._orig_health_score = JSON.parse(JSON.stringify(evalRes.health_score));
+    m.insights = evalRes.insights;
+    m.evaluation_summary = evalRes.evaluation_summary;
+    renderHealthRadar();
+    renderInsights();
+  } catch (e) {
+    // ignore in isolated test sandboxes without dynamic import
+  }
+}
+
 function getGapColors() {
   try {
     const saved = localStorage.getItem('poi_gap_colors');
@@ -3307,17 +3387,20 @@ function applyGapColors(colors) {
 }
 
 state.benchmarks = getBenchmarks();
+state.familyProfile = getFamilyProfile();
 state.gapColors = getGapColors();
 applyGapColors(state.gapColors);
 
 window.switchBenchmarkTab = function (tab) {
-  const isAmount = tab === 'amount';
   const pA = document.getElementById('bm-panel-amount');
   const pC = document.getElementById('bm-panel-color');
-  if (pA) pA.style.display = isAmount ? 'block' : 'none';
-  if (pC) pC.style.display = isAmount ? 'none' : 'block';
-  document.getElementById('btn-bm-tab-amount')?.classList.toggle('active', isAmount);
-  document.getElementById('btn-bm-tab-color')?.classList.toggle('active', !isAmount);
+  const pP = document.getElementById('bm-panel-profile');
+  if (pA) pA.style.display = tab === 'amount' ? 'block' : 'none';
+  if (pC) pC.style.display = tab === 'color' ? 'block' : 'none';
+  if (pP) pP.style.display = tab === 'profile' ? 'block' : 'none';
+  document.getElementById('btn-bm-tab-amount')?.classList.toggle('active', tab === 'amount');
+  document.getElementById('btn-bm-tab-color')?.classList.toggle('active', tab === 'color');
+  document.getElementById('btn-bm-tab-profile')?.classList.toggle('active', tab === 'profile');
 };
 
 window.applyGapColorPreset = function (presetKey) {
@@ -3330,6 +3413,40 @@ window.applyGapColorPreset = function (presetKey) {
   if (badEl) { badEl.value = p.bad; document.getElementById('gap-col-bad-txt').textContent = p.bad; }
 };
 
+function renderMemberRolesInputs() {
+  const wrap = document.getElementById('bm-member-roles-list');
+  if (!wrap) return;
+  const m = state.model;
+  const fp = state.familyProfile || getFamilyProfile();
+  const roles = fp.member_roles || {};
+  const memberNames = [];
+  if (m?.is_family && Array.isArray(m.family_members) && m.family_members.length > 0) {
+    m.family_members.forEach(fm => {
+      if (fm?.name && !memberNames.includes(fm.name)) memberNames.push(fm.name);
+    });
+  } else {
+    const selfName = m?.person?.name || m?.meta?.['客户姓名'] || '本人';
+    memberNames.push(selfName);
+  }
+  const opts = [
+    { val: 'breadwinner', label: '家庭经济支柱（按收入/负债校准）' },
+    { val: 'spouse', label: '配偶（均衡基础防线）' },
+    { val: 'child', label: '未成年子女（免定寿考核·重医疗重疾）' },
+    { val: 'elder', label: '父母长辈（免定寿/重疾·重防癌意外）' },
+  ];
+  wrap.innerHTML = memberNames.map((name, idx) => {
+    const cur = roles[name] || 'breadwinner';
+    return `
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:var(--light);border-radius:8px;border:1px solid var(--line);gap:10px;">
+        <span style="font-size:13px;font-weight:700;color:var(--ink);">👤 ${esc(name)}</span>
+        <select class="json-search-input bm-member-role-select" data-member-name="${esc(name)}" id="bm-member-role-${idx}" style="font-size:12.5px;padding:5px 8px;min-width:210px;">
+          ${opts.map(o => `<option value="${o.val}" ${cur === o.val ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}
+        </select>
+      </div>
+    `;
+  }).join('');
+}
+
 window.openBenchmarkModal = function () {
   closeToolsDropdown();
   const bm = state.benchmarks || getBenchmarks();
@@ -3337,12 +3454,21 @@ window.openBenchmarkModal = function () {
   const mEl = document.getElementById('bm-medical');
   const tEl = document.getElementById('bm-tax');
   const deathEl = document.getElementById('bm-death');
+  const accEl = document.getElementById('bm-accident');
   const bdayEl = document.getElementById('bm-client-birthday');
-  if (dEl) dEl.value = bm.disease_wan || 20;
+  if (dEl) dEl.value = bm.disease_wan || 30;
   if (mEl) mEl.value = bm.medical_wan || 100;
   if (tEl) tEl.value = bm.tax_yuan || 14400;
   if (deathEl) deathEl.value = bm.death_wan || 100;
+  if (accEl) accEl.value = bm.accident_wan || 50;
   if (bdayEl) bdayEl.value = getClientBirthday();
+
+  const fp = state.familyProfile || getFamilyProfile();
+  const incEl = document.getElementById('bm-annual-income');
+  const debtEl = document.getElementById('bm-total-debt');
+  if (incEl) incEl.value = fp.annual_income_wan !== '' && fp.annual_income_wan != null ? fp.annual_income_wan : '';
+  if (debtEl) debtEl.value = fp.debt_wan !== '' && fp.debt_wan != null ? fp.debt_wan : '';
+  renderMemberRolesInputs();
 
   const gc = state.gapColors || getGapColors();
   const okEl = document.getElementById('gap-col-ok');
@@ -3375,10 +3501,11 @@ window.closeBenchmarkModal = function () {
 };
 
 window.submitBenchmarkSettings = function () {
-  const dVal = parseFloat(document.getElementById('bm-disease')?.value) || 20;
+  const dVal = parseFloat(document.getElementById('bm-disease')?.value) || 30;
   const mVal = parseFloat(document.getElementById('bm-medical')?.value) || 100;
   const tVal = parseFloat(document.getElementById('bm-tax')?.value) || 14400;
   const deathVal = parseFloat(document.getElementById('bm-death')?.value) || 100;
+  const accVal = parseFloat(document.getElementById('bm-accident')?.value) || 50;
   const bdayVal = document.getElementById('bm-client-birthday')?.value;
 
   if (bdayVal !== undefined && bdayVal !== null) {
@@ -3395,7 +3522,21 @@ window.submitBenchmarkSettings = function () {
     medical_wan: mVal,
     tax_yuan: tVal,
     death_wan: deathVal,
+    accident_wan: accVal,
   };
+
+  const incRaw = document.getElementById('bm-annual-income')?.value?.trim();
+  const debtRaw = document.getElementById('bm-total-debt')?.value?.trim();
+  const memberRoles = { ...(state.familyProfile?.member_roles || {}) };
+  document.querySelectorAll('.bm-member-role-select').forEach(sel => {
+    const mName = sel.getAttribute('data-member-name');
+    if (mName) memberRoles[mName] = sel.value || 'breadwinner';
+  });
+  saveFamilyProfile({
+    annual_income_wan: incRaw !== '' && incRaw != null ? parseFloat(incRaw) : '',
+    debt_wan: debtRaw !== '' && debtRaw != null ? parseFloat(debtRaw) : '',
+    member_roles: memberRoles,
+  });
 
   const newGc = {
     ok: document.getElementById('gap-col-ok')?.value || '#10B981',
@@ -3408,24 +3549,34 @@ window.submitBenchmarkSettings = function () {
   closeBenchmarkModal();
   renderGap();
   renderCoverageBarChart();
+  recomputePortfolioEvaluation();
 };
 
 window.resetDefaultBenchmarks = function () {
   saveBenchmarks({ ...DEFAULT_BENCHMARKS });
+  saveFamilyProfile({ ...DEFAULT_FAMILY_PROFILE, member_roles: {} });
   saveGapColors({ ...DEFAULT_GAP_COLORS });
   const bm = state.benchmarks;
   const dEl = document.getElementById('bm-disease');
   const mEl = document.getElementById('bm-medical');
   const tEl = document.getElementById('bm-tax');
   const deathEl = document.getElementById('bm-death');
+  const accEl = document.getElementById('bm-accident');
+  const incEl = document.getElementById('bm-annual-income');
+  const debtEl = document.getElementById('bm-total-debt');
   if (dEl) dEl.value = bm.disease_wan;
   if (mEl) mEl.value = bm.medical_wan;
   if (tEl) tEl.value = bm.tax_yuan;
   if (deathEl) deathEl.value = bm.death_wan;
+  if (accEl) accEl.value = bm.accident_wan;
+  if (incEl) incEl.value = '';
+  if (debtEl) debtEl.value = '';
+  renderMemberRolesInputs();
 
   applyGapColorPreset('classic');
   renderGap();
   renderCoverageBarChart();
+  recomputePortfolioEvaluation({ force: true });
 };
 
 function fmtProdAmt(amt) {
@@ -4078,7 +4229,7 @@ function renderCoverageOverview() {
 
   const renderSinglePersonDimGrid = (targetModel) => {
     const dims = targetModel.person?.dimensions || {};
-    const diseaseMin = (bm.disease_wan || 20) * 10000;
+    const diseaseMin = (bm.disease_wan || 30) * 10000;
     const medicalMin = (bm.medical_wan || 100) * 10000;
     const taxMin = bm.tax_yuan || 14400;
     const deathMin = (bm.death_wan || 100) * 10000;
@@ -4293,7 +4444,7 @@ function renderCoverageOverview() {
               <!-- 模块 2：保障额度与医疗责任混排 Bento Grid -->
               <div class="coverage-sub-block coverage-gap-subblock coverage-bento-subblock">
                 <div class="coverage-sub-header">
-                  <span class="sub-title">📊 保障额度 · 🏥 医疗责任</span>
+                  <span class="sub-title">📊 保障额度</span>
                   <div class="subhead-badges">
                     ${medSum['金额'] ? `<span class="detail-badge-pill">医疗合计 <b>${respFmtAmt(medSum['金额'])}</b></span>` : ''}
                   </div>
@@ -4352,7 +4503,7 @@ function renderCoverageOverview() {
             <!-- 模块 2：保障额度与医疗责任混排 Bento Grid -->
             <div class="coverage-sub-block coverage-gap-subblock coverage-bento-subblock">
               <div class="coverage-sub-header">
-                <span class="sub-title">📊 保障额度 · 🏥 医疗责任</span>
+                <span class="sub-title">📊 保障额度</span>
                 <div class="subhead-badges">
                   ${medSum['金额'] ? `<span class="detail-badge-pill">医疗合计 <b>${respFmtAmt(medSum['金额'])}</b></span>` : ''}
                 </div>
@@ -5175,8 +5326,8 @@ window.updateRadarDimScore = function (dimIdx, el) {
   rData[dimIdx].score = clamped;
   hs._edited = true;
 
-  // 按照 6 维权重自动重算综合得分 (25%, 20%, 15%, 15%, 15%, 10%)
-  const weights = [0.25, 0.20, 0.15, 0.15, 0.15, 0.10];
+  // 按照 6 维权重自动重算综合得分 (25%, 20%, 20%, 15%, 10%, 10%)
+  const weights = [0.25, 0.20, 0.20, 0.15, 0.10, 0.10];
   let weightedSum = 0;
   let weightTotal = 0;
   rData.forEach((d, idx) => {
@@ -5436,6 +5587,7 @@ function renderHealthRadar() {
           <div class="dim-eval-header">
             <div class="dim-eval-title">
               <span>🛡️ <span class="todo-editable" contenteditable="true" data-poi-blur="updateRadarDimText" data-idx="${dimIdx}" data-field="name" data-subidx="0" data-poi-keydown="handleScoreKeydown" title="点击修改维度名称">${esc(d.name)}</span></span>
+              ${d.weight ? `<span class="dim-weight-pill">权重 ${d.weight}%</span>` : ''}
             </div>
             <div style="display:flex;align-items:center;gap:6px;">
               <div class="dim-eval-card-tools no-export">
@@ -5585,6 +5737,11 @@ function updateTodoModuleExportBtnUI() {
   }
 }
 
+window.setTodoActionFilter = function (filterKey) {
+  state.todoActionFilter = filterKey || 'all';
+  renderInsights();
+};
+
 function renderInsights() {
   const m = state.model, allItems = m?.insights || [];
   const el = document.getElementById('insights');
@@ -5617,6 +5774,7 @@ function renderInsights() {
   updateTodoModuleExportBtnUI();
 
   const currentSkill = state.currentSkillId || 'comprehensive';
+  const activeFilter = state.todoActionFilter || 'all';
 
   // 过滤掉已隐藏的条目
   const visibleItems = allItems.filter(it => !it._hidden);
@@ -5635,14 +5793,153 @@ function renderInsights() {
     if (filteredItems.length === 0) filteredItems = visibleItems;
   } else if (currentSkill === 'family') {
     filteredItems = visibleItems.filter(it =>
-      it.title.includes('支柱') || it.title.includes('身故') || it.title.includes('团体') || it.title.includes('意外') || it.title.includes('缺口') || it.desc.includes('身故') || it.desc.includes('团体') || it.title.includes('家庭') || it.title.includes('法定')
+      it.title.includes('支柱') || it.title.includes('身故') || it.title.includes('团体') || it.title.includes('意外') || it.title.includes('缺口') || it.desc.includes('身故') || it.desc.includes('团体') || it.title.includes('家庭') || it.title.includes('法定') || it.action_type === 'fill_family_gap'
     );
     if (filteredItems.length === 0) filteredItems = visibleItems;
   }
 
+  // 统计五大调整动作分布（仅统计待办类）
+  const actionableOnly = filteredItems.filter(it => it.level !== 'positive' && it.category !== 'positive');
+  const filterDefs = [
+    { key: 'all', icon: '📋', label: '全部待办', count: actionableOnly.length },
+    { key: 'trim_duplicate', icon: '✂️', label: '退保/精简', count: actionableOnly.filter(i => i.action_type === 'trim_duplicate').length },
+    { key: 'fix_beneficiary', icon: '✍️', label: '修改受益人', count: actionableOnly.filter(i => i.action_type === 'fix_beneficiary').length },
+    { key: 'add_missing_type', icon: '➕', label: '缺失险种', count: actionableOnly.filter(i => i.action_type === 'add_missing_type').length },
+    { key: 'boost_coverage', icon: '📈', label: '补充保额', count: actionableOnly.filter(i => i.action_type === 'boost_coverage').length },
+    { key: 'fill_family_gap', icon: '👨‍👩‍👧', label: '全家填充', count: actionableOnly.filter(i => i.action_type === 'fill_family_gap').length },
+    { key: 'sequence_cashflow', icon: '⚖️', label: '顺序与现金流', count: actionableOnly.filter(i => i.action_type === 'sequence_cashflow').length },
+  ];
+
+  const afterActionFilter = activeFilter === 'all'
+    ? filteredItems
+    : filteredItems.filter(it => it.action_type === activeFilter);
+
   // 分为 🔴 P0 紧急待办 / 🟡 P1 重点优化
-  const dangers = filteredItems.filter(it => it.level === 'danger' || it.level === 'red' || it.category === 'danger');
-  const warns = filteredItems.filter(it => it.level === 'warn' || it.level === 'yellow' || it.category === 'warn' || it.level === 'info');
+  const dangers = afterActionFilter.filter(it => it.level === 'danger' || it.level === 'red' || it.category === 'danger');
+  const warns = afterActionFilter.filter(it => it.level === 'warn' || it.level === 'yellow' || it.category === 'warn' || it.level === 'info');
+
+  const fmtGapVal = (val, unit = '元') => {
+    const num = Number(val) || 0;
+    if (unit === '元' && num >= 10000) {
+      const w = num / 10000;
+      return `${w % 1 === 0 ? w : w.toFixed(1).replace(/\.0$/, '')} 万`;
+    }
+    return `${num.toLocaleString()} ${unit}`;
+  };
+
+  // 全家保障覆盖矩阵（多成员或识别到在案家属时展示）
+  const renderFamilyMatrix = () => {
+    const fm = m?.evaluation_summary?.family_matrix;
+    if (!Array.isArray(fm) || fm.length <= 1) return '';
+    const pillCls = (st) => {
+      if (st === '已覆盖' || st === '豁免') return 'ok';
+      if (st === '缺失') return 'bad';
+      if (st === '—') return 'muted';
+      return 'warn';
+    };
+    return `
+      <div class="family-matrix-card">
+        <div class="family-matrix-head">
+          <span>👨‍👩‍👧 全家保障覆盖矩阵（先大人后小孩 · 支柱倾斜评估）</span>
+          ${m?.evaluation_summary?.pillar_inversion ? '<span class="fm-inversion-badge">⚠️ 检测到先小孩后大人配置倒挂</span>' : ''}
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="family-matrix-table">
+            <thead>
+              <tr>
+                <th>家庭成员</th>
+                <th>角色定位</th>
+                <th>医疗</th>
+                <th>重疾</th>
+                <th>纯身故</th>
+                <th>意外</th>
+                <th>税优</th>
+                <th>年缴参考</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${fm.map(row => `
+                <tr>
+                  <td><b>${esc(row.name)}</b>${row.is_discovered ? ' <span class="fm-sub-tag">在案家属</span>' : ''}</td>
+                  <td>${esc(row.role_label || '成员')}</td>
+                  <td><span class="fm-pill ${pillCls(row.statuses?.医疗)}">${esc(row.statuses?.医疗 || '—')}</span></td>
+                  <td><span class="fm-pill ${pillCls(row.statuses?.疾病)}">${esc(row.statuses?.疾病 || '—')}</span></td>
+                  <td><span class="fm-pill ${pillCls(row.statuses?.身故)}">${esc(row.statuses?.身故 || '—')}</span></td>
+                  <td><span class="fm-pill ${pillCls(row.statuses?.意外)}">${esc(row.statuses?.意外 || '—')}</span></td>
+                  <td><span class="fm-pill ${pillCls(row.statuses?.节税)}">${esc(row.statuses?.节税 || '—')}</span></td>
+                  <td>${row.annualFee > 0 ? esc(fmtGapVal(row.annualFee, '元')) + '/年' : '—'}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  };
+
+  // 定量缺口进度条
+  const renderGapMeter = (gm) => {
+    if (!gm || !gm.target) return '';
+    const pct = Math.max(0, Math.min(100, Math.round(((Number(gm.current) || 0) / gm.target) * 100)));
+    return `
+      <div class="todo-gap-meter">
+        <div class="todo-gap-labels">
+          <span>📊 当前已有：<b>${esc(fmtGapVal(gm.current, gm.unit))}</b></span>
+          <span>🎯 目标基准：<b>${esc(fmtGapVal(gm.target, gm.unit))}</b></span>
+          <span class="todo-gap-deficit">待补缺口：<b>${esc(fmtGapVal(gm.deficit, gm.unit))}</b>（达成率 ${pct}%）</span>
+        </div>
+        <div class="todo-gap-bar">
+          <div class="todo-gap-fill" style="width:${pct}%;"></div>
+        </div>
+      </div>
+    `;
+  };
+
+  // 涉及保单明细微表（用于退保精简、修改受益人、豁免核查）
+  const renderAffectedPolicies = (list, actionType) => {
+    if (!Array.isArray(list) || list.length === 0) return '';
+    const isBen = actionType === 'fix_beneficiary';
+    const isTrim = actionType === 'trim_duplicate';
+    return `
+      <div class="todo-policy-table-wrap">
+        <table class="todo-policy-mini-table">
+          <thead>
+            <tr>
+              <th>被保人</th>
+              <th>承保保司 / 热线</th>
+              <th>保险条款 / 保单号</th>
+              ${isBen ? '<th>当前受益人</th>' : ''}
+              ${isTrim ? '<th>已交 / 现价 / 年缴</th>' : ''}
+              <th>建议处置</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${list.map(p => `
+              <tr>
+                <td>${esc(p.被保人 || '本人')}</td>
+                <td>
+                  <div>${esc(p.公司 || '在案保司')}</div>
+                  ${p.客服热线 ? `<div class="todo-hotline-txt">📞 ${esc(p.客服热线)}</div>` : ''}
+                </td>
+                <td>
+                  <div style="font-weight:600;color:var(--ink);">${esc(p.条款名称 || '—')}</div>
+                  <div class="todo-policy-no">${esc(p.保单号 || '—')}</div>
+                </td>
+                ${isBen ? `<td><span class="todo-ben-pill">${esc(p.当前受益人 || '未载明')}</span></td>` : ''}
+                ${isTrim ? `
+                  <td>
+                    <div>已交 ${p.已交保费 > 0 ? esc(fmtGapVal(p.已交保费, '元')) : '—'} / 现价 ${p.现金价值 > 0 ? esc(fmtGapVal(p.现金价值, '元')) : '0元'}</div>
+                    <div class="todo-policy-no">${p.年缴保费 > 0 ? `约 ${p.年缴保费.toLocaleString()} 元/年` : ''}</div>
+                  </td>
+                ` : ''}
+                <td><span class="todo-disp-pill ${esc(p.disposition || '')}">${esc(p.处置建议 || '核查')}</span></td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+  };
 
   // 渲染产品配置指引与行动指南模块（支持直接点击编辑）
   const renderGuide = (guide, todoIdx) => {
@@ -5651,7 +5948,7 @@ function renderInsights() {
       <div class="insight-guide-box">
         <div class="guide-header-row">
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-            <span class="guide-type-badge">🎯 建议补充险种：<span class="todo-editable" contenteditable="true" data-poi-blur="updateTodoField" data-idx="${todoIdx}" data-field="guide.product_type" title="点击修改建议补充险种">${esc(guide.product_type)}</span></span>
+            <span class="guide-type-badge">🎯 建议动作/险种：<span class="todo-editable" contenteditable="true" data-poi-blur="updateTodoField" data-idx="${todoIdx}" data-field="guide.product_type" title="点击修改建议补充险种">${esc(guide.product_type)}</span></span>
             ${guide.tag ? `<span class="insight-badge todo-editable" contenteditable="true" data-poi-blur="updateTodoField" data-idx="${todoIdx}" data-field="guide.tag" title="点击修改标签">${esc(guide.tag)}</span>` : ''}
           </div>
           ${guide.target_goal ? `<span class="guide-goal-tag">🎯 配置目标：<span class="todo-editable" contenteditable="true" data-poi-blur="updateTodoField" data-idx="${todoIdx}" data-field="guide.target_goal" title="点击修改配置目标">${esc(guide.target_goal)}</span></span>` : ''}
@@ -5672,7 +5969,49 @@ function renderInsights() {
     `;
   };
 
-  let html = '';
+  const renderTodoItemHtml = (it, num, isDanger) => {
+    const actionBadge = it.action_label
+      ? `<span class="todo-action-tag type-${esc(it.action_type || 'general')}">${esc(it.action_label)}</span>`
+      : '';
+    const memberBadge = it.member_name
+      ? `<span class="todo-member-tag">👤 ${esc(it.member_name)}</span>`
+      : '';
+    return `
+      <div class="insight ${isDanger ? 'danger' : 'warn'}">
+        <div class="dot"></div>
+        <div style="flex:1;min-width:0;">
+          <div class="it" style="justify-content:space-between;">
+            <span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <b>待办 ${num}：</b>
+              ${actionBadge}
+              ${memberBadge}
+              <span id="todo-title-edit-${it._todoIdx}" class="todo-editable" contenteditable="true" data-poi-blur="updateTodoField" data-idx="${it._todoIdx}" data-field="title" title="点击直接修改标题">${esc(it.title)}</span>
+            </span>
+            ${renderTodoActions(it, isDanger)}
+          </div>
+          <div class="id todo-editable" contenteditable="true" data-poi-blur="updateTodoField" data-idx="${it._todoIdx}" data-field="desc" title="点击直接修改现状诊断描述">${esc(it.desc)}</div>
+          ${renderGapMeter(it.gap_metrics)}
+          ${renderAffectedPolicies(it.affected_policies, it.action_type)}
+          ${it.risk_warning ? `<div class="todo-risk-warning">${esc(it.risk_warning)}</div>` : ''}
+          ${renderGuide(it.guide, it._todoIdx)}
+        </div>
+      </div>
+    `;
+  };
+
+  const filterBarHtml = actionableOnly.length > 0 ? `
+    <div class="todo-action-filter-bar no-export">
+      ${filterDefs.map(f => `
+        <button type="button" class="todo-filter-pill ${activeFilter === f.key ? 'active' : ''} ${f.count === 0 && f.key !== 'all' ? 'is-zero' : ''}"
+          data-poi-click="setTodoActionFilter" data-arg="${f.key}">
+          <span>${f.icon} ${esc(f.label)}</span>
+          <span class="todo-filter-count">${f.count}</span>
+        </button>
+      `).join('')}
+    </div>
+  ` : '';
+
+  let html = renderFamilyMatrix() + filterBarHtml;
 
   if (dangers.length > 0) {
     html += `
@@ -5680,19 +6019,7 @@ function renderInsights() {
         <span>🔴 P0 紧急待办（核心缺口与急需调整）</span>
         <span style="font-size:11px;font-weight:normal;color:var(--gray);">共 ${dangers.length} 项</span>
       </div>
-      ${dangers.map((it, idx) => `
-        <div class="insight danger">
-          <div class="dot"></div>
-          <div style="flex:1;">
-            <div class="it" style="justify-content:space-between;">
-              <span><b>待办 ${idx + 1}：</b><span id="todo-title-edit-${it._todoIdx}" class="todo-editable" contenteditable="true" data-poi-blur="updateTodoField" data-idx="${it._todoIdx}" data-field="title" title="点击直接修改标题">${esc(it.title)}</span></span>
-              ${renderTodoActions(it, true)}
-            </div>
-            <div class="id todo-editable" contenteditable="true" data-poi-blur="updateTodoField" data-idx="${it._todoIdx}" data-field="desc" title="点击直接修改现状诊断描述">${esc(it.desc)}</div>
-            ${renderGuide(it.guide, it._todoIdx)}
-          </div>
-        </div>
-      `).join('')}
+      ${dangers.map((it, idx) => renderTodoItemHtml(it, idx + 1, true)).join('')}
     `;
   }
 
@@ -5702,25 +6029,22 @@ function renderInsights() {
         <span>🟡 P1 重点优化待办（配置完善与产品升级指南）</span>
         <span style="font-size:11px;font-weight:normal;color:var(--gray);">共 ${warns.length} 项</span>
       </div>
-      ${warns.map((it, idx) => `
-        <div class="insight warn">
-          <div class="dot"></div>
-          <div style="flex:1;">
-            <div class="it" style="justify-content:space-between;">
-              <span><b>待办 ${dangers.length + idx + 1}：</b><span id="todo-title-edit-${it._todoIdx}" class="todo-editable" contenteditable="true" data-poi-blur="updateTodoField" data-idx="${it._todoIdx}" data-field="title" title="点击直接修改标题">${esc(it.title)}</span></span>
-              ${renderTodoActions(it, false)}
-            </div>
-            <div class="id todo-editable" contenteditable="true" data-poi-blur="updateTodoField" data-idx="${it._todoIdx}" data-field="desc" title="点击直接修改现状诊断描述">${esc(it.desc)}</div>
-            ${renderGuide(it.guide, it._todoIdx)}
-          </div>
-        </div>
-      `).join('')}
+      ${warns.map((it, idx) => renderTodoItemHtml(it, dangers.length + idx + 1, false)).join('')}
     `;
   }
 
-  if (!html) {
-    if (hiddenCount > 0) {
-      html = `
+  if (dangers.length === 0 && warns.length === 0) {
+    if (activeFilter !== 'all' && actionableOnly.length > 0) {
+      html += `
+        <div class="cat-empty-tip no-export" style="padding:20px;text-align:center;background:var(--light);border:1px dashed var(--line);border-radius:10px;margin-top:6px;">
+          <div style="font-size:13px;font-weight:700;color:var(--deep);">当前分类暂无待办调整项</div>
+          <div style="margin-top:8px;">
+            <button type="button" class="mini-btn" data-poi-click="setTodoActionFilter" data-arg="all">查看全部待办 (${actionableOnly.length})</button>
+          </div>
+        </div>
+      `;
+    } else if (hiddenCount > 0) {
+      html += `
         <div class="cat-empty-tip no-export" style="padding:22px 20px;text-align:center;background:rgba(245,158,11,0.05);border:1px dashed rgba(245,158,11,0.35);border-radius:10px;margin-top:6px;">
           <div style="font-size:13px;font-weight:800;color:#B45309;">🙈 已隐藏全部 ${hiddenCount} 条待办事项（导出长图时将自动隐藏本模块）</div>
           <div style="margin-top:8px;display:flex;justify-content:center;gap:8px;">
@@ -5730,7 +6054,7 @@ function renderInsights() {
         </div>
       `;
     } else {
-      html = `
+      html += `
         <div class="cat-empty-tip" style="padding:28px 20px;text-align:center;background:rgba(16,185,129,0.04);border:1px dashed rgba(16,185,129,0.3);border-radius:10px;margin-top:6px;">
           <div style="font-size:24px;margin-bottom:6px;">🎉</div>
           <div style="font-size:13.5px;font-weight:800;color:#065F46;">家庭人身保障与财富配置非常稳健！</div>
@@ -7398,6 +7722,7 @@ function renderInsurersLibraryList() {
       case "addCustomTodoItem": window.addCustomTodoItem?.(); break;
       case "restoreAllHiddenTodos": window.restoreAllHiddenTodos?.(); break;
       case "toggleTodoModuleExport": window.toggleTodoModuleExport?.(); break;
+      case "setTodoActionFilter": window.setTodoActionFilter?.(arg); break;
       case "triggerAvatarUpload": window.triggerAvatarUpload?.(); break;
       case "triggerQrUpload": window.triggerQrUpload?.(); break;
       case "closePdfPasswordModal": window.closePdfPasswordModal?.(); break;

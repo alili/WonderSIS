@@ -1069,12 +1069,14 @@
     }
 
     .med-cat-card {
-      background: #FFFFFF;
+      position: relative;
+      overflow: hidden;
+      background: var(--card);
       border: 1px solid var(--line);
       border-radius: 10px;
-      padding: 12px 14px;
-      transition: all 0.2s ease;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+      padding: 10px 12px;
+      transition: all .2s cubic-bezier(0.4, 0, 0.2, 1);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
       display: flex;
       flex-direction: column;
       height: 100%;
@@ -1082,15 +1084,22 @@
     }
 
     .med-cat-card:hover {
-      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.04);
+      transform: translateY(-1.5px);
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
     }
 
     .med-cat-card.cat-general {
-      border-left: 3.5px solid #3B82F6;
+      border-color: rgba(59, 130, 246, 0.35);
+      background: linear-gradient(180deg, rgba(59, 130, 246, 0.12) 0%, rgba(59, 130, 246, 0.025) 100%);
+    }
+
+    .med-cat-card.cat-general .med-cat-name {
+      color: #1E40AF;
     }
 
     .med-cat-card.cat-accident {
-      border-left: 3.5px solid #B45309;
+      border-color: rgba(245, 158, 11, 0.35);
+      background: linear-gradient(180deg, rgba(245, 158, 11, 0.13) 0%, rgba(245, 158, 11, 0.025) 100%);
     }
 
     .med-cat-card.cat-accident .med-cat-name {
@@ -1104,7 +1113,12 @@
     }
 
     .med-cat-card.cat-other {
-      border-left: 3.5px solid #8B5CF6;
+      border-color: rgba(139, 92, 246, 0.35);
+      background: linear-gradient(180deg, rgba(139, 92, 246, 0.12) 0%, rgba(139, 92, 246, 0.025) 100%);
+    }
+
+    .med-cat-card.cat-other .med-cat-name {
+      color: #5B21B6;
     }
 
     .med-cat-head {
@@ -1146,10 +1160,10 @@
     }
 
     .med-item-row {
-      background: var(--light, #F8FAFC);
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      padding: 8px 10px;
+      background: rgba(255, 255, 255, 0.65);
+      border: 1px solid rgba(0, 0, 0, 0.06);
+      border-radius: 7px;
+      padding: 6px 8px;
     }
 
     .med-item-top {
@@ -1458,19 +1472,6 @@
       border-radius: 10px;
       padding: 14px;
       text-align: center;
-      border-top: 4px solid #ccc;
-    }
-
-    .dim.ok {
-      border-top-color: var(--green);
-    }
-
-    .dim.warn {
-      border-top-color: var(--amber);
-    }
-
-    .dim.bad {
-      border-top-color: var(--red);
     }
 
     .dim .dn {
@@ -3188,14 +3189,15 @@
     .bento-coverage-grid .med-cat-card {
       grid-column: span 2;
       min-width: 0;
+      min-height: 80px;
     }
 
     .bento-coverage-grid .bento-med-empty {
       grid-column: 1 / -1;
       background: #F8FAFC;
-      border: 1px dashed var(--line);
+      border: 1px solid var(--line);
       border-radius: 10px;
-      padding: 16px;
+      padding: 10px 12px;
       text-align: center;
       color: var(--gray);
       font-size: 12px;
@@ -3698,7 +3700,7 @@
     .dim {
       position: relative;
       overflow: hidden;
-      border: 1.5px solid var(--line);
+      border: 1px solid var(--line);
       border-radius: 10px;
       padding: 10px 12px;
       background: var(--card);
@@ -3717,9 +3719,8 @@
     }
 
     .dim.ok {
-      border-color: var(--gap-ok, #10B981);
-      border-top: 3.5px solid var(--gap-ok, #10B981);
-      background: linear-gradient(180deg, rgba(var(--gap-ok-rgb, 16, 185, 129), 0.14) 0%, rgba(var(--gap-ok-rgb, 16, 185, 129), 0.03) 100%);
+      border-color: rgba(var(--gap-ok-rgb, 16, 185, 129), 0.35);
+      background: linear-gradient(180deg, rgba(var(--gap-ok-rgb, 16, 185, 129), 0.12) 0%, rgba(var(--gap-ok-rgb, 16, 185, 129), 0.025) 100%);
     }
 
     .dim.ok .dim-name-title {
@@ -3732,9 +3733,8 @@
     }
 
     .dim.warn {
-      border-color: var(--gap-warn, #F59E0B);
-      border-top: 3.5px solid var(--gap-warn, #F59E0B);
-      background: linear-gradient(180deg, rgba(var(--gap-warn-rgb, 245, 158, 11), 0.15) 0%, rgba(var(--gap-warn-rgb, 245, 158, 11), 0.03) 100%);
+      border-color: rgba(var(--gap-warn-rgb, 245, 158, 11), 0.35);
+      background: linear-gradient(180deg, rgba(var(--gap-warn-rgb, 245, 158, 11), 0.13) 0%, rgba(var(--gap-warn-rgb, 245, 158, 11), 0.025) 100%);
     }
 
     .dim.warn .dim-name-title {
@@ -3747,9 +3747,8 @@
     }
 
     .dim.bad {
-      border-color: var(--gap-bad, #EF4444);
-      border-top: 3.5px solid var(--gap-bad, #EF4444);
-      background: linear-gradient(180deg, rgba(var(--gap-bad-rgb, 239, 68, 68), 0.14) 0%, rgba(var(--gap-bad-rgb, 239, 68, 68), 0.02) 100%);
+      border-color: rgba(var(--gap-bad-rgb, 239, 68, 68), 0.35);
+      background: linear-gradient(180deg, rgba(var(--gap-bad-rgb, 239, 68, 68), 0.12) 0%, rgba(var(--gap-bad-rgb, 239, 68, 68), 0.02) 100%);
     }
 
     .dim.bad .dim-name-title {
@@ -5137,6 +5136,284 @@
       flex-wrap: wrap;
       gap: 6px;
     }
+    /* ---------- 五大类调整建议与全家矩阵增强样式 ---------- */
+    .dim-weight-pill {
+      display: inline-flex;
+      align-items: center;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--gray);
+      background: var(--light);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 1px 7px;
+      margin-left: 4px;
+    }
+
+    .todo-action-filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 6px 0 12px;
+      padding: 8px 10px;
+      background: var(--light);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+    }
+
+    .todo-filter-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--deep);
+      background: #ffffff;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 4px 10px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .todo-filter-pill:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .todo-filter-pill.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: var(--primary-text);
+    }
+
+    .todo-filter-pill.is-zero {
+      opacity: 0.55;
+    }
+
+    .todo-filter-count {
+      font-size: 10.5px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: rgba(20, 24, 33, 0.08);
+    }
+
+    .todo-filter-pill.active .todo-filter-count {
+      background: rgba(255, 255, 255, 0.22);
+      color: #ffffff;
+    }
+
+    .todo-action-tag {
+      display: inline-flex;
+      align-items: center;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: #F3F4F6;
+      color: #374151;
+      border: 1px solid #E5E7EB;
+    }
+
+    .todo-action-tag.type-trim_duplicate { background: #FFF7ED; color: #C2410C; border-color: #FED7AA; }
+    .todo-action-tag.type-fix_beneficiary { background: #FEF2F2; color: #B91C1C; border-color: #FECACA; }
+    .todo-action-tag.type-add_missing_type { background: #FDF2F5; color: var(--primary); border-color: rgba(211, 17, 69, 0.25); }
+    .todo-action-tag.type-boost_coverage { background: #EFF6FF; color: #1D4ED8; border-color: #BFDBFE; }
+    .todo-action-tag.type-fill_family_gap { background: #F5F3FF; color: #6D28D9; border-color: #DDD6FE; }
+    .todo-action-tag.type-sequence_cashflow { background: #FFFBEB; color: #B45309; border-color: #FDE68A; }
+
+    .todo-member-tag {
+      display: inline-flex;
+      align-items: center;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: #F3F4F6;
+      color: #1F2328;
+    }
+
+    .todo-gap-meter {
+      margin: 8px 0;
+      padding: 8px 10px;
+      background: rgba(255, 255, 255, 0.72);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+
+    .todo-gap-labels {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--deep);
+      margin-bottom: 5px;
+    }
+
+    .todo-gap-deficit {
+      color: var(--primary);
+    }
+
+    .todo-gap-bar {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: #E5E7EB;
+      overflow: hidden;
+    }
+
+    .todo-gap-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--primary), #FB7185);
+      transition: width 0.25s ease;
+    }
+
+    .todo-policy-table-wrap {
+      margin: 8px 0;
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #ffffff;
+    }
+
+    .todo-policy-mini-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11.5px;
+    }
+
+    .todo-policy-mini-table th {
+      padding: 6px 8px;
+      background: var(--light);
+      color: var(--deep);
+      font-weight: 700;
+      border-bottom: 1px solid var(--line);
+      font-size: 11px;
+    }
+
+    .todo-policy-mini-table td {
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--line);
+      white-space: normal;
+      vertical-align: middle;
+    }
+
+    .todo-policy-mini-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .todo-hotline-txt,
+    .todo-policy-no {
+      font-size: 10.5px;
+      color: var(--gray);
+      margin-top: 2px;
+    }
+
+    .todo-ben-pill,
+    .todo-disp-pill {
+      display: inline-block;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: #FEF3C7;
+      color: #92400E;
+      white-space: nowrap;
+    }
+
+    .todo-disp-pill.stop_renewal,
+    .todo-disp-pill.low_loss_surrender {
+      background: #ECFDF5;
+      color: #065F46;
+    }
+
+    .todo-disp-pill.keep_or_reduced_paidup {
+      background: #FEF2F2;
+      color: #B91C1C;
+    }
+
+    .todo-risk-warning {
+      margin: 8px 0;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: #FEF2F2;
+      border: 1px solid #FECACA;
+      color: #991B1B;
+      font-size: 11.5px;
+      font-weight: 600;
+      line-height: 1.5;
+    }
+
+    .family-matrix-card {
+      margin: 4px 0 12px;
+      padding: 10px 12px;
+      background: #ffffff;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+    }
+
+    .family-matrix-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--ink);
+      margin-bottom: 8px;
+    }
+
+    .fm-inversion-badge {
+      font-size: 11px;
+      font-weight: 700;
+      color: #B91C1C;
+      background: #FEF2F2;
+      border: 1px solid #FECACA;
+      border-radius: 999px;
+      padding: 2px 9px;
+    }
+
+    .family-matrix-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11.5px;
+    }
+
+    .family-matrix-table th,
+    .family-matrix-table td {
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+    }
+
+    .family-matrix-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .fm-sub-tag {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--gray);
+      background: var(--light);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+
+    .fm-pill {
+      display: inline-block;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 999px;
+    }
+
+    .fm-pill.ok { background: rgba(16, 185, 129, 0.14); color: #047857; }
+    .fm-pill.warn { background: rgba(245, 158, 11, 0.16); color: #B45309; }
+    .fm-pill.bad { background: rgba(239, 68, 68, 0.15); color: #B91C1C; }
+    .fm-pill.muted { background: var(--light); color: var(--gray); }
   </style>
 </head>
 
@@ -5600,9 +5877,11 @@
       <!-- 内部切换标签 -->
       <div class="list-tabs" style="margin-bottom:18px;">
         <button class="list-tab-btn active" id="btn-bm-tab-amount" data-poi-click="switchBenchmarkTab" data-arg="amount"
-          style="padding:6px 16px;font-size:13px;">📊 额度达标基准</button>
+          style="padding:6px 14px;font-size:12.5px;">📊 额度达标基准</button>
+        <button class="list-tab-btn" id="btn-bm-tab-profile" data-poi-click="switchBenchmarkTab" data-arg="profile"
+          style="padding:6px 14px;font-size:12.5px;">👨‍👩‍👧 家庭画像与角色</button>
         <button class="list-tab-btn" id="btn-bm-tab-color" data-poi-click="switchBenchmarkTab" data-arg="color"
-          style="padding:6px 16px;font-size:13px;">🎨 缺口着色标准</button>
+          style="padding:6px 14px;font-size:12.5px;">🎨 缺口着色标准</button>
       </div>
 
       <!-- 1. 额度达标基准面板 -->
@@ -5677,6 +5956,57 @@
                 step="50">
               <span style="font-size:13px;font-weight:700;color:var(--deep);">万元</span>
             </div>
+          </div>
+
+          <div
+            style="display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:var(--light);border-radius:10px;border:1px solid var(--line);">
+            <div>
+              <div style="font-size:13.5px;font-weight:700;color:var(--ink);">🚑 意外保障达标基准</div>
+              <div style="font-size:11.5px;color:var(--gray);margin-top:2px;">综合意外身故/伤残基准线</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <input type="number" id="bm-accident" class="json-search-input"
+                style="width:88px;text-align:right;font-weight:700;font-size:14px;padding:6px 10px;" min="10" max="2000"
+                step="10">
+              <span style="font-size:13px;font-weight:700;color:var(--deep);">万元</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 1.5 家庭财务画像与成员角色面板（可选） -->
+      <div id="bm-panel-profile" style="display:none;">
+        <div style="font-size:12.5px;color:var(--gray);margin-bottom:14px;line-height:1.6;">
+          以下均为可选项。填写后系统将按「3~5倍年收入算重疾、房贷负债+5年支出算定寿」动态校准，并按成员角色豁免儿童/老人不适用险种。
+        </div>
+        <div style="display:flex;flex-direction:column;gap:12px;margin-bottom:18px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:var(--light);border-radius:10px;border:1px solid var(--line);">
+            <div>
+              <div style="font-size:13.5px;font-weight:700;color:var(--ink);">💼 家庭税后年收入（选填）</div>
+              <div style="font-size:11.5px;color:var(--gray);margin-top:2px;">用于校准重疾险收入补偿倍数与保费现金流占比</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <input type="number" id="bm-annual-income" class="json-search-input" placeholder="如 50"
+                style="width:88px;text-align:right;font-weight:700;font-size:14px;padding:6px 10px;" min="0" max="10000" step="5">
+              <span style="font-size:13px;font-weight:700;color:var(--deep);">万元</span>
+            </div>
+          </div>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:var(--light);border-radius:10px;border:1px solid var(--line);">
+            <div>
+              <div style="font-size:13.5px;font-weight:700;color:var(--ink);">🏠 家庭房贷及总负债（选填）</div>
+              <div style="font-size:11.5px;color:var(--gray);margin-top:2px;">用于校准家庭经济支柱纯身故定期寿险保额</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <input type="number" id="bm-total-debt" class="json-search-input" placeholder="如 200"
+                style="width:88px;text-align:right;font-weight:700;font-size:14px;padding:6px 10px;" min="0" max="50000" step="10">
+              <span style="font-size:13px;font-weight:700;color:var(--deep);">万元</span>
+            </div>
+          </div>
+
+          <div style="margin-top:4px;">
+            <div style="font-size:12.5px;font-weight:700;color:var(--deep);margin-bottom:8px;">👥 家庭成员角色定位</div>
+            <div id="bm-member-roles-list" style="display:flex;flex-direction:column;gap:8px;"></div>
           </div>
         </div>
       </div>
