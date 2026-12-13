@@ -808,17 +808,24 @@ test('wondersis-theme.css enforces global design overrides for my-proposals with
   assert.ok(css.includes('.completed_tr .flx.bor_b.ws-card-header-merged'));
   assert.ok(css.includes('.completed_tr .policy_box.ws-policy-box-merged'));
   assert.ok(css.includes('.completed_tr .flx .ws-card-premium'));
+  assert.ok(css.includes('.completed_tr .flx .btn_box.ws-btn-box-inline'));
   assert.ok(css.includes('.completed_tr .ws-card-avatar-hidden'));
   assert.ok(css.includes('.completed_tr .ws-card-serial-hidden'));
   assert.ok(css.includes('.completed_tr .inner_table .t_header'));
   assert.ok(css.includes('.completed_tr .btn_box'));
   assert.ok(css.includes('#biuuu_city .laypage_main'));
 
-  // Layer modal button mapping: btn0 = secondary cancel, btn1 / btn0:only-child = crimson primary; #remarkText ID specificity
+  // Layer modal symmetrical button layout & mapping: btn0 = secondary cancel, btn1 / btn0:only-child = crimson primary; #remarkText ID specificity
+  assert.ok(css.includes('[data-ws-page="my-proposals"] .layui-layer .layui-layer-btn'));
+  assert.ok(css.includes('justify-content: center !important;'));
+  assert.ok(css.includes('flex: 1 1 0 !important;'));
   assert.ok(css.includes('[data-ws-page="my-proposals"] .layui-layer .layui-layer-btn a.layui-layer-btn0'));
   assert.ok(css.includes('[data-ws-page="my-proposals"] .layui-layer .layui-layer-btn a.layui-layer-btn1'));
   assert.ok(css.includes('a.layui-layer-btn0:only-child'));
   assert.ok(css.includes('[data-ws-page="my-proposals"] .layui-layer #remarkText'));
+
+  const componentsCss = fs.readFileSync(path.join(ROOT, 'src/styles/wondersis-components.css'), 'utf8');
+  assert.ok(componentsCss.includes('grid-template-columns: repeat(2, minmax(0, 1fr));'));
 
   // Mobiscroll overrides
   assert.ok(css.includes('[data-ws-page="my-proposals"] .mbsc-mobiscroll .mbsc-fr-w'));
@@ -1083,12 +1090,21 @@ test('CreationEnhancer my-proposals hides avatar and serial, merges client and p
     policyBox.appendChild(avatarImg);
     policyBox.appendChild(policyInfo);
     td.appendChild(policyBox);
+
+    const btnBox = createMockElement('div', { classes: ['btn_box'] });
+    const viewBtn = createMockElement('button', { classes: ['bg_black', 'bg_black1'], textContent: '查看' });
+    const saveAsBtn = createMockElement('button', { classes: ['bg_black1'], textContent: '另存为' });
+    btnBox.appendChild(viewBtn);
+    btnBox.appendChild(saveAsBtn);
+    td.appendChild(btnBox);
+
     tr.appendChild(td);
     m.tbodies[1].appendChild(tr);
 
     return {
       tr, flx, cb, delIcon, timeSpan, viewsSpan, policyBox, avatarImg,
-      serialSpan, planNameEl, goodStartEl, applicantSpan, insuredSpan, premiumSpan
+      serialSpan, planNameEl, goodStartEl, applicantSpan, insuredSpan, premiumSpan,
+      btnBox, viewBtn, saveAsBtn
     };
   })();
 
@@ -1138,14 +1154,29 @@ test('CreationEnhancer my-proposals hides avatar and serial, merges client and p
     policyBox.appendChild(avatarImg);
     policyBox.appendChild(policyInfo);
     td.appendChild(policyBox);
+
+    const btnBox = createMockElement('div', { classes: ['btn_box'] });
+    const viewBtn = createMockElement('button', { classes: ['bg_black', 'bg_black1'], textContent: '查看' });
+    const saveAsBtn = createMockElement('button', { classes: ['bg_black1'], textContent: '另存为' });
+    btnBox.appendChild(viewBtn);
+    btnBox.appendChild(saveAsBtn);
+    td.appendChild(btnBox);
+
     tr.appendChild(td);
     m.tbodies[1].appendChild(tr);
 
-    return { tr, flx, cb, delIcon, policyBox, avatarImg, serialSpan, planNameEl, applicantSpan, insuredSpan, premiumSpan };
+    return {
+      tr, flx, cb, delIcon, policyBox, avatarImg, serialSpan, planNameEl,
+      applicantSpan, insuredSpan, premiumSpan, btnBox, viewBtn, saveAsBtn
+    };
   })();
 
   let planNameClicks = 0;
+  let viewBtnClicks = 0;
+  let saveAsBtnClicks = 0;
   cardTitled.planNameEl.addEventListener('click', () => { planNameClicks++; });
+  cardTitled.viewBtn.addEventListener('click', () => { viewBtnClicks++; });
+  cardTitled.saveAsBtn.addEventListener('click', () => { saveAsBtnClicks++; });
 
   // Switch active tab to 已完成
   m.tables[0].style.display = 'none';
@@ -1160,21 +1191,24 @@ test('CreationEnhancer my-proposals hides avatar and serial, merges client and p
     assert.equal(cardTitled.flx.querySelector('img'), null);
     assert.equal(cardTitled.serialSpan.parentNode !== cardTitled.flx, true);
 
-    // Card 1 assertions: .plan_name, .icon_goodStart, client & premium info merged into .flx
+    // Card 1 assertions: .plan_name, .icon_goodStart, client & premium info inline in headerLeft; .btn_box inline in headerRight alongside delIcon
     assert.equal(cardTitled.flx.classList.contains('ws-card-header-merged'), true);
     assert.equal(cardTitled.policyBox.classList.contains('ws-policy-box-merged'), true);
     const headerLeft1 = cardTitled.flx.querySelector('.ws-card-header-left');
     const headerRight1 = cardTitled.flx.querySelector('.ws-card-header-right');
-    const summary1 = cardTitled.flx.querySelector('.ws-card-header-summary');
+    const summary1 = headerLeft1.querySelector('.ws-card-header-summary-inline');
     assert.ok(headerLeft1);
     assert.ok(headerRight1);
     assert.ok(summary1);
     assert.equal(cardTitled.planNameEl.parentNode, headerLeft1);
+    assert.equal(cardTitled.planNameEl.getAttribute('title'), '家庭重疾与养老双保障计划');
     assert.equal(cardTitled.goodStartEl.parentNode, headerLeft1);
     assert.equal(cardTitled.timeSpan.parentNode, headerRight1);
     assert.equal(cardTitled.timeSpan.classList.contains('ws-card-time'), true);
     assert.equal(cardTitled.viewsSpan.parentNode, headerRight1);
     assert.equal(cardTitled.viewsSpan.classList.contains('ws-card-views'), true);
+    assert.equal(cardTitled.btnBox.parentNode, headerRight1);
+    assert.equal(cardTitled.btnBox.classList.contains('ws-btn-box-inline'), true);
     assert.equal(cardTitled.delIcon.parentNode, headerRight1);
     assert.equal(cardTitled.applicantSpan.parentNode, summary1);
     assert.equal(cardTitled.applicantSpan.classList.contains('ws-card-party'), true);
@@ -1183,18 +1217,25 @@ test('CreationEnhancer my-proposals hides avatar and serial, merges client and p
     assert.equal(cardTitled.premiumSpan.parentNode, summary1);
     assert.equal(cardTitled.premiumSpan.classList.contains('ws-card-premium'), true);
 
-    // Original DOM node click handler survives relocation
+    // Original DOM node click handlers survive relocation
     cardTitled.planNameEl.click();
+    cardTitled.viewBtn.click();
+    cardTitled.saveAsBtn.click();
     assert.equal(planNameClicks, 1);
+    assert.equal(viewBtnClicks, 1);
+    assert.equal(saveAsBtnClicks, 1);
 
-    // Card 2 assertions: no-title card places summary inline in headerLeft, and .ws-batch-cb sits inside headerLeft next to hidden cb
+    // Card 2 assertions: no-title card places summary inline in headerLeft, .btn_box inline in headerRight, and .ws-batch-cb sits inside headerLeft next to hidden cb
     assert.equal(cardNoTitleGroup.flx.classList.contains('ws-card-header-no-title'), true);
     const headerLeft2 = cardNoTitleGroup.flx.querySelector('.ws-card-header-left');
+    const headerRight2 = cardNoTitleGroup.flx.querySelector('.ws-card-header-right');
     const inlineSummary2 = headerLeft2.querySelector('.ws-card-header-summary-inline');
     assert.ok(inlineSummary2);
     assert.equal(cardNoTitleGroup.planNameEl.classList.contains('ws-card-plan-name-empty'), true);
     assert.equal(cardNoTitleGroup.applicantSpan.parentNode, inlineSummary2);
     assert.equal(cardNoTitleGroup.premiumSpan.parentNode, inlineSummary2);
+    assert.equal(cardNoTitleGroup.btnBox.parentNode, headerRight2);
+    assert.equal(cardNoTitleGroup.btnBox.classList.contains('ws-btn-box-inline'), true);
     const customCb2 = headerLeft2.querySelector('.ws-batch-cb');
     assert.ok(customCb2, '.ws-batch-cb should be inserted inside .ws-card-header-left');
     assert.equal(customCb2.parentNode, cardNoTitleGroup.cb.parentNode);
@@ -1208,6 +1249,7 @@ test('CreationEnhancer my-proposals hides avatar and serial, merges client and p
     await new Promise((r) => setTimeout(r, 10));
     assert.equal(cardTitled.flx.querySelectorAll('.ws-card-header-top').length, 1);
     assert.equal(cardTitled.flx.querySelectorAll('.ws-card-header-summary').length, 1);
+    assert.equal(cardTitled.flx.querySelectorAll('.ws-btn-box-inline').length, 1);
     assert.equal(headerLeft2.querySelectorAll('.ws-batch-cb').length, 1);
   });
 });

@@ -637,6 +637,9 @@
           planNameEl.classList.add('ws-card-plan-name');
           if (!hasPlanTitle) planNameEl.classList.add('ws-card-plan-name-empty');
         }
+        if (hasPlanTitle && planNameEl.getAttribute && planNameEl.setAttribute && !planNameEl.getAttribute('title')) {
+          planNameEl.setAttribute('title', String(planNameEl.textContent || '').replace(/\s+/g, ' ').trim());
+        }
         headerLeft.appendChild(planNameEl);
       }
       if (goodStartEl) {
@@ -644,28 +647,29 @@
         headerLeft.appendChild(goodStartEl);
       }
 
+      var allSummarySpans = partySpans.concat(otherMetaSpans, premiumSpans);
+      if (allSummarySpans.length > 0) {
+        if (!hasPlanTitle && flx.classList) {
+          flx.classList.add('ws-card-header-no-title');
+        }
+        var inlineSummary = createEl('div', { className: 'ws-card-header-summary ws-card-header-summary-inline' });
+        allSummarySpans.forEach(function (sp) { inlineSummary.appendChild(sp); });
+        headerLeft.appendChild(inlineSummary);
+      }
+
+      var btnBox = tr.querySelector ? tr.querySelector('.btn_box') : null;
       timeSpans.forEach(function (sp) { headerRight.appendChild(sp); });
       viewsSpans.forEach(function (sp) { headerRight.appendChild(sp); });
       rightExtraSpans.forEach(function (sp) { headerRight.appendChild(sp); });
+      if (btnBox) {
+        if (btnBox.classList) btnBox.classList.add('ws-btn-box-inline');
+        headerRight.appendChild(btnBox);
+      }
       if (delIcon) headerRight.appendChild(delIcon);
 
       headerTop.appendChild(headerLeft);
       headerTop.appendChild(headerRight);
       flx.appendChild(headerTop);
-
-      var allSummarySpans = partySpans.concat(otherMetaSpans, premiumSpans);
-      if (allSummarySpans.length > 0) {
-        if (hasPlanTitle) {
-          var headerSummary = createEl('div', { className: 'ws-card-header-summary' });
-          allSummarySpans.forEach(function (sp) { headerSummary.appendChild(sp); });
-          flx.appendChild(headerSummary);
-        } else {
-          if (flx.classList) flx.classList.add('ws-card-header-no-title');
-          var inlineSummary = createEl('div', { className: 'ws-card-header-summary ws-card-header-summary-inline' });
-          allSummarySpans.forEach(function (sp) { inlineSummary.appendChild(sp); });
-          headerLeft.appendChild(inlineSummary);
-        }
-      }
 
       if (policyBox && policyBox.classList) {
         policyBox.classList.add('ws-policy-box-merged');
