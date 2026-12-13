@@ -441,6 +441,10 @@ test('AccountCenter switches all tabs immediately even if getCatalog hangs, and 
             this.children.push(makeEl('button', { id: 'wsAcDoLoginBtn', textContent: '立即连接并同步工号' }));
             this.children.push(makeEl('span', { id: 'wsAcLoginStatus' }));
           }
+          if (this._html.includes('id="wsAcRetrySyncBtn"')) {
+            this.children.push(makeEl('button', { id: 'wsAcRetrySyncBtn', textContent: '重新同步云端权益' }));
+            this.children.push(makeEl('span', { id: 'wsAcLoginStatus' }));
+          }
         }
       },
       contains: (node) => {
@@ -485,22 +489,26 @@ test('AccountCenter switches all tabs immediately even if getCatalog hangs, and 
   };
 
   let cachedSess = null;
+  let detectedAgent = { agentCode: 'CN888888', companyCode: '01' };
+  let autoSyncShouldFail = true;
   const mockClient = {
     PRIVACY_NOTICE_TEXT: PRIVACY_TEXT,
     getCachedSnapshot: () => (cachedSess ? cachedSess.snapshot : null),
     getCachedSessionSync: () => cachedSess,
     loadSession: () => Promise.resolve(cachedSess),
     getCatalog: () => new Promise(() => {}), // deliberately hangs
-    detectAiaAgentIdentity: () => ({ agentCode: '', companyCode: '' }),
+    detectAiaAgentIdentity: () => detectedAgent,
     getApiBase: () => 'https://wondersis-api.nemo611.workers.dev',
     setApiBase: (u) => Promise.resolve(u),
     ensureSession: (opts) => {
-      if (!opts || !opts.agentCode || opts.agentCode.length < 3) return Promise.resolve(null);
+      if (autoSyncShouldFail) return Promise.reject(new Error('网络暂不可用'));
+      const code = (opts && opts.agentCode) || detectedAgent.agentCode;
+      if (!code || code.length < 3) return Promise.resolve(null);
       cachedSess = {
-        agentCode: opts.agentCode,
+        agentCode: code,
         token: 'tok_123',
         snapshot: {
-          user: { agentCode: opts.agentCode, pointsBalance: 1000 },
+          user: { agentCode: code, pointsBalance: 1000 },
           entitlements: { trialActive: true, trialDaysLeft: 7 },
           poiQuota: { total: 3, freeRemaining: 3 },
           referral: { inviteCode: 'WS-TEST01', invitedCount: 0, totalEarnedPoints: 0 },
@@ -526,29 +534,28 @@ test('AccountCenter switches all tabs immediately even if getCatalog hangs, and 
     const modal = doc.getElementById('wsAccountCenterModal');
     assert.ok(modal, 'modal must render');
 
-    // Even when getCatalog hangs, all 4 subsequent tabs must switch immediately
+    // Profile tab renders readonly/disabled agentCode & companyCode populated from login identity
+    assert.ok(modal.innerHTML.includes('id="wsAcLoginAgentCode"') && modal.innerHTML.includes('readonly disabled'), 'agentCode input must be readonly and disabled');
+    assert.ok(modal.innerHTML.includes('value="CN888888"'), 'agentCode must default to detected login identity');
+
+    // When cloud sync fails/is pending, the 4 subsequent tabs must switch immediately AND must NOT show the login form
     for (const tabId of ['subscription', 'wallet', 'packs', 'referral']) {
       const tabBtn = modal.querySelectorAll('.ws-ac-tab').find(b => b.getAttribute('data-tab') === tabId);
       assert.ok(tabBtn, `tab ${tabId} must exist`);
       tabBtn.click();
       const activeBtn = modal.querySelectorAll('.ws-ac-tab').find(b => b.classList.contains('active'));
       assert.equal(activeBtn && activeBtn.getAttribute('data-tab'), tabId, `tab ${tabId} must become active immediately`);
-      assert.ok(modal.querySelector('#wsAcDoLoginBtn'), `tab ${tabId} must render login card when offline`);
+      assert.equal(modal.querySelector('#wsAcLoginAgentCode'), null, `tab ${tabId} must not show agentCode login input`);
+      assert.equal(modal.querySelector('#wsAcDoLoginBtn'), null, `tab ${tabId} must not show login button`);
+      assert.ok(modal.querySelector('#wsAcRetrySyncBtn'), `tab ${tabId} must show retry sync button when detected agent exists`);
     }
 
-    // Empty agentCode shows inline error and re-enables button
-    modal.querySelector('#wsAcLoginAgentCode').value = '';
-    modal.querySelector('#wsAcDoLoginBtn').click();
-    await new Promise(r => setTimeout(r, 20));
-    assert.equal(modal.querySelector('#wsAcDoLoginBtn').disabled, false);
-    assert.ok(modal.querySelector('#wsAcLoginStatus').textContent.includes('工号'));
-
-    // Valid agentCode connects and renders authenticated referral tab
-    modal.querySelector('#wsAcLoginAgentCode').value = 'CN888888';
-    modal.querySelector('#wsAcDoLoginBtn').click();
+    // Clicking retry sync when network recovers syncs automatically using detected agentCode and renders referral content
+    autoSyncShouldFail = false;
+    modal.querySelector('#wsAcRetrySyncBtn').click();
     await new Promise(r => setTimeout(r, 30));
-    assert.equal(modal.querySelector('#wsAcDoLoginBtn'), null, 'login form must be replaced by authenticated referral content');
-    assert.ok(modal.innerHTML.includes('WS-TEST01'), 'referral invite code must render after login');
+    assert.equal(modal.querySelector('#wsAcRetrySyncBtn'), null, 'sync prompt must be replaced by authenticated referral content');
+    assert.ok(modal.innerHTML.includes('WS-TEST01'), 'referral invite code must render after sync');
 
     AccountCenter.close();
   } finally {

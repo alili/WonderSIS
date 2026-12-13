@@ -152,48 +152,102 @@
       : Promise.resolve(client.getCachedSessionSync());
 
     return sessionPrep.then(function (sess) {
-      var tasks = [];
-      tasks.push(
-        client.getCatalog().then(function (cat) { uiState.catalog = cat; }).catch(function () {})
-      );
-      if (sess && sess.token) {
-        tasks.push(
-          client.refreshMe().then(function (nextSess) {
-            if (nextSess && nextSess.snapshot) uiState.snapshot = nextSess.snapshot;
-          }).catch(function () {})
-        );
-        if (uiState.activeTab === 'wallet') {
-          tasks.push(client.getPointsLedger(30).then(function (r) { uiState.ledger = r.items || []; }).catch(function () {}));
-        } else if (uiState.activeTab === 'packs') {
-          tasks.push(client.getMyPacks().then(function (r) { uiState.packs = r; }).catch(function () {}));
-        } else if (uiState.activeTab === 'referral') {
-          tasks.push(client.getReferralSummary().then(function (r) { uiState.referrals = r; }).catch(function () {}));
+      var autoConnect = Promise.resolve(sess);
+      if ((!sess || !sess.token || !sess.snapshot || !sess.snapshot.user) && typeof client.ensureSession === 'function') {
+        var detected = typeof client.detectAiaAgentIdentity === 'function'
+          ? client.detectAiaAgentIdentity()
+          : { agentCode: '', companyCode: '' };
+        if (detected && detected.agentCode) {
+          autoConnect = client.ensureSession({
+            agentCode: detected.agentCode,
+            companyCode: detected.companyCode || ''
+          }).then(function (synced) {
+            if (synced && synced.snapshot) uiState.snapshot = synced.snapshot;
+            return synced || sess;
+          }).catch(function () { return sess; });
         }
       }
-      return Promise.all(tasks);
+
+      return autoConnect.then(function (activeSess) {
+        var tasks = [];
+        tasks.push(
+          client.getCatalog().then(function (cat) { uiState.catalog = cat; }).catch(function () {})
+        );
+        if (activeSess && activeSess.token) {
+          tasks.push(
+            client.refreshMe().then(function (nextSess) {
+              if (nextSess && nextSess.snapshot) uiState.snapshot = nextSess.snapshot;
+            }).catch(function () {})
+          );
+          if (uiState.activeTab === 'wallet') {
+            tasks.push(client.getPointsLedger(30).then(function (r) { uiState.ledger = r.items || []; }).catch(function () {}));
+          } else if (uiState.activeTab === 'packs') {
+            tasks.push(client.getMyPacks().then(function (r) { uiState.packs = r; }).catch(function () {}));
+          } else if (uiState.activeTab === 'referral') {
+            tasks.push(client.getReferralSummary().then(function (r) { uiState.referrals = r; }).catch(function () {}));
+          }
+        }
+        return Promise.all(tasks);
+      });
     });
   }
 
   function renderLoginRequiredHtml() {
     var client = getClient();
     var detected = client ? client.detectAiaAgentIdentity() : { agentCode: '', companyCode: '' };
+    var hasAgent = Boolean(detected && detected.agentCode);
     var apiBase = client ? client.getApiBase() : '';
     var st = uiState.loginStatus;
     var stColor = st && st.type === 'error' ? '#dc2626' : (st && st.type === 'success' ? '#059669' : '#475569');
+    var readonlyStyle = 'background:#f8fafc;color:#475569;cursor:not-allowed;';
     return [
       '<div class="ws-ac-card">',
-      '<div class="ws-ac-card-title">工号登录与云端同步</div>',
-      '<p class="ws-ac-muted" style="margin-bottom:10px;">请输入您的友邦登录工号（自动建档并赠送 <b>7 天</b>建议书进阶试用 + <b>3 次</b>免费保单检视额度）。</p>',
+      '<div class="ws-ac-card-title">工号同步与云端服务</div>',
+      '<p class="ws-ac-muted" style="margin-bottom:10px;">工号已从友邦 NewSIS 登录态自动获取（不可修改），首次同步自动建档并赠送 <b>7 天</b>建议书进阶试用 + <b>3 次</b>免费保单检视额度。</p>',
       '<div class="ws-ac-grid-2">',
-      '<div class="ws-ac-field"><label class="ws-ac-label">顾问工号（用户 ID）</label><input id="wsAcLoginAgentCode" class="ws-ac-input" placeholder="如 CN123456" value="' + esc(detected.agentCode || '') + '"></div>',
-      '<div class="ws-ac-field"><label class="ws-ac-label">分公司代码（选填）</label><input id="wsAcLoginCompanyCode" class="ws-ac-input" placeholder="如 01" value="' + esc(detected.companyCode || '') + '"></div>',
+      '<div class="ws-ac-field"><label class="ws-ac-label">顾问工号（登录自动获取）</label><input id="wsAcLoginAgentCode" class="ws-ac-input" style="' + readonlyStyle + '" placeholder="未检测到登录工号（请先登录 NewSIS）" value="' + esc(detected.agentCode || '') + '" readonly disabled></div>',
+      '<div class="ws-ac-field"><label class="ws-ac-label">分公司代码（登录自动获取）</label><input id="wsAcLoginCompanyCode" class="ws-ac-input" style="' + readonlyStyle + '" placeholder="自动读取" value="' + esc(detected.companyCode || '') + '" readonly disabled></div>',
       '</div>',
       '<div class="ws-ac-grid-2">',
       '<div class="ws-ac-field"><label class="ws-ac-label">邀请码（新工号选填，双方各获 1,000 积分）</label><input id="wsAcLoginInviteCode" class="ws-ac-input" placeholder="好友邀请码"></div>',
       '<div class="ws-ac-field"><label class="ws-ac-label">云端服务地址</label><input id="wsAcApiBaseInput" class="ws-ac-input" value="' + esc(apiBase) + '"></div>',
       '</div>',
       '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">',
-      '<button type="button" id="wsAcDoLoginBtn" class="ws-ac-btn ws-ac-btn-primary"' + (uiState.loggingIn ? ' disabled' : '') + '>' + (uiState.loggingIn ? '正在连接...' : '立即连接并同步工号') + '</button>',
+      '<button type="button" id="wsAcDoLoginBtn" class="ws-ac-btn ws-ac-btn-primary"' + ((uiState.loggingIn || !hasAgent) ? ' disabled' : '') + '>' + (uiState.loggingIn ? '正在连接...' : (hasAgent ? '立即连接并同步工号' : '请先登录 NewSIS')) + '</button>',
+      '<span id="wsAcLoginStatus" class="ws-ac-muted" style="color:' + stColor + ';font-weight:600;">' + esc(st ? st.message : (hasAgent ? '' : '未检测到当前登录工号，请先登录友邦 NewSIS')) + '</span>',
+      '</div>',
+      '</div>'
+    ].join('');
+  }
+
+  function renderTabSyncPendingHtml(tabId) {
+    var client = getClient();
+    var detected = client ? client.detectAiaAgentIdentity() : { agentCode: '', companyCode: '' };
+    var hasAgent = Boolean(detected && detected.agentCode);
+    var tabTitles = {
+      subscription: '订阅与权益',
+      wallet: '积分钱包',
+      packs: '补充包与共享',
+      referral: '邀请有礼'
+    };
+    var tabDescs = {
+      subscription: '同步云端工号后，可查看当前订阅状态、免费试用天数与保单检视可用额度。',
+      wallet: '同步云端工号后，可查看当前积分余额、微信充值积分与最近积分流水。',
+      packs: '同步云端工号后，可购买保单检视补充包、登记团队共享券码与查看成员用量。',
+      referral: '同步云端工号后，可获取您的专属邀请码并查看累计邀请奖励。'
+    };
+    var title = tabTitles[tabId] || '用户权益';
+    var desc = tabDescs[tabId] || '';
+    var st = uiState.loginStatus;
+    var stColor = st && st.type === 'error' ? '#dc2626' : (st && st.type === 'success' ? '#059669' : '#475569');
+    return [
+      '<div class="ws-ac-card">',
+      '<div class="ws-ac-card-title"><span>' + esc(title) + '</span><span class="ws-ac-muted">' + (hasAgent ? ('当前登录工号：' + esc(detected.agentCode)) : '未检测到登录工号') + '</span></div>',
+      '<p class="ws-ac-muted" style="margin-bottom:12px;">' + esc(desc) + '</p>',
+      '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">',
+      (hasAgent
+        ? '<button type="button" id="wsAcRetrySyncBtn" class="ws-ac-btn ws-ac-btn-primary"' + (uiState.loggingIn ? ' disabled' : '') + '>' + (uiState.loggingIn ? '正在同步...' : '重新同步云端权益') + '</button>'
+        : '<span class="ws-ac-muted" style="color:#b45309;font-weight:600;">请先登录友邦 NewSIS，系统将自动读取您的登录工号。</span>'),
       '<span id="wsAcLoginStatus" class="ws-ac-muted" style="color:' + stColor + ';font-weight:600;">' + esc(st ? st.message : '') + '</span>',
       '</div>',
       '</div>'
@@ -556,7 +610,7 @@
     if (uiState.activeTab === 'profile') {
       bodyHtml = renderProfileTab(snap);
     } else if (!snap || !snap.user) {
-      bodyHtml = renderLoginRequiredHtml();
+      bodyHtml = renderTabSyncPendingHtml(uiState.activeTab);
     } else if (uiState.activeTab === 'subscription') {
       bodyHtml = renderSubscriptionTab(snap);
     } else if (uiState.activeTab === 'wallet') {
@@ -614,55 +668,74 @@
       });
     });
 
+    function triggerSyncSession(triggerBtn, idleLabel, inviteCode, apiBase) {
+      if (uiState.loggingIn || !client) return;
+      var detected = typeof client.detectAiaAgentIdentity === 'function'
+        ? client.detectAiaAgentIdentity()
+        : { agentCode: '', companyCode: '' };
+      var agentCode = detected && detected.agentCode ? detected.agentCode : '';
+      var companyCode = detected && detected.companyCode ? detected.companyCode : '';
+      uiState.loggingIn = true;
+      uiState.loginStatus = { type: 'info', message: '正在连接云端并同步工号...' };
+      if (triggerBtn) {
+        triggerBtn.disabled = true;
+        triggerBtn.textContent = '正在同步...';
+      }
+      var statusEl = overlay.querySelector('#wsAcLoginStatus');
+      if (statusEl) {
+        statusEl.style.color = '#475569';
+        statusEl.textContent = uiState.loginStatus.message;
+      }
+      var prep = apiBase ? client.setApiBase(apiBase) : Promise.resolve();
+      prep.then(function () {
+        if (!agentCode) throw new Error('未检测到当前登录工号，请先登录友邦 NewSIS');
+        return client.ensureSession({ agentCode: agentCode, companyCode: companyCode, inviteCode: inviteCode || '', force: true });
+      }).then(function (sess) {
+        if (!sess) throw new Error('未检测到当前登录工号，请先登录友邦 NewSIS');
+        uiState.snapshot = sess.snapshot;
+        uiState.loginStatus = null;
+        uiState.loggingIn = false;
+        toast('工号同步成功', 'success');
+        if (uiState.open) renderModal();
+        var seq = ++uiState.loadSeq;
+        ensureLoadedData().then(function () {
+          if (!uiState.open || seq !== uiState.loadSeq) return;
+          if (shouldDeferBackgroundRerender(document.getElementById(MODAL_ID))) return;
+          renderModal();
+        });
+      }).catch(function (err) {
+        uiState.loggingIn = false;
+        var msg = (err && err.message) ? err.message : '连接失败';
+        uiState.loginStatus = { type: 'error', message: msg };
+        var modalEl = document.getElementById(MODAL_ID);
+        var btnId = triggerBtn && triggerBtn.id ? ('#' + triggerBtn.id) : '#wsAcDoLoginBtn';
+        var btnNow = modalEl ? modalEl.querySelector(btnId) : triggerBtn;
+        if (btnNow) {
+          btnNow.disabled = false;
+          btnNow.textContent = idleLabel;
+        }
+        var stNow = modalEl ? modalEl.querySelector('#wsAcLoginStatus') : statusEl;
+        if (stNow) {
+          stNow.style.color = '#dc2626';
+          stNow.textContent = msg;
+        }
+        toast(msg, 'error');
+      });
+    }
+
     var doLoginBtn = overlay.querySelector('#wsAcDoLoginBtn');
     if (doLoginBtn && client) {
       doLoginBtn.addEventListener('click', function () {
-        if (uiState.loggingIn) return;
-        var agentCode = (overlay.querySelector('#wsAcLoginAgentCode') || {}).value || '';
-        var companyCode = (overlay.querySelector('#wsAcLoginCompanyCode') || {}).value || '';
         var inviteCode = (overlay.querySelector('#wsAcLoginInviteCode') || {}).value || '';
         var apiBase = (overlay.querySelector('#wsAcApiBaseInput') || {}).value || '';
-        uiState.loggingIn = true;
-        uiState.loginStatus = { type: 'info', message: '正在连接云端并同步工号...' };
-        doLoginBtn.disabled = true;
-        doLoginBtn.textContent = '正在连接...';
-        var statusEl = overlay.querySelector('#wsAcLoginStatus');
-        if (statusEl) {
-          statusEl.style.color = '#475569';
-          statusEl.textContent = uiState.loginStatus.message;
-        }
-        client.setApiBase(apiBase).then(function () {
-          return client.ensureSession({ agentCode: agentCode, companyCode: companyCode, inviteCode: inviteCode, force: true });
-        }).then(function (sess) {
-          if (!sess) throw new Error('请输入有效的 3-32 位工号');
-          uiState.snapshot = sess.snapshot;
-          uiState.loginStatus = null;
-          uiState.loggingIn = false;
-          toast('工号同步成功', 'success');
-          if (uiState.open) renderModal();
-          var seq = ++uiState.loadSeq;
-          ensureLoadedData().then(function () {
-            if (!uiState.open || seq !== uiState.loadSeq) return;
-            if (shouldDeferBackgroundRerender(document.getElementById(MODAL_ID))) return;
-            renderModal();
-          });
-        }).catch(function (err) {
-          uiState.loggingIn = false;
-          var msg = (err && err.message) ? err.message : '连接失败';
-          uiState.loginStatus = { type: 'error', message: msg };
-          var modalEl = document.getElementById(MODAL_ID);
-          var btnNow = modalEl ? modalEl.querySelector('#wsAcDoLoginBtn') : doLoginBtn;
-          if (btnNow) {
-            btnNow.disabled = false;
-            btnNow.textContent = '立即连接并同步工号';
-          }
-          var stNow = modalEl ? modalEl.querySelector('#wsAcLoginStatus') : statusEl;
-          if (stNow) {
-            stNow.style.color = '#dc2626';
-            stNow.textContent = msg;
-          }
-          toast(msg, 'error');
-        });
+        triggerSyncSession(doLoginBtn, '立即连接并同步工号', inviteCode, apiBase);
+      });
+    }
+
+    var retrySyncBtn = overlay.querySelector('#wsAcRetrySyncBtn');
+    if (retrySyncBtn && client) {
+      retrySyncBtn.addEventListener('click', function () {
+        triggerSyncSession(retrySyncBtn, '重新同步云端权益', '', '');
       });
     }
 
