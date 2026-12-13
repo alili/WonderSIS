@@ -1516,6 +1516,117 @@ test('Policy Review app.js renders completeness gauge + 6 bullet bars + family m
   assert.equal(lastLifecycleOption.xAxis[1].data.length, 10, '10-year toggle must slice xAxis to 10 years');
 });
 
+test('Policy Review lifecycle timeline uses adaptive units and independent dual y-axes for large scale gaps', () => {
+  const vm = require('node:vm');
+  const appSrc = fs.readFileSync(path.join(ROOT, 'src/poi/static/app.js'), 'utf8');
+  const els = new Map();
+  const makeFakeNode = (id = '') => ({
+    id, innerHTML: '', textContent: '', style: {},
+    classList: { add() {}, remove() {}, contains: () => false, toggle() {} },
+    querySelector: () => null, querySelectorAll: () => [],
+    addEventListener() {}, appendChild() {}, setAttribute() {}, getAttribute: () => null
+  });
+  for (const id of ['ch-lifecycle', 'lifecycle-milestones-bar', 'lifecycle-footnote', 'lifecycle-member-tabs']) {
+    els.set(id, makeFakeNode(id));
+  }
+  const fakeDoc = {
+    documentElement: { style: { setProperty() {} } },
+    body: makeFakeNode('body'),
+    getElementById: (id) => els.get(id) || null,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener() {},
+    createElement: () => makeFakeNode()
+  };
+  let lastLifecycleOption = null;
+  const sandbox = {
+    console, Math, Date, Set, Map, Array, Object, String, Number, Boolean, JSON, RegExp,
+    parseInt, parseFloat, isNaN, encodeURIComponent, decodeURIComponent,
+    setTimeout: () => 0, clearTimeout: () => {},
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    indexedDB: undefined,
+    document: fakeDoc,
+    navigator: { userAgent: 'node' },
+    location: { search: '', href: 'http://localhost/' },
+    addEventListener() {}, removeEventListener() {},
+    echarts: {
+      init: () => ({
+        setOption(opt) { lastLifecycleOption = opt; },
+        resize() {},
+        dispose() {}
+      }),
+      graphic: { LinearGradient: function () {} }
+    }
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(appSrc, sandbox);
+  vm.runInContext('globalThis.state = state;', sandbox);
+
+  // 1. Scale helper checks including >= 1亿
+  assert.equal(sandbox.chooseLifecycleScale(125000000).unit, '亿');
+  assert.equal(sandbox.chooseLifecycleScale(125000000).divisor, 1e8);
+  assert.equal(sandbox.chooseLifecycleScale(25000000).unit, '千万');
+  assert.equal(sandbox.chooseLifecycleScale(25000000).divisor, 1e7);
+  assert.equal(sandbox.chooseLifecycleScale(500000).unit, '万');
+  assert.equal(sandbox.chooseLifecycleScale(500000).divisor, 1e4);
+  assert.equal(sandbox.chooseLifecycleScale(5000).unit, '元');
+  assert.equal(sandbox.chooseLifecycleScale(5000).divisor, 1);
+  assert.equal(sandbox.fmtCompShortAmt(125000000), '1.25亿');
+
+  // 2. Large cashflow gap (20k pay vs 300k maturity) + large death gap (500k pure vs 25M accident)
+  sandbox.state.model = {
+    meta: { 客户姓名: '张三' },
+    person: { name: '张三', personal: [], group: [], applicant: [], dimensions: {} },
+    lifecycle_timeline: {
+      startYear: 2026,
+      endYear: 2035,
+      years: Array.from({ length: 10 }, (_, i) => 2026 + i),
+      premiums: Array.from({ length: 10 }, (_, i) => (i < 5 ? 20000 : 0)),
+      premiumEstimatedFlags: new Array(10).fill(false),
+      care_payouts: Array.from({ length: 10 }, (_, i) => (i === 1 ? 5000 : 0)),
+      annuity_payouts: Array.from({ length: 10 }, () => 0),
+      maturity_payouts: Array.from({ length: 10 }, (_, i) => (i === 9 ? 300000 : 0)),
+      pure_death_series: Array.from({ length: 10 }, () => 500000),
+      accident_death_series: Array.from({ length: 10 }, () => 25000000),
+      milestones: {},
+      summary: { currentPureDeath: 500000, currentAccDeath: 25000000 }
+    }
+  };
+  sandbox.renderLifecycleTimeline();
+
+  assert.equal(lastLifecycleOption.yAxis[0].name, '纯身故(万)');
+  assert.equal(lastLifecycleOption.yAxis[1].name, '领取(万)');
+  assert.equal(lastLifecycleOption.yAxis[1].min, -lastLifecycleOption.yAxis[1].max, 'left cash axis must align zero at midpoint');
+  const deathRightAxis = lastLifecycleOption.yAxis.find(a => a.gridIndex === 0 && a.position === 'right');
+  const cashRightAxis = lastLifecycleOption.yAxis.find(a => a.gridIndex === 1 && a.position === 'right');
+  assert.ok(deathRightAxis && deathRightAxis.name === '意外身故(千万)', 'grid 0 must split accident death onto right axis in 千万');
+  assert.ok(cashRightAxis && cashRightAxis.name === '缴费(万)', 'grid 1 must split premiums onto right axis');
+  assert.equal(cashRightAxis.min, -cashRightAxis.max, 'right cash axis must align zero at midpoint');
+
+  const paySeries = lastLifecycleOption.series.find(s => s.name === '年度缴费');
+  const careSeries = lastLifecycleOption.series.find(s => s.name === '关爱/特别金');
+  assert.equal(paySeries.yAxisIndex, lastLifecycleOption.yAxis.indexOf(cashRightAxis));
+  assert.equal(paySeries.barMinHeight, 3);
+  assert.equal(paySeries.data[6], null, 'zero bars must encode as null');
+  assert.equal(careSeries.barMinHeight, 3);
+
+  const tipHtml = lastLifecycleOption.tooltip.formatter([{ dataIndex: 1 }]);
+  assert.ok(tipHtml.includes('50 万元') && tipHtml.includes('2500 万元') && tipHtml.includes('5,000 元'));
+  const footnoteHtml = els.get('lifecycle-footnote').innerHTML;
+  assert.ok(footnoteHtml.includes('收支区左右纵轴独立刻度') && footnoteHtml.includes('身价区左右纵轴独立刻度'));
+
+  // 3. Close cashflow ratio (20k pay vs 25k annuity) keeps single shared lower yAxis
+  sandbox.state.model.lifecycle_timeline.care_payouts = new Array(10).fill(0);
+  sandbox.state.model.lifecycle_timeline.maturity_payouts = new Array(10).fill(0);
+  sandbox.state.model.lifecycle_timeline.annuity_payouts = Array.from({ length: 10 }, (_, i) => (i >= 5 ? 25000 : 0));
+  sandbox.state.model.lifecycle_timeline.accident_death_series = new Array(10).fill(1000000);
+  sandbox.renderLifecycleTimeline();
+  assert.equal(lastLifecycleOption.yAxis.length, 2, 'close ratios must keep single yAxis per grid');
+  assert.equal(lastLifecycleOption.yAxis[1].name, '收支(万)');
+});
+
 test('Policy Review Bento Grid, side-by-side survival/payment layout, and 产品名 ellipsis column', () => {
   const indexHtml = fs.readFileSync(path.join(ROOT, 'src/poi/index.html'), 'utf8');
   const appJs = fs.readFileSync(path.join(ROOT, 'src/poi/static/app.js'), 'utf8');

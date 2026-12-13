@@ -3707,6 +3707,10 @@ function computeCompletenessView(targetModel, customBenchmarks) {
 function fmtCompShortAmt(yuan) {
   const n = Number(yuan) || 0;
   if (n <= 0) return '0';
+  if (n >= 1e8) {
+    const y = n / 1e8;
+    return `${y % 1 === 0 ? y : y.toFixed(2).replace(/\.?0+$/, '')}亿`;
+  }
   if (n >= 10000) {
     const w = n / 10000;
     return `${w % 1 === 0 ? w : w.toFixed(2).replace(/\.?0+$/, '')}万`;
@@ -3906,6 +3910,50 @@ function buildFallbackLifecycleFromModel(targetModel) {
   };
 }
 
+function chooseLifecycleScale(maxAbsYuan) {
+  const v = Math.abs(Number(maxAbsYuan) || 0);
+  if (v >= 1e8) return { unit: '亿', divisor: 1e8 };
+  if (v >= 1e7) return { unit: '千万', divisor: 1e7 };
+  if (v >= 1e4) return { unit: '万', divisor: 1e4 };
+  return { unit: '元', divisor: 1 };
+}
+
+function niceAxisStep(rawMax, segments = 2) {
+  const seg = Math.max(1, Number(segments) || 2);
+  const v = Math.abs(Number(rawMax) || 0);
+  if (v <= 0) return { step: 5, max: 5 * seg };
+  const target = (v * 1.12) / seg;
+  const pow = Math.pow(10, Math.floor(Math.log10(target)));
+  const norm = target / pow;
+  const candidates = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
+  const picked = candidates.find(c => c >= norm - 1e-9) || 10;
+  const step = +(picked * pow).toPrecision(6);
+  return { step, max: +(step * seg).toPrecision(6) };
+}
+
+function fmtAxisTick(val) {
+  const n = Number(val) || 0;
+  if (Math.abs(n) < 1e-9) return '0';
+  const sign = n < 0 ? '-' : '';
+  const abs = Math.abs(n);
+  if (abs >= 1000) return `${sign}${Math.round(abs).toLocaleString('en-US')}`;
+  return `${sign}${Number(abs.toFixed(2))}`;
+}
+
+function fmtLifecycleExactAmt(yuan) {
+  const n = Math.abs(Number(yuan) || 0);
+  if (n === 0) return '0 元';
+  if (n >= 1e8) {
+    const y = n / 1e8;
+    return `${y % 1 === 0 ? y : y.toFixed(2).replace(/\.?0+$/, '')} 亿元`;
+  }
+  if (n >= 1e4) {
+    const w = n / 1e4;
+    return `${w % 1 === 0 ? w : w.toFixed(2).replace(/\.?0+$/, '')} 万元`;
+  }
+  return `${Math.round(n).toLocaleString('en-US')} 元`;
+}
+
 function renderLifecycleTimeline() {
   const m = state.model;
   const chartEl = document.getElementById('ch-lifecycle');
@@ -3947,14 +3995,48 @@ function renderLifecycleTimeline() {
   const limitCount = rangeMode === '10' ? 10 : (rangeMode === '30' ? 30 : allYears.length);
   const sliceLen = Math.min(allYears.length, limitCount);
   const years = allYears.slice(0, sliceLen);
-  const toWan = (arr) => (arr || []).slice(0, sliceLen).map(v => +((parseFloat(v) || 0) / 10000).toFixed(2));
-  const premiumsWan = (tl.premiums || []).slice(0, sliceLen).map(v => +(-Math.abs(parseFloat(v) || 0) / 10000).toFixed(2));
-  const careWan = toWan(tl.care_payouts);
-  const annWan = toWan(tl.annuity_payouts);
-  const matWan = toWan(tl.maturity_payouts);
-  const pureWan = toWan(tl.pure_death_series);
-  const accWan = toWan(tl.accident_death_series);
+
+  const sliceAbs = (arr) => (arr || []).slice(0, sliceLen).map(v => Math.abs(parseFloat(v) || 0));
+  const payRaw = sliceAbs(tl.premiums);
+  const careRaw = sliceAbs(tl.care_payouts);
+  const annRaw = sliceAbs(tl.annuity_payouts);
+  const matRaw = sliceAbs(tl.maturity_payouts);
+  const pureRaw = sliceAbs(tl.pure_death_series);
+  const accRaw = sliceAbs(tl.accident_death_series);
   const estFlags = (tl.premiumEstimatedFlags || []).slice(0, sliceLen);
+
+  // 上轨（身价）单位与双轴决策
+  const pureMaxYuan = Math.max(0, ...pureRaw);
+  const accMaxYuan = Math.max(0, ...accRaw);
+  const splitDeathAxis = pureMaxYuan > 0 && accMaxYuan > pureMaxYuan * 3;
+  const pureScale = chooseLifecycleScale(pureMaxYuan);
+  const accScale = chooseLifecycleScale(accMaxYuan);
+  const deathScale = chooseLifecycleScale(Math.max(pureMaxYuan, accMaxYuan));
+
+  // 下轨（收支）单位与双轴决策
+  const payoutTotals = years.map((_, i) => careRaw[i] + annRaw[i] + matRaw[i]);
+  const maxPayoutYuan = Math.max(0, ...payoutTotals);
+  const maxPayYuan = Math.max(0, ...payRaw);
+  const hasBothCash = maxPayYuan > 0 && maxPayoutYuan > 0;
+  const splitCashAxis = hasBothCash && (Math.max(maxPayYuan, maxPayoutYuan) / Math.min(maxPayYuan, maxPayoutYuan) > 2.5);
+  const posScale = chooseLifecycleScale(maxPayoutYuan);
+  const negScale = chooseLifecycleScale(maxPayYuan);
+  const sharedCashScale = chooseLifecycleScale(Math.max(maxPayYuan, maxPayoutYuan));
+
+  const scaleArr = (arr, divisor, neg = false) => arr.map(v => {
+    if (v <= 0) return null;
+    const scaled = (neg ? -v : v) / divisor;
+    return +scaled.toFixed(4);
+  });
+
+  const pureSeriesData = pureRaw.map(v => +((v / (splitDeathAxis ? pureScale.divisor : deathScale.divisor)).toFixed(4)));
+  const accSeriesData = accRaw.map(v => +((v / (splitDeathAxis ? accScale.divisor : deathScale.divisor)).toFixed(4)));
+  const posDivisor = splitCashAxis ? posScale.divisor : (hasBothCash ? sharedCashScale.divisor : posScale.divisor);
+  const negDivisor = splitCashAxis ? negScale.divisor : (hasBothCash ? sharedCashScale.divisor : negScale.divisor);
+  const paySeriesData = scaleArr(payRaw, negDivisor, true);
+  const careSeriesData = scaleArr(careRaw, posDivisor, false);
+  const annSeriesData = scaleArr(annRaw, posDivisor, false);
+  const matSeriesData = scaleArr(matRaw, posDivisor, false);
 
   const msBar = document.getElementById('lifecycle-milestones-bar');
   if (msBar) {
@@ -3987,8 +4069,11 @@ function renderLifecycleTimeline() {
   const footnoteEl = document.getElementById('lifecycle-footnote');
   if (footnoteEl) {
     const hasEst = estFlags.some(Boolean);
+    const axisNotes = [];
+    if (splitCashAxis) axisNotes.push('收支区左右纵轴独立刻度（左轴领取/右轴缴费）');
+    if (splitDeathAxis) axisNotes.push('身价区左右纵轴独立刻度（左轴纯身故/右轴意外身故）');
     footnoteEl.innerHTML = `
-      <span>注：当年身价按当前在案个人主险有效保额与满期日推演${hasEst ? '；10 年后保费含按条款交费期间推算值' : ''}，增额终身寿/分红险实际身价随保单年度递增。</span>
+      <span>注：当年身价按当前在案个人主险有效保额与满期日推演${hasEst ? '；10 年后保费含按条款交费期间推算值' : ''}，增额终身寿/分红险实际身价随保单年度递增${axisNotes.length ? `；${axisNotes.join('；')}` : ''}。</span>
       <span>时间跨度：${years[0]}年 ~ ${years[years.length - 1]}年（共 ${years.length} 年）</span>
     `;
   }
@@ -3999,8 +4084,8 @@ function renderLifecycleTimeline() {
     return age ? `${y}\n${age}` : `${y}`;
   });
 
-  const payIndices = premiumsWan.map((v, i) => (v < 0 ? i : -1)).filter(i => i >= 0);
-  const payoutIndices = years.map((_, i) => ((careWan[i] + annWan[i] + matWan[i]) > 0 ? i : -1)).filter(i => i >= 0);
+  const payIndices = payRaw.map((v, i) => (v > 0 ? i : -1)).filter(i => i >= 0);
+  const payoutIndices = payoutTotals.map((v, i) => (v > 0 ? i : -1)).filter(i => i >= 0);
   const markAreas = [];
   if (payIndices.length > 0) {
     markAreas.push([{ xAxis: payIndices[0], itemStyle: { color: 'rgba(211, 17, 69, 0.04)' } }, { xAxis: payIndices[payIndices.length - 1] }]);
@@ -4009,7 +4094,152 @@ function renderLifecycleTimeline() {
     markAreas.push([{ xAxis: payoutIndices[0], itemStyle: { color: 'rgba(16, 185, 129, 0.04)' } }, { xAxis: payoutIndices[payoutIndices.length - 1] }]);
   }
 
+  // 构建 yAxis 列表（保持 yAxis[0] 为上轨左轴、yAxis[1] 为下轨左轴）
+  const yAxes = [];
+  if (splitDeathAxis) {
+    const pureNice = niceAxisStep((pureMaxYuan * 1.4) / pureScale.divisor, 3);
+    yAxes.push({
+      type: 'value',
+      gridIndex: 0,
+      name: `纯身故(${pureScale.unit})`,
+      min: 0,
+      max: pureNice.max,
+      interval: pureNice.step,
+      nameTextStyle: { fontSize: 10, color: '#1E293B', fontWeight: 700 },
+      axisLabel: { fontSize: 10, color: '#1E293B', formatter: fmtAxisTick },
+      splitLine: { lineStyle: { type: 'dashed', color: '#E2E8F0' } },
+    });
+  } else {
+    const deathNice = niceAxisStep(Math.max(pureMaxYuan, accMaxYuan) / deathScale.divisor, 3);
+    yAxes.push({
+      type: 'value',
+      gridIndex: 0,
+      name: `身价(${deathScale.unit})`,
+      min: 0,
+      max: deathNice.max,
+      interval: deathNice.step,
+      nameTextStyle: { fontSize: 10, color: pal.textMain },
+      axisLabel: { fontSize: 10, color: pal.textMain, formatter: fmtAxisTick },
+      splitLine: { lineStyle: { type: 'dashed', color: '#E2E8F0' } },
+    });
+  }
+
+  if (splitCashAxis) {
+    const posNice = niceAxisStep(maxPayoutYuan / posScale.divisor, 2);
+    yAxes.push({
+      type: 'value',
+      gridIndex: 1,
+      name: `领取(${posScale.unit})`,
+      min: -posNice.max,
+      max: posNice.max,
+      interval: posNice.step,
+      nameTextStyle: { fontSize: 10, color: '#059669', fontWeight: 700 },
+      axisLabel: { fontSize: 10, color: '#059669', formatter: (v) => (v < -1e-9 ? '' : fmtAxisTick(v)) },
+      splitLine: { lineStyle: { type: 'dashed', color: '#E2E8F0' } },
+    });
+  } else if (hasBothCash) {
+    const cashStep = niceAxisStep(Math.max(maxPayYuan, maxPayoutYuan) / sharedCashScale.divisor, 2).step;
+    const posSteps = Math.max(1, Math.ceil((maxPayoutYuan / sharedCashScale.divisor) / cashStep));
+    const negSteps = Math.max(1, Math.ceil((maxPayYuan / sharedCashScale.divisor) / cashStep));
+    yAxes.push({
+      type: 'value',
+      gridIndex: 1,
+      name: `收支(${sharedCashScale.unit})`,
+      min: +( -negSteps * cashStep ).toPrecision(6),
+      max: +( posSteps * cashStep ).toPrecision(6),
+      interval: cashStep,
+      nameTextStyle: { fontSize: 10, color: pal.textMain },
+      axisLabel: { fontSize: 10, color: pal.textMain, formatter: fmtAxisTick },
+      splitLine: { lineStyle: { type: 'dashed', color: '#E2E8F0' } },
+    });
+  } else if (maxPayoutYuan > 0) {
+    const posNice = niceAxisStep(maxPayoutYuan / posScale.divisor, 3);
+    yAxes.push({
+      type: 'value',
+      gridIndex: 1,
+      name: `领取(${posScale.unit})`,
+      min: 0,
+      max: posNice.max,
+      interval: posNice.step,
+      nameTextStyle: { fontSize: 10, color: '#059669' },
+      axisLabel: { fontSize: 10, color: pal.textMain, formatter: fmtAxisTick },
+      splitLine: { lineStyle: { type: 'dashed', color: '#E2E8F0' } },
+    });
+  } else if (maxPayYuan > 0) {
+    const negNice = niceAxisStep(maxPayYuan / negScale.divisor, 3);
+    yAxes.push({
+      type: 'value',
+      gridIndex: 1,
+      name: `缴费(${negScale.unit})`,
+      min: -negNice.max,
+      max: 0,
+      interval: negNice.step,
+      nameTextStyle: { fontSize: 10, color: '#D31145' },
+      axisLabel: { fontSize: 10, color: pal.textMain, formatter: fmtAxisTick },
+      splitLine: { lineStyle: { type: 'dashed', color: '#E2E8F0' } },
+    });
+  } else {
+    yAxes.push({
+      type: 'value',
+      gridIndex: 1,
+      name: '收支(万)',
+      min: 0,
+      max: 10,
+      interval: 5,
+      nameTextStyle: { fontSize: 10, color: pal.textMain },
+      axisLabel: { fontSize: 10, color: pal.textMain, formatter: fmtAxisTick },
+      splitLine: { lineStyle: { type: 'dashed', color: '#E2E8F0' } },
+    });
+  }
+
+  let deathRightAxisIdx = 0;
+  if (splitDeathAxis) {
+    const accNice = niceAxisStep(accMaxYuan / accScale.divisor, 3);
+    deathRightAxisIdx = yAxes.length;
+    yAxes.push({
+      type: 'value',
+      gridIndex: 0,
+      position: 'right',
+      name: `意外身故(${accScale.unit})`,
+      min: 0,
+      max: accNice.max,
+      interval: accNice.step,
+      nameTextStyle: { fontSize: 10, color: '#EA580C', fontWeight: 700 },
+      axisLabel: { fontSize: 10, color: '#EA580C', formatter: fmtAxisTick },
+      splitLine: { show: false },
+    });
+  }
+
+  let cashRightAxisIdx = 1;
+  if (splitCashAxis) {
+    const negNice = niceAxisStep(maxPayYuan / negScale.divisor, 2);
+    cashRightAxisIdx = yAxes.length;
+    yAxes.push({
+      type: 'value',
+      gridIndex: 1,
+      position: 'right',
+      name: `缴费(${negScale.unit})`,
+      min: -negNice.max,
+      max: negNice.max,
+      interval: negNice.step,
+      nameTextStyle: { fontSize: 10, color: '#D31145', fontWeight: 700 },
+      axisLabel: { fontSize: 10, color: '#D31145', formatter: (v) => (v > 1e-9 ? '' : fmtAxisTick(v)) },
+      splitLine: { show: false },
+    });
+  }
+
+  const hasRightAxis = splitDeathAxis || splitCashAxis;
+  const gridLeft = 62;
+  const gridRight = hasRightAxis ? 62 : 24;
   const showZoom = years.length > 18;
+  const zeroBaseline = hasBothCash ? {
+    silent: true,
+    symbol: 'none',
+    label: { show: false },
+    lineStyle: { color: '#94A3B8', type: 'solid', width: 1 },
+    data: [{ yAxis: 0 }],
+  } : undefined;
+
   const option = {
     animationDuration: 450,
     tooltip: {
@@ -4020,21 +4250,21 @@ function renderLifecycleTimeline() {
         const idx = params[0].dataIndex;
         const y = years[idx];
         const age = calcAgeForYear(y, targetBirthday);
-        const payVal = Math.abs(premiumsWan[idx] || 0);
-        const careVal = careWan[idx] || 0;
-        const annVal = annWan[idx] || 0;
-        const matVal = matWan[idx] || 0;
-        const pDeath = pureWan[idx] || 0;
-        const aDeath = accWan[idx] || 0;
+        const payVal = payRaw[idx] || 0;
+        const careVal = careRaw[idx] || 0;
+        const annVal = annRaw[idx] || 0;
+        const matVal = matRaw[idx] || 0;
+        const pDeath = pureRaw[idx] || 0;
+        const aDeath = accRaw[idx] || 0;
         const lines = [
           `<div style="font-weight:800;margin-bottom:4px;">${y}年${age ? ` (${age})` : ''}</div>`,
-          `<div>🛡️ 纯身故身价：<b>${pDeath} 万元</b></div>`,
-          `<div>⚡ 意外身故身价：<b>${aDeath} 万元</b></div>`,
+          `<div>🛡️ 纯身故身价：<b>${fmtLifecycleExactAmt(pDeath)}</b></div>`,
+          `<div>⚡ 意外身故身价：<b>${fmtLifecycleExactAmt(aDeath)}</b></div>`,
         ];
-        if (payVal > 0) lines.push(`<div style="color:#E11D48;">💳 年度缴费：<b>-${payVal} 万元</b>${estFlags[idx] ? ' (推算)' : ''}</div>`);
-        if (careVal > 0) lines.push(`<div style="color:#2563EB;">🎁 关爱/特别金：<b>+${careVal} 万元</b></div>`);
-        if (annVal > 0) lines.push(`<div style="color:#059669;">💰 年金领取：<b>+${annVal} 万元</b></div>`);
-        if (matVal > 0) lines.push(`<div style="color:#D97706;">🎉 满期给付：<b>+${matVal} 万元</b></div>`);
+        if (payVal > 0) lines.push(`<div style="color:#E11D48;">💳 年度缴费：<b>-${fmtLifecycleExactAmt(payVal)}</b>${estFlags[idx] ? ' (推算)' : ''}</div>`);
+        if (careVal > 0) lines.push(`<div style="color:#2563EB;">🎁 关爱/特别金：<b>+${fmtLifecycleExactAmt(careVal)}</b></div>`);
+        if (annVal > 0) lines.push(`<div style="color:#059669;">💰 年金领取：<b>+${fmtLifecycleExactAmt(annVal)}</b></div>`);
+        if (matVal > 0) lines.push(`<div style="color:#D97706;">🎉 满期给付：<b>+${fmtLifecycleExactAmt(matVal)}</b></div>`);
         const dropMatch = (tl.milestones?.deathDropYears || []).find(d => d.year === y);
         if (dropMatch) {
           lines.push(`<div style="color:#DC2626;margin-top:3px;">⚠️ 保单到期身价回落</div>`);
@@ -4052,8 +4282,8 @@ function renderLifecycleTimeline() {
     },
     axisPointer: { link: [{ xAxisIndex: 'all' }] },
     grid: [
-      { left: 54, right: 20, top: 34, height: '32%' },
-      { left: 54, right: 20, top: '50%', bottom: showZoom ? 44 : 24 },
+      { left: gridLeft, right: gridRight, top: 38, height: '28%' },
+      { left: gridLeft, right: gridRight, top: '48%', bottom: showZoom ? 48 : 28 },
     ],
     xAxis: [
       {
@@ -4072,24 +4302,7 @@ function renderLifecycleTimeline() {
         axisLine: { lineStyle: { color: '#CBD5E1' } },
       },
     ],
-    yAxis: [
-      {
-        type: 'value',
-        gridIndex: 0,
-        name: '身价(万)',
-        nameTextStyle: { fontSize: 10, color: pal.textMain },
-        axisLabel: { fontSize: 10, color: pal.textMain },
-        splitLine: { lineStyle: { type: 'dashed', color: '#E2E8F0' } },
-      },
-      {
-        type: 'value',
-        gridIndex: 1,
-        name: '收支(万)',
-        nameTextStyle: { fontSize: 10, color: pal.textMain },
-        axisLabel: { fontSize: 10, color: pal.textMain },
-        splitLine: { lineStyle: { type: 'dashed', color: '#E2E8F0' } },
-      },
-    ],
+    yAxis: yAxes,
     dataZoom: showZoom ? [
       { type: 'inside', xAxisIndex: [0, 1], start: 0, end: 100 },
       { type: 'slider', xAxisIndex: [0, 1], bottom: 4, height: 18, start: 0, end: 100 },
@@ -4105,29 +4318,31 @@ function renderLifecycleTimeline() {
         lineStyle: { width: 2.2, color: '#1E293B' },
         itemStyle: { color: '#1E293B' },
         areaStyle: { color: 'rgba(30, 41, 59, 0.10)' },
-        data: pureWan,
+        data: pureSeriesData,
       },
       {
         name: '意外身故身价',
         type: 'line',
         xAxisIndex: 0,
-        yAxisIndex: 0,
+        yAxisIndex: deathRightAxisIdx,
         step: 'end',
         symbol: 'none',
         lineStyle: { width: 1.8, type: 'dashed', color: '#EA580C' },
         itemStyle: { color: '#EA580C' },
-        data: accWan,
+        data: accSeriesData,
       },
       {
         name: '年度缴费',
         type: 'bar',
         xAxisIndex: 1,
-        yAxisIndex: 1,
+        yAxisIndex: cashRightAxisIdx,
         stack: 'pay',
         barMaxWidth: 16,
+        barMinHeight: 3,
         itemStyle: { color: '#D31145', borderRadius: [0, 0, 3, 3] },
         markArea: markAreas.length ? { silent: true, data: markAreas } : undefined,
-        data: premiumsWan,
+        markLine: zeroBaseline,
+        data: paySeriesData,
       },
       {
         name: '关爱/特别金',
@@ -4136,8 +4351,9 @@ function renderLifecycleTimeline() {
         yAxisIndex: 1,
         stack: 'payout',
         barMaxWidth: 16,
+        barMinHeight: 3,
         itemStyle: { color: '#2563EB', borderRadius: [2, 2, 0, 0] },
-        data: careWan,
+        data: careSeriesData,
       },
       {
         name: '年金领取',
@@ -4146,8 +4362,9 @@ function renderLifecycleTimeline() {
         yAxisIndex: 1,
         stack: 'payout',
         barMaxWidth: 16,
+        barMinHeight: 3,
         itemStyle: { color: '#10B981', borderRadius: [2, 2, 0, 0] },
-        data: annWan,
+        data: annSeriesData,
       },
       {
         name: '满期给付',
@@ -4156,8 +4373,17 @@ function renderLifecycleTimeline() {
         yAxisIndex: 1,
         stack: 'payout',
         barMaxWidth: 16,
+        barMinHeight: 3,
         itemStyle: { color: '#D97706', borderRadius: [3, 3, 0, 0] },
-        data: matWan,
+        label: {
+          show: true,
+          position: 'top',
+          fontSize: 10,
+          fontWeight: 700,
+          color: '#B45309',
+          formatter: (p) => (p.value > 0 ? fmtLifecycleExactAmt(matRaw[p.dataIndex]).replace(/\s+/g, '') : ''),
+        },
+        data: matSeriesData,
       },
     ],
   };
