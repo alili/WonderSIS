@@ -1,3 +1,22 @@
+if (typeof ReadableStream !== 'undefined' && ReadableStream.prototype && typeof ReadableStream.prototype[Symbol.asyncIterator] !== 'function') {
+  ReadableStream.prototype[Symbol.asyncIterator] = function () {
+    const reader = this.getReader();
+    return {
+      next() { return reader.read(); },
+      return() {
+        try { reader.releaseLock(); } catch (e) {}
+        return Promise.resolve({ value: undefined, done: true });
+      },
+      [Symbol.asyncIterator]() { return this; }
+    };
+  };
+}
+if (typeof URL !== 'undefined' && typeof URL.parse !== 'function') {
+  URL.parse = function (u, b) {
+    try { return b !== undefined ? new URL(u, b) : new URL(u); } catch (e) { return null; }
+  };
+}
+
 let enginePromise = null;
 
 function loadPinyin() {

@@ -4274,3 +4274,55 @@ test('Policy Review updates 2026 solvency metrics and displays compact metrics i
   assert.ok(headPart.includes('2026Q3') && headPart.includes('225.02%') && headPart.includes('317.40%'), 'AIA header must show compact 2026Q3 solvency');
   assert.ok(headPart.includes('核心') && headPart.includes('综合') && headPart.includes('评级') && headPart.includes('注册资本'));
 });
+
+test('Safari compatibility: bootstrap, pdf.js, and worker polyfill ReadableStream asyncIterator and URL.parse; poi_engine falls back cleanly', async () => {
+  const vm = require('node:vm');
+  for (const rel of ['src/poi/static/bootstrap.mjs', 'src/poi/static/pdf.min.mjs', 'src/poi/static/pdf.worker.min.mjs']) {
+    const content = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    assert.ok(content.includes('ReadableStream.prototype[Symbol.asyncIterator]'), `${rel} must polyfill ReadableStream[Symbol.asyncIterator]`);
+    assert.ok(content.includes('URL.parse'), `${rel} must polyfill URL.parse`);
+  }
+
+  // Simulate Safari ReadableStream without Symbol.asyncIterator
+  class FakeReadableStream {
+    constructor(chunks) { this._chunks = chunks.slice(); }
+    getReader() {
+      let i = 0;
+      const chunks = this._chunks;
+      return {
+        read: async () => (i < chunks.length ? { value: chunks[i++], done: false } : { value: undefined, done: true }),
+        releaseLock() {}
+      };
+    }
+  }
+  const polyCtx = { ReadableStream: FakeReadableStream, URL: function FakeURL(u) { return { href: String(u) }; } };
+  vm.createContext(polyCtx);
+  const bootstrapSrc = fs.readFileSync(path.join(ROOT, 'src/poi/static/bootstrap.mjs'), 'utf8').split('let enginePromise')[0];
+  vm.runInContext(bootstrapSrc, polyCtx);
+
+  const collected = [];
+  const stream = new polyCtx.ReadableStream(['chunk-1', 'chunk-2']);
+  for await (const c of stream) collected.push(c);
+  assert.deepEqual(collected, ['chunk-1', 'chunk-2']);
+  assert.equal(polyCtx.URL.parse('https://aia.com.cn').href, 'https://aia.com.cn');
+
+  // Verify poi_engine readPageTextContent falls back to streamTextContent when getTextContent throws Safari error
+  const engine = await import('../src/poi/static/poi_engine.js');
+  const fakePage = {
+    getTextContent: async () => { throw new TypeError("undefined is not a function (near '...t of e...')"); },
+    streamTextContent: () => new FakeReadableStream([
+      { items: [{ str: '友邦', transform: [1, 0, 0, 1, 10, 100], width: 20, height: 10 }], styles: {}, lang: 'zh' },
+      { items: [{ str: '传世', transform: [1, 0, 0, 1, 32, 100], width: 20, height: 10 }], styles: {} },
+    ]),
+  };
+  const tc = await engine.readPageTextContent(fakePage);
+  assert.equal(tc.items.map(x => x.str).join(''), '友邦传世');
+  assert.equal(tc.lang, 'zh');
+
+  // Verify app.js calls consumePoiCredit after parsePdfFilesToConfig and before renderFromConfig
+  const appSrc = fs.readFileSync(path.join(ROOT, 'src/poi/static/app.js'), 'utf8');
+  const parseIdx = appSrc.indexOf('engine.parsePdfFilesToConfig(');
+  const consumeIdx = appSrc.indexOf('acClient.consumePoiCredit(');
+  const renderIdx = appSrc.indexOf('await renderFromConfig(config');
+  assert.ok(parseIdx > 0 && consumeIdx > parseIdx && renderIdx > consumeIdx, 'consumePoiCredit must run after parsePdfFilesToConfig and before renderFromConfig');
+});

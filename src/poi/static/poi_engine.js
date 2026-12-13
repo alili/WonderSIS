@@ -7018,9 +7018,48 @@ function mergeWords(rawItems, maxGap = 2.5) {
   return merged;
 }
 
+export async function readPageTextContent(page) {
+  const canAsyncIter = typeof ReadableStream !== 'undefined' &&
+    ReadableStream.prototype &&
+    typeof ReadableStream.prototype[Symbol.asyncIterator] === 'function';
+
+  async function readViaStream() {
+    const stream = page.streamTextContent();
+    const reader = stream.getReader();
+    const textContent = { items: [], styles: Object.create(null), lang: null };
+    try {
+      while (true) {
+        const res = await reader.read();
+        if (!res || res.done) break;
+        const chunk = res.value;
+        if (!chunk) continue;
+        if (textContent.lang === null && chunk.lang !== undefined) textContent.lang = chunk.lang;
+        if (chunk.styles) Object.assign(textContent.styles, chunk.styles);
+        if (Array.isArray(chunk.items) && chunk.items.length) textContent.items.push(...chunk.items);
+      }
+    } finally {
+      try { reader.releaseLock(); } catch {}
+    }
+    return textContent;
+  }
+
+  if (!canAsyncIter && typeof page?.streamTextContent === 'function') {
+    return readViaStream();
+  }
+
+  try {
+    return await page.getTextContent();
+  } catch (err) {
+    if (typeof page?.streamTextContent === 'function') {
+      return readViaStream();
+    }
+    throw err;
+  }
+}
+
 export async function words_of(page) {
   const viewport = page.getViewport({ scale: 1.0 });
-  const textContent = await page.getTextContent();
+  const textContent = await readPageTextContent(page);
   const rawItems = [];
 
   for (const item of textContent.items) {
@@ -7046,7 +7085,7 @@ export async function words_of(page) {
 }
 
 export async function page_text(page) {
-  const textContent = await page.getTextContent();
+  const textContent = await readPageTextContent(page);
   return textContent.items.map(i => normalizeCjkRadicals(i.str || '')).join(' ');
 }
 

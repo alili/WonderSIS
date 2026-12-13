@@ -7303,14 +7303,16 @@ async function uploadPdfFiles(files, explicitPwd = '') {
     updateUploadMaskProgress(45, "阶段 1/2：正在提取保单数据并生成结构化配置文件...");
     const engine = await (window.__loadPoiEngine ? window.__loadPoiEngine() : import("./static/poi_engine.js"));
 
-    if (validFiles.length > 0 && pdfjsLib && typeof pdfjsLib.getDocument === "function") {
-      const firstBuf = await validFiles[0].arrayBuffer();
-      await pdfjsLib.getDocument({ data: firstBuf, password: explicitPwd || undefined }).promise;
-    }
+    const { config } = await engine.parsePdfFilesToConfig(validFiles, explicitPwd, (p, text) => {
+      updateUploadMaskProgress(p, text);
+    }, pdfjsLib, {
+      birthday: getClientBirthday(),
+      preferences: collectCurrentPreferences(),
+    });
 
     const acClient = window.WonderSIS && window.WonderSIS.AccountClient;
     if (acClient && acClient.getCachedSessionSync && acClient.getCachedSessionSync()?.token) {
-      updateUploadMaskProgress(52, "正在校验保单检视额度...");
+      updateUploadMaskProgress(82, "正在校验保单检视额度...");
       const reportHash = await acClient.computeFilesFingerprint(validFiles);
       const preferredPackId = localStorage.getItem(acClient.PREFERRED_PACK_KEY || 'ws_preferred_poi_pack_v1') || '';
       try {
@@ -7334,13 +7336,6 @@ async function uploadPdfFiles(files, explicitPwd = '') {
         }
       }
     }
-
-    const { config } = await engine.parsePdfFilesToConfig(validFiles, explicitPwd, (p, text) => {
-      updateUploadMaskProgress(p, text);
-    }, pdfjsLib, {
-      birthday: getClientBirthday(),
-      preferences: collectCurrentPreferences(),
-    });
 
     updateUploadMaskProgress(86, "阶段 2/2：结构化配置文件已生成，正在基于配置渲染报告...");
     await renderFromConfig(config, { engine, skipRender: true });

@@ -1,3 +1,4 @@
+if(typeof ReadableStream!=="undefined"&&ReadableStream.prototype&&typeof ReadableStream.prototype[Symbol.asyncIterator]!=="function"){ReadableStream.prototype[Symbol.asyncIterator]=function(){const r=this.getReader();return{next(){return r.read();},return(){try{r.releaseLock();}catch(e){}return Promise.resolve({value:undefined,done:!0});},[Symbol.asyncIterator](){return this;}};};}if(typeof URL!=="undefined"&&typeof URL.parse!=="function"){URL.parse=function(u,b){try{return b!==undefined?new URL(u,b):new URL(u);}catch(e){return null;}};}
 /**
  * @licstart The following is the entire license notice for the
  * JavaScript code in this page
