@@ -449,7 +449,7 @@ function buildMyProposalsMockDocument(opts = {}) {
   }
 
   // Completed proposal cards
-  function addCompletedCard(id, { groupId = false } = {}) {
+  function addCompletedCard(id, { groupId = false, withPolicyBox = false, planName = '家庭重疾与养老双保障计划', goodStart = false } = {}) {
     const tr = createMockElement('tr', { classes: ['completed_tr'] });
     const td = createMockElement('td');
     const flx = createMockElement('div', { classes: ['flx', 'bor_b'] });
@@ -462,17 +462,76 @@ function buildMyProposalsMockDocument(opts = {}) {
       classes: ['groupIcon'],
       style: groupId ? { display: 'inline-block' } : {}
     });
+    const timeSpan = createMockElement('span', { textContent: '生成时间：2026-12-09 14:22' });
     const delIcon = createMockElement('span', {
       classes: ['icon_del'],
       attributes: { onclick: `deletemyprop('${id}','4','1',${groupId ? 777 : 'null'})` }
     });
+    const viewsSpan = createMockElement('span', { textContent: '点击量：18' });
     flx.appendChild(cb);
     flx.appendChild(grp);
+    if (withPolicyBox) flx.appendChild(timeSpan);
     flx.appendChild(delIcon);
+    if (withPolicyBox) flx.appendChild(viewsSpan);
     td.appendChild(flx);
+
+    let policyBox = null;
+    let avatarImg = null;
+    let serialSpan = null;
+    let planNameEl = null;
+    let goodStartEl = null;
+    let applicantSpan = null;
+    let insuredSpan = null;
+    let premiumSpan = null;
+
+    if (withPolicyBox) {
+      policyBox = createMockElement('div', { classes: ['policy_box'] });
+      avatarImg = createMockElement('img', { attributes: { src: 'avatar.png', alt: '' } });
+      const policyInfo = createMockElement('div', { classes: ['policy_info'] });
+
+      const p1 = createMockElement('p');
+      serialSpan = createMockElement('span', { textContent: `序号：${id}` });
+      planNameEl = createMockElement('span', { classes: ['plan_name'], textContent: planName });
+      p1.appendChild(serialSpan);
+      p1.appendChild(planNameEl);
+      if (goodStart) {
+        goodStartEl = createMockElement('span', { classes: ['icon_goodStart'], textContent: '开门红' });
+        p1.appendChild(goodStartEl);
+      }
+
+      const p2 = createMockElement('p');
+      applicantSpan = createMockElement('span', { textContent: '投保人：张先生' });
+      insuredSpan = createMockElement('span', { textContent: '被保人：张先生' });
+      premiumSpan = createMockElement('span', { textContent: '首年总保费：86,420.00元' });
+      p2.appendChild(applicantSpan);
+      p2.appendChild(insuredSpan);
+      p2.appendChild(premiumSpan);
+
+      policyInfo.appendChild(p1);
+      policyInfo.appendChild(p2);
+      policyBox.appendChild(avatarImg);
+      policyBox.appendChild(policyInfo);
+      td.appendChild(policyBox);
+    }
+
     tr.appendChild(td);
     tbodies[1].appendChild(tr);
-    return { tr, cb, delIcon };
+    return {
+      tr,
+      flx,
+      cb,
+      delIcon,
+      timeSpan,
+      viewsSpan,
+      policyBox,
+      avatarImg,
+      serialSpan,
+      planNameEl,
+      goodStartEl,
+      applicantSpan,
+      insuredSpan,
+      premiumSpan
+    };
   }
 
   function tbodyPush(tbody, tr) {
@@ -746,6 +805,11 @@ test('wondersis-theme.css enforces global design overrides for my-proposals with
 
   // Completed cards, inner table header, action buttons, and pagination
   assert.ok(css.includes('.my_idea_table .my_idea_td10 tr.completed_tr > td'));
+  assert.ok(css.includes('.completed_tr .flx.bor_b.ws-card-header-merged'));
+  assert.ok(css.includes('.completed_tr .policy_box.ws-policy-box-merged'));
+  assert.ok(css.includes('.completed_tr .flx .ws-card-premium'));
+  assert.ok(css.includes('.completed_tr .ws-card-avatar-hidden'));
+  assert.ok(css.includes('.completed_tr .ws-card-serial-hidden'));
   assert.ok(css.includes('.completed_tr .inner_table .t_header'));
   assert.ok(css.includes('.completed_tr .btn_box'));
   assert.ok(css.includes('#biuuu_city .laypage_main'));
@@ -969,4 +1033,181 @@ test('wondersis-theme.css unifies left rail icon sizing and global palette color
   assert.ok(css.includes('.ws-rail-native-icon-hidden'));
   assert.ok(css.includes('img[hidden]'));
   assert.ok(css.includes('background: var(--ws-crimson);'));
+});
+
+test('CreationEnhancer my-proposals hides avatar and serial, merges client and premium info into card header idempotently', async () => {
+  const m = buildMyProposalsMockDocument({ startEmpty: true });
+
+  // Build completed cards with full .policy_box DOM:
+  // 1) Normal card with plan title + 开门红 badge
+  const cardTitled = (() => {
+    const tr = createMockElement('tr', { classes: ['completed_tr'] });
+    const td = createMockElement('td');
+    const flx = createMockElement('div', { classes: ['flx', 'bor_b'] });
+    const cb = createMockElement('input', { type: 'checkbox', attributes: { 'data-id': '991201' } });
+    const grp = createMockElement('span', { classes: ['groupIcon'] });
+    const timeSpan = createMockElement('span', { textContent: '生成时间：2026-12-09 14:22' });
+    const delIcon = createMockElement('span', {
+      classes: ['icon_del'],
+      attributes: { onclick: "deletemyprop('991201','4','1',null)" }
+    });
+    const viewsSpan = createMockElement('span', { textContent: '点击量：18' });
+    flx.appendChild(cb);
+    flx.appendChild(grp);
+    flx.appendChild(timeSpan);
+    flx.appendChild(delIcon);
+    flx.appendChild(viewsSpan);
+    td.appendChild(flx);
+
+    const policyBox = createMockElement('div', { classes: ['policy_box'] });
+    const avatarImg = createMockElement('img', { attributes: { src: 'avatar.png', alt: '' } });
+    const policyInfo = createMockElement('div', { classes: ['policy_info'] });
+    const p1 = createMockElement('p');
+    const serialSpan = createMockElement('span', { textContent: '序号：991201' });
+    const planNameEl = createMockElement('span', { classes: ['plan_name'], textContent: '家庭重疾与养老双保障计划' });
+    const goodStartEl = createMockElement('span', { classes: ['icon_goodStart'], textContent: '开门红' });
+    p1.appendChild(serialSpan);
+    p1.appendChild(planNameEl);
+    p1.appendChild(goodStartEl);
+
+    const p2 = createMockElement('p');
+    const applicantSpan = createMockElement('span', { textContent: '投保人：张先生' });
+    const insuredSpan = createMockElement('span', { textContent: '被保人：张先生' });
+    const premiumSpan = createMockElement('span', { textContent: '首年总保费：86,420.00元' });
+    p2.appendChild(applicantSpan);
+    p2.appendChild(insuredSpan);
+    p2.appendChild(premiumSpan);
+
+    policyInfo.appendChild(p1);
+    policyInfo.appendChild(p2);
+    policyBox.appendChild(avatarImg);
+    policyBox.appendChild(policyInfo);
+    td.appendChild(policyBox);
+    tr.appendChild(td);
+    m.tbodies[1].appendChild(tr);
+
+    return {
+      tr, flx, cb, delIcon, timeSpan, viewsSpan, policyBox, avatarImg,
+      serialSpan, planNameEl, goodStartEl, applicantSpan, insuredSpan, premiumSpan
+    };
+  })();
+
+  // 2) Multi-main group card with hidden native checkbox and empty plan_name
+  const cardNoTitleGroup = (() => {
+    const tr = createMockElement('tr', { classes: ['completed_tr'] });
+    const td = createMockElement('td');
+    const flx = createMockElement('div', { classes: ['flx', 'bor_b'] });
+    const cb = createMockElement('input', {
+      type: 'checkbox',
+      attributes: { 'data-id': '991188' },
+      style: { display: 'none' }
+    });
+    const grp = createMockElement('span', { classes: ['groupIcon'], style: { display: 'inline-block' } });
+    const timeSpan = createMockElement('span', { textContent: '生成时间：2026-12-08 10:05' });
+    const delIcon = createMockElement('span', {
+      classes: ['icon_del'],
+      attributes: { onclick: "deletemyprop('991188','4','1',777)" }
+    });
+    const viewsSpan = createMockElement('span', { textContent: '点击量：5' });
+    flx.appendChild(cb);
+    flx.appendChild(grp);
+    flx.appendChild(timeSpan);
+    flx.appendChild(delIcon);
+    flx.appendChild(viewsSpan);
+    td.appendChild(flx);
+
+    const policyBox = createMockElement('div', { classes: ['policy_box'] });
+    const avatarImg = createMockElement('img', { attributes: { src: 'avatar2.png', alt: '' } });
+    const policyInfo = createMockElement('div', { classes: ['policy_info'] });
+    const p1 = createMockElement('p');
+    const serialSpan = createMockElement('span', { textContent: '序号：991188' });
+    const planNameEl = createMockElement('span', { classes: ['plan_name'], textContent: '   ' });
+    p1.appendChild(serialSpan);
+    p1.appendChild(planNameEl);
+
+    const p2 = createMockElement('p');
+    const applicantSpan = createMockElement('span', { textContent: '投保人：陈女士' });
+    const insuredSpan = createMockElement('span', { textContent: '被保人：陈宝宝' });
+    const premiumSpan = createMockElement('span', { textContent: '首年总保费：34,500.00元' });
+    p2.appendChild(applicantSpan);
+    p2.appendChild(insuredSpan);
+    p2.appendChild(premiumSpan);
+
+    policyInfo.appendChild(p1);
+    policyInfo.appendChild(p2);
+    policyBox.appendChild(avatarImg);
+    policyBox.appendChild(policyInfo);
+    td.appendChild(policyBox);
+    tr.appendChild(td);
+    m.tbodies[1].appendChild(tr);
+
+    return { tr, flx, cb, delIcon, policyBox, avatarImg, serialSpan, planNameEl, applicantSpan, insuredSpan, premiumSpan };
+  })();
+
+  let planNameClicks = 0;
+  cardTitled.planNameEl.addEventListener('click', () => { planNameClicks++; });
+
+  // Switch active tab to 已完成
+  m.tables[0].style.display = 'none';
+  m.tables[1].style.display = 'table';
+
+  await withMockBrowser(m.doc, async () => {
+    CreationEnhancer.init('my-proposals');
+
+    // Card 1 assertions: avatar & serial hidden and NOT inside .flx
+    assert.equal(cardTitled.avatarImg.classList.contains('ws-card-avatar-hidden'), true);
+    assert.equal(cardTitled.serialSpan.classList.contains('ws-card-serial-hidden'), true);
+    assert.equal(cardTitled.flx.querySelector('img'), null);
+    assert.equal(cardTitled.serialSpan.parentNode !== cardTitled.flx, true);
+
+    // Card 1 assertions: .plan_name, .icon_goodStart, client & premium info merged into .flx
+    assert.equal(cardTitled.flx.classList.contains('ws-card-header-merged'), true);
+    assert.equal(cardTitled.policyBox.classList.contains('ws-policy-box-merged'), true);
+    const headerLeft1 = cardTitled.flx.querySelector('.ws-card-header-left');
+    const headerRight1 = cardTitled.flx.querySelector('.ws-card-header-right');
+    const summary1 = cardTitled.flx.querySelector('.ws-card-header-summary');
+    assert.ok(headerLeft1);
+    assert.ok(headerRight1);
+    assert.ok(summary1);
+    assert.equal(cardTitled.planNameEl.parentNode, headerLeft1);
+    assert.equal(cardTitled.goodStartEl.parentNode, headerLeft1);
+    assert.equal(cardTitled.timeSpan.parentNode, headerRight1);
+    assert.equal(cardTitled.timeSpan.classList.contains('ws-card-time'), true);
+    assert.equal(cardTitled.viewsSpan.parentNode, headerRight1);
+    assert.equal(cardTitled.viewsSpan.classList.contains('ws-card-views'), true);
+    assert.equal(cardTitled.delIcon.parentNode, headerRight1);
+    assert.equal(cardTitled.applicantSpan.parentNode, summary1);
+    assert.equal(cardTitled.applicantSpan.classList.contains('ws-card-party'), true);
+    assert.equal(cardTitled.insuredSpan.parentNode, summary1);
+    assert.equal(cardTitled.insuredSpan.classList.contains('ws-card-party'), true);
+    assert.equal(cardTitled.premiumSpan.parentNode, summary1);
+    assert.equal(cardTitled.premiumSpan.classList.contains('ws-card-premium'), true);
+
+    // Original DOM node click handler survives relocation
+    cardTitled.planNameEl.click();
+    assert.equal(planNameClicks, 1);
+
+    // Card 2 assertions: no-title card places summary inline in headerLeft, and .ws-batch-cb sits inside headerLeft next to hidden cb
+    assert.equal(cardNoTitleGroup.flx.classList.contains('ws-card-header-no-title'), true);
+    const headerLeft2 = cardNoTitleGroup.flx.querySelector('.ws-card-header-left');
+    const inlineSummary2 = headerLeft2.querySelector('.ws-card-header-summary-inline');
+    assert.ok(inlineSummary2);
+    assert.equal(cardNoTitleGroup.planNameEl.classList.contains('ws-card-plan-name-empty'), true);
+    assert.equal(cardNoTitleGroup.applicantSpan.parentNode, inlineSummary2);
+    assert.equal(cardNoTitleGroup.premiumSpan.parentNode, inlineSummary2);
+    const customCb2 = headerLeft2.querySelector('.ws-batch-cb');
+    assert.ok(customCb2, '.ws-batch-cb should be inserted inside .ws-card-header-left');
+    assert.equal(customCb2.parentNode, cardNoTitleGroup.cb.parentNode);
+
+    // Batch selection & idempotency on repeated sync
+    customCb2.click();
+    assert.equal(cardNoTitleGroup.tr.classList.contains('ws-card-selected'), true);
+    assert.equal(m.doc.getElementById('wsProposalsBatchCount').textContent, '已选 1 / 2 项');
+
+    m.tabs[1].click();
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(cardTitled.flx.querySelectorAll('.ws-card-header-top').length, 1);
+    assert.equal(cardTitled.flx.querySelectorAll('.ws-card-header-summary').length, 1);
+    assert.equal(headerLeft2.querySelectorAll('.ws-batch-cb').length, 1);
+  });
 });

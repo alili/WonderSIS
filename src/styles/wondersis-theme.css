@@ -1752,7 +1752,7 @@ html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .my_idea_table table:ha
 html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .my_idea_table tbody.tbodyEd {
   display: flex !important;
   flex-direction: column !important;
-  gap: 8px !important;
+  gap: 10px !important;
   width: 100% !important;
 }
 
@@ -1769,7 +1769,7 @@ html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .my_idea_table .my_idea
   margin: 0 !important;
   background: var(--ws-surface) !important;
   border: 1px solid var(--ws-border) !important;
-  border-radius: var(--ws-radius-md) !important;
+  border-radius: 10px !important;
   box-shadow: var(--ws-shadow-sm) !important;
   overflow: hidden !important;
   box-sizing: border-box !important;
@@ -1778,7 +1778,7 @@ html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .my_idea_table .my_idea
 
 html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .my_idea_table .my_idea_td10 tr.completed_tr:hover > td {
   border-color: #D5D2CA !important;
-  box-shadow: 0 4px 12px rgba(20, 24, 33, 0.06) !important;
+  box-shadow: 0 4px 14px rgba(20, 24, 33, 0.07) !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .my_idea_table .my_idea_td10 tr.completed_tr.ws-card-selected > td,
@@ -1824,11 +1824,11 @@ html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .completed_tr .flx .gro
   order: 1 !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .completed_tr .flx span:nth-of-type(2) {
+html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .completed_tr .flx:not(.ws-card-header-merged) span:nth-of-type(2) {
   order: 2 !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .completed_tr .flx span:nth-of-type(4) {
+html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .completed_tr .flx:not(.ws-card-header-merged) span:nth-of-type(4) {
   order: 4 !important;
   margin-left: auto !important;
   padding: 2px 9px !important;
@@ -1870,6 +1870,150 @@ html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .completed_tr .flx span
   color: var(--ws-crimson) !important;
 }
 
+html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .completed_tr .flx.bor_b.ws-card-header-merged {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 7px !important;
+  padding: 10px 14px !important;
+  background: var(--ws-surface-subtle) !important;
+  border-bottom: 1px solid var(--ws-border-subtle) !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .completed_tr .flx .ws-card-header-top {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .completed_tr .flx .ws-card-header-left {
+  display: flex !important;
+  align-items: center !important;
+  flex-wrap: wrap !important;
+  gap: 6px 8px !important;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .completed_tr .flx .ws-card-header-right {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  flex-shrink: 0 !important;
+  margin-left: auto !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .completed_tr .flx .plan_name,
+html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .completed_tr .flx .ws-card-plan-name {
+  width: auto !important;
+  max-width: 520px !important;
+  color: var(--ws-text) !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  line-height: 1.35 !important;
+  cursor: pointer !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .completed_tr .flx .plan_name:hover,
+html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .completed_tr .flx .ws-card-plan-name:hover {
+  color: var(--ws-crimson) !important;
+  text-decoration: underline !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .completed_tr .flx .ws-card-plan-name-empty {
+  display: none !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .completed_tr .flx .icon_goodStart {
+  background: var(--ws-crimson-soft) !important;
+  border: 1px solid var(--ws-crimson-border) !important;
+  color: var(--ws-crimson) !important;
+  padding: 1px 8px !important;
+  border-radius: 999px !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  line-height: 1.4 !important;
+  flex-shrink: 0 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .completed_tr .flx .ws-card-time {
+  font-size: 12px !important;
+  color: var(--ws-text-secondary) !important;
+  white-space: nowrap !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .completed_tr .flx .ws-card-views {
+  padding: 2px 9px !important;
+  border-radius: 999px !important;
+  background: var(--ws-surface) !important;
+  border: 1px solid var(--ws-border) !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  color: var(--ws-text-secondary) !important;
+  white-space: nowrap !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .completed_tr .flx.ws-card-header-merged span.icon_del {
+  order: initial !important;
+  margin-left: 0 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .completed_tr .flx .ws-card-header-summary {
+  display: flex !important;
+  align-items: center !important;
+  flex-wrap: wrap !important;
+  gap: 6px 8px !important;
+  width: 100% !important;
+  padding-left: 24px !important;
+  box-sizing: border-box !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .completed_tr .flx .ws-card-header-summary.ws-card-header-summary-inline {
+  width: auto !important;
+  padding-left: 0 !important;
+  gap: 6px !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .completed_tr .flx .ws-card-meta-item,
+html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .completed_tr .flx .ws-card-party {
+  display: inline-flex !important;
+  align-items: center !important;
+  padding: 2px 9px !important;
+  border-radius: 6px !important;
+  background: var(--ws-surface) !important;
+  border: 1px solid var(--ws-border-subtle) !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  color: var(--ws-text-secondary) !important;
+  line-height: 1.4 !important;
+  white-space: nowrap !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .completed_tr .flx .ws-card-premium {
+  margin-left: auto !important;
+  background: var(--ws-crimson-soft) !important;
+  border: 1px solid var(--ws-crimson-border) !important;
+  color: var(--ws-crimson) !important;
+  padding: 2px 10px !important;
+  border-radius: 999px !important;
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  font-variant-numeric: tabular-nums !important;
+  white-space: nowrap !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .completed_tr .flx .ws-card-header-summary-inline .ws-card-premium {
+  margin-left: 0 !important;
+}
+
 html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .completed_tr .policy_box {
   padding: 8px 14px 6px !important;
   margin: 0 !important;
@@ -1878,14 +2022,18 @@ html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .completed_tr .policy_b
   gap: 10px !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .completed_tr .policy_box img {
-  display: block !important;
-  width: 34px !important;
-  height: 34px !important;
-  border-radius: 50% !important;
-  border: 1px solid var(--ws-border) !important;
-  flex-shrink: 0 !important;
-  object-fit: cover !important;
+html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .completed_tr .policy_box.ws-policy-box-merged {
+  display: none !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .completed_tr .policy_box img,
+html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .completed_tr .ws-card-avatar-hidden {
+  display: none !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .completed_tr .policy_box .policy_info p:nth-of-type(1) span:first-child:not(.plan_name):not(.icon_goodStart),
+html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .completed_tr .ws-card-serial-hidden {
+  display: none !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .completed_tr .policy_box .policy_info {
@@ -1970,7 +2118,7 @@ html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .completed_tr .policy_b
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .completed_tr .inner_table {
-  margin: 2px 14px 8px !important;
+  margin: 10px 14px 10px !important;
   width: auto !important;
   border: 1px solid var(--ws-border-subtle) !important;
   border-radius: 8px !important;
@@ -2094,8 +2242,8 @@ html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .completed_tr .toggleOt
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .completed_tr .fold_box {
-  margin: -2px 14px 6px !important;
-  padding: 3px 0 !important;
+  margin: -4px 14px 8px !important;
+  padding: 4px 0 !important;
   border-top: 1px dashed var(--ws-border-subtle) !important;
   color: var(--ws-text-secondary) !important;
 }
@@ -2110,7 +2258,7 @@ html.ws-enabled.ws-theme-on[data-ws-page="my-proposals"] .completed_tr .btn_box 
   align-items: center !important;
   justify-content: flex-end !important;
   gap: 8px !important;
-  padding: 6px 14px !important;
+  padding: 8px 14px !important;
   background: var(--ws-surface-subtle) !important;
   border-top: 1px solid var(--ws-border-subtle) !important;
 }

@@ -250,6 +250,7 @@
         var nativeCb = flx.querySelector('input[type="checkbox"]');
         var isHidden = Boolean(nativeCb && nativeCb.style && nativeCb.style.display === 'none');
         var existingCustom = flx.querySelector('.ws-batch-cb');
+        var cbParent = (nativeCb && nativeCb.parentNode) || flx;
         if (isHidden) {
           if (!existingCustom) {
             var btn = createEl('button', {
@@ -260,16 +261,17 @@
               title: '勾选用于批量删除',
               className: 'ws-batch-cb'
             });
-            if (nativeCb && nativeCb.nextSibling && flx.insertBefore) {
-              flx.insertBefore(btn, nativeCb.nextSibling);
-            } else if (flx.firstChild && flx.insertBefore) {
-              flx.insertBefore(btn, flx.firstChild);
+            if (nativeCb && nativeCb.nextSibling && cbParent.insertBefore) {
+              cbParent.insertBefore(btn, nativeCb.nextSibling);
+            } else if (cbParent.firstChild && cbParent.insertBefore) {
+              cbParent.insertBefore(btn, cbParent.firstChild);
             } else {
-              flx.appendChild(btn);
+              cbParent.appendChild(btn);
             }
           }
         } else if (existingCustom) {
           if (typeof existingCustom.remove === 'function') existingCustom.remove();
+          else if (existingCustom.parentNode && existingCustom.parentNode.removeChild) existingCustom.parentNode.removeChild(existingCustom);
           else if (flx.removeChild) flx.removeChild(existingCustom);
         }
       });
@@ -540,6 +542,143 @@
     }
   }
 
+  function enhanceCompletedProposalCards(tableWrap) {
+    if (!tableWrap || !tableWrap.querySelectorAll) return;
+    var cards = tableWrap.querySelectorAll('tbody.tbodyEd tr.completed_tr');
+    cards.forEach(function (tr) {
+      var flx = tr.querySelector('.flx');
+      if (!flx || (flx.dataset && flx.dataset.wsCardHeaderEnhanced === '1')) return;
+
+      var policyBox = tr.querySelector('.policy_box');
+      var nativeCb = null;
+      var customCb = null;
+      var groupIcon = null;
+      var delIcon = null;
+      var timeSpans = [];
+      var viewsSpans = [];
+      var rightExtraSpans = [];
+
+      var directChildren = Array.prototype.slice.call(flx.children || []);
+      directChildren.forEach(function (child) {
+        if (!child || !child.tagName) return;
+        var tag = String(child.tagName).toUpperCase();
+        var cls = child.classList;
+        if (tag === 'INPUT' && child.type === 'checkbox') {
+          nativeCb = child;
+        } else if (cls && cls.contains('ws-batch-cb')) {
+          customCb = child;
+        } else if (cls && cls.contains('groupIcon')) {
+          groupIcon = child;
+        } else if (cls && cls.contains('icon_del')) {
+          delIcon = child;
+        } else if (tag === 'SPAN') {
+          var spanText = String(child.textContent || '').replace(/\s+/g, ' ').trim();
+          if (/^(生成时间|时间)\s*[：:]/.test(spanText)) {
+            if (cls) cls.add('ws-card-time');
+            timeSpans.push(child);
+          } else if (/^点击量\s*[：:]/.test(spanText) || spanText.indexOf('点击量') !== -1) {
+            if (cls) cls.add('ws-card-views');
+            viewsSpans.push(child);
+          } else {
+            rightExtraSpans.push(child);
+          }
+        }
+      });
+
+      var planNameEl = null;
+      var goodStartEl = null;
+      var partySpans = [];
+      var otherMetaSpans = [];
+      var premiumSpans = [];
+
+      if (policyBox) {
+        var avatars = policyBox.querySelectorAll ? policyBox.querySelectorAll('img') : [];
+        Array.prototype.slice.call(avatars || []).forEach(function (img) {
+          if (img.classList) img.classList.add('ws-card-avatar-hidden');
+        });
+
+        planNameEl = policyBox.querySelector ? policyBox.querySelector('.plan_name') : null;
+        goodStartEl = policyBox.querySelector ? policyBox.querySelector('.icon_goodStart') : null;
+
+        var infoRoot = (policyBox.querySelector && policyBox.querySelector('.policy_info')) || policyBox;
+        var infoSpans = infoRoot.querySelectorAll ? infoRoot.querySelectorAll('span') : [];
+        Array.prototype.slice.call(infoSpans || []).forEach(function (sp) {
+          if (!sp || sp === planNameEl || sp === goodStartEl) return;
+          var txt = String(sp.textContent || '').replace(/\s+/g, ' ').trim();
+          if (/^序号\s*[：:]/.test(txt)) {
+            if (sp.classList) sp.classList.add('ws-card-serial-hidden');
+            return;
+          }
+          if (!txt) return;
+          if (sp.classList) sp.classList.add('ws-card-meta-item');
+          if (/^(首年)?总保费\s*[：:]|保费\s*[：:]/.test(txt)) {
+            if (sp.classList) sp.classList.add('ws-card-premium');
+            premiumSpans.push(sp);
+          } else if (/^(投保人|被保人)\s*[：:]/.test(txt)) {
+            if (sp.classList) sp.classList.add('ws-card-party');
+            partySpans.push(sp);
+          } else {
+            otherMetaSpans.push(sp);
+          }
+        });
+      }
+
+      var headerTop = createEl('div', { className: 'ws-card-header-top' });
+      var headerLeft = createEl('div', { className: 'ws-card-header-left' });
+      var headerRight = createEl('div', { className: 'ws-card-header-right' });
+
+      if (nativeCb) headerLeft.appendChild(nativeCb);
+      if (customCb) headerLeft.appendChild(customCb);
+      if (groupIcon) headerLeft.appendChild(groupIcon);
+
+      var hasPlanTitle = Boolean(planNameEl && String(planNameEl.textContent || '').trim());
+      if (planNameEl) {
+        if (planNameEl.classList) {
+          planNameEl.classList.add('ws-card-plan-name');
+          if (!hasPlanTitle) planNameEl.classList.add('ws-card-plan-name-empty');
+        }
+        headerLeft.appendChild(planNameEl);
+      }
+      if (goodStartEl) {
+        if (goodStartEl.classList) goodStartEl.classList.add('ws-card-goodstart');
+        headerLeft.appendChild(goodStartEl);
+      }
+
+      timeSpans.forEach(function (sp) { headerRight.appendChild(sp); });
+      viewsSpans.forEach(function (sp) { headerRight.appendChild(sp); });
+      rightExtraSpans.forEach(function (sp) { headerRight.appendChild(sp); });
+      if (delIcon) headerRight.appendChild(delIcon);
+
+      headerTop.appendChild(headerLeft);
+      headerTop.appendChild(headerRight);
+      flx.appendChild(headerTop);
+
+      var allSummarySpans = partySpans.concat(otherMetaSpans, premiumSpans);
+      if (allSummarySpans.length > 0) {
+        if (hasPlanTitle) {
+          var headerSummary = createEl('div', { className: 'ws-card-header-summary' });
+          allSummarySpans.forEach(function (sp) { headerSummary.appendChild(sp); });
+          flx.appendChild(headerSummary);
+        } else {
+          if (flx.classList) flx.classList.add('ws-card-header-no-title');
+          var inlineSummary = createEl('div', { className: 'ws-card-header-summary ws-card-header-summary-inline' });
+          allSummarySpans.forEach(function (sp) { inlineSummary.appendChild(sp); });
+          headerLeft.appendChild(inlineSummary);
+        }
+      }
+
+      if (policyBox && policyBox.classList) {
+        policyBox.classList.add('ws-policy-box-merged');
+      }
+      if (flx.classList) {
+        flx.classList.add('ws-card-header-merged');
+      }
+      if (flx.dataset) {
+        flx.dataset.wsCardHeaderEnhanced = '1';
+      }
+    });
+  }
+
   function syncMyProposalsState() {
     if (typeof document === 'undefined' || !document) return;
     var tableWrap = document.querySelector('.my_idea_table');
@@ -616,6 +755,7 @@
       var activeRows = activeTbody ? Array.prototype.slice.call(activeTbody.children || []).filter(hasRowDataCells) : [];
       var rowCount = activeRows.length;
 
+      enhanceCompletedProposalCards(tableWrap);
       syncBatchCheckboxes(activeTable, activeKey);
       var batchItems = getBatchTargetRows(activeTable, activeKey);
       var batchSelected = batchItems.filter(function (item) { return item.checked; });
