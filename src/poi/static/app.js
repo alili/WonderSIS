@@ -2989,35 +2989,41 @@ function renderAnnualAndMonthlyCharts() {
 
   // 1. 月度缴费计划（未来12个月纵向时间轴）
   const timelineEl = document.getElementById('monthly-timeline-container');
+  const months = fin.monthly || [];
+  const peakMonthMap = {};
+  const monthlyTotal = months.reduce((s, mm) => s + (+(mm.保费合计 || 0)), 0);
+  const activeMonthCount = months.filter(mm => +(mm.保费合计 || 0) > 0).length;
+
+  if (months.length > 0) {
+    // 计算月度保费方差与均值，精准识别高峰月份（方差偏大时高亮，分布均匀时不高亮）
+    const feeAmounts = months.map(m => +(m.保费合计 || 0)).filter(v => v > 0);
+    if (feeAmounts.length >= 2) {
+      const mean = feeAmounts.reduce((s, v) => s + v, 0) / feeAmounts.length;
+      const variance = feeAmounts.reduce((s, v) => s + Math.pow(v - mean, 2), 0) / feeAmounts.length;
+      const stdDev = Math.sqrt(variance);
+      const cv = stdDev / (mean || 1); // 变异系数
+
+      // 变异系数大于等于 0.35 时说明缴费分布显著不均，计算阈值并高亮显著偏高的月份
+      if (cv >= 0.35) {
+        const threshold = Math.max(mean + 0.5 * stdDev, mean * 1.35);
+        months.forEach(m => {
+          const val = +(m.保费合计 || 0);
+          if (val >= threshold && val > 0) {
+            peakMonthMap[m.月份] = true;
+          }
+        });
+      }
+    } else if (feeAmounts.length === 1 && feeAmounts[0] > 10000) {
+      // 全年仅有单一月份有保费且金额较高
+      const singleMonth = months.find(m => +(m.保费合计 || 0) > 0);
+      if (singleMonth) peakMonthMap[singleMonth.月份] = true;
+    }
+  }
+
   if (timelineEl) {
-    const months = fin.monthly || [];
     if (months.length === 0) {
       timelineEl.innerHTML = `<div class="cat-empty-tip" style="padding:24px;text-align:center;">暂无未来12个月缴费数据</div>`;
     } else {
-      // 计算月度保费方差与均值，精准识别高峰月份（方差偏大时高亮，分布均匀时不高亮）
-      const feeAmounts = months.map(m => +(m.保费合计 || 0)).filter(v => v > 0);
-      const peakMonthMap = {};
-      if (feeAmounts.length >= 2) {
-        const mean = feeAmounts.reduce((s, v) => s + v, 0) / feeAmounts.length;
-        const variance = feeAmounts.reduce((s, v) => s + Math.pow(v - mean, 2), 0) / feeAmounts.length;
-        const stdDev = Math.sqrt(variance);
-        const cv = stdDev / (mean || 1); // 变异系数
-
-        // 变异系数大于等于 0.35 时说明缴费分布显著不均，计算阈值并高亮显著偏高的月份
-        if (cv >= 0.35) {
-          const threshold = Math.max(mean + 0.5 * stdDev, mean * 1.35);
-          months.forEach(m => {
-            const val = +(m.保费合计 || 0);
-            if (val >= threshold && val > 0) {
-              peakMonthMap[m.月份] = true;
-            }
-          });
-        }
-      } else if (feeAmounts.length === 1 && feeAmounts[0] > 10000) {
-        // 全年仅有单一月份有保费且金额较高
-        const singleMonth = months.find(m => +(m.保费合计 || 0) > 0);
-        if (singleMonth) peakMonthMap[singleMonth.月份] = true;
-      }
 
       // 构建保单号到保险条款名称与缴费人的映射表
       const policyNameMap = {};
@@ -3215,20 +3221,89 @@ function renderAnnualAndMonthlyCharts() {
   });
 
   const hasAnnualPayment = validYearItems.length > 0 || (annual.十年合计 > 0) || (annual.长期合计 > 0);
+  const tenYrTotal = +(annual.十年合计 || 0) || validYearItems.slice(0, 10).reduce((s, it) => s + (+(it.val || 0)), 0);
+  const longTermTotal = +(annual.长期合计 || 0);
+  const validYearCount = validYearItems.length;
+  const peakMonthNames = Object.keys(peakMonthMap);
 
-  // 十年合计和总金额统计徽章
+  // 渲染缴费计划顶部 KPI 指标条（与左侧领取计划 .surv-kpi-banner 视觉完全一致）
+  const payKpiEl = document.getElementById('payment-kpi-banner');
+  if (payKpiEl) {
+    const showLongTerm = longTermTotal > 0;
+    if (payKpiEl.classList) {
+      payKpiEl.classList.toggle('has-care', showLongTerm);
+    }
+    payKpiEl.innerHTML = `
+      <div class="surv-kpi-box kpi-pay-monthly">
+        <div class="surv-kpi-title">
+          <span>📅 未来12个月缴费</span>
+        </div>
+        <div class="surv-kpi-val">${respFmtAmt(monthlyTotal)}</div>
+        <div class="surv-kpi-desc">${activeMonthCount > 0 ? `共 ${activeMonthCount} 个缴费月${peakMonthNames.length ? ` · 高峰 ${esc(peakMonthNames[0])}` : ''}` : '未来12个月暂无缴费'}</div>
+      </div>
+      <div class="surv-kpi-box kpi-pay-annual">
+        <div class="surv-kpi-title">
+          <span>📈 未来十年待交</span>
+        </div>
+        <div class="surv-kpi-val">${respFmtAmt(tenYrTotal)}</div>
+        <div class="surv-kpi-desc">${validYearCount > 0 ? `涵盖 ${validYearCount} 个缴费年度` : '未来十年暂无待交保费'}</div>
+      </div>
+      ${showLongTerm ? `
+      <div class="surv-kpi-box kpi-pay-longterm">
+        <div class="surv-kpi-title">
+          <span>🏛️ 长期总待交</span>
+        </div>
+        <div class="surv-kpi-val">${respFmtAmt(longTermTotal)}</div>
+        <div class="surv-kpi-desc">在案保单全部待交保费</div>
+      </div>
+      ` : ''}
+    `;
+  }
+
+  // 更新月度/年度子标题元信息与右侧胶囊
+  const monthlyMetaEl = document.getElementById('monthly-subhead-meta');
+  if (monthlyMetaEl) {
+    monthlyMetaEl.textContent = activeMonthCount > 0 ? `(${activeMonthCount}个缴费月)` : '(未来12个月)';
+  }
+  const monthlyBadgeEl = document.getElementById('monthly-subhead-badge');
+  if (monthlyBadgeEl) {
+    if (peakMonthNames.length > 0) {
+      monthlyBadgeEl.textContent = `高峰 ${peakMonthNames.slice(0, 2).join('、')}`;
+      monthlyBadgeEl.style.display = 'inline-block';
+    } else if (monthlyTotal > 0) {
+      monthlyBadgeEl.textContent = `合计 ${respFmtAmt(monthlyTotal)}`;
+      monthlyBadgeEl.style.display = 'inline-block';
+    } else {
+      monthlyBadgeEl.textContent = '';
+      monthlyBadgeEl.style.display = 'none';
+    }
+  }
+
+  const annualMetaEl = document.getElementById('annual-subhead-meta');
+  if (annualMetaEl) {
+    annualMetaEl.textContent = validYearCount > 0 ? `(${validYearCount}个缴费年度)` : '(未来十年)';
+  }
+  const annualBadgeEl = document.getElementById('annual-subhead-badge');
+  if (annualBadgeEl) {
+    if (validYearItems.length > 0 && validYearItems[0].val > 0) {
+      annualBadgeEl.textContent = `首年 ${respFmtAmt(validYearItems[0].val)}`;
+      annualBadgeEl.style.display = 'inline-block';
+    } else if (tenYrTotal > 0) {
+      annualBadgeEl.textContent = `合计 ${respFmtAmt(tenYrTotal)}`;
+      annualBadgeEl.style.display = 'inline-block';
+    } else {
+      annualBadgeEl.textContent = '';
+      annualBadgeEl.style.display = 'none';
+    }
+  }
+
+  // 十年合计和总金额统计徽章（统一使用 .detail-badge-pill 与左侧领取计划对齐）
   const badgesEl = document.getElementById('annual-summary-badges');
   if (badgesEl) {
-    if (hasAnnualPayment && (annual.十年合计 > 0 || annual.长期合计 > 0)) {
+    if (hasAnnualPayment && (tenYrTotal > 0 || longTermTotal > 0)) {
       badgesEl.innerHTML = `
-        <span style="font-size:11.5px;background:var(--card);border:1px solid var(--line);padding:3px 9px;border-radius:6px;color:var(--deep);display:inline-flex;align-items:center;gap:5px;">
-          十年合计: <b style="font-size:12.5px;color:var(--deep);">${fmtW(annual.十年合计 || 0)}</b>
-        </span>
-        ${annual.长期合计 ? `
-        <span style="font-size:11.5px;background:var(--card);border:1px solid var(--line);padding:3px 9px;border-radius:6px;color:var(--deep);display:inline-flex;align-items:center;gap:5px;">
-          长期总额: <b style="font-size:12.5px;color:var(--deep);">${fmtW(annual.长期合计)}</b>
-        </span>
-        ` : ''}
+        <span class="detail-badge-pill">十年合计 <b>${respFmtAmt(tenYrTotal)}</b></span>
+        ${longTermTotal > 0 ? `<span class="detail-badge-pill">长期总额 <b>${respFmtAmt(longTermTotal)}</b></span>` : ''}
       `;
     } else {
       badgesEl.innerHTML = '';
@@ -3260,9 +3335,8 @@ function renderAnnualAndMonthlyCharts() {
                     ${ageStr ? `<span class="timeline-age-tag">${esc(ageStr)}</span>` : ''}
                     <span class="annual-timeline-tag ${isCur ? 'tag-current' : ''}">${isCur ? '本年度' : (isFirst ? '首年' : `第${itemIdx + 1}期`)}</span>
                   </div>
-                  <div class="annual-timeline-amount">
+                  <div class="annual-timeline-amount" title="¥${v.toLocaleString()}">
                     <span>${fmtW(v)}</span>
-                    <span style="font-size:11px;color:var(--gray);font-weight:normal;margin-left:4px;">(¥${v.toLocaleString()})</span>
                   </div>
                 </div>
                 ${yearProds.length > 0 ? `
@@ -5144,13 +5218,13 @@ function generateSurvivalResponsibilityHtml(survival, survivalSum, customBirthda
     const ageSpanText = (startAge && endAge) ? ` · ${startAge}~${endAge}` : (startAge ? ` · 起领${startAge}` : '');
 
     timelineHtml = `
-      <div style="margin-top:14px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
-          <div style="font-size:12px;font-weight:800;color:var(--deep);display:flex;align-items:center;gap:4px;">
-            <span>📅 未来生存与满期给付时间轴</span>
-            <span style="font-size:11px;font-weight:normal;color:var(--gray);">(${mergedTimelineList.length}个给付年度${ageSpanText})</span>
+      <div>
+        <div class="plan-timeline-head">
+          <div class="plan-timeline-title">
+            <span>📅 未来领取给付时间轴</span>
+            <span class="plan-timeline-sub">(${mergedTimelineList.length}个给付年度${ageSpanText})</span>
           </div>
-          ${payBadge ? `<span style="font-size:11.5px;font-weight:700;color:#047857;background:#ECFDF5;border:1px solid #A7F3D0;padding:2px 7px;border-radius:5px;">${payBadge}</span>` : ''}
+          ${payBadge ? `<span class="plan-timeline-pill is-survival">${payBadge}</span>` : ''}
         </div>
         <div class="survival-timeline-scroll">
           <div class="survival-timeline-box">
@@ -6401,9 +6475,10 @@ window.exportPage = function () {
             box-sizing: border-box !important;
           }
           #monthly-timeline-container,
-          #annual-timeline-container {
+          #annual-timeline-container,
+          .survival-timeline-scroll {
             width: 100% !important;
-            max-height: 480px !important;
+            max-height: 400px !important;
             overflow: hidden !important;
             box-sizing: border-box !important;
           }

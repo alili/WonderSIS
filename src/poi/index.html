@@ -100,15 +100,20 @@
     #page.page-compact .payment-timeline-wrapper,
     #page.page-compact #monthly-timeline-container,
     #page.page-compact #annual-timeline-container,
-    #page.page-compact .detail-scroll-body,
     #page.page-compact .survival-timeline-scroll {
       width: 100%;
       min-width: 0;
-      max-height: 420px;
+      max-height: 360px;
       overflow-y: auto;
       overflow-x: hidden;
-      padding-right: 6px;
+      padding: 6px 10px 8px 6px;
       box-sizing: border-box;
+    }
+
+    #page.page-compact .survival-plan-card .detail-scroll-body {
+      max-height: none;
+      overflow: visible;
+      padding-right: 0;
     }
 
     #page.page-compact .kpi-row {
@@ -634,6 +639,10 @@
       box-shadow: 0 0 0 1px var(--line);
     }
 
+    .monthly-timeline-item.has-fee {
+      border-left-color: #F3C6D2;
+    }
+
     .monthly-timeline-item.has-fee .monthly-timeline-dot {
       background: var(--primary);
       box-shadow: 0 0 0 2px rgba(211, 17, 69, 0.28);
@@ -691,6 +700,8 @@
       font-size: 12.5px;
       font-weight: 800;
       color: var(--red);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
     }
 
     .monthly-timeline-details {
@@ -703,14 +714,15 @@
     .monthly-timeline-detail-chip {
       font-size: 11px;
       color: var(--ink);
-      background: var(--card, #FFFFFF);
+      background: #FFF6F8;
       padding: 3px 8px;
       border-radius: 6px;
-      border: 1px solid var(--line);
+      border: 1px solid #F7DCE3;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 6px;
+      font-variant-numeric: tabular-nums;
     }
 
     /* 年度缴费计划纵向时间轴样式 */
@@ -724,7 +736,7 @@
       position: relative;
       padding-bottom: 9px;
       padding-left: 16px;
-      border-left: 2px solid var(--line);
+      border-left: 2px solid #F3C6D2;
     }
 
     .annual-timeline-item:last-child {
@@ -785,6 +797,8 @@
       font-size: 12.5px;
       font-weight: 800;
       color: var(--deep);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
     }
 
     .annual-timeline-details {
@@ -797,14 +811,15 @@
     .annual-timeline-detail-chip {
       font-size: 11px;
       color: var(--ink);
-      background: var(--card, #FFFFFF);
+      background: #FFF6F8;
       padding: 3px 8px;
       border-radius: 6px;
-      border: 1px solid var(--line);
+      border: 1px solid #F7DCE3;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 6px;
+      font-variant-numeric: tabular-nums;
     }
 
     .annual-prod-info {
@@ -858,7 +873,7 @@
       font-style: italic;
     }
 
-    /* 生存责任与缴费计划并列显示 */
+    /* 领取计划与缴费计划并列显示 */
     .survival-payment-row {
       display: grid;
       grid-template-columns: minmax(320px, 1fr) minmax(560px, 2fr);
@@ -873,93 +888,138 @@
       min-width: 0;
     }
 
+    .survival-plan-card .detail-scroll-body {
+      max-height: none;
+      overflow: visible;
+      padding-right: 0;
+    }
+
     @media (max-width: 992px) {
       .survival-payment-row {
         grid-template-columns: 1fr;
       }
     }
 
-    /* 缴费计划合并 Block 左右两列布局（纯白底色，重点色点缀） */
+    /* 缴费计划左右两列布局（与领取计划统一的无嵌套框轻标题 + 浅底时间轴盒） */
     .payment-plans-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 14px;
+      gap: 12px;
       align-items: start;
+      margin-top: 12px;
     }
 
     .payment-plan-col {
-      background: var(--card, #FFFFFF);
-      border: 1px solid var(--line);
-      border-radius: 10px;
-      padding: 14px;
+      background: transparent;
+      border: none;
+      border-radius: 0;
+      padding: 0;
       min-width: 0;
       box-sizing: border-box;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+      box-shadow: none;
+      display: flex;
+      flex-direction: column;
     }
 
-    .payment-plan-subhead {
+    /* 共享轻标题栏样式（领取计划 & 缴费计划时间轴共用） */
+    .plan-timeline-head {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 10px;
-      padding-bottom: 6px;
-      border-bottom: 1px solid var(--line);
+      margin-top: 12px;
+      margin-bottom: 8px;
       flex-wrap: wrap;
       gap: 6px;
+      min-height: 22px;
     }
 
-    .payment-plan-subhead .subhead-title {
-      font-size: 13.5px;
+    .payment-plan-col .plan-timeline-head {
+      margin-top: 0;
+    }
+
+    .plan-timeline-title {
+      font-size: 12px;
       font-weight: 800;
       color: var(--deep);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
     }
 
-    .payment-plan-subhead .subhead-desc {
-      font-size: 11.5px;
+    .plan-timeline-sub {
+      font-size: 11px;
+      font-weight: 500;
       color: var(--gray);
+    }
+
+    .plan-timeline-pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 5px;
+      white-space: nowrap;
+    }
+
+    .plan-timeline-pill.is-survival {
+      color: #047857;
+      background: #ECFDF5;
+      border: 1px solid #A7F3D0;
+    }
+
+    .plan-timeline-pill.is-pay {
+      color: var(--primary);
+      background: #FFF1F4;
+      border: 1px solid #FBCFE8;
     }
 
     .payment-timeline-wrapper {
       width: 100%;
       min-width: 0;
-      max-height: 440px;
+      max-height: 400px;
       overflow-y: auto;
       overflow-x: hidden;
-      padding-right: 6px;
+      padding: 6px 10px 8px 6px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #FFFDFD;
       box-sizing: border-box;
       scroll-behavior: smooth;
     }
 
     /* 现代精美极细纵向滚动条 */
-    .payment-timeline-wrapper::-webkit-scrollbar {
+    .payment-timeline-wrapper::-webkit-scrollbar,
+    .survival-timeline-scroll::-webkit-scrollbar {
       width: 5px;
     }
 
-    .payment-timeline-wrapper::-webkit-scrollbar-track {
+    .payment-timeline-wrapper::-webkit-scrollbar-track,
+    .survival-timeline-scroll::-webkit-scrollbar-track {
       background: rgba(0, 0, 0, 0.03);
       border-radius: 4px;
     }
 
-    .payment-timeline-wrapper::-webkit-scrollbar-thumb {
+    .payment-timeline-wrapper::-webkit-scrollbar-thumb,
+    .survival-timeline-scroll::-webkit-scrollbar-thumb {
       background: #CBD5E1;
       border-radius: 4px;
     }
 
-    .payment-timeline-wrapper::-webkit-scrollbar-thumb:hover {
+    .payment-timeline-wrapper::-webkit-scrollbar-thumb:hover,
+    .survival-timeline-scroll::-webkit-scrollbar-thumb:hover {
       background: #94A3B8;
     }
 
     #annual-timeline-container,
     #monthly-timeline-container {
-      max-height: 480px;
+      max-height: 400px;
       overflow-y: auto;
       overflow-x: hidden;
-      padding-right: 6px;
+      padding: 6px 10px 8px 6px;
       box-sizing: border-box;
     }
 
     /* ========================================================
-       保障责任明细（医疗责任分栏 + 生存责任时间轴）统一视觉规范
+       保障责任明细（医疗责任分栏 + 领取计划时间轴）统一视觉规范
        ======================================================== */
     .coverage-detail-grid {
       display: grid;
@@ -1245,7 +1305,7 @@
       font-weight: 700;
     }
 
-    /* ---------- 生存责任 (表头满期/年金 + 纵向领取时间轴) ---------- */
+    /* ---------- 领取计划 (表头满期/年金 + 纵向领取时间轴) ---------- */
     .surv-kpi-banner {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
@@ -1270,6 +1330,52 @@
 
     .surv-kpi-box.kpi-care .surv-kpi-val {
       color: #1D4ED8;
+    }
+
+    /* 缴费计划 KPI 指标条（复用 .surv-kpi-banner / .surv-kpi-box 结构） */
+    .surv-kpi-box.kpi-pay-monthly {
+      background: linear-gradient(135deg, rgba(211, 17, 69, 0.10), rgba(211, 17, 69, 0.03));
+      border-color: rgba(211, 17, 69, 0.28);
+    }
+
+    .surv-kpi-box.kpi-pay-monthly .surv-kpi-title,
+    .surv-kpi-box.kpi-pay-monthly .surv-kpi-val {
+      color: var(--primary);
+    }
+
+    .surv-kpi-box.kpi-pay-monthly .surv-kpi-desc {
+      color: #9F1239;
+    }
+
+    .surv-kpi-box.kpi-pay-annual {
+      background: linear-gradient(135deg, rgba(59, 130, 246, 0.07), rgba(37, 99, 235, 0.02));
+      border-color: rgba(59, 130, 246, 0.22);
+    }
+
+    .surv-kpi-box.kpi-pay-annual .surv-kpi-title {
+      color: var(--gray);
+    }
+
+    .surv-kpi-box.kpi-pay-annual .surv-kpi-val {
+      color: var(--deep);
+    }
+
+    .surv-kpi-box.kpi-pay-annual .surv-kpi-desc {
+      color: var(--gray);
+    }
+
+    .surv-kpi-box.kpi-pay-longterm {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.11), rgba(217, 119, 6, 0.04));
+      border-color: rgba(180, 83, 9, 0.30);
+    }
+
+    .surv-kpi-box.kpi-pay-longterm .surv-kpi-title,
+    .surv-kpi-box.kpi-pay-longterm .surv-kpi-val {
+      color: #78350F;
+    }
+
+    .surv-kpi-box.kpi-pay-longterm .surv-kpi-desc {
+      color: #92400E;
     }
 
     .surv-kpi-box {
@@ -1329,14 +1435,15 @@
     }
 
     .survival-timeline-scroll {
-      max-height: 440px;
+      max-height: 400px;
       overflow-y: auto;
-      padding-right: 6px;
+      overflow-x: hidden;
+      padding: 6px 10px 8px 6px;
       border: 1px solid #E5E7EB;
       border-radius: 10px;
       background: #FBFFFE;
-      padding-top: 2px;
-      padding-bottom: 4px;
+      box-sizing: border-box;
+      scroll-behavior: smooth;
     }
 
     .survival-maturity-detail {
@@ -1421,6 +1528,8 @@
       font-size: 12.5px;
       font-weight: 800;
       color: #047857;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
     }
 
     .survival-timeline-chip {
@@ -5706,15 +5815,15 @@
           </div>
         </div>
 
-        <!-- 2. 生存责任与缴费计划（并列显示） -->
+        <!-- 2. 领取计划与缴费计划（并列显示） -->
         <div class="survival-payment-row" style="margin-bottom:12px;">
-          <!-- 左侧：生存责任 -->
+          <!-- 左侧：领取计划 -->
           <div class="card survival-plan-card" style="margin-bottom:0;">
             <div class="card-header-row">
               <div class="card-title-wrap"
                 data-poi-click="toggleBlockCollapse" data-arg="block-survival-plan">
                 <button class="block-collapse-btn" title="收起/展开"><span class="collapse-icon">▾</span></button>
-                <h3>生存责任</h3>
+                <h3>领取计划</h3>
               </div>
               <div id="survival-summary-badges" class="subhead-badges" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
             </div>
@@ -5723,7 +5832,7 @@
             </div>
           </div>
 
-          <!-- 右侧：缴费计划（月度缴费计划 与 年度缴费计划 左右合并排版） -->
+          <!-- 右侧：缴费计划（KPI 指标条 + 月度/年度时间轴并列） -->
           <div class="card payment-plan-card" style="margin-bottom:0;">
             <div class="card-header-row">
               <div class="card-title-wrap"
@@ -5731,22 +5840,31 @@
                 <button class="block-collapse-btn" title="收起/展开"><span class="collapse-icon">▾</span></button>
                 <h3>缴费计划</h3>
               </div>
-              <div id="annual-summary-badges" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
+              <div id="annual-summary-badges" class="subhead-badges" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
             </div>
             <div id="block-payment-plans" class="collapsible-block-content">
+              <div id="payment-kpi-banner" class="surv-kpi-banner payment-kpi-banner"></div>
               <div class="payment-plans-grid">
                 <!-- 左侧：月度缴费计划（未来12个月） -->
                 <div class="payment-plan-col">
-                  <div class="payment-plan-subhead">
-                    <span class="subhead-title">📅 月度缴费计划</span>
+                  <div class="plan-timeline-head">
+                    <div class="plan-timeline-title">
+                      <span>📅 月度缴费时间轴</span>
+                      <span id="monthly-subhead-meta" class="plan-timeline-sub">(未来12个月)</span>
+                    </div>
+                    <span id="monthly-subhead-badge" class="plan-timeline-pill is-pay" style="display:none;"></span>
                   </div>
                   <div id="monthly-timeline-container" class="payment-timeline-wrapper"></div>
                 </div>
 
                 <!-- 右侧：年度缴费计划（未来十年） -->
                 <div class="payment-plan-col">
-                  <div class="payment-plan-subhead">
-                    <span class="subhead-title">📈 年度缴费计划</span>
+                  <div class="plan-timeline-head">
+                    <div class="plan-timeline-title">
+                      <span>📈 年度缴费时间轴</span>
+                      <span id="annual-subhead-meta" class="plan-timeline-sub">(未来十年)</span>
+                    </div>
+                    <span id="annual-subhead-badge" class="plan-timeline-pill is-pay" style="display:none;"></span>
                   </div>
                   <div id="annual-timeline-container" class="payment-timeline-wrapper"></div>
                 </div>
@@ -6023,7 +6141,7 @@
             style="display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:#EFF6FF;border-radius:10px;border:1px solid #BFDBFE;">
             <div>
               <div style="font-size:13.5px;font-weight:700;color:#1E40AF;">🎂 客户出生日期 (计算各年度年龄)</div>
-              <div style="font-size:11.5px;color:#3B82F6;margin-top:2px;">用于生存责任与年度缴费计划中推算展示当年客户年龄</div>
+              <div style="font-size:11.5px;color:#3B82F6;margin-top:2px;">用于领取计划与年度缴费计划中推算展示当年客户年龄</div>
             </div>
             <div style="display:flex;align-items:center;gap:8px;">
               <input type="text" id="bm-client-birthday" class="json-search-input" placeholder="如 1989-05-12 或 1989"
@@ -6535,7 +6653,7 @@
         <button class="modal-close" data-poi-click="closeClientBirthdayModal">✕</button>
       </div>
       <div style="font-size:12.5px;color:var(--gray);margin-bottom:16px;line-height:1.6;">
-        配置客户生日后，系统将在<b>生存责任领取时间轴</b>与<b>未来年度缴费计划</b>中，自动联动推算并展示当年的客户年龄。
+        配置客户生日后，系统将在<b>领取计划时间轴</b>与<b>未来年度缴费计划</b>中，自动联动推算并展示当年的客户年龄。
       </div>
       <div style="margin-bottom:16px;">
         <label style="display:block;font-size:12.5px;font-weight:700;color:var(--deep);margin-bottom:6px;">客户出生日期 /

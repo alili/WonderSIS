@@ -2461,3 +2461,157 @@ test('Policy Review engine populates 已交保费 fallback and detail modal disp
   const medHtml = els.get('modalBody').innerHTML;
   assert.equal(medHtml.includes('class="policy-value-strip"'), false, 'pure medical policy with 0 cash value must not render .policy-value-strip');
 });
+
+test('Policy Review renames 生存责任 to 领取计划 and aligns 缴费计划 visual layout with 领取计划', () => {
+  const vm = require('node:vm');
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'src/poi/index.html'), 'utf8');
+  const appSrc = fs.readFileSync(path.join(ROOT, 'src/poi/static/app.js'), 'utf8');
+
+  // 1. HTML 文案与结构校验
+  assert.ok(indexHtml.includes('<h3>领取计划</h3>'), 'index.html must rename 生存责任 heading to 领取计划');
+  assert.equal(/<h3>\s*生存责任\s*<\/h3>/.test(indexHtml), false, 'index.html must not keep <h3>生存责任</h3>');
+  assert.equal(indexHtml.includes('生存责任'), false, 'index.html must not contain user-facing 生存责任 text');
+  assert.ok(indexHtml.includes('id="payment-kpi-banner"'), 'index.html must include #payment-kpi-banner');
+  assert.ok(indexHtml.includes('class="plan-timeline-head"'), 'index.html must use shared .plan-timeline-head');
+  assert.ok(indexHtml.includes('.surv-kpi-box.kpi-pay-monthly'), 'index.html must style .kpi-pay-monthly');
+  assert.ok(indexHtml.includes('.surv-kpi-box.kpi-pay-annual'), 'index.html must style .kpi-pay-annual');
+  assert.ok(indexHtml.includes('.survival-plan-card .detail-scroll-body'), 'index.html must remove outer scroll box from .survival-plan-card');
+
+  // 2. 运行渲染函数校验 #payment-kpi-banner / #annual-summary-badges / 时间轴
+  const makeClassList = () => {
+    const set = new Set();
+    return {
+      add: (...cls) => cls.forEach(c => set.add(c)),
+      remove: (...cls) => cls.forEach(c => set.delete(c)),
+      contains: (c) => set.has(c),
+      toggle: (c, force) => {
+        if (force === undefined) {
+          if (set.has(c)) { set.delete(c); return false; }
+          set.add(c); return true;
+        }
+        if (force) set.add(c); else set.delete(c);
+        return !!force;
+      }
+    };
+  };
+
+  const els = new Map();
+  const makeFakeNode = (id = '') => ({
+    id, innerHTML: '', textContent: '', style: {},
+    classList: makeClassList(),
+    querySelector: () => null, querySelectorAll: () => [],
+    addEventListener() {}, appendChild() {}, setAttribute() {}, getAttribute: () => null
+  });
+  for (const id of [
+    'survival-responsibility-container',
+    'survival-summary-badges',
+    'payment-kpi-banner',
+    'annual-summary-badges',
+    'monthly-subhead-meta',
+    'monthly-subhead-badge',
+    'annual-subhead-meta',
+    'annual-subhead-badge',
+    'monthly-timeline-container',
+    'annual-timeline-container'
+  ]) {
+    els.set(id, makeFakeNode(id));
+  }
+
+  const fakeDoc = {
+    documentElement: { style: { setProperty() {} } },
+    body: makeFakeNode('body'),
+    getElementById: (id) => els.get(id) || null,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener() {},
+    createElement: () => makeFakeNode()
+  };
+
+  const sandbox = {
+    console, Math, Date, Set, Map, Array, Object, String, Number, Boolean, JSON, RegExp,
+    parseInt, parseFloat, isNaN, encodeURIComponent, decodeURIComponent,
+    setTimeout: () => 0, clearTimeout: () => {},
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    indexedDB: undefined,
+    document: fakeDoc,
+    navigator: { userAgent: 'node' },
+    location: { search: '', href: 'http://localhost/' },
+    addEventListener() {}, removeEventListener() {},
+    echarts: { init: () => ({ setOption() {}, resize() {}, dispose() {} }), graphic: { LinearGradient: function () {} } }
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(appSrc, sandbox);
+  vm.runInContext('globalThis.state = state;', sandbox);
+
+  // 场景 A：包含长期合计（3 列 KPI Banner）
+  sandbox.state.model = {
+    meta: { 客户姓名: '王道含' },
+    is_family: false,
+    person: {
+      name: '王道含',
+      personal: [
+        { 保单号: 'P001', 公司: '友邦人寿', 保险条款名称: '友邦重疾', 险种类别: '健康-疾病保险', 团个: '个人', 主附险: '主险', 投保人: '王道含' }
+      ],
+      group: [],
+      applicant: []
+    },
+    financials: {
+      monthly: [
+        { 月份: '1月', 保费合计: 5000, 明细: [{ 保单号: 'P001', 保险公司: '友邦人寿', 保险条款名称: '友邦重疾', 保费金额: 5000 }] },
+        { 月份: '2月', 保费合计: 25000, 明细: [{ 保单号: 'P001', 保险公司: '友邦人寿', 保险条款名称: '友邦重疾', 保费金额: 25000 }] },
+        { 月份: '3月', 保费合计: 0, 明细: [] }
+      ],
+      annual: {
+        years: ['2026', '2027'],
+        values: [30000, 30000],
+        十年合计: 300000,
+        长期合计: 600000,
+        details: {
+          '2026': [{ 保单号: 'P001', 保险公司: '友邦人寿', 保险条款名称: '友邦重疾', 保费金额: 30000, is_rider: false }],
+          '2027': [{ 保单号: 'P001', 保险公司: '友邦人寿', 保险条款名称: '友邦重疾', 保费金额: 30000, is_rider: false }]
+        }
+      }
+    },
+    coverage_detail: {
+      生存金责任: {
+        满期保险金: { 金额: '100,000.00' },
+        年金: { 金额: '200,000.00' },
+        未来年金明细: { 年度: ['2035年', '2036年'], 金额: ['10000.00', '10000.00'] }
+      }
+    },
+    coverage_summary: {}
+  };
+
+  sandbox.renderAnnualAndMonthlyCharts();
+  sandbox.renderSurvivalResponsibility(
+    sandbox.state.model.coverage_detail['生存金责任'],
+    sandbox.state.model.coverage_summary['生存金责任'] || {}
+  );
+
+  const kpiEl = els.get('payment-kpi-banner');
+  assert.equal(kpiEl.classList.contains('has-care'), true, 'payment-kpi-banner should add has-care when 长期合计 > 0');
+  assert.ok(kpiEl.innerHTML.includes('未来12个月缴费') && kpiEl.innerHTML.includes('3 万元'));
+  assert.ok(kpiEl.innerHTML.includes('未来十年待交') && kpiEl.innerHTML.includes('30 万元'));
+  assert.ok(kpiEl.innerHTML.includes('长期总待交') && kpiEl.innerHTML.includes('60 万元'));
+
+  const annualBadgesHtml = els.get('annual-summary-badges').innerHTML;
+  assert.ok(annualBadgesHtml.includes('class="detail-badge-pill"') && annualBadgesHtml.includes('十年合计') && annualBadgesHtml.includes('长期总额'));
+  assert.equal(els.get('monthly-subhead-meta').textContent, '(2个缴费月)');
+  assert.ok(els.get('monthly-subhead-badge').textContent.includes('高峰 2月'));
+  assert.equal(els.get('annual-subhead-meta').textContent, '(2个缴费年度)');
+  assert.equal(els.get('annual-subhead-badge').textContent, '首年 3 万元');
+  assert.ok(els.get('monthly-timeline-container').innerHTML.includes('友邦重疾'));
+  assert.ok(els.get('annual-timeline-container').innerHTML.includes('2026年'));
+
+  const survHtml = els.get('survival-responsibility-container').innerHTML;
+  assert.ok(survHtml.includes('未来领取给付时间轴'), 'survival container must render 未来领取给付时间轴');
+  assert.ok(survHtml.includes('class="plan-timeline-head"'), 'survival container must use shared .plan-timeline-head');
+
+  // 场景 B：无长期合计时渲染 2 列 KPI Banner
+  sandbox.state.model.financials.annual.长期合计 = 0;
+  sandbox.renderAnnualAndMonthlyCharts();
+  assert.equal(kpiEl.classList.contains('has-care'), false, 'payment-kpi-banner should remove has-care when 长期合计 is 0');
+  assert.equal(kpiEl.innerHTML.includes('长期总待交'), false);
+});
