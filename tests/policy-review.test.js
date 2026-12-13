@@ -1158,7 +1158,7 @@ test('POI engine removes 意外 dimension, splits 身故 into pure & accident de
   assert.equal(parsedSummary['疾病责任'].金额, '100,000.00-500,000.00');
 });
 
-test('Policy Review app.js renders 5 coverage cards with dual 身故 amounts and upper-bound 疾病 check', () => {
+test('Policy Review app.js renders 4 coverage cards + 3 split medical cards with dual 身故 amounts and upper-bound 疾病 check', () => {
   const vm = require('node:vm');
   const appSrc = fs.readFileSync(path.join(ROOT, 'src/poi/static/app.js'), 'utf8');
   const els = new Map();
@@ -1230,8 +1230,12 @@ test('Policy Review app.js renders 5 coverage cards with dual 身故 amounts and
   sandbox.renderCoverageOverview();
   const html = els.get('coverage-overview-container').innerHTML;
   const dimCards = html.match(/data-dim="[^"]+"/g) || [];
-  assert.deepEqual(dimCards, ['data-dim="身故"', 'data-dim="疾病"', 'data-dim="医疗"', 'data-dim="生存金"', 'data-dim="节税"']);
+  assert.deepEqual(dimCards, ['data-dim="身故"', 'data-dim="疾病"', 'data-dim="生存金"', 'data-dim="节税"']);
+  assert.equal(html.includes('data-dim="医疗"'), false);
   assert.equal(html.includes('data-dim="意外"'), false);
+  assert.ok(html.includes('class="med-cat-card cat-general"'), 'split general medical card must always render');
+  assert.ok(html.includes('class="med-cat-card cat-accident"'), 'split accident medical card must always render');
+  assert.ok(html.includes('class="med-cat-card cat-other"'), 'split other medical card must always render');
   assert.ok(html.includes('纯身故'));
   assert.ok(html.includes('意外身故'));
   assert.ok(html.includes('50万'));
@@ -1542,6 +1546,8 @@ test('Policy Review Bento Grid, side-by-side survival/payment layout, and 产品
     assert.equal(rule.includes('border-top: 3.5px'), false, 'dim card must not use thick border-top: 3.5px');
     assert.equal(rule.includes('border-top: 4px'), false, 'dim card must not use thick border-top: 4px');
   }
+  const bentoDimTopMatch = indexHtml.match(/\.bento-coverage-grid\s+\.dim\[data-dim="身故"\][\s\S]*?\{[\s\S]*?\}/);
+  assert.ok(bentoDimTopMatch && bentoDimTopMatch[0].includes('grid-column: span 3'), '4 non-medical dim cards must use grid-column: span 3');
 
   const nameTextCss = indexHtml.match(/\.policy-name-cell\s+\.policy-list-name-text\s*\{[\s\S]*?\}/);
   assert.ok(nameTextCss, 'index.html must define .policy-name-cell .policy-list-name-text');
@@ -1626,7 +1632,10 @@ test('Policy Review Bento Grid, side-by-side survival/payment layout, and 产品
   assert.ok(overviewHtml.includes('<span class="sub-title">📊 保障额度</span>'), 'coverage overview title must be 📊 保障额度');
   assert.equal(overviewHtml.includes('保障额度 · 🏥 医疗责任'), false, 'coverage overview title must not contain 🏥 医疗责任');
   assert.ok(overviewHtml.includes('class="bento-coverage-grid"'), 'coverage overview must render Bento Grid');
-  assert.ok(overviewHtml.includes('class="med-cat-card cat-general"'), 'Bento Grid must mix in medical responsibility cards');
+  assert.equal(overviewHtml.includes('data-dim="医疗"'), false, 'standalone medical dim card must be removed');
+  assert.ok(overviewHtml.includes('class="med-cat-card cat-general"') && overviewHtml.includes('一般医疗'), 'Bento Grid must include 一般医疗');
+  assert.ok(overviewHtml.includes('class="med-cat-card cat-accident"') && overviewHtml.includes('意外医疗'), 'Bento Grid must include 意外医疗');
+  assert.ok(overviewHtml.includes('class="med-cat-card cat-other"') && overviewHtml.includes('其他特定医疗'), 'Bento Grid must include 其他特定医疗');
   assert.equal(overviewHtml.includes('class="dim-products-list"'), false, 'coverage quota cards must not show product list details');
   assert.equal(overviewHtml.includes('class="dim-detail-adv"'), false, 'coverage quota cards must not show advice detail text');
   assert.equal(overviewHtml.includes('💰 生存责任'), false, 'survival responsibility must be moved out of coverage overview');
@@ -1641,4 +1650,29 @@ test('Policy Review Bento Grid, side-by-side survival/payment layout, and 产品
   assert.equal(tblHtml.includes('<th>保险条款</th>'), false, 'policy list header must not use 保险条款');
   assert.ok(tblHtml.includes('class="policy-list-name-text"'), 'policy list name cell must use ellipsis class');
   assert.ok(appJs.includes("{ id: 'name', name: '产品名'"), 'POLICY_COLUMNS must rename name column to 产品名');
+});
+
+test('Default accidental death benchmark is 200万 (2,000,000) across engine and completeness gauge', async () => {
+  const engineUrl = pathToFileURL(path.join(ROOT, 'src/poi/static/poi_engine.js')).href;
+  const engine = await import(engineUrl);
+
+  const comp150 = engine.computeConfigCompleteness({
+    身故: { pure_amount: 1000000, accident_amount: 1500000, amount: 1000000, policies: ['P1'], group_policies: [] },
+    疾病: { amount: 300000, policies: ['P2'], group_policies: [] },
+    医疗: { amount: 2000000, policies: ['P3'], group_policies: [] },
+    生存金: { amount: 0, policies: [], group_policies: [] },
+    节税: { amount: 0, policies: [], group_policies: [] }
+  }, []);
+  const acc150 = comp150.items.find(i => i.key === 'accident_death');
+  assert.equal(acc150.target, 2000000);
+  assert.equal(acc150.status, 'warn');
+  assert.equal(acc150.gap, 500000);
+
+  const comp200 = engine.computeConfigCompleteness({
+    身故: { pure_amount: 1000000, accident_amount: 2000000, amount: 1000000, policies: ['P1'], group_policies: [] }
+  }, []);
+  const acc200 = comp200.items.find(i => i.key === 'accident_death');
+  assert.equal(acc200.target, 2000000);
+  assert.equal(acc200.status, 'ok');
+  assert.equal(acc200.gap, 0);
 });

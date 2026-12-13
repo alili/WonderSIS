@@ -3241,7 +3241,7 @@ const DEFAULT_BENCHMARKS = {
   medical_wan: 100,
   tax_yuan: 14400,
   death_wan: 100,
-  accident_wan: 50,
+  accident_wan: 200,
 };
 
 const DEFAULT_FAMILY_PROFILE = {
@@ -3460,7 +3460,7 @@ window.openBenchmarkModal = function () {
   if (mEl) mEl.value = bm.medical_wan || 100;
   if (tEl) tEl.value = bm.tax_yuan || 14400;
   if (deathEl) deathEl.value = bm.death_wan || 100;
-  if (accEl) accEl.value = bm.accident_wan || 50;
+  if (accEl) accEl.value = bm.accident_wan || 200;
   if (bdayEl) bdayEl.value = getClientBirthday();
 
   const fp = state.familyProfile || getFamilyProfile();
@@ -3505,7 +3505,7 @@ window.submitBenchmarkSettings = function () {
   const mVal = parseFloat(document.getElementById('bm-medical')?.value) || 100;
   const tVal = parseFloat(document.getElementById('bm-tax')?.value) || 14400;
   const deathVal = parseFloat(document.getElementById('bm-death')?.value) || 100;
-  const accVal = parseFloat(document.getElementById('bm-accident')?.value) || 50;
+  const accVal = parseFloat(document.getElementById('bm-accident')?.value) || 200;
   const bdayVal = document.getElementById('bm-client-birthday')?.value;
 
   if (bdayVal !== undefined && bdayVal !== null) {
@@ -3600,7 +3600,7 @@ function fmtProdAmt(amt) {
 function computeCompletenessView(targetModel, customBenchmarks) {
   const bm = {
     death_wan: 100,
-    accident_wan: customBenchmarks?.accident_wan ?? customBenchmarks?.death_wan ?? 100,
+    accident_wan: customBenchmarks?.accident_wan ?? 200,
     disease_wan: 20,
     medical_wan: 100,
     tax_yuan: 14400,
@@ -3693,7 +3693,7 @@ function computeCompletenessView(targetModel, customBenchmarks) {
 
   const items = [
     makeItem('pure_death', '纯身故', 20, pureDeathActual, (bm.death_wan || 100) * 10000, deathDim),
-    makeItem('accident_death', '意外身故', 10, accDeathActual, (bm.accident_wan || bm.death_wan || 100) * 10000, deathDim),
+    makeItem('accident_death', '意外身故', 10, accDeathActual, (bm.accident_wan || 200) * 10000, deathDim),
     makeItem('disease', '重大疾病', 25, diseaseActual, (bm.disease_wan || 20) * 10000, disDim),
     makeItem('medical', '住院医疗', 25, medicalActual, (bm.medical_wan || 100) * 10000, medDim),
     survItem,
@@ -4182,7 +4182,7 @@ function renderCoverageOverview() {
   if (!container) return;
 
   const bm = state.benchmarks || getBenchmarks();
-  const order = ['身故', '疾病', '医疗', '生存金', '节税'];
+  const order = ['身故', '疾病', '生存金', '节税'];
   const cls = { '已覆盖': 'ok', '仅团体': 'warn', '可补充': 'warn', '缺失': 'bad' };
   const label = { '已覆盖': '已覆盖', '仅团体': '仅团体', '可补充': '可补充', '缺失': '缺失' };
 
@@ -4550,9 +4550,6 @@ function parseAmtNum(amt) {
 
 function generateMedicalResponsibilityBentoCardsHtml(medical, medicalSum) {
   const entries = Object.entries(medical || {});
-  if (entries.length === 0) {
-    return `<div class="bento-med-empty">暂无医疗责任明细</div>`;
-  }
 
   // 按 一般医疗 / 意外医疗 / 其他医疗 分栏归类
   const cats = {

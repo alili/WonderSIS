@@ -3183,7 +3183,7 @@ export function getSummary() {
   return _INSURERS_DATA.summary || _DEFAULT_SUMMARY;
 }
 
-export const ENGINE_VERSION = '2026.12.13-5';
+export const ENGINE_VERSION = '2026.12.13-6';
 
 function stripControlChars(s) {
   return String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\ufeff]/g, '');
@@ -3762,7 +3762,7 @@ function getDeathBenefitsForPolicy(p) {
 export function computeConfigCompleteness(dims = {}, personal = [], benchmarks = null, opts = {}) {
   const bm = {
     death_wan: 100,
-    accident_wan: benchmarks?.accident_wan ?? benchmarks?.death_wan ?? 100,
+    accident_wan: benchmarks?.accident_wan ?? 200,
     disease_wan: 20,
     medical_wan: 100,
     tax_yuan: 14400,
@@ -3835,7 +3835,7 @@ export function computeConfigCompleteness(dims = {}, personal = [], benchmarks =
 
   const items = [
     makeQuantItem('pure_death', '纯身故', 20, pureDeathActual, (bm.death_wan || 100) * 10000, '元', deathDim),
-    makeQuantItem('accident_death', '意外身故', 10, accDeathActual, (bm.accident_wan || bm.death_wan || 100) * 10000, '元', deathDim),
+    makeQuantItem('accident_death', '意外身故', 10, accDeathActual, (bm.accident_wan || 200) * 10000, '元', deathDim),
     makeQuantItem('disease', '重大疾病', 25, diseaseActual, (bm.disease_wan || 20) * 10000, '元', disDim),
     makeQuantItem('medical', '住院医疗', 25, medicalActual, (bm.medical_wan || 100) * 10000, '元', medDim),
     survItem,
@@ -4930,639 +4930,15 @@ export function build(raw) {
     'note': '',
   };
 
-  // ---------- 核心保障状态与财富蓄水池指标 ----------
-  const illAmt = dims['疾病']?.amount || 0;
-  const medAmt = dims['医疗']?.amount || 0;
-  const lifeAmt = dims['身故']?.pure_amount ?? dims['身故']?.amount ?? 0;
-  const accAmt = dims['身故']?.accident_amount ?? 0;
-  const hasProtectionIll = illAmt >= 200000;
-  const hasProtectionMed = medAmt >= 1000000;
-  const hasSavings = (cv_total > 50000) || (summary['生存金责任']?.金额 && summary['生存金责任']?.金额 !== '0.00') || personal.some(p => (p.险种类别 || '').includes('年金') || (p.险种类别 || '').includes('两全') || ((p.险种类别 || '').includes('寿险') && parse_amount(p.现金价值) > 30000));
-
-  // ---------- 六维雷达图与综合健康度评分体系 ----------
-  function calculateHealthRadarScore() {
-    // 1. 保险额度 (Coverage Adequacy / 100分)
-    let sc_cov = 0;
-    const str_cov = [];
-    const wk_cov = [];
-    if (illAmt >= 500000) { sc_cov += 25; str_cov.push(`重疾保额充足（${fmt_amount(illAmt)}）`); }
-    else if (illAmt >= 300000) { sc_cov += 20; str_cov.push(`重疾保额中等（${fmt_amount(illAmt)}）`); wk_cov.push('建议提升重疾至50万+'); }
-    else if (illAmt >= 200000) { sc_cov += 14; wk_cov.push(`重疾保额偏低（${fmt_amount(illAmt)}）`); }
-    else if (illAmt > 0) { sc_cov += 8; wk_cov.push(`重疾保额极低（${fmt_amount(illAmt)}）`); }
-    else { wk_cov.push('重疾保障完全缺失'); }
-
-    if (medAmt >= 2000000) { sc_cov += 25; str_cov.push(`百万医疗兜底充足（${fmt_amount(medAmt)}）`); }
-    else if (medAmt >= 1000000) { sc_cov += 20; str_cov.push(`百万医疗已建立（${fmt_amount(medAmt)}）`); }
-    else if (medAmt > 0) { sc_cov += 10; wk_cov.push(`医疗险额度有限（${fmt_amount(medAmt)}），缺大病兜底`); }
-    else { wk_cov.push('高额住院医疗防线完全缺失'); }
-
-    if (lifeAmt >= 1000000) { sc_cov += 25; str_cov.push(`身故寿险杠杆充裕（${fmt_amount(lifeAmt)}）`); }
-    else if (lifeAmt >= 500000) { sc_cov += 20; str_cov.push(`身故寿险已建立（${fmt_amount(lifeAmt)}）`); }
-    else if (lifeAmt >= 200000) { sc_cov += 14; wk_cov.push(`身故保额偏低（${fmt_amount(lifeAmt)}）`); }
-    else if (lifeAmt > 0) { sc_cov += 8; wk_cov.push(`身故保额不足（${fmt_amount(lifeAmt)}）`); }
-    else { wk_cov.push('家庭支柱身故寿险缺失'); }
-
-    if (accAmt >= 1000000) { sc_cov += 25; str_cov.push(`意外身故伤残额度高（${fmt_amount(accAmt)}）`); }
-    else if (accAmt >= 500000) { sc_cov += 20; str_cov.push(`综合意外保额充足（${fmt_amount(accAmt)}）`); }
-    else if (accAmt >= 200000) { sc_cov += 14; wk_cov.push(`意外保额中等（${fmt_amount(accAmt)}）`); }
-    else if (accAmt > 0) { sc_cov += 8; wk_cov.push(`意外保额偏低（${fmt_amount(accAmt)}）`); }
-    else { wk_cov.push('综合意外险保障缺失'); }
-
-    sc_cov = Math.min(100, Math.max(25, sc_cov));
-
-    // 2. 配置均衡 (Configuration Balance & Leverage / 100分: 保障优先 + 保费保额杠杆匹配 + 支出压力可控 + 储蓄足额升级高端医疗)
-    let sc_seq = 88;
-    const str_seq = [];
-    const wk_seq = [];
-    const peakAnnual = (annual.values && annual.values.length > 0) ? Math.max(...annual.values) : 0;
-    const coreCoverage = illAmt + lifeAmt + (medAmt > 0 ? Math.min(medAmt, 4000000) : 0);
-    const isWealthy = cv_total >= 300000 || paid_total >= 300000 || (summary['生存金责任']?.金额 && parseFloat(summary['生存金责任']?.金额) >= 50000);
-
-    // 2.1 检查保障类是否优先于储蓄类
-    if (hasProtectionIll && hasProtectionMed) {
-      sc_seq = hasSavings ? 96 : 92;
-      str_seq.push('严格遵循「先人身保障后财富储蓄」原则，健康底座稳固');
-      if (hasSavings) str_seq.push(`已沉淀现金价值约 ${(cv_total/10000).toFixed(1)} 万，财富底盘扎实`);
-    } else if (hasProtectionIll || hasProtectionMed) {
-      sc_seq = hasSavings ? 68 : 80;
-      if (hasSavings) wk_seq.push('重疾或医疗存在短板，储蓄险投入较高需注意配置次序');
-    } else {
-      sc_seq = hasSavings ? 42 : 58;
-      wk_seq.push('基础人身保障严重缺失，存在「保障未立储蓄先行」倒挂');
-    }
-
-    // 2.2 储蓄足额时升级高端医疗逻辑
-    let highEndMedAdvised = false;
-    if (isWealthy) {
-      if (medAmt < 4000000 || dims['医疗']?.policies?.length === 0) {
-        highEndMedAdvised = true;
-        wk_seq.push('储蓄资产充裕，当前医疗险仍为基础版，就医品质有待升级');
-      } else {
-        str_seq.push('财富底盘稳健，已匹配高品质医疗兜底保障');
-      }
-    }
-
-    // 2.3 检查年缴保费与已有保额的杠杆匹配度
-    if (peakAnnual > 30000) {
-      const leverageRatio = coreCoverage / peakAnnual;
-      if (leverageRatio < 15 && !hasSavings) {
-        sc_seq -= 10;
-        wk_seq.push(`年缴保费约 ${(peakAnnual/10000).toFixed(1)} 万，但核心保额杠杆偏低（低杠杆返还险占比较高）`);
-      } else if (leverageRatio > 35) {
-        sc_seq = Math.min(100, sc_seq + 4);
-        str_seq.push('纯保障长险杠杆极佳，以可控保费撬动高额防御');
-      }
-    }
-
-    if (peakAnnual > 100000 && coreCoverage < 1500000) {
-      sc_seq -= 12;
-      wk_seq.push(`年缴保费峰值达 ${(peakAnnual/10000).toFixed(1)} 万，存在集中缴费与现金流压力`);
-    }
-
-    sc_seq = Math.max(30, Math.min(100, sc_seq));
-
-    // 3. 全家保障 (Family Coverage / 100分: 先大人后小孩、支柱倾斜)
-    let sc_fam = 85;
-    const str_fam = [];
-    const wk_fam = [];
-    if (raw?.is_family && (raw?.family_members || []).length > 1) {
-      const mems = raw.family_members || [];
-      str_fam.push(`家庭方案协同覆盖 ${mems.length} 位成员`);
-      if (illAmt >= 300000 && lifeAmt >= 500000) {
-        sc_fam = 95;
-        str_fam.push('家庭主要经济支柱保额重点倾斜，防御屏障完整');
-      } else {
-        sc_fam = 72;
-        wk_fam.push('家庭经济支柱人身保额有待进一步加强');
-      }
-    } else {
-      if (lifeAmt >= 500000 && illAmt >= 300000) {
-        sc_fam = 92;
-        str_fam.push('个人作为经济支柱已建立高额人身定寿与大病防线');
-      } else {
-        sc_fam = 75;
-        wk_fam.push('顶梁柱身故与大病保额仍有提升空间');
-      }
-    }
-
-    // 4. 精简无冗余 (No Redundancy / 100分: 避免同质重叠)
-    let sc_red = 92;
-    const str_red = ['险种层次清晰，长短险协同良好'];
-    const wk_red = [];
-    const medCount = (dims['医疗']?.policies || []).length;
-    const accCount = personal.filter(p => !p.is_rider && p.主附险 !== '附加险' && ((p.险种类别 || '').includes('意外') || (p.保险条款名称 || '').includes('意外'))).length;
-    if (medCount >= 4 && medAmt < 2000000) {
-      sc_red -= 18;
-      wk_red.push(`在案 ${medCount} 份医疗保单，存在小额报销型责任重叠`);
-    }
-    if (accCount >= 4 && accAmt < 1000000) {
-      sc_red -= 15;
-      wk_red.push(`在案 ${accCount} 份意外保单，低额短期意外险交费分散`);
-    }
-    if (wk_red.length === 0) str_red.push('无同质低效保单，保费高效聚焦核心杠杆');
-    sc_red = Math.max(50, Math.min(100, sc_red));
-
-    // 5. 精准传承 (Designated Beneficiary / 100分: 受益人指定与隔离)
-    let sc_ben = 95;
-    const str_ben = [];
-    const wk_ben = [];
-    const legalPolicies = personal.filter(p => String(p.身故受益人 || '').trim().includes('法定'));
-    const totalLifePolicies = personal.filter(p => (p.保障责任 || []).some(r => (r.责任 || '').includes('身故') || (r.责任 || '').includes('全残')) || p.身故受益人);
-    if (legalPolicies.length > 0) {
-      if (legalPolicies.length === totalLifePolicies.length && totalLifePolicies.length > 0) {
-        sc_ben = 52;
-        wk_ben.push(`${legalPolicies.length} 份保单身故受益人登记为「法定」，存在遗产纠纷与先偿债风险`);
-      } else {
-        sc_ben = 70;
-        wk_ben.push(`部分保单（${legalPolicies.length} 份）受益人为法定，建议补充指定顺位与比例`);
-      }
-    } else if (totalLifePolicies.length === 0) {
-      sc_ben = 65;
-      wk_ben.push('暂无身故保单指定受益人记录');
-    } else {
-      sc_ben = 98;
-      str_ben.push('身故受益人明确指定具体受益人及比例，财产隔离与定点传承健全');
-    }
-
-    // 6. 制度红利 (Tax & Policy Benefits / 100分: 税优抵扣用足)
-    let sc_tax = 45;
-    const str_tax = [];
-    const wk_tax = [];
-    if (taxDeductAmount >= 12000) {
-      sc_tax = 100;
-      str_tax.push(`已顶格用满每年 12,000 元/人个税税前抵扣额度`);
-    } else if (taxDeductAmount > 0) {
-      sc_tax = 78;
-      str_tax.push(`已建立税优保单（当前抵扣约 ${taxDeductAmount.toFixed(0)} 元/年）`);
-      wk_tax.push(`尚余 ${(12000 - taxDeductAmount).toFixed(0)} 元/年税优抵扣空间待利用`);
-    } else {
-      sc_tax = 42;
-      wk_tax.push('尚未配置税优健康险或个人养老金，错失每年1.2万个税抵扣红利');
-    }
-
-    // 综合加权总分 (满分100)
-    const totalScore = Math.round(
-      sc_cov * 0.25 +
-      sc_seq * 0.20 +
-      sc_fam * 0.15 +
-      sc_red * 0.15 +
-      sc_ben * 0.15 +
-      sc_tax * 0.10
-    );
-
-    let grade = 'A';
-    let gradeLabel = '良好 · 稳健有序';
-    let gradeColor = '#3B82F6';
-    let gradeSummary = '家庭核心保障基本健全，配置顺序合理，细节处可通过产品微调进一步精益求精。';
-
-    if (totalScore >= 90) {
-      grade = 'S';
-      gradeLabel = '卓越 · 坚不可摧';
-      gradeColor = '#10B981';
-      gradeSummary = '家庭人身风险防御体系极为稳固，配置顺序科学严谨，已具备成熟的财富蓄水池与传承隔离架构。';
-    } else if (totalScore >= 78) {
-      grade = 'A';
-      gradeLabel = '良好 · 稳健有序';
-      gradeColor = '#3B82F6';
-      gradeSummary = '家庭核心保障基本健全，保单组合良好；针对局部保额梯队与受益人指定可做针对性补充。';
-    } else if (totalScore >= 65) {
-      grade = 'B';
-      gradeLabel = '需优化 · 存在短板';
-      gradeColor = '#F59E0B';
-      gradeSummary = '存在关键保障缺口、配置顺序倒挂或身故受益人为法定等待优化项，建议按指引补充配置。';
-    } else {
-      grade = 'C';
-      gradeLabel = '预警 · 亟待调整';
-      gradeColor = '#EF4444';
-      gradeSummary = '核心人身保障出现重大空白，或存在“保障未立储蓄先行”倒挂，面临较高单点财务暴击敞口。';
-    }
-
-    return {
-      total_score: totalScore,
-      grade,
-      grade_label: gradeLabel,
-      grade_color: gradeColor,
-      summary: gradeSummary,
-      radar_data: [
-        {
-          name: '保险额度',
-          score: sc_cov,
-          max: 100,
-          strengths: str_cov,
-          weaknesses: wk_cov,
-          desc: sc_cov >= 80 ? '各项核心保额储备充足达标' : '重疾/医疗/定寿保额存在补充空间',
-          comment: sc_cov >= 80 ? '核心人身保障额度充足，大病及身故财务对冲杠杆强。' : '建议重点补充核心重疾与百万医疗额度，补齐保障短板。'
-        },
-        {
-          name: '配置均衡',
-          score: sc_seq,
-          max: 100,
-          strengths: str_seq,
-          weaknesses: wk_seq,
-          high_end_advised: highEndMedAdvised,
-          desc: sc_seq >= 80 ? '保障类先行，保费杠杆充足且现金流平稳' : '建议优化保费保额杠杆并防范未来集中缴费压力',
-          comment: highEndMedAdvised ? '家庭储蓄与现金价值充裕，建议将普通医疗升级为中高端特需医疗险，享受私立与公立特需免排队直付体验。' : (sc_seq >= 80 ? '保障与储蓄节奏协调，保费杠杆与现金流压力处于健康区间。' : '建议遵循先人身保障后财富储蓄，拉长缴费年期平滑现金流。')
-        },
-        {
-          name: '全家保障',
-          score: sc_fam,
-          max: 100,
-          strengths: str_fam,
-          weaknesses: wk_fam,
-          desc: sc_fam >= 80 ? '家庭主要支柱与成员协同覆盖' : '家庭经济支柱保额应重点倾斜',
-          comment: sc_fam >= 80 ? '家庭顶梁柱保额比重达标，家庭成员风险协同防护到位。' : '建议优先做足家庭主要收入支柱的定期寿险与重疾保额，并附加投保人豁免。'
-        },
-        {
-          name: '精简无冗余',
-          score: sc_red,
-          max: 100,
-          strengths: str_red,
-          weaknesses: wk_red,
-          desc: sc_red >= 80 ? '无重复同质低效保单，保费杠杆高' : '注意避免小额同质短期保单重复支出',
-          comment: sc_red >= 80 ? '保单组合精炼高效，无同质化小额短期险造成的保费损耗。' : '建议梳理小额同质短期医疗与意外险，将保费预算归拢至长期核心主险。'
-        },
-        {
-          name: '精准传承',
-          score: sc_ben,
-          max: 100,
-          strengths: str_ben,
-          weaknesses: wk_ben,
-          desc: sc_ben >= 80 ? '身故受益人明确指定，实现债务隔离' : '身故受益人注明为法定，建议明确指定',
-          comment: sc_ben >= 80 ? '保单已明确指定具体受益人及比例，理赔金免税定向给付与隔离保护健全。' : '根据《保险法》，法定受益人理赔金将作为遗产分割并用于清偿债务，建议保全变更指定明确受益人。'
-        },
-        {
-          name: '制度红利',
-          score: sc_tax,
-          max: 100,
-          strengths: str_tax,
-          weaknesses: wk_tax,
-          desc: sc_tax >= 80 ? '充分用足国家每年1.2万个税税前抵扣' : '尚未充分用满国家税优健康与养老扣除',
-          comment: sc_tax >= 80 ? '已顶格享受国家每年1.2万元个税税前扣除红利，兼顾保障与节税。' : '建议配置税优健康险或个人养老金，用满每年 12,000 元税前抵扣额度，享受政策减税与复利增值。'
-        },
-      ]
-    };
-  }
-
-  const healthScore = calculateHealthRadarScore();
-
   const gaps = Object.keys(dims).filter(d => dims[d].gap);
 
-  // ---------- 洞察（红黄绿三色分类与结构化产品补充引导） ----------
-  const insights = [];
-
-  // === 1. 🔴 重点预警 (核心缺口 / 配置顺序倒挂 / 支柱倒挂) ===
-
-  // 1.1 配置顺序倒挂诊断（保障未立 · 储蓄先行）
-  if (hasSavings && (illAmt < 200000 || dims['医疗']?.gap)) {
-    insights.push({
-      category: 'danger',
-      level: 'danger',
-      badge: '🔴 重点预警',
-      title: '配置顺序倒挂 · 基础保障未立而储蓄先行',
-      desc: `在案已配置大额储蓄/年金险（现金价值约 ${(cv_total / 10000).toFixed(2)} 万元），但核心人身重疾险或百万医疗险仍存在严重缺口。大病与意外属于毁灭性财务风险，若基础防线未筑牢而将资金锁定在储蓄险中，一旦发生大额医疗开支可能面临被迫退保取现造成本金损失。`,
-      guide: {
-        product_type: '百万医疗险 + 纯保障型终身重疾险',
-        target_goal: '建立 400 万元医疗兜底 + 50 万元重疾收入损失补偿',
-        action: '坚守「先保障后储蓄、先防守后进攻」黄金配置原则，优先将预算用于配置高性价比纯人身保障，筑牢健康底座后再进行中长期财富规划。',
-        tag: '配置顺序纠偏'
-      }
-    });
-  }
-
-  // 1.2 核心重疾保障缺失
-  if (dims['疾病']?.gap) {
-    insights.push({
-      category: 'danger',
-      level: 'danger',
-      badge: '🔴 重点预警',
-      title: '重大疾病保障责任完全缺失',
-      desc: '在案无任何重大疾病定额给付保单。大病确诊后不仅面临高额自费医疗，还将面临 3-5 年康复期收入中断及家庭刚性负债开支，存在单点重大财务暴击风险。',
-      guide: {
-        product_type: '终身重疾险 / 多次给付型重疾险',
-        target_goal: '建议保额 30~50 万元以上（覆盖 3-5 年家庭年收入损失）',
-        action: '优先配置纯保障型长期重疾险，拉长缴费年期（如 20/30 年交）放大初始保障杠杆，确保确诊即赔大额现金自由支配。',
-        tag: '核心大病防线'
-      }
-    });
-  }
-
-  // 1.3 高额医疗防线缺失
-  if (dims['医疗']?.gap) {
-    insights.push({
-      category: 'danger',
-      level: 'danger',
-      badge: '🔴 重点预警',
-      title: '百万住院医疗防线完全缺失',
-      desc: '在案无高额住院医疗险覆盖，公立医院医保目录外自费药械、癌症靶向药及外购特药费用将完全由家庭自有现金承担。',
-      guide: {
-        product_type: '保证续保 20 年百万医疗险（含院外特药与质子重离子）',
-        target_goal: '保额 400 万元，0 免赔或 1 万元免赔结构',
-        action: '百万医疗险是杠杆最高的人身险种，以数百元保费撬动数百万元大病医疗兜底，首选具备「保证续保 20 年」与「特药直付」条款的产品。',
-        tag: '医疗自费兜底'
-      }
-    });
-  }
-
-  // 1.4 家庭支柱人身身故杠杆缺失
-  if (dims['身故']?.gap) {
-    insights.push({
-      category: 'danger',
-      level: 'danger',
-      badge: '🔴 重点预警',
-      title: '家庭顶梁柱身故与定寿保障缺失',
-      desc: '在案无有效身故与定寿保单。家庭经济支柱若突发极端风险，家庭房贷车贷负债、子女教育及父母赡养责任将失去财务托底。',
-      guide: {
-        product_type: '高杠杆定期寿险',
-        target_goal: '建议保额 100~200 万元（完全覆盖家庭剩余负债 + 5-10 年生活开支）',
-        action: '选择保障至法定退休年龄（60/65岁）的定期寿险，用极低保费锁定家庭关键成长期的巨额顶梁柱安全伞。',
-        tag: '顶梁柱责任'
-      }
-    });
-  }
-
-  // 1.5 意外身故伤残保障缺失（仅当纯身故未缺失但意外身故为 0 时补充提示）
-  if (!dims['身故']?.gap && accAmt === 0) {
-    insights.push({
-      category: 'danger',
-      level: 'danger',
-      badge: '🔴 重点预警',
-      title: '意外身故伤残与意外医疗缺失',
-      desc: '在案无综合意外险保障。意外伤残（按 1-10 级比例赔付）及突发意外门急诊医疗缺乏专项对冲机制。',
-      guide: {
-        product_type: '成人高保额综合意外险',
-        target_goal: '意外身故/伤残 50-100 万元 + 意外医疗 5-10 万元（0免赔社保外用药 100% 报销）',
-        action: '配置包含猝死保障、交通意外加倍给付及不限社保报销的综合意外险，按年续保维持高杠杆防线。',
-        tag: '意外伤残防线'
-      }
-    });
-  }
-
-  // 1.6 团体保单即将临期中断
-  const expiring = group.filter(p => p.满期日期 && !['终身', ''].includes(p.满期日期));
-  const exp_soon = expiring.filter(p => p.满期日期 < '2027-01-01');
-  if (exp_soon.length > 0) {
-    const names = exp_soon.slice(0, 3).map(p => p.保险条款名称).join('、');
-    insights.push({
-      category: 'danger',
-      level: 'danger',
-      badge: '🔴 重点预警',
-      title: `${exp_soon.length} 份团体保单即将临期终止`,
-      desc: `${names} 等团体保单有效期临近，到期后若雇主未续保保障将自动中断，建议提前关注个人长险无缝衔接。`,
-      guide: {
-        product_type: '个人终身重疾险 & 保证续保百万医疗险',
-        target_goal: '建立个人独立终身保单矩阵，平替临期团险',
-        action: '在身体健康时尽早配置个人长险锁定健康体费率，避免因离职或团险停保导致保障真空。',
-        tag: '防保障中断'
-      }
-    });
-  }
-
-  // === 2. 🟡 关注提示 (优化空间 / 法定受益人 / 保额不足 / 仅团体 / 税优未满) ===
-
-  // 2.1 身故受益人明确为「法定」传承风险提示
-  const legalBenPolicies = personal.filter(p => {
-    const ben = String(p.身故受益人 || '').trim();
-    return ben.includes('法定');
-  });
-  if (legalBenPolicies.length > 0) {
-    insights.push({
-      category: 'warn',
-      level: 'warn',
-      badge: '🟡 关注提示',
-      title: `身故受益人注明为法定 · 存在遗产纠纷与债务清偿风险`,
-      desc: `在案 ${legalBenPolicies.length} 份个人保单身故受益人登记为「法定」。根据《保险法》，法定受益人理赔金将视为被保人遗产，不仅需办理全部第一顺序继承人到场的繁琐公证，且必须先用于清偿被保人生前债务后才能继承，无法实现保险特有的免税定点给付与财产隔离功能。`,
-      guide: {
-        product_type: '保单保全服务 · 明确指定身故受益人与顺位比例',
-        target_goal: '指定具体受益人（如配偶、子女、父母）并明确第一/第二顺位与受益份额',
-        action: '联系承保保司办理保全变更，明确指定受益人姓名及身份证号，实现保险金免税定向给付、避免遗产纷争并建立合法债务隔离。',
-        tag: '财产精准传承'
-      }
-    });
-  }
-
-  // 2.2 重疾保额偏低（已覆盖但 < 30万）
-  if (!dims['疾病']?.gap && dims['疾病']?.amount < 300000 && dims['疾病']?.amount > 0) {
-    insights.push({
-      category: 'warn',
-      level: 'warn',
-      badge: '🟡 关注提示',
-      title: `重疾保障保额偏低（现约 ${(illAmt / 10000).toFixed(1)} 万元）`,
-      desc: `已建立基础重疾防线，但一次性给付额度未达 30-50 万元黄金基准线，难以充分覆盖患病后 3-5 年收入中断与长期康复开支。`,
-      guide: {
-        product_type: '加保高性价比纯重疾险 / 定期重疾加保包',
-        target_goal: '组合提升重疾总保额至 50 万元以上',
-        action: '在现有保单基础上，加保定期消费型重疾或纯保障重疾险，以较小保费预算大幅拉升黄金挣钱期的大病防御杠杆。',
-        tag: '保额杠杆提升'
-      }
-    });
-  }
-
-  // 2.3 医疗防线待升级（保额 < 100万 或缺少特药直付）
-  if (!dims['医疗']?.gap && dims['医疗']?.amount < 1000000 && dims['医疗']?.amount > 0) {
-    insights.push({
-      category: 'warn',
-      level: 'warn',
-      badge: '🟡 TODO 建议',
-      title: `医疗保障额度有限（现约 ${(medAmt / 10000).toFixed(1)} 万元）`,
-      desc: `现有医疗险多为普通住院医疗，缺乏数百万级大病自费兜底及院外高价抗癌特药 100% 报销责任。`,
-      guide: {
-        product_type: '升级 20 年保证续保百万医疗险（含特药） / 中端医疗险',
-        target_goal: '升级至 400 万元医疗保额，拓展公立特需部及院外特药直付',
-        action: '补充配置百万医疗险以平滑大病大额自费支出门槛，确保获得前沿靶向药与质子重离子先进治疗支持。',
-        tag: '医疗防线升级'
-      }
-    });
-  }
-
-  // 2.3.1 储蓄充裕时升级高端医疗险
-  const isWealthyForMed = cv_total >= 300000 || paid_total >= 300000 || (summary['生存金责任']?.金额 && parseFloat(summary['生存金责任']?.金额) >= 50000);
-  if (isWealthyForMed && (medAmt < 4000000 || dims['医疗']?.policies?.length === 0)) {
-    insights.push({
-      category: 'warn',
-      level: 'warn',
-      badge: '🟡 TODO 建议',
-      title: '家庭储蓄与现金流充裕 · 建议升级高端医疗险',
-      desc: `在案保单已积累充裕现金价值（约 ${(cv_total/10000).toFixed(1)} 万元），家庭财富底盘扎实。当前医疗险仍局限于公立普通部与自费免赔结构，建议将医疗防线升级为中高端医疗险，匹配家庭高品质就医需求。`,
-      guide: {
-        product_type: '公立特需/国际部及私立高端医疗险（含昂贵医院直付）',
-        target_goal: '升级至 800~1000 万元医疗保额，0 免赔，扩展院外特药 100% 赔付',
-        action: '升级医疗险保障范围至公立医院特需部、国际部及知名私立医院（如和睦家、嘉会），享受就医绿通、专家会诊、私密单人病房及全流程医疗费用免现金直付服务。',
-        tag: '就医品质进阶'
-      }
-    });
-  }
-
-  // 2.4 各维度保障仅依赖雇主团体保单
-  for (const [d, v] of Object.entries(dims)) {
-    if (v.group_only) {
-      insights.push({
-        category: 'warn',
-        level: 'warn',
-        badge: '🟡 关注提示',
-        title: `${d}保障仅依赖雇主团体保单`,
-        desc: `个人保单暂无独立的${d}责任，当前完全由雇主团体保单覆盖；若未来发生跳槽、离职或退休，该项保障将即时失效，且届时可能因年龄或健康体况变化无法投保个人长险。`,
-        guide: {
-          product_type: `个人商业长期${d}保险`,
-          target_goal: `建立属于个人的独立终身${d}保障`,
-          action: '趁身体健康指标优良时尽早配置个人独立保单，将团险作为补充叠加，实现双重防护。',
-          tag: '独立长险补充'
-        }
-      });
-    }
-  }
-
-  // 2.5 税优健康险与个人养老金未充分利用
-  if (taxDeductAmount < 12000) {
-    const remainTax = 12000 - taxDeductAmount;
-    insights.push({
-      category: 'warn',
-      level: 'warn',
-      badge: '🟡 关注提示',
-      title: `个人所得税税优抵扣额度尚未用满（尚余约 ${remainTax.toFixed(0)} 元/年空间）`,
-      desc: `国家政策允许每人每年最高享受 12,000 元税优健康险与个人养老金税前扣除，当前尚未充分顶格享受政策减税红利。`,
-      guide: {
-        product_type: '税优健康险（税优医疗/税优护理/税优重疾）& 个人养老金产品',
-        target_goal: '每年顶格用满 12,000 元个税税前扣除限额',
-        action: '配置税优健康险或开立个人养老金账户，在兼顾人身保障与养老储备的同时，每年直接冲抵个税应纳税所得额，实现稳定节税增益。',
-        tag: '国家税优红利'
-      }
-    });
-  }
-
-  // 2.6 生存金与养老储备规划
-  if (!hasSavings) {
-    insights.push({
-      category: 'warn',
-      level: 'warn',
-      badge: '🟡 关注提示',
-      title: '长周期确定性养老现金流与资产沉淀尚属空白',
-      desc: '在案暂无商业养老年金险或增额终身寿险储备。随着社会平均寿命延长与利率下行，单纯依靠基本社保养老金可能面临养老金替代率不足的问题。',
-      guide: {
-        product_type: '增额终身寿险 / 养老年金保险',
-        target_goal: '锁定长期确定性复利现金价值成长，搭建终身持续领取的养老现金流',
-        action: '在人身保障筑牢的基础上，通过分期缴费建立专属养老蓄水池，锁定确定性利益抵御长寿风险与利率下行。',
-        tag: '养老财富蓄水'
-      }
-    });
-  }
-
-  // 2.7 缴费高峰月份与保费流动性管理
-  const feb = monthly.filter(m => (m['保费合计'] || 0) > 0);
-  if (feb.length > 0) {
-    const topMonth = feb.reduce((max, cur) => (cur['保费合计'] > max['保费合计'] ? cur : max), feb[0]);
-    if (topMonth['保费合计'] > 10000) {
-      insights.push({
-        category: 'warn',
-        level: 'warn',
-        badge: '🟡 关注提示',
-        title: `缴费高峰月份提醒：${topMonth['月份']}`,
-        desc: `${topMonth['月份']} 集中缴纳约 ${(topMonth['保费合计'] / 10000).toFixed(2)} 万元保费，建议在扣款日前预留充足流动资金，避免保单宽限期失效。`,
-        guide: {
-          product_type: '流动资金自动缴费管理',
-          target_goal: '提前 30 天预留足额缴费资金',
-          action: '设置银行卡自动代扣并保持充足活期余额，或利用保单年金返还金抵扣续期保费。',
-          tag: '现金流管理'
-        }
-      });
-    }
-  }
-
-  // 2.8 保费保额杠杆匹配与保费支出压力评估
-  const peakAnnualFee = (annual.values && annual.values.length > 0) ? Math.max(...annual.values) : 0;
-  const coreCoverageTotal = illAmt + lifeAmt + (medAmt > 0 ? Math.min(medAmt, 4000000) : 0);
-  if (peakAnnualFee > 30000 && coreCoverageTotal / peakAnnualFee < 15 && !hasSavings) {
-    insights.push({
-      category: 'warn',
-      level: 'warn',
-      badge: '🟡 关注提示',
-      title: '保费保额杠杆偏低 · 保障性价比有待提升',
-      desc: `当前年缴保费约 ${(peakAnnualFee / 10000).toFixed(2)} 万元，但核心重疾与寿险保额杠杆倍数偏低。可能配置了较多返还型或高费率产品，占用了过多保费预算却未拉满核心人身保额。`,
-      guide: {
-        product_type: '纯保障型高杠杆定寿 & 定期/终身重疾加保包',
-        target_goal: '以较小保费增量将核心保额杠杆提升至 30~50 倍以上',
-        action: '优化保单结构，后续加保优先选用纯消费型/保障型长险，拉长缴费年期（如 20/30 年交）摊薄年缴压力，释放家庭流动资金。',
-        tag: '保费杠杆优化'
-      }
-    });
-  } else if (peakAnnualFee > 80000) {
-    insights.push({
-      category: 'warn',
-      level: 'warn',
-      badge: '🟡 关注提示',
-      title: `年均保费支出较高（峰值达 ${(peakAnnualFee / 10000).toFixed(2)} 万元/年）`,
-      desc: `未来十年年保费支出处于较高水平。建议定期复核家庭现金流预算，确保总保费支出控制在家庭年可支配收入的 10%-20% 安全区间内，防范未来收入波动带来的断缴风险。`,
-      guide: {
-        product_type: '保单宽限期与自动垫交/减额交清规划',
-        target_goal: '建立 6-12 个月保费应急准备金池',
-        action: '确认主力保单已开启「保费自动垫交」功能，若未来遭遇现金流波动，可通过减额交清或保单贷款维持核心保障效力。',
-        tag: '现金流安全'
-      }
-    });
-  }
-
-  // === 3. 🟢 优势亮点 (正面评价 / 肯定与表扬) ===
-
-  // 3.1 前瞻风险防范意识（保单多份 / 组合意识强）
-  if (policies.length >= 2 || personal.length >= 2) {
-    insights.push({
-      category: 'positive',
-      level: 'positive',
-      badge: '🟢 优势亮点',
-      title: '家庭风险防御意识前瞻 · 保单组合系统完善',
-      desc: `在案已配置 ${policies.length} 份保单（个人保单 ${personal.length} 份 · 团体保单 ${group.length} 份），展现了非常成熟、前瞻的家庭财务安全意识，形成了初步多险种协同的系统性防御圈。`,
-    });
-  }
-
-  // 3.2 科学配置顺序与保障底座扎实
-  if (hasProtectionIll && hasProtectionMed) {
-    insights.push({
-      category: 'positive',
-      level: 'positive',
-      badge: '🟢 优势亮点',
-      title: '科学配置顺序 · 基础人身防线扎实稳固',
-      desc: '已成功构建百万医疗高额兜底与重疾定额给付的双重健康防线，严格遵循「先保障后储蓄」的专业配置逻辑，大病医疗支出抗风险能力强。',
-    });
-  }
-
-  // 3.3 现金价值与财富蓄水池
-  if (cv_total > 30000 || paid_total > 30000) {
-    insights.push({
-      category: 'positive',
-      level: 'positive',
-      badge: '🟢 优势亮点',
-      title: '财富底盘稳固 · 具备确定性储水池',
-      desc: `在案保单已积累确定性现金价值约 ${(cv_total / 10000).toFixed(2)} 万元（累计已交保费 ${(paid_total / 10000).toFixed(2)} 万元），在人身保障之外构建了优质稳健的家庭安全资产与应急现金流。`,
-    });
-  }
-
-  // 3.4 头部保司资质与机构稳健度
-  const distinctCompanies = new Set(policies.map(p => p.公司).filter(Boolean));
-  const compCount = distinctCompanies.size || 1;
-  insights.push({
-    category: 'positive',
-    level: 'positive',
-    badge: '🟢 优势亮点',
-    title: '承保保司综合资质优质稳健',
-    desc: `在案保单由 ${compCount} 家主流寿险公司承保，各承保机构偿付能力充足率与风险综合评级优异，长期保单履约与客户权益受到法律及监管强力保护。`,
-  });
-
-  // 3.5 高额人身寿险与负债对冲
-  if (!dims['身故']?.gap && dims['身故']?.policies?.length > 0 && lifeAmt >= 500000) {
-    insights.push({
-      category: 'positive',
-      level: 'positive',
-      badge: '🟢 优势亮点',
-      title: '家庭顶梁柱责任对冲有力',
-      desc: `身故保障覆盖达纯身故 ${dims['身故']?.pure_text || '高额覆盖'} / 意外身故 ${dims['身故']?.accident_text || '高额覆盖'}，对家庭中长期负债、房贷及赡养抚养责任形成了充分的杠杆保护。`,
-    });
-  }
-
-  return {
+  const model = {
     meta,
     is_family: !!raw?.is_family,
     family_members: raw?.family_members || [],
-    health_score: healthScore,
-    insights,
+    health_score: null,
+    insights: [],
+    evaluation_summary: null,
     overview: {
       '有效保单件数': overview['有效保单件数'],
       '仅作为投保人': overview['仅作为投保人'],
@@ -5673,6 +5049,1437 @@ export function build(raw) {
     members_models: (raw?.is_family && raw?.raw_reports?.length > 1)
       ? raw.raw_reports.map(subRaw => build(subRaw))
       : null,
+  };
+
+  const evalRes = evaluatePolicyPortfolio(model);
+  model.health_score = evalRes.health_score;
+  model.insights = evalRes.insights;
+  model.evaluation_summary = evalRes.evaluation_summary;
+  return model;
+}
+
+// =========================================================================
+// 保险配置合理性评估标准与五大类调整建议引擎
+// =========================================================================
+
+const DEFAULT_EVAL_BENCHMARKS = {
+  disease_wan: 30,
+  medical_wan: 100,
+  death_wan: 100,
+  accident_wan: 200,
+  tax_yuan: 14400,
+};
+
+const ROLE_LABELS = {
+  breadwinner: '经济支柱',
+  spouse: '配偶',
+  child: '未成年子女',
+  elder: '父母长辈',
+};
+
+const ACTION_LABELS = {
+  trim_duplicate: '退保/精简',
+  fix_beneficiary: '修改受益人',
+  add_missing_type: '缺失险种',
+  boost_coverage: '补充保额',
+  fill_family_gap: '全家填充',
+  sequence_cashflow: '顺序与现金流',
+};
+
+function inferMemberRole(memberName, profile = {}) {
+  const rolesMap = profile?.member_roles || {};
+  if (memberName && rolesMap[memberName]) return rolesMap[memberName];
+  if (profile?.client_age !== null && profile?.client_age !== undefined && profile?.client_age !== '') {
+    const age = Number(profile.client_age);
+    if (!isNaN(age)) {
+      if (age < 18) return 'child';
+      if (age >= 55) return 'elder';
+    }
+  }
+  return 'breadwinner';
+}
+
+function resolveEffectiveTargets(benchmarks = {}, profile = {}, role = 'breadwinner') {
+  const bm = {
+    disease_wan: Number(benchmarks.disease_wan) > 0 ? Number(benchmarks.disease_wan) : DEFAULT_EVAL_BENCHMARKS.disease_wan,
+    medical_wan: Number(benchmarks.medical_wan) > 0 ? Number(benchmarks.medical_wan) : DEFAULT_EVAL_BENCHMARKS.medical_wan,
+    death_wan: Number(benchmarks.death_wan) > 0 ? Number(benchmarks.death_wan) : DEFAULT_EVAL_BENCHMARKS.death_wan,
+    accident_wan: Number(benchmarks.accident_wan) > 0 ? Number(benchmarks.accident_wan) : DEFAULT_EVAL_BENCHMARKS.accident_wan,
+    tax_yuan: Number(benchmarks.tax_yuan) > 0 ? Number(benchmarks.tax_yuan) : DEFAULT_EVAL_BENCHMARKS.tax_yuan,
+  };
+  const incomeWan = Number(profile?.annual_income_wan) > 0 ? Number(profile.annual_income_wan) : 0;
+  const debtWan = Number(profile?.debt_wan) > 0 ? Number(profile.debt_wan) : 0;
+
+  const medicalBase = bm.medical_wan * 10000;
+  const medicalExcellent = Math.max(2000000, medicalBase * 2);
+
+  let diseaseRequired = role !== 'elder';
+  let diseaseBase = bm.disease_wan * 10000;
+  if (role === 'breadwinner' && incomeWan > 0) {
+    diseaseBase = Math.max(diseaseBase, Math.round(incomeWan * 3) * 10000);
+  } else if (role === 'spouse' && incomeWan > 0) {
+    diseaseBase = Math.max(diseaseBase, Math.round(incomeWan * 2) * 10000);
+  }
+  const diseaseExcellent = Math.max(500000, Math.round(diseaseBase * 1.5));
+
+  const deathRequired = role !== 'child' && role !== 'elder';
+  let deathBase = bm.death_wan * 10000;
+  if (role === 'spouse') {
+    deathBase = Math.max(500000, Math.round(deathBase * 0.5));
+  } else if (role === 'breadwinner' && (debtWan > 0 || incomeWan > 0)) {
+    deathBase = Math.max(deathBase, Math.round(debtWan + incomeWan * 5) * 10000);
+  }
+  const deathExcellent = Math.max(1000000, deathBase);
+
+  const accidentBase = (role === 'child' || role === 'elder')
+    ? Math.min(bm.accident_wan * 10000, 200000)
+    : bm.accident_wan * 10000;
+  const accidentExcellent = (role === 'child' || role === 'elder')
+    ? 500000
+    : Math.max(1000000, accidentBase * 2);
+
+  const taxRequired = role !== 'child' && role !== 'elder';
+  const taxBase = bm.tax_yuan;
+
+  return {
+    role,
+    role_label: ROLE_LABELS[role] || '经济支柱',
+    income_wan: incomeWan,
+    debt_wan: debtWan,
+    medical: { required: true, base: medicalBase, excellent: medicalExcellent },
+    disease: { required: diseaseRequired, base: diseaseBase, excellent: diseaseExcellent },
+    death: { required: deathRequired, base: deathBase, excellent: deathExcellent },
+    accident: { required: true, base: accidentBase, excellent: accidentExcellent },
+    tax: { required: taxRequired, base: taxBase },
+  };
+}
+
+function estimatePolicyAnnualPremium(p) {
+  if (!p) return 0;
+  const feeMap = p.年度保费 || p.详情?.年度保费 || {};
+  const positiveFees = Object.entries(feeMap)
+    .map(([y, v]) => ({ year: Number(y), fee: parseFloat(v) || 0 }))
+    .filter(x => !isNaN(x.year) && x.fee > 0)
+    .sort((a, b) => a.year - b.year);
+  if (positiveFees.length > 0) return positiveFees[0].fee;
+
+  const paid = parse_amount(p.已交保费 ?? p.累计交费 ?? p.详情?.已交保费合计 ?? 0);
+  if (paid <= 0) return 0;
+  const mStart = String(p.生效日期 || '').match(/(\d{4})/);
+  const startYear = mStart ? parseInt(mStart[1], 10) : 0;
+  const curYear = new Date().getFullYear();
+  const yearsPaid = startYear > 1990 ? Math.min(30, Math.max(1, curYear - startYear)) : 1;
+  return Math.round(paid / yearsPaid);
+}
+
+function isShortTermConsumptionPolicy(p) {
+  const name = String(p.保险条款名称 || p.条款名称 || '');
+  const cat = String(p.险种类别 || '');
+  const startM = String(p.生效日期 || '').match(/(\d{4})/);
+  const endM = String(p.满期日期 || '').match(/(\d{4})/);
+  if (startM && endM) {
+    const diff = parseInt(endM[1], 10) - parseInt(startM[1], 10);
+    if (diff <= 1) return true;
+  }
+  const cv = parse_amount(p.现金价值 ?? p.详情?.属性?.现金价值 ?? 0);
+  if (cv <= 0 && !String(p.满期日期 || '').includes('终身')) {
+    if (/(医疗|意外|e生保|好医保|尊享e生|蓝医保|医享无忧|长相安|金医保|交通|航空)/.test(name + cat)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function assessSurrenderSafety(p) {
+  const annualFee = estimatePolicyAnnualPremium(p);
+  const paid = parse_amount(p.已交保费 ?? p.累计交费 ?? p.详情?.已交保费合计 ?? 0);
+  const cv = parse_amount(p.现金价值 ?? p.详情?.属性?.现金价值 ?? 0);
+  if (isShortTermConsumptionPolicy(p)) {
+    return {
+      disposition: 'stop_renewal',
+      label: '到期停止续保（零损失）',
+      estimated_loss: 0,
+      annual_saving: annualFee,
+      cv_ratio: null,
+    };
+  }
+  if (paid > 0 && p.现金价值 !== null && p.现金价值 !== undefined && p.现金价值 !== '') {
+    const cvRatio = cv / paid;
+    const loss = Math.max(0, Math.round(paid - cv));
+    let inHesitation = false;
+    const startStr = String(p.生效日期 || '').trim();
+    if (/^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}$/.test(startStr)) {
+      const startTs = new Date(startStr.replace(/[.]/g, '-')).getTime();
+      if (!isNaN(startTs) && (Date.now() - startTs) <= 15 * 86400 * 1000) {
+        inHesitation = true;
+      }
+    }
+    if (inHesitation || cvRatio >= 0.85) {
+      return {
+        disposition: 'low_loss_surrender',
+        label: inHesitation ? '犹豫期内退保（几乎零损）' : `低损退保评估（现价率 ${(cvRatio * 100).toFixed(0)}%）`,
+        estimated_loss: loss,
+        annual_saving: annualFee,
+        cv_ratio: cvRatio,
+      };
+    }
+    return {
+      disposition: 'keep_or_reduced_paidup',
+      label: `慎退·现价率 ${(cvRatio * 100).toFixed(0)}%（减额交清/保留）`,
+      estimated_loss: loss,
+      annual_saving: annualFee,
+      cv_ratio: cvRatio,
+    };
+  }
+  return {
+    disposition: 'verify_cv_first',
+    label: '先核查现金价值再定去留',
+    estimated_loss: null,
+    annual_saving: annualFee,
+    cv_ratio: null,
+  };
+}
+
+function classifyMedicalLayer(p) {
+  const name = String(p.保险条款名称 || p.条款名称 || '');
+  const cat = String(p.险种类别 || '');
+  const combined = `${name} ${cat}`;
+  if (/(特需|国际部|高端|中端|私立|昂贵|全球)/.test(combined)) return 'highend_special';
+  if (/(防癌|门急诊|门诊|津贴|补贴|护理|税优|岁岁享|齿科|眼科|意外伤害医疗|意外医疗)/.test(combined)) return 'specialty';
+
+  let maxMedAmt = 0;
+  for (const item of (p.保障责任 || [])) {
+    if (dim_of_third(item.责任 || item.名称 || '') === '医疗') {
+      maxMedAmt = Math.max(maxMedAmt, parse_amount_range(item.金额).max);
+    }
+  }
+  if (maxMedAmt >= 1000000 || /(百万|e生保|好医保|尊享e生|蓝医保|医享无忧|长相安|金医保)/.test(name)) {
+    return 'million_base';
+  }
+  return 'small_inpatient';
+}
+
+function detectDuplicatePolicies(model) {
+  const groups = [];
+  const memberBuckets = (Array.isArray(model?.members_models) && model.members_models.length > 1)
+    ? model.members_models.map(mm => ({
+        memberName: mm.person?.name || mm.meta?.['客户姓名'] || '成员',
+        policies: (mm.person?.personal || []).filter(p => !p.is_rider && p.主附险 !== '附加险'),
+      }))
+    : [{
+        memberName: model?.person?.name || model?.meta?.['客户姓名'] || '本人',
+        policies: (model?.person?.personal || []).filter(p => !p.is_rider && p.主附险 !== '附加险'),
+      }];
+
+  const mapPolicyRecord = (p, memberName) => {
+    const safety = assessSurrenderSafety(p);
+    const info = p.company_info || lookupCompany(p.公司 || '');
+    return {
+      保单号: p.保单号 || '—',
+      公司: p.公司 || '在案保司',
+      条款名称: p.保险条款名称 || p.条款名称 || '—',
+      被保人: memberName,
+      年缴保费: safety.annual_saving,
+      已交保费: parse_amount(p.已交保费 ?? p.累计交费 ?? p.详情?.已交保费合计 ?? 0),
+      现金价值: parse_amount(p.现金价值 ?? p.详情?.属性?.现金价值 ?? 0),
+      客服热线: info?.hotline || '',
+      处置建议: safety.label,
+      disposition: safety.disposition,
+      estimated_loss: safety.estimated_loss,
+      cv_ratio: safety.cv_ratio,
+    };
+  };
+
+  for (const bucket of memberBuckets) {
+    const millionBase = [];
+    const smallInpatient = [];
+    const accidentMain = [];
+
+    for (const p of bucket.policies) {
+      const name = String(p.保险条款名称 || p.条款名称 || '');
+      const cat = String(p.险种类别 || '');
+      const isMed = cat.includes('医疗') || name.includes('医疗') || name.includes('住院') || (p.covered_dims || []).includes('医疗');
+      const isAcc = (cat.includes('意外') || name.includes('意外')) && !isPureAccidentMedical(name, cat);
+
+      if (isMed && !isPureAccidentMedical(name, cat)) {
+        const layer = classifyMedicalLayer(p);
+        if (layer === 'million_base') millionBase.push(p);
+        else if (layer === 'small_inpatient') smallInpatient.push(p);
+      }
+      if (isAcc) {
+        accidentMain.push(p);
+      }
+    }
+
+    if (millionBase.length >= 2) {
+      groups.push({
+        type: 'million_medical_overlap',
+        memberName: bucket.memberName,
+        title: `${bucket.memberName ? bucket.memberName + '：' : ''}${millionBase.length} 份百万医疗险同层重叠`,
+        desc: '费用补偿型医疗险遵循「损失补偿原则」，同一笔住院医疗费无法在多份普通百万医疗险间重复报销，多买仅徒增续期保费支出。',
+        policies: millionBase.map(p => mapPolicyRecord(p, bucket.memberName)),
+      });
+    }
+    if (smallInpatient.length >= 2) {
+      groups.push({
+        type: 'small_medical_overlap',
+        memberName: bucket.memberName,
+        title: `${bucket.memberName ? bucket.memberName + '：' : ''}${smallInpatient.length} 份普通住院医疗险重叠`,
+        desc: '多份同质小额住院医疗险存在报销额度重叠，建议仅保留免赔更低、续保条件更优的一份作为百万医疗补充。',
+        policies: smallInpatient.map(p => mapPolicyRecord(p, bucket.memberName)),
+      });
+    }
+    if (accidentMain.length >= 3) {
+      groups.push({
+        type: 'accident_fragmentation',
+        memberName: bucket.memberName,
+        title: `${bucket.memberName ? bucket.memberName + '：' : ''}${accidentMain.length} 份意外险碎片化叠加`,
+        desc: '名下意外险保单分散在多份短期低额或单一场景意外险中，保费效率偏低，建议整合为 1 份高保额综合意外险。',
+        policies: accidentMain.map(p => mapPolicyRecord(p, bucket.memberName)),
+      });
+    }
+  }
+
+  return {
+    groups,
+    duplicate_count: groups.reduce((s, g) => s + Math.max(0, g.policies.length - 1), 0),
+  };
+}
+
+function isLifeBenefitPolicy(p) {
+  if (!p) return false;
+  const name = String(p.保险条款名称 || p.条款名称 || '');
+  const cat = String(p.险种类别 || '');
+  if (isMedicalOnlyPolicy(name, cat) || isPureAccidentMedical(name, cat)) return false;
+  if (String(p.身故受益人 || '').trim()) return true;
+  if ((p.保障责任 || []).some(r => /(身故|全残)/.test(r.责任 || r.名称 || ''))) return true;
+  return /(寿|重疾|疾病|两全|年金|意外)/.test(`${name} ${cat}`);
+}
+
+function auditBeneficiaries(model) {
+  const seen = new Set();
+  const legalList = [];
+  const unspecifiedList = [];
+  const designatedList = [];
+
+  const scanList = (list, defaultInsured, roleLabel) => {
+    for (const p of (list || [])) {
+      if (p.is_rider || p.主附险 === '附加险') continue;
+      if (p.团个 === '团体') continue;
+      if (!isLifeBenefitPolicy(p)) continue;
+
+      const pNo = p.保单号 || '';
+      const name = p.保险条款名称 || p.条款名称 || '';
+      const insuredName = (p.被保人 && p.被保人 !== '本人') ? p.被保人 : (defaultInsured || p.被保人 || '本人');
+      const dedupKey = `${pNo}::${name}::${insuredName}`;
+      if (seen.has(dedupKey)) continue;
+      seen.add(dedupKey);
+
+      const ben = String(p.身故受益人 || '').trim();
+      const info = p.company_info || lookupCompany(p.公司 || '');
+      const item = {
+        保单号: pNo || '—',
+        公司: p.公司 || '在案保司',
+        条款名称: name || '—',
+        被保人: insuredName,
+        角色来源: roleLabel,
+        当前受益人: ben || '未载明',
+        客服热线: info?.hotline || '',
+        处置建议: ben.includes('法定') ? '保全指定具体受益人' : (!ben ? '核对电子保单原件' : '已明确指定'),
+      };
+
+      if (ben.includes('法定')) legalList.push(item);
+      else if (!ben) unspecifiedList.push(item);
+      else designatedList.push(item);
+    }
+  };
+
+  if (Array.isArray(model?.members_models) && model.members_models.length > 1) {
+    for (const mm of model.members_models) {
+      const mName = mm.person?.name || mm.meta?.['客户姓名'] || '成员';
+      scanList(mm.person?.personal, mName, '本人保单');
+    }
+  } else {
+    const selfName = model?.person?.name || model?.meta?.['客户姓名'] || '本人';
+    scanList(model?.person?.personal, selfName, '本人保单');
+  }
+
+  const applicantPolicies = model?.person?.applicant || model?.applicant_view?.policies || [];
+  scanList(applicantPolicies, '家人', '为家人投保');
+
+  return {
+    legal: legalList,
+    unspecified: unspecifiedList,
+    designated: designatedList,
+    total_checked: legalList.length + unspecifiedList.length + designatedList.length,
+  };
+}
+
+function evaluateFamilyCoverage(model, options = {}) {
+  const benchmarks = options.benchmarks || DEFAULT_EVAL_BENCHMARKS;
+  const profile = options.profile || {};
+  const isMultiMember = Array.isArray(model?.members_models) && model.members_models.length > 1;
+  const matrix = [];
+  let pillarInversion = false;
+
+  const evalSingleTargetModel = (m, memberName, roleOverride = null) => {
+    const role = roleOverride || inferMemberRole(memberName, profile);
+    const targets = resolveEffectiveTargets(benchmarks, profile, role);
+    const dims = m.person?.dimensions || {};
+    const personal = (m.person?.personal || []).filter(p => !p.is_rider && p.主附险 !== '附加险');
+    const medAmt = dims['医疗']?.amount || 0;
+    const illAmt = dims['疾病']?.amount || 0;
+    const lifeAmt = dims['身故']?.pure_amount ?? dims['身故']?.amount ?? 0;
+    const accAmt = dims['身故']?.accident_amount ?? 0;
+    const taxAmt = dims['节税']?.amount || 0;
+    const annualFee = personal.reduce((s, p) => s + estimatePolicyAnnualPremium(p), 0)
+      || ((m.financials?.annual?.values && m.financials.annual.values.length > 0) ? Math.max(...m.financials.annual.values) : 0);
+    const cvTotal = m.financials?.['现金价值合计'] || 0;
+    const hasSavings = cvTotal > 50000 || personal.some(p => /(年金|两全)/.test(p.险种类别 || ''));
+
+    const statusOf = (amt, targetObj, hasGroupOnly = false) => {
+      if (!targetObj.required) return amt > 0 ? '已覆盖' : '豁免';
+      if (amt >= targetObj.base) return '已覆盖';
+      if (amt > 0) return '待补额';
+      if (hasGroupOnly) return '仅团险';
+      return '缺失';
+    };
+
+    const statuses = {
+      医疗: statusOf(medAmt, targets.medical, (dims['医疗']?.group_policies || []).length > 0 && (dims['医疗']?.policies || []).length === 0),
+      疾病: statusOf(illAmt, targets.disease, (dims['疾病']?.group_policies || []).length > 0 && (dims['疾病']?.policies || []).length === 0),
+      身故: statusOf(lifeAmt, targets.death, (dims['身故']?.group_policies || []).length > 0 && (dims['身故']?.policies || []).length === 0),
+      意外: statusOf(accAmt, targets.accident, false),
+      节税: statusOf(taxAmt, targets.tax, false),
+    };
+
+    const gaps = [];
+    const insufficient = [];
+    if (statuses['医疗'] === '缺失') gaps.push('百万医疗');
+    else if (statuses['医疗'] === '待补额') insufficient.push({ dim: '医疗', current: medAmt, target: targets.medical.base });
+    if (statuses['疾病'] === '缺失') gaps.push('重疾险');
+    else if (statuses['疾病'] === '待补额') insufficient.push({ dim: '重疾', current: illAmt, target: targets.disease.base });
+    if (statuses['身故'] === '缺失') gaps.push('定期寿险');
+    else if (statuses['身故'] === '待补额') insufficient.push({ dim: '纯身故', current: lifeAmt, target: targets.death.base });
+    if (statuses['意外'] === '缺失') gaps.push('综合意外');
+    else if (statuses['意外'] === '待补额') insufficient.push({ dim: '意外', current: accAmt, target: targets.accident.base });
+
+    return {
+      name: memberName,
+      role,
+      role_label: targets.role_label,
+      targets,
+      medAmt,
+      illAmt,
+      lifeAmt,
+      accAmt,
+      taxAmt,
+      annualFee,
+      hasSavings,
+      statuses,
+      gaps,
+      insufficient,
+      is_discovered: false,
+    };
+  };
+
+  if (isMultiMember) {
+    for (const mm of model.members_models) {
+      const mName = mm.person?.name || mm.meta?.['客户姓名'] || '成员';
+      matrix.push(evalSingleTargetModel(mm, mName));
+    }
+    const adults = matrix.filter(r => r.role === 'breadwinner' || r.role === 'spouse');
+    const children = matrix.filter(r => r.role === 'child');
+    const adultMissingCore = adults.some(a => a.gaps.includes('百万医疗') || a.gaps.includes('重疾险') || a.gaps.includes('定期寿险'));
+    const maxAdultFee = adults.length ? Math.max(...adults.map(a => a.annualFee)) : 0;
+    const childHighInput = children.some(c => c.hasSavings || (maxAdultFee > 0 && c.annualFee > maxAdultFee));
+    if (adultMissingCore && childHighInput) {
+      pillarInversion = true;
+    }
+  } else {
+    const selfName = model?.person?.name || model?.meta?.['客户姓名'] || '本人';
+    matrix.push(evalSingleTargetModel(model, selfName));
+
+    // 单人报告：从 applicant_policies 挖掘已为家人投保的情况
+    const appPolicies = (model?.person?.applicant || model?.applicant_view?.policies || []).filter(p => !p.is_rider && p.主附险 !== '附加险');
+    const depMap = new Map();
+    for (const p of appPolicies) {
+      const depName = String(p.被保人 || '').trim();
+      if (!depName || depName === '本人' || depName === selfName) continue;
+      if (!depMap.has(depName)) depMap.set(depName, []);
+      depMap.get(depName).push(p);
+    }
+    for (const [depName, pList] of depMap.entries()) {
+      const hasMed = pList.some(p => /医疗|住院/.test(`${p.保险条款名称 || ''}${p.险种类别 || ''}`));
+      const hasDis = pList.some(p => /重疾|疾病/.test(`${p.保险条款名称 || ''}${p.险种类别 || ''}`));
+      const hasDeath = pList.some(p => /寿|意外/.test(`${p.保险条款名称 || ''}${p.险种类别 || ''}`));
+      const hasSav = pList.some(p => /年金|两全|教育/.test(`${p.保险条款名称 || ''}${p.险种类别 || ''}`));
+      const gaps = [];
+      if (!hasMed) gaps.push('医疗(未见)');
+      if (!hasDis) gaps.push('重疾(未见)');
+      matrix.push({
+        name: depName,
+        role: inferMemberRole(depName, profile),
+        role_label: profile?.member_roles?.[depName] ? (ROLE_LABELS[profile.member_roles[depName]] || '家属') : '在案家属',
+        medAmt: 0,
+        illAmt: 0,
+        lifeAmt: 0,
+        accAmt: 0,
+        taxAmt: 0,
+        annualFee: pList.reduce((s, p) => s + estimatePolicyAnnualPremium(p), 0),
+        hasSavings: hasSav,
+        statuses: {
+          医疗: hasMed ? '已覆盖' : '待补充报告',
+          疾病: hasDis ? '已覆盖' : '待补充报告',
+          身故: hasDeath ? '已覆盖' : '待补充报告',
+          意外: hasDeath ? '已覆盖' : '待补充报告',
+          节税: '—',
+        },
+        gaps,
+        insufficient: [],
+        is_discovered: true,
+        policy_count: pList.length,
+      });
+    }
+  }
+
+  // 检查「为家人投保」长期重疾/年金是否缺失投保人豁免
+  const missingWaiverPolicies = [];
+  const allApplicantMains = (model?.person?.applicant || model?.applicant_view?.policies || []).filter(p => !p.is_rider && p.主附险 !== '附加险');
+  for (const p of allApplicantMains) {
+    const name = String(p.保险条款名称 || p.条款名称 || '');
+    const cat = String(p.险种类别 || '');
+    if (!/(重疾|疾病|年金|两全|寿)/.test(`${name}${cat}`)) continue;
+    const riders = p.详情?.附加险 || [];
+    const duties = p.保障责任 || [];
+    const hasWaiver = riders.some(r => /投保人.*豁免/.test(r.条款名称 || r.保险条款名称 || ''))
+      || duties.some(d => /投保人.*豁免/.test(d.责任 || d.名称 || ''));
+    if (!hasWaiver) {
+      missingWaiverPolicies.push({
+        保单号: p.保单号 || '—',
+        公司: p.公司 || '在案保司',
+        条款名称: name || '—',
+        被保人: p.被保人 || '家人',
+        处置建议: '核查或补充投保人豁免',
+      });
+    }
+  }
+
+  return {
+    is_multi_member: isMultiMember,
+    family_matrix: matrix,
+    pillar_inversion: pillarInversion,
+    missing_waiver_policies: missingWaiverPolicies,
+  };
+}
+
+export function evaluatePolicyPortfolio(model, options = {}) {
+  if (!model) return { health_score: null, insights: [], evaluation_summary: null };
+
+  const benchmarks = { ...DEFAULT_EVAL_BENCHMARKS, ...(options.benchmarks || {}) };
+  const profile = options.profile || {};
+  const selfName = model.person?.name || model.meta?.['客户姓名'] || '本人';
+  const primaryRole = inferMemberRole(selfName, profile);
+  const targets = resolveEffectiveTargets(benchmarks, profile, primaryRole);
+
+  const dims = model.person?.dimensions || {};
+  const personal = model.person?.personal || [];
+  const group = model.person?.group || [];
+  const policies = model.person?.insured_policies || [...personal, ...group];
+  const cv_total = model.financials?.['现金价值合计'] || 0;
+  const paid_total = model.financials?.['已交保费合计'] || 0;
+  const annual = model.financials?.annual || {};
+  const monthly = model.financials?.monthly || [];
+  const summary = model.coverage_summary || {};
+
+  const illAmt = dims['疾病']?.amount || 0;
+  const medAmt = dims['医疗']?.amount || 0;
+  const lifeAmt = dims['身故']?.pure_amount ?? dims['身故']?.amount ?? 0;
+  const accAmt = dims['身故']?.accident_amount ?? 0;
+  const taxDeductAmount = dims['节税']?.amount || 0;
+
+  const hasProtectionIll = !targets.disease.required || illAmt >= targets.disease.base;
+  const hasProtectionMed = medAmt >= targets.medical.base;
+  const hasSavings = (cv_total > 50000)
+    || (summary['生存金责任']?.金额 && summary['生存金责任']?.金额 !== '0.00')
+    || personal.some(p => (p.险种类别 || '').includes('年金') || (p.险种类别 || '').includes('两全') || ((p.险种类别 || '').includes('寿险') && parse_amount(p.现金价值) > 30000));
+
+  const duplicateAudit = detectDuplicatePolicies(model);
+  const beneficiaryAudit = auditBeneficiaries(model);
+  const familyEval = evaluateFamilyCoverage(model, { benchmarks, profile });
+
+  // =========================================================
+  // 1. 六维雷达图综合健康度评分 (25% / 20% / 20% / 15% / 10% / 10%)
+  // =========================================================
+  // 维度 1：保险额度 (25%)
+  let sc_cov = 0;
+  const str_cov = [];
+  const wk_cov = [];
+
+  if (!targets.disease.required) {
+    sc_cov += 25;
+    str_cov.push(`${targets.role_label}角色免除高保费重疾达标考核`);
+  } else if (illAmt >= targets.disease.excellent) {
+    sc_cov += 25;
+    str_cov.push(`重疾保额充足（${fmt_amount(illAmt)}）`);
+  } else if (illAmt >= targets.disease.base) {
+    sc_cov += 20;
+    str_cov.push(`重疾已达基础线（${fmt_amount(illAmt)}）`);
+    if (targets.disease.excellent > illAmt) wk_cov.push(`可进一步加保重疾至 ${fmt_amount(targets.disease.excellent)}`);
+  } else if (illAmt > 0) {
+    sc_cov += Math.max(8, Math.round(18 * (illAmt / targets.disease.base)));
+    wk_cov.push(`重疾保额不足（现 ${fmt_amount(illAmt)} / 目标 ${fmt_amount(targets.disease.base)}）`);
+  } else {
+    wk_cov.push('重疾保障完全缺失');
+  }
+
+  if (medAmt >= targets.medical.excellent) {
+    sc_cov += 25;
+    str_cov.push(`百万医疗兜底充足（${fmt_amount(medAmt)}）`);
+  } else if (medAmt >= targets.medical.base) {
+    sc_cov += 20;
+    str_cov.push(`百万医疗已建立（${fmt_amount(medAmt)}）`);
+  } else if (medAmt > 0) {
+    sc_cov += 10;
+    wk_cov.push(`医疗险额度有限（${fmt_amount(medAmt)}），缺百万级大病兜底`);
+  } else {
+    wk_cov.push('高额住院医疗防线完全缺失');
+  }
+
+  if (!targets.death.required) {
+    sc_cov += 25;
+    str_cov.push(`${targets.role_label}角色免除高额定期寿险考核`);
+  } else if (lifeAmt >= targets.death.excellent) {
+    sc_cov += 25;
+    str_cov.push(`身故寿险杠杆充裕（${fmt_amount(lifeAmt)}）`);
+  } else if (lifeAmt >= targets.death.base * 0.5) {
+    sc_cov += 16;
+    wk_cov.push(`纯身故保额待补足（现 ${fmt_amount(lifeAmt)} / 目标 ${fmt_amount(targets.death.base)}）`);
+  } else if (lifeAmt > 0) {
+    sc_cov += 9;
+    wk_cov.push(`纯身故保额明显不足（${fmt_amount(lifeAmt)}）`);
+  } else {
+    wk_cov.push('家庭支柱纯身故定寿保障缺失');
+  }
+
+  if (accAmt >= targets.accident.excellent) {
+    sc_cov += 25;
+    str_cov.push(`意外身故伤残额度高（${fmt_amount(accAmt)}）`);
+  } else if (accAmt >= targets.accident.base) {
+    sc_cov += 20;
+    str_cov.push(`综合意外保额达标（${fmt_amount(accAmt)}）`);
+  } else if (accAmt > 0) {
+    sc_cov += 10;
+    wk_cov.push(`意外保额偏低（现 ${fmt_amount(accAmt)} / 目标 ${fmt_amount(targets.accident.base)}）`);
+  } else {
+    wk_cov.push('综合意外险保障缺失');
+  }
+  sc_cov = Math.min(100, Math.max(20, sc_cov));
+
+  // 维度 2：配置均衡 (20%)
+  let sc_seq = 88;
+  const str_seq = [];
+  const wk_seq = [];
+  const peakAnnual = (annual.values && annual.values.length > 0) ? Math.max(...annual.values) : 0;
+  const coreCoverage = illAmt + lifeAmt + (medAmt > 0 ? Math.min(medAmt, 4000000) : 0);
+  const isWealthy = cv_total >= 300000 || paid_total >= 300000 || (summary['生存金责任']?.金额 && parseFloat(summary['生存金责任']?.金额) >= 50000);
+
+  if (hasProtectionIll && hasProtectionMed) {
+    sc_seq = hasSavings ? 96 : 92;
+    str_seq.push('严格遵循「先人身保障后财富储蓄」原则，健康底座稳固');
+    if (hasSavings) str_seq.push(`已沉淀现金价值约 ${(cv_total / 10000).toFixed(1)} 万，财富底盘扎实`);
+  } else if (hasProtectionIll || hasProtectionMed) {
+    sc_seq = hasSavings ? 68 : 80;
+    if (hasSavings) wk_seq.push('重疾或医疗存在短板，储蓄险投入较高需注意配置次序');
+  } else {
+    sc_seq = hasSavings ? 42 : 58;
+    wk_seq.push('基础人身保障严重缺失，存在「保障未立储蓄先行」倒挂');
+  }
+
+  let highEndMedAdvised = false;
+  if (isWealthy) {
+    if (medAmt < 4000000 || (dims['医疗']?.policies || []).length === 0) {
+      highEndMedAdvised = true;
+      wk_seq.push('储蓄资产充裕，当前医疗险仍为基础版，就医品质有待升级');
+    } else {
+      str_seq.push('财富底盘稳健，已匹配高品质医疗兜底保障');
+    }
+  }
+
+  const groupOnlyDims = Object.entries(dims)
+    .filter(([, v]) => v && v.group_only && (v.policies || []).length === 0 && (v.group_policies || []).length > 0)
+    .map(([d]) => d);
+  if (groupOnlyDims.length > 0) {
+    sc_seq -= Math.min(12, groupOnlyDims.length * 6);
+    wk_seq.push(`${groupOnlyDims.join('、')}仅依赖雇主团险，存在离职/停保断档风险`);
+  }
+
+  if (targets.income_wan > 0 && peakAnnual > 0) {
+    const premiumShare = peakAnnual / (targets.income_wan * 10000);
+    if (premiumShare > 0.25) {
+      sc_seq -= 10;
+      wk_seq.push(`年缴保费占家庭年收入约 ${(premiumShare * 100).toFixed(0)}%，超过 20% 舒适上限`);
+    } else {
+      str_seq.push(`年缴保费占收入 ${(premiumShare * 100).toFixed(1)}%，现金流压力可控`);
+    }
+  } else if (peakAnnual > 30000 && coreCoverage / peakAnnual < 15 && !hasSavings) {
+    sc_seq -= 10;
+    wk_seq.push(`年缴保费约 ${(peakAnnual / 10000).toFixed(1)} 万，核心保额杠杆偏低`);
+  }
+  sc_seq = Math.max(30, Math.min(100, sc_seq));
+
+  // 维度 3：全家保障 (20%)
+  let sc_fam = 85;
+  const str_fam = [];
+  const wk_fam = [];
+  if (familyEval.is_multi_member) {
+    const memCount = familyEval.family_matrix.length;
+    const allGaps = familyEval.family_matrix.reduce((s, r) => s + r.gaps.length, 0);
+    str_fam.push(`家庭方案协同覆盖 ${memCount} 位成员`);
+    if (familyEval.pillar_inversion) {
+      sc_fam = 55;
+      wk_fam.push('存在「先小孩后大人」配置倒挂，经济支柱核心保障未立稳');
+    } else if (allGaps === 0) {
+      sc_fam = 96;
+      str_fam.push('全家核心保障均衡覆盖，经济支柱保额倾斜到位');
+    } else {
+      sc_fam = Math.max(62, 92 - allGaps * 7);
+      wk_fam.push(`家庭成员尚有 ${allGaps} 项基础险种待补齐`);
+    }
+  } else {
+    const discoveredDeps = familyEval.family_matrix.filter(r => r.is_discovered);
+    if (discoveredDeps.length > 0) {
+      str_fam.push(`已识别为 ${discoveredDeps.length} 位家属投保记录`);
+    }
+    if ((!targets.death.required || lifeAmt >= targets.death.base * 0.5) && (!targets.disease.required || illAmt >= targets.disease.base)) {
+      sc_fam = discoveredDeps.some(d => d.gaps.length > 0) ? 80 : 90;
+      str_fam.push('本人核心保障底座稳固');
+      if (discoveredDeps.some(d => d.gaps.length > 0)) wk_fam.push('已为家属投保单边险种，建议补充全家医疗/重疾检视');
+    } else {
+      sc_fam = 70;
+      wk_fam.push('顶梁柱身故与大病保额仍有提升空间，建议同步补齐全家保障拼图');
+    }
+  }
+  if (familyEval.missing_waiver_policies.length > 0) {
+    sc_fam = Math.max(45, sc_fam - 5);
+    wk_fam.push(`${familyEval.missing_waiver_policies.length} 份为家人投保长期险未见投保人豁免`);
+  }
+
+  // 维度 4：精简无冗余 (15%)
+  let sc_red = 96;
+  const str_red = [];
+  const wk_red = [];
+  if (duplicateAudit.groups.length > 0) {
+    sc_red = Math.max(48, 94 - duplicateAudit.duplicate_count * 14);
+    for (const g of duplicateAudit.groups) {
+      wk_red.push(g.title);
+    }
+  } else {
+    str_red.push('险种层次互补清晰，无同层重复医疗险或碎片化短险浪费');
+  }
+
+  // 维度 5：精准传承 (10%)
+  let sc_ben = 96;
+  const str_ben = [];
+  const wk_ben = [];
+  if (beneficiaryAudit.legal.length > 0) {
+    if (beneficiaryAudit.legal.length === beneficiaryAudit.total_checked && beneficiaryAudit.total_checked > 0) {
+      sc_ben = 50;
+      wk_ben.push(`全部 ${beneficiaryAudit.legal.length} 份身故保单受益人为「法定」，存在遗产纠纷与偿债风险`);
+    } else {
+      sc_ben = Math.max(58, 90 - beneficiaryAudit.legal.length * 10);
+      wk_ben.push(`${beneficiaryAudit.legal.length} 份保单身故受益人为「法定」，建议办理保全指定`);
+    }
+  } else if (beneficiaryAudit.unspecified.length > 0 && beneficiaryAudit.designated.length === 0) {
+    sc_ben = 68;
+    wk_ben.push(`${beneficiaryAudit.unspecified.length} 份含身故保单未载明受益人，建议核对电子合同`);
+  } else if (beneficiaryAudit.total_checked === 0) {
+    sc_ben = 72;
+    wk_ben.push('暂无含身故责任的个人主险保单记录');
+  } else {
+    sc_ben = 98;
+    str_ben.push('身故受益人明确指定具体受益人，资产隔离与定向传承健全');
+  }
+
+  // 维度 6：制度红利 (10%)
+  let sc_tax = 45;
+  const str_tax = [];
+  const wk_tax = [];
+  if (!targets.tax.required) {
+    sc_tax = 88;
+    str_tax.push(`${targets.role_label}角色不强求个税税优抵扣`);
+  } else if (taxDeductAmount >= targets.tax.base) {
+    sc_tax = 100;
+    str_tax.push(`已顶格用满每年 ${targets.tax.base.toLocaleString()} 元/人个税税前抵扣额度`);
+  } else if (taxDeductAmount > 0) {
+    sc_tax = Math.min(92, Math.max(65, Math.round(55 + 40 * (taxDeductAmount / targets.tax.base))));
+    str_tax.push(`已建立税优保单（当前抵扣约 ${taxDeductAmount.toFixed(0)} 元/年）`);
+    wk_tax.push(`尚余 ${(targets.tax.base - taxDeductAmount).toFixed(0)} 元/年税优抵扣空间待利用`);
+  } else {
+    sc_tax = 42;
+    wk_tax.push(`尚未配置税优健康险或个人养老金（错失最高 ${targets.tax.base.toLocaleString()} 元/年抵扣）`);
+  }
+
+  const totalScore = Math.round(
+    sc_cov * 0.25 +
+    sc_seq * 0.20 +
+    sc_fam * 0.20 +
+    sc_red * 0.15 +
+    sc_ben * 0.10 +
+    sc_tax * 0.10
+  );
+
+  let grade = 'A';
+  let gradeLabel = '良好 · 稳健有序';
+  let gradeColor = '#3B82F6';
+  let gradeSummary = '家庭核心保障基本健全，配置顺序合理，细节处可通过精准调整进一步优化。';
+
+  if (totalScore >= 90) {
+    grade = 'S';
+    gradeLabel = '卓越 · 坚不可摧';
+    gradeColor = '#10B981';
+    gradeSummary = '家庭人身风险防御体系极为稳固，配置顺序科学严谨，无重复浪费且传承清晰。';
+  } else if (totalScore >= 75) {
+    grade = 'A';
+    gradeLabel = '良好 · 稳健有序';
+    gradeColor = '#3B82F6';
+    gradeSummary = '家庭核心保障基本健全，针对局部保额梯队、受益人指定或重复保单可做针对性微调。';
+  } else if (totalScore >= 60) {
+    grade = 'B';
+    gradeLabel = '需优化 · 存在短板';
+    gradeColor = '#F59E0B';
+    gradeSummary = '存在关键保障缺口、成员倒挂、重复保单或法定受益人等待调整项，建议按五大动作指引优化。';
+  } else {
+    grade = 'C';
+    gradeLabel = '预警 · 亟待调整';
+    gradeColor = '#EF4444';
+    gradeSummary = '核心人身保障出现重大空白，或存在「保障未立储蓄先行」倒挂，面临较高财务暴击敞口。';
+  }
+
+  const health_score = {
+    total_score: totalScore,
+    grade,
+    grade_label: gradeLabel,
+    grade_color: gradeColor,
+    summary: gradeSummary,
+    radar_data: [
+      {
+        name: '保险额度',
+        weight: 25,
+        score: sc_cov,
+        max: 100,
+        strengths: str_cov,
+        weaknesses: wk_cov,
+        desc: sc_cov >= 80 ? '各项核心保额储备充足达标' : '重疾/医疗/定寿/意外保额存在补充空间',
+        comment: sc_cov >= 80 ? '核心人身保障额度充足，大病及身故财务对冲杠杆强。' : '建议对照目标基准补足核心重疾、百万医疗及支柱定寿额度。',
+      },
+      {
+        name: '配置均衡',
+        weight: 20,
+        score: sc_seq,
+        max: 100,
+        strengths: str_seq,
+        weaknesses: wk_seq,
+        high_end_advised: highEndMedAdvised,
+        desc: sc_seq >= 80 ? '保障类先行，保费杠杆充足且现金流平稳' : '建议优化配置次序与保费杠杆，避免单点依赖团险',
+        comment: highEndMedAdvised ? '家庭储蓄与现金价值充裕，建议将普通医疗升级为中高端特需医疗险。' : (sc_seq >= 80 ? '保障与储蓄节奏协调，保费杠杆处于健康区间。' : '建议坚守先保障后储蓄，将团险转为个人独立长险。'),
+      },
+      {
+        name: '全家保障',
+        weight: 20,
+        score: sc_fam,
+        max: 100,
+        strengths: str_fam,
+        weaknesses: wk_fam,
+        desc: sc_fam >= 80 ? '家庭成员与支柱倾斜协调到位' : '需重点关注支柱倾斜与全家成员缺口填充',
+        comment: sc_fam >= 80 ? '家庭成员风险协同防护到位，未出现顺序倒挂。' : '坚持「先大人后小孩、支柱优先」，补齐各成员核心防线与投保人豁免。',
+      },
+      {
+        name: '精简无冗余',
+        weight: 15,
+        score: sc_red,
+        max: 100,
+        strengths: str_red,
+        weaknesses: wk_red,
+        desc: sc_red >= 80 ? '无同层重复投保，保费高效聚焦' : '存在同层重叠医疗或碎片化短险，建议精简',
+        comment: sc_red >= 80 ? '保单组合精炼高效，医疗与意外险层次互补无重叠。' : '费用补偿型医疗险不可重复理赔，建议在确保核保无缝衔接前提下精简重叠保单。',
+      },
+      {
+        name: '精准传承',
+        weight: 10,
+        score: sc_ben,
+        max: 100,
+        strengths: str_ben,
+        weaknesses: wk_ben,
+        desc: sc_ben >= 80 ? '身故受益人明确指定，实现债务隔离' : '存在法定或未载明受益人保单，建议保全指定',
+        comment: sc_ben >= 80 ? '保单已明确指定具体受益人，理赔金免税定向给付与隔离保护健全。' : '根据《保险法》，法定受益人理赔金将作为遗产分割并用于清偿债务，建议保全指定顺位与份额。',
+      },
+      {
+        name: '制度红利',
+        weight: 10,
+        score: sc_tax,
+        max: 100,
+        strengths: str_tax,
+        weaknesses: wk_tax,
+        desc: sc_tax >= 80 ? '充分利用国家税优健康险与养老金政策红利' : '尚未充分利用每年最高 14,400 元税前扣除额度',
+        comment: sc_tax >= 80 ? '已充分享受国家个税税前扣除红利，兼顾保障与节税。' : `建议合理配置个人养老金（12,000元/年）与税优健康险（2,400元/年），用足 ${targets.tax.base.toLocaleString()} 元/年抵扣。`,
+      },
+    ],
+  };
+
+  // =========================================================
+  // 2. 五大类结构化调整建议 (Actionable Insights)
+  // =========================================================
+  const insights = [];
+  const pushInsight = (item) => {
+    insights.push({
+      ...item,
+      action_label: item.action_label || ACTION_LABELS[item.action_type] || '配置优化',
+    });
+  };
+
+  // --- 类别 1：退保 / 精简重复保单 (trim_duplicate) ---
+  for (const g of duplicateAudit.groups) {
+    const hasHighLoss = g.policies.some(p => p.disposition === 'keep_or_reduced_paidup');
+    const totalAnnualSaving = g.policies.slice(1).reduce((s, p) => s + (p.年缴保费 || 0), 0);
+    pushInsight({
+      id: `trim-${g.type}-${g.memberName}`,
+      category: 'warn',
+      level: 'warn',
+      action_type: 'trim_duplicate',
+      badge: '🟡 精简优化',
+      member_name: g.memberName,
+      title: `精简重复保单：${g.title}`,
+      desc: `${g.desc}${totalAnnualSaving > 0 ? `（预计精简后每年可释放约 ${totalAnnualSaving.toLocaleString()} 元保费预算）` : ''}`,
+      affected_policies: g.policies,
+      risk_warning: hasHighLoss
+        ? '⚠️ 退保红线：部分长期险现价率低于 85%，直接退保将产生本金损失，请优先评估减额交清或保留；任何健康险停续前，务必保留保证续保期更长的一份。'
+        : '⚠️ 核保红线：务必优先保留「保证续保期更长、免责更少、含院外特药」的优质保单；如需替换新单，必须等新保单通过健康告知、正式承保并度过等待期后，再停续或退保旧单。',
+      guide: {
+        product_type: '保单精简与续期优化',
+        target_goal: '同层仅保留 1 份核心主力保单，释放无效重复保费',
+        action: '消费型一年期短险到期前关闭自动续保即可零损失停续；长期险先核对现金价值与健康告知条件，切勿在未承保新单前盲目退保。',
+        tag: '退保/精简重复',
+      },
+    });
+  }
+
+  // --- 类别 2：修改受益人 (fix_beneficiary) ---
+  if (beneficiaryAudit.legal.length > 0) {
+    const totalChecked = beneficiaryAudit.legal.length;
+    const isUrgent = totalChecked >= 3 || lifeAmt >= 1000000;
+    pushInsight({
+      id: 'fix-beneficiary-legal',
+      category: isUrgent ? 'danger' : 'warn',
+      level: isUrgent ? 'danger' : 'warn',
+      action_type: 'fix_beneficiary',
+      badge: isUrgent ? '🔴 重点预警' : '🟡 关注提示',
+      title: `${totalChecked} 份保单身故受益人为「法定」· 建议明确指定`,
+      desc: `在案共 ${totalChecked} 份含身故责任的个人保单登记为「法定受益人」。根据《保险法》，法定理赔金将视为遗产，不仅需全部第一顺位继承人共同公证，且须优先清偿生前债务，丧失免税定向传承与债务隔离功能。`,
+      affected_policies: beneficiaryAudit.legal,
+      guide: {
+        product_type: '保单保全服务 · 指定身故受益人及顺位份额',
+        target_goal: '100% 含身故责任主险明确指定第一/第二顺位受益人（如配偶 50%、子女 50%，第二顺位父母）',
+        action: '通过承保保司官方 APP/官微「保单保全 → 受益人变更」或拨打表中客服热线免费办理（变更需被保人本人确认同意）。',
+        tag: '修改受益人',
+      },
+    });
+  }
+  if (beneficiaryAudit.unspecified.length > 0) {
+    pushInsight({
+      id: 'fix-beneficiary-unspecified',
+      category: 'warn',
+      level: 'warn',
+      action_type: 'fix_beneficiary',
+      badge: '🟡 关注提示',
+      title: `${beneficiaryAudit.unspecified.length} 份含身故保单未载明受益人 · 建议核查`,
+      desc: '部分个人主险在检视报告中未显示具体身故受益人信息（通常默认按法定处理），建议调阅电子保单原件核实并补充指定。',
+      affected_policies: beneficiaryAudit.unspecified,
+      guide: {
+        product_type: '电子保单核验与保全指定',
+        target_goal: '核对合同载明情况并明确指定受益人',
+        action: '登录保司官方平台核对电子合同「受益人」栏位，若为空白或法定，在线提交受益人指定变更。',
+        tag: '受益人核查',
+      },
+    });
+  }
+
+  // --- 类别 3：增加缺失险种 (add_missing_type) ---
+  if (dims['医疗']?.gap) {
+    pushInsight({
+      id: 'add-missing-medical',
+      category: 'danger',
+      level: 'danger',
+      action_type: 'add_missing_type',
+      badge: '🔴 重点预警',
+      title: '百万住院医疗防线完全缺失',
+      desc: '在案无高额住院医疗险覆盖，公立医院医保目录外自费药械、癌症靶向药及院外特药费用将完全由家庭自有现金承担。',
+      gap_metrics: { current: 0, target: targets.medical.base, deficit: targets.medical.base, unit: '元' },
+      guide: {
+        product_type: '保证续保 20 年百万医疗险（含院外特药与质子重离子）',
+        target_goal: `建立 ${fmt_amount(targets.medical.excellent)} 以上高额医疗兜底`,
+        action: '百万医疗险杠杆最高，首选条款含「20 年保证续保」及「外购特药直付」的产品。',
+        tag: '增加缺失险种',
+      },
+    });
+  }
+
+  if (accAmt === 0 && (dims['身故']?.group_policies || []).length === 0) {
+    pushInsight({
+      id: 'add-missing-accident',
+      category: 'danger',
+      level: 'danger',
+      action_type: 'add_missing_type',
+      badge: '🔴 重点预警',
+      title: '综合意外险保障缺失',
+      desc: '在案无综合意外险保障，意外伤残（按 1-10 级比例赔付）及日常意外门急诊医疗缺乏专项对冲机制。',
+      gap_metrics: { current: 0, target: targets.accident.base, deficit: targets.accident.base, unit: '元' },
+      guide: {
+        product_type: '高性价比综合意外险',
+        target_goal: `意外身故/伤残 ${fmt_amount(targets.accident.base)} + 意外医疗 5~10 万（0 免赔不限社保）`,
+        action: '优先选择含猝死责任、交通意外额外赔付且意外医疗不限社保 100% 报销的综合意外险。',
+        tag: '增加缺失险种',
+      },
+    });
+  }
+
+  if (dims['疾病']?.gap && targets.disease.required) {
+    pushInsight({
+      id: 'add-missing-disease',
+      category: 'danger',
+      level: 'danger',
+      action_type: 'add_missing_type',
+      badge: '🔴 重点预警',
+      title: '重大疾病保障责任完全缺失',
+      desc: '在案无任何重大疾病定额给付保单。大病确诊后除医疗支出外，还将面临 3-5 年康复期收入中断与家庭刚性开支。',
+      gap_metrics: { current: 0, target: targets.disease.base, deficit: targets.disease.base, unit: '元' },
+      guide: {
+        product_type: '终身重疾险 / 纯保障型重疾险',
+        target_goal: `建议保额 ${fmt_amount(targets.disease.base)}~${fmt_amount(targets.disease.excellent)}`,
+        action: '优先配置纯保障型长期重疾险，拉长缴费年期（20/30 年交）放大初始杠杆，确诊即赔现金自由支配。',
+        tag: '增加缺失险种',
+      },
+    });
+  }
+
+  if (targets.death.required && lifeAmt === 0 && (dims['身故']?.group_policies || []).length === 0) {
+    pushInsight({
+      id: 'add-missing-death',
+      category: 'danger',
+      level: 'danger',
+      action_type: 'add_missing_type',
+      badge: '🔴 重点预警',
+      title: '家庭支柱纯身故定期寿险缺失',
+      desc: lifeAmt === 0 && accAmt > 0
+        ? `当前仅有意外身故 ${fmt_amount(accAmt)}，但疾病身故赔付为 0（现实中疾病身故概率远高于意外）。房贷负债与家庭赡养抚养责任缺乏全因身故兜底。`
+        : '在案无有效身故寿险保单。家庭经济支柱若突发极端风险，房贷车贷与家庭生活开支将失去财务托底。',
+      gap_metrics: { current: 0, target: targets.death.base, deficit: targets.death.base, unit: '元' },
+      guide: {
+        product_type: '高杠杆定期寿险（覆盖疾病与意外全因身故）',
+        target_goal: `建议纯身故保额 ${fmt_amount(targets.death.base)} 以上`,
+        action: '选择保障至 60/65 岁的高性价比定期寿险，以极低保费锁定家庭责任期内的巨额安全伞。',
+        tag: '增加缺失险种',
+      },
+    });
+  }
+
+  // 修复后的「仅依赖雇主团险」检测：严格限定个人主险 = 0 && 团险 > 0
+  for (const [d, v] of Object.entries(dims)) {
+    const isTrulyGroupOnly = (v.policies || []).length === 0 && (v.group_policies || []).length > 0;
+    if (isTrulyGroupOnly) {
+      pushInsight({
+        id: `add-personal-replace-group-${d}`,
+        category: 'warn',
+        level: 'warn',
+        action_type: 'add_missing_type',
+        badge: '🟡 关注提示',
+        title: `${d}保障仅依赖雇主团体保单 · 存在断档风险`,
+        desc: `个人名下暂无独立的${d}保单，目前完全依赖单位团险；一旦离职、跳槽或退休，团险即时失效，届时可能因年龄或健康异常无法投保个人长险。`,
+        guide: {
+          product_type: `个人商业长期${d}保险`,
+          target_goal: `建立不依赖工作单位的个人独立${d}防线`,
+          action: '趁身体健康指标良好时尽早配置个人长险，将单位团险作为锦上添花的补充。',
+          tag: '独立险种补齐',
+        },
+      });
+    }
+  }
+
+  if (targets.tax.required && taxDeductAmount === 0) {
+    pushInsight({
+      id: 'add-missing-tax',
+      category: 'warn',
+      level: 'warn',
+      action_type: 'add_missing_type',
+      badge: '🟡 关注提示',
+      title: `尚未配置税优险种（每年最高可抵扣 ${targets.tax.base.toLocaleString()} 元）`,
+      desc: '国家允许每人每年享受「个人养老金 12,000 元 + 税优健康险 2,400 元」税前扣除，当前尚未享受该项政策减税红利。',
+      gap_metrics: { current: 0, target: targets.tax.base, deficit: targets.tax.base, unit: '元' },
+      guide: {
+        product_type: '税优健康险（2,400元/年）+ 个人养老金（12,000元/年）',
+        target_goal: `用满 ${targets.tax.base.toLocaleString()} 元/年个税税前抵扣额度`,
+        action: '结合自身个税税率档位，优先配置税优健康险补充护理/医疗保障，并利用个人养老金账户实现养老复利与节税双重收益。',
+        tag: '制度红利补充',
+      },
+    });
+  }
+
+  if (!hasSavings && hasProtectionIll && hasProtectionMed) {
+    pushInsight({
+      id: 'add-missing-savings',
+      category: 'warn',
+      level: 'warn',
+      action_type: 'add_missing_type',
+      badge: '🟡 关注提示',
+      title: '基础保障已稳固 · 可规划长期养老现金流储备',
+      desc: '核心医疗与重疾防线已经建立，目前尚无商业养老年金或增额终身寿险储备，可逐步搭建确定性长期养老蓄水池。',
+      guide: {
+        product_type: '商业养老年金保险 / 增额终身寿险',
+        target_goal: '锁定长期确定性现金流，提升未来养老金替代率',
+        action: '在确保流动资金充裕的前提下，通过中长期期交方式逐步锁定复利储蓄。',
+        tag: '养老储备补充',
+      },
+    });
+  }
+
+  // --- 类别 4：补充缺失保额 (boost_coverage) ---
+  if (targets.disease.required && illAmt > 0 && illAmt < targets.disease.base) {
+    const deficit = targets.disease.base - illAmt;
+    pushInsight({
+      id: 'boost-disease',
+      category: 'warn',
+      level: 'warn',
+      action_type: 'boost_coverage',
+      badge: '🟡 保额补充',
+      title: `重疾保额不足（现 ${fmt_amount(illAmt)} / 目标 ${fmt_amount(targets.disease.base)} · 缺口 ${fmt_amount(deficit)}）`,
+      desc: `已建立基础重疾防线，但当前保额低于目标基准 ${fmt_amount(targets.disease.base)}，不足以充分覆盖大病后 3-5 年收入中断与康复支出。`,
+      gap_metrics: { current: illAmt, target: targets.disease.base, deficit, unit: '元' },
+      guide: {
+        product_type: '纯保障型定期/终身重疾险加保包',
+        target_goal: `补充重疾保额 ${fmt_amount(deficit)}（总保额达 ${fmt_amount(targets.disease.base)} 以上）`,
+        action: '保留原有老保单不动，通过加保纯消费型或高性价比终身重疾险直接补足缺口额度。',
+        tag: '补充缺失保额',
+      },
+    });
+  }
+
+  if (targets.death.required && lifeAmt > 0 && lifeAmt < targets.death.base) {
+    const deficit = targets.death.base - lifeAmt;
+    pushInsight({
+      id: 'boost-death',
+      category: 'warn',
+      level: 'warn',
+      action_type: 'boost_coverage',
+      badge: '🟡 保额补充',
+      title: `纯身故保额偏低（现 ${fmt_amount(lifeAmt)} / 目标 ${fmt_amount(targets.death.base)} · 缺口 ${fmt_amount(deficit)}）`,
+      desc: `当前纯身故（疾病+意外全因）保额尚未完全覆盖家庭目标基准，极端情况下对房贷负债与家庭支出的对冲仍存缺口。`,
+      gap_metrics: { current: lifeAmt, target: targets.death.base, deficit, unit: '元' },
+      guide: {
+        product_type: '高杠杆定期寿险加保',
+        target_goal: `加保定期寿险 ${fmt_amount(deficit)}（纯身故总保额达 ${fmt_amount(targets.death.base)}）`,
+        action: '选择保障至 60/65 岁的纯定寿产品，用最小保费成本快速补齐身故责任缺口。',
+        tag: '补充缺失保额',
+      },
+    });
+  }
+
+  if (accAmt > 0 && accAmt < targets.accident.base) {
+    const deficit = targets.accident.base - accAmt;
+    pushInsight({
+      id: 'boost-accident',
+      category: 'warn',
+      level: 'warn',
+      action_type: 'boost_coverage',
+      badge: '🟡 保额补充',
+      title: `综合意外保额偏低（现 ${fmt_amount(accAmt)} / 目标 ${fmt_amount(targets.accident.base)} · 缺口 ${fmt_amount(deficit)}）`,
+      desc: '当前意外身故与伤残保额偏低，若发生较高等级意外伤残（按比例赔付）时补偿力度有限。',
+      gap_metrics: { current: accAmt, target: targets.accident.base, deficit, unit: '元' },
+      guide: {
+        product_type: '高保额综合意外险',
+        target_goal: `补充或升级综合意外保额至 ${fmt_amount(targets.accident.base)} 以上`,
+        action: '每年数百元即可配置 50~100 万综合意外险，重点关注伤残赔付比例与 0 免赔不限社保意外医疗。',
+        tag: '补充缺失保额',
+      },
+    });
+  }
+
+  if (medAmt > 0 && medAmt < targets.medical.base) {
+    const deficit = targets.medical.base - medAmt;
+    pushInsight({
+      id: 'boost-medical-million',
+      category: 'warn',
+      level: 'warn',
+      action_type: 'boost_coverage',
+      badge: '🟡 保额补充',
+      title: `医疗险额度有限（现 ${fmt_amount(medAmt)} / 目标 ${fmt_amount(targets.medical.base)}）`,
+      desc: '当前仅有基础小额住院医疗，缺少百万级大病自费药械、院外抗癌特药与质子重离子兜底。',
+      gap_metrics: { current: medAmt, target: targets.medical.base, deficit, unit: '元' },
+      guide: {
+        product_type: '20 年保证续保百万医疗险',
+        target_goal: `升级至 ${fmt_amount(targets.medical.excellent)} 大病医疗防线`,
+        action: '保留现有小额医疗覆盖 1 万以内免赔额，叠加 1 份百万医疗险形成「大小搭配、0 免赔全覆盖」。',
+        tag: '医疗防线升级',
+      },
+    });
+  } else if (isWealthy && (medAmt < 4000000 || (dims['医疗']?.policies || []).length === 0)) {
+    pushInsight({
+      id: 'boost-medical-highend',
+      category: 'warn',
+      level: 'warn',
+      action_type: 'boost_coverage',
+      badge: '🟡 品质进阶',
+      title: '家庭储蓄充裕 · 建议升级中高端特需医疗险',
+      desc: `在案现金价值约 ${(cv_total / 10000).toFixed(1)} 万元，资产底盘扎实，可将普通公立医疗升级至覆盖特需部、国际部及私立医院的中高端医疗险。`,
+      guide: {
+        product_type: '公立特需/国际部中高端医疗险（含直付）',
+        target_goal: '医疗保额 800~1000 万元，0 免赔 + 院外特药 100% 直付',
+        action: '解锁就医绿通、专家会诊、单人病房与免现金直付体验，用少量投资收益置换顶级医疗资源。',
+        tag: '就医品质升级',
+      },
+    });
+  }
+
+  if (targets.tax.required && taxDeductAmount > 0 && taxDeductAmount < targets.tax.base) {
+    const remainTax = targets.tax.base - taxDeductAmount;
+    pushInsight({
+      id: 'boost-tax-quota',
+      category: 'warn',
+      level: 'warn',
+      action_type: 'boost_coverage',
+      badge: '🟡 额度补满',
+      title: `税优抵扣额度尚余 ${remainTax.toFixed(0)} 元/年（已用 ${taxDeductAmount.toFixed(0)} / 上限 ${targets.tax.base.toLocaleString()}）`,
+      desc: '已开启个税税优规划，但尚未顶格用满每年国家税前抵扣限额（个人养老金 12,000 + 税优健康险 2,400）。',
+      gap_metrics: { current: taxDeductAmount, target: targets.tax.base, deficit: remainTax, unit: '元' },
+      guide: {
+        product_type: '税优健康险 / 个人养老金补充缴存',
+        target_goal: `补齐剩余 ${remainTax.toFixed(0)} 元/年抵扣额度`,
+        action: '核对已用额度属于养老金还是税优健康险，在年度汇算清缴前补齐对应通道额度。',
+        tag: '制度红利补满',
+      },
+    });
+  }
+
+  // --- 类别 5：全家保障填充 (fill_family_gap) ---
+  if (familyEval.pillar_inversion) {
+    pushInsight({
+      id: 'fill-family-pillar-inversion',
+      category: 'danger',
+      level: 'danger',
+      action_type: 'fill_family_gap',
+      badge: '🔴 重点预警',
+      title: '家庭配置倒挂 · 存在「先小孩后大人」风险',
+      desc: '家庭经济支柱尚存在医疗、重疾或定寿核心保障缺口，却已为未成年子女配置较高保费或储蓄型保单。父母才是孩子最大的保险，若支柱发生风险，子女保单也将面临断缴。',
+      guide: {
+        product_type: '经济支柱重疾险 + 定期寿险 + 百万医疗险',
+        target_goal: '先将大人（尤其主收入支柱）四大基础防线补齐，再为子女做长期储蓄',
+        action: '暂停新增子女储蓄险预算，优先将保费倾斜至家庭经济支柱，并检查亲子保单是否已附加投保人豁免。',
+        tag: '全家保障纠偏',
+      },
+    });
+  }
+
+  if (familyEval.is_multi_member) {
+    for (const row of familyEval.family_matrix) {
+      if (row.gaps.length > 0 || row.insufficient.length > 0) {
+        const gapTxt = row.gaps.length ? `缺失：${row.gaps.join('、')}` : '';
+        const insTxt = row.insufficient.length ? `待补额：${row.insufficient.map(i => `${i.dim}(缺${fmt_amount(i.target - i.current)})`).join('、')}` : '';
+        const roleAdvice = row.role === 'child'
+          ? '重点配齐百万医疗 + 少儿重疾（含高发特疾）+ 意外医疗，无需追求高额身故寿险。'
+          : row.role === 'elder'
+            ? '优先配置百万医疗（或防癌医疗+惠民保）+ 老人意外险（含骨折/摔伤医疗），避免高保费低杠杆重疾。'
+            : '优先配齐百万医疗 + 重疾 + 定期寿险 + 综合意外险，筑牢家庭经济支柱防线。';
+        pushInsight({
+          id: `fill-family-member-${row.name}`,
+          category: row.gaps.length >= 2 ? 'danger' : 'warn',
+          level: row.gaps.length >= 2 ? 'danger' : 'warn',
+          action_type: 'fill_family_gap',
+          badge: row.gaps.length >= 2 ? '🔴 成员缺口' : '🟡 全家填充',
+          member_name: row.name,
+          title: `家庭成员「${row.name}（${row.role_label}）」保障待填充`,
+          desc: [gapTxt, insTxt].filter(Boolean).join('；') + '。',
+          guide: {
+            product_type: `${row.role_label}专属保障组合`,
+            target_goal: `补齐 ${row.name} 的基础保障拼图`,
+            action: roleAdvice,
+            tag: '全家保障填充',
+          },
+        });
+      }
+    }
+  } else {
+    const discoveredDeps = familyEval.family_matrix.filter(r => r.is_discovered);
+    const depsWithGaps = discoveredDeps.filter(r => r.gaps.length > 0);
+    if (depsWithGaps.length > 0) {
+      pushInsight({
+        id: 'fill-family-discovered-dependents',
+        category: 'warn',
+        level: 'warn',
+        action_type: 'fill_family_gap',
+        badge: '🟡 全家填充',
+        title: `已识别为 ${depsWithGaps.map(d => d.name).join('、')} 投保 · 建议补全全家保障拼图`,
+        desc: `在「为家人投保」清单中发现已为 ${depsWithGaps.map(d => `${d.name}(${d.policy_count}份)`).join('、')} 投保，但未见其完整医疗/重疾保单，建议合并上传家属《保单检视报告》进行全家联合诊断。`,
+        guide: {
+          product_type: '家庭多成员合并检视 + 家属基础保障排查',
+          target_goal: '先大人后小孩，确保配偶、子女、父母医疗与重疾/意外防线无盲区',
+          action: '导出配偶或父母的官方《保单检视报告》PDF，一起拖入本系统合并解析，生成完整全家保障矩阵。',
+          tag: '全家保障填充',
+        },
+      });
+    } else if (personal.length > 0) {
+      pushInsight({
+        id: 'fill-family-roadmap',
+        category: 'warn',
+        level: 'warn',
+        action_type: 'fill_family_gap',
+        badge: '🟡 全家填充',
+        title: '单人视角检视 · 建议核查配偶、子女与父母保障拼图',
+        desc: '当前报告仅包含本人视角保单。家庭风险具有传染性，建议同步盘点家庭其他成员保障，坚持「先经济支柱、再配偶、后子女与长辈」的填充顺序。',
+        guide: {
+          product_type: '家庭保障协同规划',
+          target_goal: '实现全家成员百万医疗全覆盖、大人重疾定寿足额、老人子女精准防意外防大病',
+          action: '如家庭其他成员也有保单，可将多份 PDF 一并上传合并生成全家全景检视报告。',
+          tag: '全家保障填充',
+        },
+      });
+    }
+  }
+
+  if (familyEval.missing_waiver_policies.length > 0) {
+    pushInsight({
+      id: 'fill-family-waiver',
+      category: 'warn',
+      level: 'warn',
+      action_type: 'fill_family_gap',
+      badge: '🟡 关注提示',
+      title: `${familyEval.missing_waiver_policies.length} 份为家人投保保单未见「投保人豁免」`,
+      desc: '夫妻互保或父母为子女投保长期重疾/教育金时，若未附加投保人豁免，一旦投保人不幸患重疾或身故，家属保单将面临后续保费无力续交的风险。',
+      affected_policies: familyEval.missing_waiver_policies,
+      guide: {
+        product_type: '投保人重疾/身故/全残豁免保费附加险',
+        target_goal: '确保投保人失能时家人保单继续有效且免交后续保费',
+        action: '核查保单合同是否已含双豁免责任，新投保或可加保时优先勾选投保人豁免。',
+        tag: '豁免防断缴',
+      },
+    });
+  }
+
+  // --- 类别 6：配置顺序与现金流风控 (sequence_cashflow) ---
+  if (hasSavings && ((!hasProtectionIll && targets.disease.required) || !hasProtectionMed)) {
+    pushInsight({
+      id: 'seq-inversion',
+      category: 'danger',
+      level: 'danger',
+      action_type: 'sequence_cashflow',
+      badge: '🔴 重点预警',
+      title: '配置顺序倒挂 · 基础保障未立而储蓄先行',
+      desc: `在案已配置储蓄/年金险（现金价值约 ${(cv_total / 10000).toFixed(2)} 万元），但医疗或重疾基础防线存在严重缺口，一旦遭遇大病支出可能被迫退保取现造成本金损失。`,
+      guide: {
+        product_type: '百万医疗险 + 纯保障型重疾险',
+        target_goal: '坚守「先保障后储蓄、先防守后进攻」配置顺序',
+        action: '优先用小预算配齐高杠杆人身保障，筑牢健康底座后再继续进行中长期财富储备。',
+        tag: '配置顺序纠偏',
+      },
+    });
+  }
+
+  const expiring = group.filter(p => p.满期日期 && !['终身', ''].includes(p.满期日期));
+  const exp_soon = expiring.filter(p => p.满期日期 < '2027-01-01');
+  if (exp_soon.length > 0) {
+    const names = exp_soon.slice(0, 3).map(p => p.保险条款名称).join('、');
+    pushInsight({
+      id: 'seq-group-expiring',
+      category: 'danger',
+      level: 'danger',
+      action_type: 'sequence_cashflow',
+      badge: '🔴 重点预警',
+      title: `${exp_soon.length} 份团体保单即将临期终止`,
+      desc: `${names} 等团体保单有效期临近，到期后若雇主未续保保障将自动中断，建议提前建立个人长险无缝衔接。`,
+      guide: {
+        product_type: '个人终身重疾险 & 保证续保百万医疗险',
+        target_goal: '建立个人独立保单矩阵，平替临期团险',
+        action: '在身体健康时尽早配置个人长险锁定健康体费率，避免因离职或停保产生保障真空。',
+        tag: '防保障中断',
+      },
+    });
+  }
+
+  const feb = monthly.filter(m => (m['保费合计'] || 0) > 0);
+  if (feb.length > 0) {
+    const topMonth = feb.reduce((max, cur) => (cur['保费合计'] > max['保费合计'] ? cur : max), feb[0]);
+    if (topMonth['保费合计'] > 10000) {
+      pushInsight({
+        id: 'seq-peak-month',
+        category: 'warn',
+        level: 'warn',
+        action_type: 'sequence_cashflow',
+        badge: '🟡 关注提示',
+        title: `缴费高峰月份提醒：${topMonth['月份']}`,
+        desc: `${topMonth['月份']} 集中缴纳约 ${(topMonth['保费合计'] / 10000).toFixed(2)} 万元保费，建议提前预留充足流动资金，避免宽限期失效。`,
+        guide: {
+          product_type: '续期缴费自动备付管理',
+          target_goal: '提前 30 天预留足额缴费资金',
+          action: '核对代扣银行卡余额并确认开启「保费自动垫交」功能。',
+          tag: '现金流管理',
+        },
+      });
+    }
+  }
+
+  // --- 优势亮点 (positive) ---
+  if (policies.length >= 2 || personal.length >= 2) {
+    insights.push({
+      category: 'positive',
+      level: 'positive',
+      badge: '🟢 优势亮点',
+      title: '家庭风险防御意识前瞻 · 保单组合系统完善',
+      desc: `在案已配置 ${policies.length} 份保单（个人保单 ${personal.length} 份 · 团体保单 ${group.length} 份），展现了成熟的前瞻风险管理意识。`,
+    });
+  }
+  if (hasProtectionIll && hasProtectionMed) {
+    insights.push({
+      category: 'positive',
+      level: 'positive',
+      badge: '🟢 优势亮点',
+      title: '科学配置顺序 · 基础人身防线扎实稳固',
+      desc: '已成功构建百万医疗与重疾定额给付的双重健康防线，严格遵循「先保障后储蓄」配置逻辑。',
+    });
+  }
+  if (cv_total > 30000 || paid_total > 30000) {
+    insights.push({
+      category: 'positive',
+      level: 'positive',
+      badge: '🟢 优势亮点',
+      title: '财富底盘稳固 · 具备确定性储水池',
+      desc: `在案保单已积累确定性现金价值约 ${(cv_total / 10000).toFixed(2)} 万元（累计已交 ${(paid_total / 10000).toFixed(2)} 万元）。`,
+    });
+  }
+
+  const actionCounts = {
+    trim_duplicate: 0,
+    fix_beneficiary: 0,
+    add_missing_type: 0,
+    boost_coverage: 0,
+    fill_family_gap: 0,
+    sequence_cashflow: 0,
+  };
+  for (const it of insights) {
+    if (it.action_type && actionCounts[it.action_type] !== undefined && it.level !== 'positive') {
+      actionCounts[it.action_type] += 1;
+    }
+  }
+
+  return {
+    health_score,
+    insights,
+    evaluation_summary: {
+      targets,
+      family_matrix: familyEval.family_matrix,
+      pillar_inversion: familyEval.pillar_inversion,
+      missing_waiver_policies: familyEval.missing_waiver_policies,
+      duplicate_audit: duplicateAudit,
+      beneficiary_audit: beneficiaryAudit,
+      action_counts: actionCounts,
+    },
   };
 }
 
