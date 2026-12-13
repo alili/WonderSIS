@@ -3183,7 +3183,7 @@ export function getSummary() {
   return _INSURERS_DATA.summary || _DEFAULT_SUMMARY;
 }
 
-export const ENGINE_VERSION = '2026.12.13-4';
+export const ENGINE_VERSION = '2026.12.13-5';
 
 function stripControlChars(s) {
   return String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\ufeff]/g, '');
@@ -3756,6 +3756,317 @@ function getDeathBenefitsForPolicy(p) {
     dutyName: pureDuty || accDuty || (deathType === 'accident' ? '意外身故保障' : '身故责任'),
     rawDisplay,
     deathType,
+  };
+}
+
+export function computeConfigCompleteness(dims = {}, personal = [], benchmarks = null, opts = {}) {
+  const bm = {
+    death_wan: 100,
+    accident_wan: benchmarks?.accident_wan ?? benchmarks?.death_wan ?? 100,
+    disease_wan: 20,
+    medical_wan: 100,
+    tax_yuan: 14400,
+    ...(benchmarks || {}),
+  };
+
+  const deathDim = dims['身故'] || {};
+  const disDim = dims['疾病'] || {};
+  const medDim = dims['医疗'] || {};
+  const survDim = dims['生存金'] || {};
+  const taxDim = dims['节税'] || {};
+
+  const isGroupOnlyDim = (d, actual) => {
+    const pLen = (d?.policies || []).length;
+    const gLen = (d?.group_policies || []).length;
+    return d?.status === '仅团体' || (pLen === 0 && gLen > 0 && actual === 0);
+  };
+
+  const makeQuantItem = (key, label, weight, actual, target, unit, dObj) => {
+    const groupOnly = isGroupOnlyDim(dObj, actual);
+    const rawRatio = target > 0 ? actual / target : (actual > 0 ? 1 : 0);
+    let ratio = Math.min(Math.max(rawRatio, 0), 1);
+    if (groupOnly) {
+      ratio = Math.min(Math.max(ratio, 0.5), 0.5);
+    }
+    const gap = Math.max(0, target - actual);
+    const status = ratio >= 1 ? 'ok' : (ratio > 0 || groupOnly ? 'warn' : 'bad');
+    return { key, label, weight, actual, target, unit, ratio, gap, status, groupOnly };
+  };
+
+  const pureDeathActual = typeof deathDim.pure_amount === 'number' ? deathDim.pure_amount : (deathDim.amount || 0);
+  const accDeathActual = typeof deathDim.accident_amount === 'number' ? deathDim.accident_amount : pureDeathActual;
+  const diseaseActual = disDim.amount || 0;
+  const medicalActual = medDim.amount || 0;
+  const taxActual = taxDim.amount || 0;
+
+  // 生存规划（非定额基准项）：有确定性未来领取/生存金 > 0 / 现价 >= 5万 计 100%；有在案年金/生存/两全主险计 60%；否则 0%
+  const survDetail = opts.survivalDetail || {};
+  const hasFutureSurv = ['未来年金明细', '未来关爱金/特别保险金明细', '未来满期保险金明细']
+    .some(k => Array.isArray(survDetail[k]?.金额) && survDetail[k].金额.some(v => (parseFloat(v) || 0) > 0));
+  const hasSurvAmt = (survDim.amount || 0) > 0 || (opts.cvTotal || 0) >= 50000;
+  const hasSurvPolicy = (survDim.policies || []).length > 0 || (personal || []).some(p => {
+    if (p.is_rider || p.主附险 === '附加险') return false;
+    const cat = String(p.险种类别 || '');
+    const nm = String(p.保险条款名称 || '');
+    return cat.includes('年金') || cat.includes('两全') || nm.includes('年金') || nm.includes('养老');
+  });
+  let survRatio = 0;
+  let survDesc = '待规划';
+  if (hasFutureSurv || hasSurvAmt) {
+    survRatio = 1;
+    survDesc = '已规划现金流';
+  } else if (hasSurvPolicy) {
+    survRatio = 0.6;
+    survDesc = '已配置待明晰';
+  }
+  const survItem = {
+    key: 'survival',
+    label: '生存规划',
+    weight: 10,
+    actual: hasFutureSurv || hasSurvAmt ? 1 : (hasSurvPolicy ? 0.6 : 0),
+    target: 1,
+    unit: 'flag',
+    ratio: survRatio,
+    gap: survRatio < 1 ? 1 : 0,
+    status: survRatio >= 1 ? 'ok' : (survRatio > 0 ? 'warn' : 'bad'),
+    groupOnly: false,
+    descText: survDesc,
+  };
+
+  const items = [
+    makeQuantItem('pure_death', '纯身故', 20, pureDeathActual, (bm.death_wan || 100) * 10000, '元', deathDim),
+    makeQuantItem('accident_death', '意外身故', 10, accDeathActual, (bm.accident_wan || bm.death_wan || 100) * 10000, '元', deathDim),
+    makeQuantItem('disease', '重大疾病', 25, diseaseActual, (bm.disease_wan || 20) * 10000, '元', disDim),
+    makeQuantItem('medical', '住院医疗', 25, medicalActual, (bm.medical_wan || 100) * 10000, '元', medDim),
+    survItem,
+    makeQuantItem('tax', '税务优化', 10, taxActual, bm.tax_yuan || 14400, '元', taxDim),
+  ];
+
+  const totalWeight = items.reduce((s, it) => s + it.weight, 0) || 100;
+  const weightedSum = items.reduce((s, it) => s + it.ratio * it.weight, 0);
+  const score = Math.round((weightedSum / totalWeight) * 100);
+
+  return {
+    score,
+    okCount: items.filter(it => it.status === 'ok').length,
+    warnCount: items.filter(it => it.status === 'warn').length,
+    badCount: items.filter(it => it.status === 'bad').length,
+    totalCount: items.length,
+    items,
+  };
+}
+
+export function buildLifecycleTimeline({ personal = [], dims = {}, annual = {}, survivalDetail = {}, currentYear = null } = {}) {
+  const startYear = currentYear || new Date().getFullYear();
+  const yearSet = new Set([startYear]);
+
+  const addYearFromStr = (str) => {
+    const m = String(str || '').match(/((?:19|20|21)\d{2})/);
+    if (m) {
+      const y = parseInt(m[1], 10);
+      if (y >= startYear && y <= startYear + 90) yearSet.add(y);
+    }
+  };
+
+  (annual?.years || []).forEach(y => {
+    const yn = parseInt(String(y).match(/\d{4}/)?.[0] || '0', 10);
+    if (yn >= startYear) yearSet.add(yn);
+  });
+
+  ['未来关爱金/特别保险金明细', '未来年金明细', '未来满期保险金明细'].forEach(k => {
+    (survivalDetail?.[k]?.年度 || []).forEach(addYearFromStr);
+  });
+
+  const mainPersonal = (personal || []).filter(p => !p.is_rider && p.主附险 !== '附加险');
+  for (const p of mainPersonal) {
+    Object.keys(p.年度保费 || p.详情?.年度保费 || {}).forEach(addYearFromStr);
+    const matStr = String(p.满期日期 || '');
+    if (!matStr.includes('终身')) addYearFromStr(matStr);
+  }
+
+  const maxDataYear = Math.max(...Array.from(yearSet));
+  const endYear = Math.max(startYear + 9, Math.min(Math.max(maxDataYear, startYear + 29), startYear + 75));
+  const years = [];
+  for (let y = startYear; y <= endYear; y++) years.push(y);
+  const yearIdx = new Map(years.map((y, idx) => [y, idx]));
+
+  // 1. 缴费期（官方未来10年待交费优先，超出部分用单保单年度保费或交费期间推算）
+  const premiums = new Array(years.length).fill(0);
+  const premiumEstimatedFlags = new Array(years.length).fill(false);
+  const officialYears = new Set();
+
+  (annual?.years || []).forEach((y, i) => {
+    const yn = parseInt(String(y).match(/\d{4}/)?.[0] || '0', 10);
+    const idx = yearIdx.get(yn);
+    if (idx !== undefined) {
+      const val = parseFloat(annual?.values?.[i]) || 0;
+      premiums[idx] = val;
+      officialYears.add(yn);
+    }
+  });
+
+  for (const p of mainPersonal) {
+    const feeMap = p.年度保费 || p.详情?.年度保费 || {};
+    let hasExplicitFuture = false;
+    for (const [yStr, v] of Object.entries(feeMap)) {
+      const yn = parseInt(String(yStr).match(/\d{4}/)?.[0] || '0', 10);
+      const val = parseFloat(v) || 0;
+      if (yn >= startYear && val > 0) {
+        hasExplicitFuture = true;
+        if (!officialYears.has(yn)) {
+          const idx = yearIdx.get(yn);
+          if (idx !== undefined) {
+            premiums[idx] += val;
+            premiumEstimatedFlags[idx] = true;
+          }
+        }
+      }
+    }
+    if (!hasExplicitFuture && parse_amount(p.待交保费) > 0) {
+      const payDurMatch = String(p.详情?.属性?.交费期间 || p.交费期间 || '').match(/(\d+)\s*年/);
+      const effMatch = String(p.生效日期 || '').match(/((?:19|20)\d{2})/);
+      if (payDurMatch && effMatch) {
+        const payYears = parseInt(payDurMatch[1], 10);
+        const effY = parseInt(effMatch[1], 10);
+        const endPayY = effY + payYears - 1;
+        const firstPos = Object.values(feeMap).map(v => parseFloat(v) || 0).find(v => v > 0) || 0;
+        const estAnnual = firstPos > 0 ? firstPos : Math.round(parse_amount(p.待交保费) / Math.max(endPayY - startYear + 1, 1));
+        if (estAnnual > 0) {
+          for (let y = startYear; y <= Math.min(endPayY, endYear); y++) {
+            if (!officialYears.has(y)) {
+              const idx = yearIdx.get(y);
+              if (idx !== undefined) {
+                premiums[idx] += estAnnual;
+                premiumEstimatedFlags[idx] = true;
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // 2. 领取期（三类未来明细）
+  const care_payouts = new Array(years.length).fill(0);
+  const annuity_payouts = new Array(years.length).fill(0);
+  const maturity_payouts = new Array(years.length).fill(0);
+
+  const fillPayout = (tl, arr) => {
+    const yrs = tl?.年度 || [];
+    const amts = tl?.金额 || [];
+    yrs.forEach((yStr, i) => {
+      const yn = parseInt(String(yStr).match(/\d{4}/)?.[0] || '0', 10);
+      const idx = yearIdx.get(yn);
+      if (idx !== undefined) {
+        arr[idx] += (parseFloat(amts[i]) || 0);
+      }
+    });
+  };
+  fillPayout(survivalDetail?.['未来关爱金/特别保险金明细'], care_payouts);
+  fillPayout(survivalDetail?.['未来年金明细'], annuity_payouts);
+  fillPayout(survivalDetail?.['未来满期保险金明细'], maturity_payouts);
+
+  // 3. 当年身价（逐年有效主险纯身故与意外身故叠加，并与当前年度 dims['身故'] 校准）
+  const pure_death_series = new Array(years.length).fill(0);
+  const accident_death_series = new Array(years.length).fill(0);
+  const expiringByYear = new Map();
+
+  for (const p of mainPersonal) {
+    const { pureAmount, accidentAmount } = getDeathBenefitsForPolicy(p);
+    if (pureAmount <= 0 && accidentAmount <= 0) continue;
+
+    const effMatch = String(p.生效日期 || '').match(/((?:19|20)\d{2})/);
+    const effY = effMatch ? parseInt(effMatch[1], 10) : startYear;
+    const matStr = String(p.满期日期 || '');
+    let matY = endYear;
+    if (matStr && !matStr.includes('终身')) {
+      const matMatch = matStr.match(/((?:19|20|21)\d{2})/);
+      if (matMatch) matY = parseInt(matMatch[1], 10);
+    }
+
+    for (let i = 0; i < years.length; i++) {
+      const y = years[i];
+      if (y >= effY && y <= matY) {
+        pure_death_series[i] += pureAmount;
+        accident_death_series[i] += accidentAmount;
+      }
+    }
+    if (matY >= startYear && matY < endYear) {
+      const dropNextYear = matY + 1;
+      if (!expiringByYear.has(dropNextYear)) expiringByYear.set(dropNextYear, []);
+      expiringByYear.get(dropNextYear).push(p.保险条款名称 || p.条款名称 || '定期保单');
+    }
+  }
+
+  // 与当前年权威身故口径（dims['身故']）校准，避免因汇总高于单保单提取导致首年低估
+  const targetCurPure = typeof dims['身故']?.pure_amount === 'number' ? dims['身故'].pure_amount : (dims['身故']?.amount || 0);
+  const targetCurAcc = typeof dims['身故']?.accident_amount === 'number' ? dims['身故'].accident_amount : targetCurPure;
+  const pureDelta = Math.max(0, targetCurPure - pure_death_series[0]);
+  const accDelta = Math.max(0, targetCurAcc - accident_death_series[0]);
+  if (pureDelta > 0) {
+    for (let i = 0; i < years.length; i++) pure_death_series[i] += pureDelta;
+  }
+  if (accDelta > 0) {
+    for (let i = 0; i < years.length; i++) {
+      accident_death_series[i] = Math.max(pure_death_series[i], accident_death_series[i] + (i === 0 || pureDelta > 0 ? accDelta : 0));
+    }
+  }
+
+  // 4. 关键里程碑提取
+  let lastPayYear = null;
+  let firstPayoutYear = null;
+  let peakMaturityYear = null;
+  let peakMaturityAmt = 0;
+  const deathDropYears = [];
+
+  for (let i = 0; i < years.length; i++) {
+    const y = years[i];
+    if (premiums[i] > 0) lastPayYear = y;
+    const totPayOut = care_payouts[i] + annuity_payouts[i] + maturity_payouts[i];
+    if (totPayOut > 0 && firstPayoutYear === null) firstPayoutYear = y;
+    if (maturity_payouts[i] > peakMaturityAmt) {
+      peakMaturityAmt = maturity_payouts[i];
+      peakMaturityYear = y;
+    }
+    if (i > 0 && (pure_death_series[i] < pure_death_series[i - 1] || accident_death_series[i] < accident_death_series[i - 1])) {
+      deathDropYears.push({
+        year: y,
+        policies: expiringByYear.get(y) || [],
+        pureBefore: pure_death_series[i - 1],
+        pureAfter: pure_death_series[i],
+      });
+    }
+  }
+
+  const totalFuturePremium = premiums.reduce((s, v) => s + v, 0);
+  const totalFuturePayout = years.reduce((s, _, i) => s + care_payouts[i] + annuity_payouts[i] + maturity_payouts[i], 0);
+
+  return {
+    startYear,
+    endYear,
+    years,
+    premiums: premiums.map(v => Math.round(v * 100) / 100),
+    premiumEstimatedFlags,
+    care_payouts: care_payouts.map(v => Math.round(v * 100) / 100),
+    annuity_payouts: annuity_payouts.map(v => Math.round(v * 100) / 100),
+    maturity_payouts: maturity_payouts.map(v => Math.round(v * 100) / 100),
+    pure_death_series: pure_death_series.map(v => Math.round(v * 100) / 100),
+    accident_death_series: accident_death_series.map(v => Math.round(v * 100) / 100),
+    milestones: {
+      lastPayYear,
+      firstPayoutYear,
+      peakMaturityYear,
+      peakMaturityAmt: Math.round(peakMaturityAmt * 100) / 100,
+      deathDropYears,
+    },
+    summary: {
+      totalFuturePremium: Math.round(totalFuturePremium * 100) / 100,
+      totalFuturePayout: Math.round(totalFuturePayout * 100) / 100,
+      currentPureDeath: pure_death_series[0] || 0,
+      currentAccDeath: accident_death_series[0] || 0,
+      peakPureDeath: Math.max(0, ...pure_death_series),
+      peakAccDeath: Math.max(0, ...accident_death_series),
+    },
   };
 }
 
@@ -4511,58 +4822,67 @@ export function build(raw) {
         d.status = '缺失';
       }
     } else if (dim === '疾病') {
-      // 疾病保额低于 20w (200,000 元) 显示黄色「可补充」
-      if (d.amount >= 200000) {
+      // 疾病保额低于 30w (300,000 元) 显示黄色「可补充」，并准确区分个人不足 vs 仅团体
+      if (d.amount >= 300000) {
         d.covered = true;
         d.group_only = false;
+        d.insufficient = false;
         d.gap = false;
         d.status = '已覆盖';
       } else if (d.amount > 0 || d.policies.length > 0 || d.group_policies.length > 0) {
         d.covered = false;
-        d.group_only = true; // 触发黄色 warn 状态
+        d.group_only = d.policies.length === 0 && d.group_policies.length > 0;
+        d.insufficient = d.policies.length > 0 || d.amount > 0;
         d.gap = false;
-        d.status = '可补充';
+        d.status = d.group_only ? '仅团体' : '可补充';
       } else {
         d.covered = false;
         d.group_only = false;
+        d.insufficient = false;
         d.gap = true;
         d.status = '缺失';
       }
     } else if (dim === '医疗') {
-      // 医疗小于 100w (1,000,000 元) 显示黄色「可补充」
+      // 医疗小于 100w (1,000,000 元) 显示黄色「可补充」，并准确区分个人不足 vs 仅团体
       if (d.amount >= 1000000) {
         d.covered = true;
         d.group_only = false;
+        d.insufficient = false;
         d.gap = false;
         d.status = '已覆盖';
       } else if (d.amount > 0 || d.policies.length > 0 || d.group_policies.length > 0) {
         d.covered = false;
-        d.group_only = true; // 触发黄色 warn 状态
+        d.group_only = d.policies.length === 0 && d.group_policies.length > 0;
+        d.insufficient = d.policies.length > 0 || d.amount > 0;
         d.gap = false;
-        d.status = '可补充';
+        d.status = d.group_only ? '仅团体' : '可补充';
       } else {
         d.covered = false;
         d.group_only = false;
+        d.insufficient = false;
         d.gap = true;
         d.status = '缺失';
       }
     } else if (dim === '节税') {
-      // 节税额度满 14,400 元显示绿色（已达标/已覆盖）；未满 14,400（0 < amount < 14,400 或有在案税优保单）显示黄色（未满额/可补充）；0 则缺失（红色）
+      // 节税额度满 14,400 元显示绿色（已达标/已覆盖）；未满 14,400 显示黄色（未满额/可补充）；0 则缺失（红色）
       const hasPersonal = (d.policies || []).length > 0;
       const hasGroup = (d.group_policies || []).length > 0;
       if (d.amount >= 14400) {
         d.covered = true;
         d.group_only = false;
+        d.insufficient = false;
         d.gap = false;
         d.status = '已覆盖';
       } else if (d.amount > 0 || hasPersonal || hasGroup) {
         d.covered = false;
-        d.group_only = true;
+        d.group_only = !hasPersonal && hasGroup;
+        d.insufficient = hasPersonal || d.amount > 0;
         d.gap = false;
-        d.status = '可补充';
+        d.status = d.group_only ? '仅团体' : '可补充';
       } else {
         d.covered = false;
         d.group_only = false;
+        d.insufficient = false;
         d.gap = true;
         d.status = '缺失';
       }
@@ -5339,6 +5659,16 @@ export function build(raw) {
       family_list: raw?.family_list || {},
     },
     gaps,
+    config_completeness: computeConfigCompleteness(dims, personal, null, {
+      survivalDetail: raw?.future_detail || raw?.coverage_detail?.['生存金责任'] || {},
+      cvTotal: cv_total,
+    }),
+    lifecycle_timeline: buildLifecycleTimeline({
+      personal,
+      dims,
+      annual,
+      survivalDetail: raw?.future_detail || raw?.coverage_detail?.['生存金责任'] || {},
+    }),
     source_file: raw?.source_file,
     members_models: (raw?.is_family && raw?.raw_reports?.length > 1)
       ? raw.raw_reports.map(subRaw => build(subRaw))

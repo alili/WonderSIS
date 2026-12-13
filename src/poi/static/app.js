@@ -173,6 +173,8 @@ const state = {
   structureViewMode: "tier", // "tier" | "company"
   policyListRidersExpanded: false, // 保单清单附加险默认折叠
   compStructureRidersExpanded: false, // 保司解析附加险默认折叠
+  lifecycleRange: "all", // "10" | "30" | "all"
+  lifecycleMemberIdx: 0,
 };
 
 
@@ -2821,6 +2823,9 @@ function renderOverview() {
   // 渲染保障概览（保障维度 + 保障额度覆盖左右合并）
   renderCoverageOverview();
 
+  // 渲染全生命周期时间轴（缴费期 · 领取期 · 当年身价）
+  renderLifecycleTimeline();
+
   // 渲染保障责任明细（医疗责任 + 生存责任）
   renderCoverageDetailModules();
 
@@ -3440,6 +3445,583 @@ function fmtProdAmt(amt) {
   return num.toLocaleString() + ' 元';
 }
 
+/* ---------- 配置完整度全景计算与渲染（SVG 环形仪表 + 子弹进度条 + 家庭热力矩阵） ---------- */
+function computeCompletenessView(targetModel, customBenchmarks) {
+  const bm = {
+    death_wan: 100,
+    accident_wan: customBenchmarks?.accident_wan ?? customBenchmarks?.death_wan ?? 100,
+    disease_wan: 20,
+    medical_wan: 100,
+    tax_yuan: 14400,
+    ...(customBenchmarks || state.benchmarks || getBenchmarks() || {}),
+  };
+
+  const dims = targetModel?.person?.dimensions || {};
+  const personal = targetModel?.person?.personal || [];
+  const survDetail = targetModel?.coverage_detail?.['生存金责任'] || {};
+  const cvTotal = targetModel?.financials?.['现金价值合计'] || 0;
+
+  const deathDim = dims['身故'] || {};
+  const disDim = dims['疾病'] || {};
+  const medDim = dims['医疗'] || {};
+  const survDim = dims['生存金'] || {};
+  const taxDim = dims['节税'] || {};
+
+  const parseDimAmtLocal = (v, overrideTxt = null) => {
+    const txt = String(overrideTxt !== null ? overrideTxt : (v?.text || '')).replace(/[,，\s*]/g, '');
+    if (txt && txt !== '0' && txt !== '-' && txt !== '已覆盖' && txt !== '仅团体') {
+      const mRange = txt.match(/([\d.]+)(万|元)?[~～—-]([\d.]+)(万|元)?/);
+      if (mRange) {
+        const u2 = mRange[4] || (txt.includes('万') ? '万' : '');
+        const val = parseFloat(mRange[3]) || 0;
+        return u2 === '万' ? val * 10000 : val;
+      }
+      const mWan = txt.match(/([\d.]+)万/);
+      if (mWan) return (parseFloat(mWan[1]) || 0) * 10000;
+      const mYuan = txt.match(/([\d.]+)元/);
+      if (mYuan) return parseFloat(mYuan[1]) || 0;
+      const mNum = txt.match(/([\d.]+)/);
+      if (mNum) return parseFloat(mNum[1]) || 0;
+    }
+    return typeof v?.amount === 'number' && !isNaN(v.amount) ? v.amount : 0;
+  };
+
+  const isGroupOnlyDim = (d, actual) => {
+    const pLen = (d?.policies || []).length;
+    const gLen = (d?.group_policies || []).length;
+    return d?.status === '仅团体' || (pLen === 0 && gLen > 0 && actual === 0);
+  };
+
+  const makeItem = (key, label, weight, actual, target, dObj) => {
+    const groupOnly = isGroupOnlyDim(dObj, actual);
+    const rawRatio = target > 0 ? actual / target : (actual > 0 ? 1 : 0);
+    let ratio = Math.min(Math.max(rawRatio, 0), 1);
+    if (groupOnly) ratio = Math.min(Math.max(ratio, 0.5), 0.5);
+    const gap = Math.max(0, target - actual);
+    const status = ratio >= 1 ? 'ok' : (ratio > 0 || groupOnly ? 'warn' : 'bad');
+    return { key, label, weight, actual, target, rawRatio, ratio, gap, status, groupOnly };
+  };
+
+  const pureDeathActual = typeof deathDim.pure_amount === 'number' ? deathDim.pure_amount : parseDimAmtLocal(deathDim, deathDim.pure_text);
+  const accDeathActual = typeof deathDim.accident_amount === 'number' ? deathDim.accident_amount : Math.max(pureDeathActual, parseDimAmtLocal(deathDim, deathDim.accident_text));
+  const diseaseActual = parseDimAmtLocal(disDim);
+  const medicalActual = parseDimAmtLocal(medDim);
+  const taxActual = parseDimAmtLocal(taxDim);
+
+  const hasFutureSurv = ['未来年金明细', '未来关爱金/特别保险金明细', '未来满期保险金明细']
+    .some(k => Array.isArray(survDetail[k]?.金额) && survDetail[k].金额.some(v => (parseFloat(v) || 0) > 0));
+  const hasSurvAmt = parseDimAmtLocal(survDim) > 0 || cvTotal >= 50000;
+  const hasSurvPolicy = (survDim.policies || []).length > 0 || personal.some(p => {
+    if (p.is_rider || p.主附险 === '附加险') return false;
+    const cat = String(p.险种类别 || '');
+    const nm = String(p.保险条款名称 || '');
+    return cat.includes('年金') || cat.includes('两全') || nm.includes('年金') || nm.includes('养老');
+  });
+  let survRatio = 0;
+  let survDesc = '待规划';
+  if (hasFutureSurv || hasSurvAmt) {
+    survRatio = 1;
+    survDesc = '已规划现金流';
+  } else if (hasSurvPolicy) {
+    survRatio = 0.6;
+    survDesc = '已配置待明晰';
+  }
+  const survItem = {
+    key: 'survival',
+    label: '生存规划',
+    weight: 10,
+    actual: survRatio,
+    target: 1,
+    rawRatio: survRatio,
+    ratio: survRatio,
+    gap: survRatio < 1 ? 1 : 0,
+    status: survRatio >= 1 ? 'ok' : (survRatio > 0 ? 'warn' : 'bad'),
+    groupOnly: false,
+    descText: survDesc,
+  };
+
+  const items = [
+    makeItem('pure_death', '纯身故', 20, pureDeathActual, (bm.death_wan || 100) * 10000, deathDim),
+    makeItem('accident_death', '意外身故', 10, accDeathActual, (bm.accident_wan || bm.death_wan || 100) * 10000, deathDim),
+    makeItem('disease', '重大疾病', 25, diseaseActual, (bm.disease_wan || 20) * 10000, disDim),
+    makeItem('medical', '住院医疗', 25, medicalActual, (bm.medical_wan || 100) * 10000, medDim),
+    survItem,
+    makeItem('tax', '税务优化', 10, taxActual, bm.tax_yuan || 14400, taxDim),
+  ];
+
+  const totalW = items.reduce((s, it) => s + it.weight, 0) || 100;
+  const score = Math.round((items.reduce((s, it) => s + it.ratio * it.weight, 0) / totalW) * 100);
+  return {
+    score,
+    okCount: items.filter(it => it.status === 'ok').length,
+    warnCount: items.filter(it => it.status === 'warn').length,
+    badCount: items.filter(it => it.status === 'bad').length,
+    totalCount: items.length,
+    items,
+  };
+}
+
+function fmtCompShortAmt(yuan) {
+  const n = Number(yuan) || 0;
+  if (n <= 0) return '0';
+  if (n >= 10000) {
+    const w = n / 10000;
+    return `${w % 1 === 0 ? w : w.toFixed(2).replace(/\.?0+$/, '')}万`;
+  }
+  return `${Math.round(n).toLocaleString()}元`;
+}
+
+function generateCompletenessHtml(targetModel) {
+  const comp = computeCompletenessView(targetModel);
+  const r = 42;
+  const circ = 2 * Math.PI * r;
+  const dashOffset = circ * (1 - Math.max(0, Math.min(comp.score, 100)) / 100);
+  const ringColor = comp.score >= 80
+    ? 'var(--gap-ok, #10B981)'
+    : (comp.score >= 50 ? 'var(--gap-warn, #F59E0B)' : 'var(--gap-bad, #EF4444)');
+
+  const rowsHtml = comp.items.map(it => {
+    const isFlag = it.key === 'survival';
+    const barPct = isFlag
+      ? Math.round(it.ratio * 100)
+      : Math.min(100, Math.round((it.rawRatio / 1.25) * 100));
+
+    let metaHtml = '';
+    if (isFlag) {
+      metaHtml = `<span class="bullet-gap-text ${it.status}">${esc(it.descText)} (${Math.round(it.ratio * 100)}%)</span>`;
+    } else if (it.groupOnly) {
+      metaHtml = `<span class="bullet-group-tag">仅团险</span><span class="bullet-gap-text warn">建议补个人长险</span>`;
+    } else if (it.status === 'ok') {
+      metaHtml = `<span>${fmtCompShortAmt(it.actual)} / ${fmtCompShortAmt(it.target)}</span><span class="bullet-gap-text ok">已达标 ✓</span>`;
+    } else if (it.actual > 0) {
+      metaHtml = `<span>${fmtCompShortAmt(it.actual)} / ${fmtCompShortAmt(it.target)}</span><span class="bullet-gap-text warn">缺口 ${fmtCompShortAmt(it.gap)}</span>`;
+    } else {
+      metaHtml = `<span>0 / ${fmtCompShortAmt(it.target)}</span><span class="bullet-gap-text bad">缺失</span>`;
+    }
+
+    return `
+      <div class="bullet-row" data-comp-key="${it.key}">
+        <div class="bullet-label">${esc(it.label)}</div>
+        <div class="bullet-track" title="${esc(it.label)}：完成度 ${Math.round(it.ratio * 100)}%">
+          <div class="bullet-fill ${it.status}" style="width:${barPct}%;"></div>
+          ${!isFlag ? '<div class="bullet-target-mark" title="达标基准线 (100%)"></div>' : ''}
+        </div>
+        <div class="bullet-meta">${metaHtml}</div>
+      </div>
+    `;
+  }).join('');
+
+  return `
+    <div class="completeness-panel">
+      <div class="completeness-gauge-card">
+        <div class="completeness-ring-wrap">
+          <svg class="completeness-ring-svg" viewBox="0 0 100 100" aria-hidden="true">
+            <circle cx="50" cy="50" r="${r}" fill="none" stroke="#E2E8F0" stroke-width="9"></circle>
+            <circle cx="50" cy="50" r="${r}" fill="none" stroke="${ringColor}" stroke-width="9"
+              stroke-linecap="round" stroke-dasharray="${circ.toFixed(2)}" stroke-dashoffset="${dashOffset.toFixed(2)}"></circle>
+          </svg>
+          <div class="completeness-ring-center">
+            <div class="completeness-ring-pct">${comp.score}<small>%</small></div>
+            <div class="completeness-ring-label">配置完整度</div>
+          </div>
+        </div>
+        <div class="completeness-counts-row">
+          <span class="comp-cnt-pill ok">${comp.okCount} 达标</span>
+          <span class="comp-cnt-pill warn">${comp.warnCount} 待补</span>
+          <span class="comp-cnt-pill bad">${comp.badCount} 缺失</span>
+        </div>
+      </div>
+      <div class="bullet-list">
+        ${rowsHtml}
+      </div>
+    </div>
+  `;
+}
+
+function generateFamilyCompletenessMatrixHtml(m) {
+  const members = m?.family_members || [];
+  if (!m?.is_family || members.length < 2) return '';
+
+  const rows = members.map((mem, idx) => {
+    const memModel = (m.members_models && m.members_models[idx]) ? m.members_models[idx] : m;
+    const comp = computeCompletenessView(memModel);
+    const memStyle = getMemberStyle(mem.name);
+    const displayName = getMaskedName(mem.name);
+    const cells = comp.items.map(it => {
+      const pct = Math.round(it.ratio * 100);
+      const txt = it.key === 'survival'
+        ? it.descText
+        : (it.groupOnly ? '仅团险' : (it.status === 'ok' ? `${fmtCompShortAmt(it.actual)} ✓` : `${pct}%`));
+      return `<td><span class="matrix-cell-pill ${it.status}">${esc(txt)}</span></td>`;
+    }).join('');
+    return `
+      <tr>
+        <td>
+          <span class="tag member-tag" style="background:${memStyle.bg};color:${memStyle.color};border:1px solid ${memStyle.border};font-size:11.5px;">
+            ${esc(displayName)}
+          </span>
+        </td>
+        <td><b>${comp.score}%</b></td>
+        ${cells}
+      </tr>
+    `;
+  }).join('');
+
+  return `
+    <div class="card family-matrix-card">
+      <div class="card-header-row" style="margin-bottom:8px;">
+        <div class="card-title-wrap" data-poi-click="toggleBlockCollapse" data-arg="block-family-matrix">
+          <button class="block-collapse-btn" title="收起/展开"><span class="collapse-icon">▾</span></button>
+          <h3>家庭配置完整度对比矩阵</h3>
+        </div>
+        <span style="font-size:11.5px;color:var(--gray);">横向核验家庭成员保障均衡度与经济支柱优先原则</span>
+      </div>
+      <div id="block-family-matrix" class="collapsible-block-content family-matrix-table-wrap">
+        <table class="family-completeness-matrix">
+          <thead>
+            <tr>
+              <th>家庭成员</th>
+              <th>综合完整度</th>
+              <th>纯身故</th>
+              <th>意外身故</th>
+              <th>重大疾病</th>
+              <th>住院医疗</th>
+              <th>生存规划</th>
+              <th>税务优化</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+/* ---------- 全生命周期时间轴（缴费期 · 领取期 · 当年身价 双轨联动 ECharts） ---------- */
+window.setLifecycleRange = function (range) {
+  state.lifecycleRange = range || 'all';
+  renderLifecycleTimeline();
+};
+
+window.setLifecycleMember = function (idx) {
+  state.lifecycleMemberIdx = Number(idx) || 0;
+  renderLifecycleTimeline();
+};
+
+function buildFallbackLifecycleFromModel(targetModel) {
+  const curY = new Date().getFullYear();
+  const annual = targetModel?.financials?.annual || {};
+  const surv = targetModel?.coverage_detail?.['生存金责任'] || {};
+  const dims = targetModel?.person?.dimensions || {};
+  const yearsSet = new Set([curY]);
+  (annual.years || []).forEach(y => {
+    const yn = parseInt(String(y).match(/\d{4}/)?.[0] || '0', 10);
+    if (yn >= curY) yearsSet.add(yn);
+  });
+  ['未来关爱金/特别保险金明细', '未来年金明细', '未来满期保险金明细'].forEach(k => {
+    (surv[k]?.年度 || []).forEach(y => {
+      const yn = parseInt(String(y).match(/\d{4}/)?.[0] || '0', 10);
+      if (yn >= curY) yearsSet.add(yn);
+    });
+  });
+  const endY = Math.max(curY + 9, Math.min(Math.max(...Array.from(yearsSet), curY + 29), curY + 75));
+  const years = [];
+  for (let y = curY; y <= endY; y++) years.push(y);
+  const idxMap = new Map(years.map((y, i) => [y, i]));
+  const premiums = new Array(years.length).fill(0);
+  const care_payouts = new Array(years.length).fill(0);
+  const annuity_payouts = new Array(years.length).fill(0);
+  const maturity_payouts = new Array(years.length).fill(0);
+  (annual.years || []).forEach((y, i) => {
+    const yn = parseInt(String(y).match(/\d{4}/)?.[0] || '0', 10);
+    const ix = idxMap.get(yn);
+    if (ix !== undefined) premiums[ix] = parseFloat(annual.values?.[i]) || 0;
+  });
+  const fillP = (tl, arr) => (tl?.年度 || []).forEach((y, i) => {
+    const yn = parseInt(String(y).match(/\d{4}/)?.[0] || '0', 10);
+    const ix = idxMap.get(yn);
+    if (ix !== undefined) arr[ix] += parseFloat(tl.金额?.[i]) || 0;
+  });
+  fillP(surv['未来关爱金/特别保险金明细'], care_payouts);
+  fillP(surv['未来年金明细'], annuity_payouts);
+  fillP(surv['未来满期保险金明细'], maturity_payouts);
+  const pureAmt = dims['身故']?.pure_amount ?? dims['身故']?.amount ?? 0;
+  const accAmt = dims['身故']?.accident_amount ?? pureAmt;
+  return {
+    startYear: curY,
+    endYear: endY,
+    years,
+    premiums,
+    premiumEstimatedFlags: new Array(years.length).fill(false),
+    care_payouts,
+    annuity_payouts,
+    maturity_payouts,
+    pure_death_series: new Array(years.length).fill(pureAmt),
+    accident_death_series: new Array(years.length).fill(accAmt),
+    milestones: { lastPayYear: null, firstPayoutYear: null, peakMaturityYear: null, peakMaturityAmt: 0, deathDropYears: [] },
+    summary: { currentPureDeath: pureAmt, currentAccDeath: accAmt, totalFuturePremium: premiums.reduce((a, b) => a + b, 0), totalFuturePayout: 0 },
+  };
+}
+
+function renderLifecycleTimeline() {
+  const m = state.model;
+  const chartEl = document.getElementById('ch-lifecycle');
+  if (!m || !chartEl) return;
+
+  const isFamily = !!(m.is_family && m.family_members && m.family_members.length > 1);
+  const memTabsEl = document.getElementById('lifecycle-member-tabs');
+  let targetModel = m;
+  let targetBirthday = getClientBirthday(m);
+
+  if (isFamily) {
+    const members = m.family_members || [];
+    if (state.lifecycleMemberIdx >= members.length) state.lifecycleMemberIdx = 0;
+    const idx = state.lifecycleMemberIdx;
+    targetModel = (m.members_models && m.members_models[idx]) ? m.members_models[idx] : m;
+    targetBirthday = targetModel.meta?.出生日期 || targetModel.person?.birthday || '';
+    if (memTabsEl) {
+      memTabsEl.style.display = 'inline-flex';
+      memTabsEl.innerHTML = members.map((mem, i) => `
+        <button type="button" class="lifecycle-seg-btn ${i === idx ? 'active' : ''}" data-poi-click="setLifecycleMember" data-idx="${i}">
+          ${esc(getMaskedName(mem.name))}
+        </button>
+      `).join('');
+    }
+  } else if (memTabsEl) {
+    memTabsEl.style.display = 'none';
+    memTabsEl.innerHTML = '';
+  }
+
+  const rangeMode = state.lifecycleRange || 'all';
+  document.querySelectorAll('#lifecycle-range-tabs .lifecycle-seg-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-arg') === rangeMode);
+  });
+
+  const tl = targetModel.lifecycle_timeline || buildFallbackLifecycleFromModel(targetModel);
+  const allYears = tl.years || [];
+  if (!allYears.length) return;
+
+  const limitCount = rangeMode === '10' ? 10 : (rangeMode === '30' ? 30 : allYears.length);
+  const sliceLen = Math.min(allYears.length, limitCount);
+  const years = allYears.slice(0, sliceLen);
+  const toWan = (arr) => (arr || []).slice(0, sliceLen).map(v => +((parseFloat(v) || 0) / 10000).toFixed(2));
+  const premiumsWan = (tl.premiums || []).slice(0, sliceLen).map(v => +(-Math.abs(parseFloat(v) || 0) / 10000).toFixed(2));
+  const careWan = toWan(tl.care_payouts);
+  const annWan = toWan(tl.annuity_payouts);
+  const matWan = toWan(tl.maturity_payouts);
+  const pureWan = toWan(tl.pure_death_series);
+  const accWan = toWan(tl.accident_death_series);
+  const estFlags = (tl.premiumEstimatedFlags || []).slice(0, sliceLen);
+
+  const msBar = document.getElementById('lifecycle-milestones-bar');
+  if (msBar) {
+    const ms = tl.milestones || {};
+    const curPure = tl.summary?.currentPureDeath || 0;
+    const curAcc = tl.summary?.currentAccDeath || 0;
+    const pills = [
+      `<span class="lifecycle-milestone-pill is-life">🛡️ 当前身价：纯身故 ${fmtCompShortAmt(curPure)} / 意外 ${fmtCompShortAmt(curAcc)}</span>`,
+    ];
+    if (ms.lastPayYear) {
+      const age = calcAgeForYear(ms.lastPayYear, targetBirthday);
+      pills.push(`<span class="lifecycle-milestone-pill is-pay">💳 缴费至 ${ms.lastPayYear}年${age ? ` (${age})` : ''}</span>`);
+    }
+    if (ms.firstPayoutYear) {
+      const age = calcAgeForYear(ms.firstPayoutYear, targetBirthday);
+      pills.push(`<span class="lifecycle-milestone-pill is-payout">💰 ${ms.firstPayoutYear}年${age ? ` (${age})` : ''} 起领生存金</span>`);
+    }
+    if (ms.peakMaturityYear && ms.peakMaturityAmt > 0) {
+      const age = calcAgeForYear(ms.peakMaturityYear, targetBirthday);
+      pills.push(`<span class="lifecycle-milestone-pill is-mature">🎉 ${ms.peakMaturityYear}年${age ? ` (${age})` : ''} 满期 ${fmtCompShortAmt(ms.peakMaturityAmt)}</span>`);
+    }
+    if (Array.isArray(ms.deathDropYears) && ms.deathDropYears.length > 0) {
+      const d0 = ms.deathDropYears[0];
+      const age = calcAgeForYear(d0.year, targetBirthday);
+      pills.push(`<span class="lifecycle-milestone-pill is-drop">⚠️ ${d0.year}年${age ? ` (${age})` : ''} 保单期满身价回落</span>`);
+    }
+    msBar.innerHTML = pills.join('');
+  }
+
+  const footnoteEl = document.getElementById('lifecycle-footnote');
+  if (footnoteEl) {
+    const hasEst = estFlags.some(Boolean);
+    footnoteEl.innerHTML = `
+      <span>注：当年身价按当前在案个人主险有效保额与满期日推演${hasEst ? '；10 年后保费含按条款交费期间推算值' : ''}，增额终身寿/分红险实际身价随保单年度递增。</span>
+      <span>时间跨度：${years[0]}年 ~ ${years[years.length - 1]}年（共 ${years.length} 年）</span>
+    `;
+  }
+
+  const pal = getPalette();
+  const xLabels = years.map(y => {
+    const age = calcAgeForYear(y, targetBirthday);
+    return age ? `${y}\n${age}` : `${y}`;
+  });
+
+  const payIndices = premiumsWan.map((v, i) => (v < 0 ? i : -1)).filter(i => i >= 0);
+  const payoutIndices = years.map((_, i) => ((careWan[i] + annWan[i] + matWan[i]) > 0 ? i : -1)).filter(i => i >= 0);
+  const markAreas = [];
+  if (payIndices.length > 0) {
+    markAreas.push([{ xAxis: payIndices[0], itemStyle: { color: 'rgba(211, 17, 69, 0.04)' } }, { xAxis: payIndices[payIndices.length - 1] }]);
+  }
+  if (payoutIndices.length > 0) {
+    markAreas.push([{ xAxis: payoutIndices[0], itemStyle: { color: 'rgba(16, 185, 129, 0.04)' } }, { xAxis: payoutIndices[payoutIndices.length - 1] }]);
+  }
+
+  const showZoom = years.length > 18;
+  const option = {
+    animationDuration: 450,
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: { type: 'cross', link: [{ xAxisIndex: 'all' }] },
+      formatter: (params) => {
+        if (!params || !params.length) return '';
+        const idx = params[0].dataIndex;
+        const y = years[idx];
+        const age = calcAgeForYear(y, targetBirthday);
+        const payVal = Math.abs(premiumsWan[idx] || 0);
+        const careVal = careWan[idx] || 0;
+        const annVal = annWan[idx] || 0;
+        const matVal = matWan[idx] || 0;
+        const pDeath = pureWan[idx] || 0;
+        const aDeath = accWan[idx] || 0;
+        const lines = [
+          `<div style="font-weight:800;margin-bottom:4px;">${y}年${age ? ` (${age})` : ''}</div>`,
+          `<div>🛡️ 纯身故身价：<b>${pDeath} 万元</b></div>`,
+          `<div>⚡ 意外身故身价：<b>${aDeath} 万元</b></div>`,
+        ];
+        if (payVal > 0) lines.push(`<div style="color:#E11D48;">💳 年度缴费：<b>-${payVal} 万元</b>${estFlags[idx] ? ' (推算)' : ''}</div>`);
+        if (careVal > 0) lines.push(`<div style="color:#2563EB;">🎁 关爱/特别金：<b>+${careVal} 万元</b></div>`);
+        if (annVal > 0) lines.push(`<div style="color:#059669;">💰 年金领取：<b>+${annVal} 万元</b></div>`);
+        if (matVal > 0) lines.push(`<div style="color:#D97706;">🎉 满期给付：<b>+${matVal} 万元</b></div>`);
+        const dropMatch = (tl.milestones?.deathDropYears || []).find(d => d.year === y);
+        if (dropMatch) {
+          lines.push(`<div style="color:#DC2626;margin-top:3px;">⚠️ 保单到期身价回落</div>`);
+        }
+        return lines.join('');
+      },
+    },
+    legend: {
+      top: 0,
+      left: 'center',
+      itemWidth: 12,
+      itemHeight: 8,
+      textStyle: { fontSize: 11, color: pal.textMain },
+      data: ['纯身故身价', '意外身故身价', '年度缴费', '关爱/特别金', '年金领取', '满期给付'],
+    },
+    axisPointer: { link: [{ xAxisIndex: 'all' }] },
+    grid: [
+      { left: 54, right: 20, top: 34, height: '32%' },
+      { left: 54, right: 20, top: '50%', bottom: showZoom ? 44 : 24 },
+    ],
+    xAxis: [
+      {
+        type: 'category',
+        gridIndex: 0,
+        data: xLabels,
+        axisLabel: { show: false },
+        axisTick: { show: false },
+        axisLine: { lineStyle: { color: '#CBD5E1' } },
+      },
+      {
+        type: 'category',
+        gridIndex: 1,
+        data: xLabels,
+        axisLabel: { fontSize: 10, color: pal.textMain, hideOverlap: true },
+        axisLine: { lineStyle: { color: '#CBD5E1' } },
+      },
+    ],
+    yAxis: [
+      {
+        type: 'value',
+        gridIndex: 0,
+        name: '身价(万)',
+        nameTextStyle: { fontSize: 10, color: pal.textMain },
+        axisLabel: { fontSize: 10, color: pal.textMain },
+        splitLine: { lineStyle: { type: 'dashed', color: '#E2E8F0' } },
+      },
+      {
+        type: 'value',
+        gridIndex: 1,
+        name: '收支(万)',
+        nameTextStyle: { fontSize: 10, color: pal.textMain },
+        axisLabel: { fontSize: 10, color: pal.textMain },
+        splitLine: { lineStyle: { type: 'dashed', color: '#E2E8F0' } },
+      },
+    ],
+    dataZoom: showZoom ? [
+      { type: 'inside', xAxisIndex: [0, 1], start: 0, end: 100 },
+      { type: 'slider', xAxisIndex: [0, 1], bottom: 4, height: 18, start: 0, end: 100 },
+    ] : [],
+    series: [
+      {
+        name: '纯身故身价',
+        type: 'line',
+        xAxisIndex: 0,
+        yAxisIndex: 0,
+        step: 'end',
+        symbol: 'none',
+        lineStyle: { width: 2.2, color: '#1E293B' },
+        itemStyle: { color: '#1E293B' },
+        areaStyle: { color: 'rgba(30, 41, 59, 0.10)' },
+        data: pureWan,
+      },
+      {
+        name: '意外身故身价',
+        type: 'line',
+        xAxisIndex: 0,
+        yAxisIndex: 0,
+        step: 'end',
+        symbol: 'none',
+        lineStyle: { width: 1.8, type: 'dashed', color: '#EA580C' },
+        itemStyle: { color: '#EA580C' },
+        data: accWan,
+      },
+      {
+        name: '年度缴费',
+        type: 'bar',
+        xAxisIndex: 1,
+        yAxisIndex: 1,
+        stack: 'pay',
+        barMaxWidth: 16,
+        itemStyle: { color: '#D31145', borderRadius: [0, 0, 3, 3] },
+        markArea: markAreas.length ? { silent: true, data: markAreas } : undefined,
+        data: premiumsWan,
+      },
+      {
+        name: '关爱/特别金',
+        type: 'bar',
+        xAxisIndex: 1,
+        yAxisIndex: 1,
+        stack: 'payout',
+        barMaxWidth: 16,
+        itemStyle: { color: '#2563EB', borderRadius: [2, 2, 0, 0] },
+        data: careWan,
+      },
+      {
+        name: '年金领取',
+        type: 'bar',
+        xAxisIndex: 1,
+        yAxisIndex: 1,
+        stack: 'payout',
+        barMaxWidth: 16,
+        itemStyle: { color: '#10B981', borderRadius: [2, 2, 0, 0] },
+        data: annWan,
+      },
+      {
+        name: '满期给付',
+        type: 'bar',
+        xAxisIndex: 1,
+        yAxisIndex: 1,
+        stack: 'payout',
+        barMaxWidth: 16,
+        itemStyle: { color: '#D97706', borderRadius: [3, 3, 0, 0] },
+        data: matWan,
+      },
+    ],
+  };
+
+  mkChart('ch-lifecycle', option);
+}
+
 /* ---------- 保障概览（保障维度金字塔 + 保障额度覆盖 左右双子Block，支持多被保人） ---------- */
 function renderCoverageOverview() {
   const m = state.model;
@@ -3664,9 +4246,10 @@ function renderCoverageOverview() {
   const isFamily = !!(m.is_family && m.family_members && m.family_members.length > 1);
 
   if (isFamily) {
-    // 多被保人模式：聚合每个被保人展示 4 个模块（保障维度 + 保障额度 + 医疗责任 + 生存责任）
+    // 多被保人模式：顶部展示家庭配置完整度对比矩阵 + 各被保人独立保障概览卡片
     const members = m.family_members || [];
-    container.innerHTML = members.map((mem, idx) => {
+    const matrixHtml = generateFamilyCompletenessMatrixHtml(m);
+    container.innerHTML = matrixHtml + members.map((mem, idx) => {
       const memModel = (m.members_models && m.members_models[idx]) ? m.members_models[idx] : m;
       const memStyle = getMemberStyle(mem.name);
       const memBuckets = getModelPolicyBuckets(memModel, mem.name);
@@ -3695,6 +4278,7 @@ function renderCoverageOverview() {
             </div>
           </div>
           <div id="block-coverage-overview-${idx}" class="collapsible-block-content">
+            ${generateCompletenessHtml(memModel)}
             <!-- 模块 1 & 模块 2：保障维度 (金字塔) + 保障额度·医疗责任 Bento Grid -->
             <div class="coverage-overview-row">
               <!-- 模块 1：保障维度 (金字塔) -->
@@ -3753,6 +4337,7 @@ function renderCoverageOverview() {
           </div>
         </div>
         <div id="block-coverage-overview" class="collapsible-block-content">
+          ${generateCompletenessHtml(m)}
           <!-- 模块 1 & 模块 2：保障维度 (金字塔) + 保障额度·医疗责任 Bento Grid -->
           <div class="coverage-overview-row">
             <!-- 模块 1：保障维度 (金字塔) -->
@@ -6789,6 +7374,8 @@ function renderInsurersLibraryList() {
 
     switch (action) {
       case "toggleClientNameMask": window.toggleClientNameMask?.(); break;
+      case "setLifecycleRange": window.setLifecycleRange?.(arg); break;
+      case "setLifecycleMember": window.setLifecycleMember?.(idx); break;
       case "exportPage": window.exportPage?.(); break;
       case "setPageWidth": window.setPageWidth?.(arg); break;
       case "toggleToolsDropdown": window.toggleToolsDropdown?.(e); break;

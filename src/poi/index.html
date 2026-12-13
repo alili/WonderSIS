@@ -4794,6 +4794,349 @@
       outline: none;
       width: 180px;
     }
+
+    /* ---------- 配置完整度全景面板（SVG 环形仪表 + 子弹进度条 + 家庭热力矩阵） ---------- */
+    .completeness-panel {
+      display: grid;
+      grid-template-columns: 205px minmax(0, 1fr);
+      gap: 14px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      background: linear-gradient(135deg, rgba(248, 250, 252, 0.95) 0%, #FFFFFF 100%);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+    }
+
+    @media (max-width: 768px) {
+      .completeness-panel {
+        grid-template-columns: 1fr;
+        gap: 10px;
+      }
+    }
+
+    .completeness-gauge-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 10px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+    }
+
+    .completeness-ring-wrap {
+      position: relative;
+      width: 108px;
+      height: 108px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .completeness-ring-svg {
+      width: 108px;
+      height: 108px;
+      transform: rotate(-90deg);
+    }
+
+    .completeness-ring-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .completeness-ring-pct {
+      font-size: 24px;
+      font-weight: 900;
+      color: var(--deep);
+      line-height: 1;
+    }
+
+    .completeness-ring-pct small {
+      font-size: 12px;
+      font-weight: 700;
+      margin-left: 1px;
+    }
+
+    .completeness-ring-label {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--gray);
+      margin-top: 3px;
+    }
+
+    .completeness-counts-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-top: 8px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .comp-cnt-pill {
+      padding: 1px 6px;
+      border-radius: 4px;
+      border: 1px solid transparent;
+    }
+
+    .comp-cnt-pill.ok { color: var(--gap-ok, #047857); background: rgba(var(--gap-ok-rgb, 16, 185, 129), 0.12); border-color: rgba(var(--gap-ok-rgb, 16, 185, 129), 0.25); }
+    .comp-cnt-pill.warn { color: var(--gap-warn, #B45309); background: rgba(var(--gap-warn-rgb, 245, 158, 11), 0.14); border-color: rgba(var(--gap-warn-rgb, 245, 158, 11), 0.28); }
+    .comp-cnt-pill.bad { color: var(--gap-bad, #B91C1C); background: rgba(var(--gap-bad-rgb, 239, 68, 68), 0.12); border-color: rgba(var(--gap-bad-rgb, 239, 68, 68), 0.25); }
+
+    .bullet-list {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 7px;
+    }
+
+    .bullet-row {
+      display: grid;
+      grid-template-columns: 76px minmax(110px, 1fr) minmax(130px, auto);
+      align-items: center;
+      gap: 10px;
+    }
+
+    @media (max-width: 600px) {
+      .bullet-row {
+        grid-template-columns: 68px 1fr;
+        gap: 4px 8px;
+      }
+      .bullet-meta {
+        grid-column: 1 / -1;
+        text-align: left !important;
+      }
+    }
+
+    .bullet-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .bullet-track {
+      position: relative;
+      height: 12px;
+      background: #EEF2F7;
+      border-radius: 6px;
+      overflow: visible;
+    }
+
+    .bullet-fill {
+      height: 100%;
+      border-radius: 6px;
+      transition: width 0.35s ease;
+    }
+
+    .bullet-fill.ok { background: var(--gap-ok, #10B981); }
+    .bullet-fill.warn { background: var(--gap-warn, #F59E0B); }
+    .bullet-fill.bad { background: var(--gap-bad, #EF4444); }
+
+    .bullet-target-mark {
+      position: absolute;
+      top: -2px;
+      bottom: -2px;
+      left: 80%;
+      width: 2px;
+      background: var(--deep);
+      border-radius: 1px;
+      opacity: 0.72;
+      pointer-events: none;
+    }
+
+    .bullet-meta {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ink);
+      text-align: right;
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 5px;
+    }
+
+    .bullet-gap-text.ok { color: var(--gap-ok, #047857); }
+    .bullet-gap-text.warn { color: var(--gap-warn, #B45309); }
+    .bullet-gap-text.bad { color: var(--gap-bad, #DC2626); }
+
+    .bullet-group-tag {
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 0 4px;
+      border-radius: 3px;
+      background: #FEF3C7;
+      color: #B45309;
+      border: 1px solid #FDE68A;
+    }
+
+    /* 家庭配置完整度对比矩阵 */
+    .family-matrix-card {
+      margin-bottom: 12px;
+    }
+
+    .family-matrix-table-wrap {
+      overflow-x: auto;
+    }
+
+    .family-completeness-matrix {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    .family-completeness-matrix th {
+      background: var(--light);
+      color: var(--deep);
+      font-weight: 800;
+      padding: 8px 10px;
+      text-align: center;
+      border-bottom: 1.5px solid var(--line);
+      white-space: nowrap;
+    }
+
+    .family-completeness-matrix th:first-child,
+    .family-completeness-matrix td:first-child {
+      text-align: left;
+    }
+
+    .family-completeness-matrix td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--line);
+      text-align: center;
+      vertical-align: middle;
+    }
+
+    .matrix-cell-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      min-width: 72px;
+      padding: 3px 7px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .matrix-cell-pill.ok { color: var(--gap-ok, #047857); background: rgba(var(--gap-ok-rgb, 16, 185, 129), 0.13); border: 1px solid rgba(var(--gap-ok-rgb, 16, 185, 129), 0.28); }
+    .matrix-cell-pill.warn { color: var(--gap-warn, #B45309); background: rgba(var(--gap-warn-rgb, 245, 158, 11), 0.15); border: 1px solid rgba(var(--gap-warn-rgb, 245, 158, 11), 0.30); }
+    .matrix-cell-pill.bad { color: var(--gap-bad, #DC2626); background: rgba(var(--gap-bad-rgb, 239, 68, 68), 0.13); border: 1px solid rgba(var(--gap-bad-rgb, 239, 68, 68), 0.28); }
+
+    /* ---------- 全生命周期时间轴（缴费期 · 领取期 · 当年身价） ---------- */
+    .lifecycle-sub-tag {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--gray);
+      background: var(--light);
+      border: 1px solid var(--line);
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-left: 6px;
+    }
+
+    .lifecycle-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .lifecycle-seg-group {
+      display: inline-flex;
+      background: var(--light);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .lifecycle-seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--deep);
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .lifecycle-seg-btn:hover {
+      background: rgba(0, 0, 0, 0.04);
+    }
+
+    .lifecycle-seg-btn.active {
+      background: var(--primary);
+      color: var(--primary-text);
+    }
+
+    .lifecycle-milestones-bar {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .lifecycle-milestone-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 7px;
+      background: var(--light);
+      border: 1px solid var(--line);
+      color: var(--ink);
+    }
+
+    .lifecycle-milestone-pill.is-life { background: #F8FAFC; border-color: #CBD5E1; color: var(--deep); }
+    .lifecycle-milestone-pill.is-pay { background: #FFF1F2; border-color: #FECDD3; color: #BE123C; }
+    .lifecycle-milestone-pill.is-payout { background: #ECFDF5; border-color: #A7F3D0; color: #047857; }
+    .lifecycle-milestone-pill.is-mature { background: #FFFBEB; border-color: #FDE68A; color: #B45309; }
+    .lifecycle-milestone-pill.is-drop { background: #FEF2F2; border-color: #FECACA; color: #B91C1C; }
+
+    .lifecycle-chart-box {
+      width: 100%;
+      height: 390px;
+    }
+
+    #page.page-compact .lifecycle-chart-box {
+      height: 360px;
+    }
+
+    @media (max-width: 640px) {
+      .lifecycle-chart-box {
+        height: 340px;
+      }
+    }
+
+    .lifecycle-footnote {
+      font-size: 11px;
+      color: var(--gray);
+      margin-top: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
   </style>
 </head>
 
@@ -4903,6 +5246,30 @@
 
         <!-- 1. 保障概览（整合 保障维度金字塔 与 保障额度·医疗责任 Bento Grid） -->
         <div id="coverage-overview-container"></div>
+
+        <!-- 1.5 全生命周期时间轴（缴费期 · 领取期 · 当年身价） -->
+        <div class="card lifecycle-card" id="card-lifecycle-timeline" style="margin-bottom:12px;">
+          <div class="card-header-row" style="flex-wrap:wrap;gap:8px;">
+            <div class="card-title-wrap" data-poi-click="toggleBlockCollapse" data-arg="block-lifecycle-timeline">
+              <button class="block-collapse-btn" title="收起/展开"><span class="collapse-icon">▾</span></button>
+              <h3>全生命周期时间轴</h3>
+              <span class="lifecycle-sub-tag">缴费期 · 领取期 · 当年身价</span>
+            </div>
+            <div class="lifecycle-toolbar no-export">
+              <div id="lifecycle-member-tabs" class="lifecycle-seg-group" style="display:none;"></div>
+              <div class="lifecycle-seg-group" id="lifecycle-range-tabs">
+                <button type="button" class="lifecycle-seg-btn" data-poi-click="setLifecycleRange" data-arg="10">近10年</button>
+                <button type="button" class="lifecycle-seg-btn" data-poi-click="setLifecycleRange" data-arg="30">近30年</button>
+                <button type="button" class="lifecycle-seg-btn active" data-poi-click="setLifecycleRange" data-arg="all">全周期</button>
+              </div>
+            </div>
+          </div>
+          <div id="block-lifecycle-timeline" class="collapsible-block-content">
+            <div id="lifecycle-milestones-bar" class="lifecycle-milestones-bar"></div>
+            <div id="ch-lifecycle" class="lifecycle-chart-box"></div>
+            <div id="lifecycle-footnote" class="lifecycle-footnote"></div>
+          </div>
+        </div>
 
         <!-- 2. 生存责任与缴费计划（并列显示） -->
         <div class="survival-payment-row" style="margin-bottom:12px;">

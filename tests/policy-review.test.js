@@ -1360,6 +1360,158 @@ test('Policy Review app.js renders early care/special金 and annuity payouts in 
   assert.ok(idx2027 > -1 && idx2028 > idx2027 && idx2055 > idx2028, 'earliest payout year 2027 must render first');
 });
 
+test('POI engine computes config completeness (capped 100%, group 50%) and lifecycle timeline (premiums, payouts, stepping death coverage)', async () => {
+  const engineUrl = pathToFileURL(path.join(ROOT, 'src/poi/static/poi_engine.js')).href;
+  const engine = await import(engineUrl);
+
+  const dims = {
+    身故: { pure_amount: 500000, accident_amount: 1500000, amount: 500000, policies: ['P1'], group_policies: [] },
+    疾病: { amount: 0, policies: [], group_policies: [] },
+    医疗: { amount: 4000000, policies: ['P2'], group_policies: [] }, // 400% 超额但应封顶 100%，不能掩盖重疾缺失
+    生存金: { amount: 0, policies: [], group_policies: [] },
+    节税: { amount: 0, policies: [], group_policies: [{ 保单号: 'G1' }], status: '仅团体' },
+  };
+  const comp = engine.computeConfigCompleteness(dims, [], { death_wan: 100, accident_wan: 100, disease_wan: 20, medical_wan: 100, tax_yuan: 14400 });
+  // 纯身故 0.5*20=10, 意外身故 1*10=10, 重疾 0*25=0, 医疗 1*25=25, 生存 0*10=0, 税优仅团险 0.5*10=5 => 50%
+  assert.equal(comp.score, 50);
+  assert.equal(comp.okCount, 2);
+  assert.equal(comp.warnCount, 2);
+  assert.equal(comp.badCount, 2);
+  const taxItem = comp.items.find(i => i.key === 'tax');
+  assert.equal(taxItem.groupOnly, true);
+  assert.equal(taxItem.ratio, 0.5);
+
+  // 时间轴：2026 起，定寿 100万 2036满期，终身重疾 30万（带身故），2026-2028 缴费 2万/年，2030起领年金1.5万，2040满期10万
+  const tl = engine.buildLifecycleTimeline({
+    currentYear: 2026,
+    personal: [
+      { 保单号: 'T1', 保险条款名称: '定期寿险A', 险种类别: '人寿-定期寿险', 生效日期: '2020-01-01', 满期日期: '2036-01-01', 基本保额: '1000000', 主附险: '主险', is_rider: false },
+      { 保单号: 'C1', 保险条款名称: '终身重疾B', 险种类别: '健康-疾病保险', 生效日期: '2021-01-01', 满期日期: '终身', 保障责任: [{ 责任: '身故保险金', 金额: '300000' }], 主附险: '主险', is_rider: false },
+    ],
+    dims: { 身故: { pure_amount: 1300000, accident_amount: 1300000 } },
+    annual: { years: [2026, 2027, 2028], values: [20000, 20000, 20000] },
+    survivalDetail: {
+      '未来关爱金/特别保险金明细': { 年度: ['2028年'], 金额: [5000] },
+      未来年金明细: { 年度: ['2030年', '2031年'], 金额: [15000, 15000] },
+      未来满期保险金明细: { 年度: ['2040年'], 金额: [100000] },
+    },
+  });
+  assert.equal(tl.startYear, 2026);
+  assert.equal(tl.pure_death_series[0], 1300000);
+  const idx2036 = tl.years.indexOf(2036);
+  const idx2037 = tl.years.indexOf(2037);
+  assert.equal(tl.pure_death_series[idx2036], 1300000);
+  assert.equal(tl.pure_death_series[idx2037], 300000, 'term life expiry after 2036 must step down to 300k');
+  assert.equal(tl.milestones.lastPayYear, 2028);
+  assert.equal(tl.milestones.firstPayoutYear, 2028);
+  assert.equal(tl.milestones.peakMaturityYear, 2040);
+  assert.equal(tl.milestones.deathDropYears[0].year, 2037);
+});
+
+test('Policy Review app.js renders completeness gauge + 6 bullet bars + family matrix and dual-track ECharts lifecycle option', () => {
+  const vm = require('node:vm');
+  const appSrc = fs.readFileSync(path.join(ROOT, 'src/poi/static/app.js'), 'utf8');
+  const els = new Map();
+  const makeFakeNode = (id = '') => ({
+    id, innerHTML: '', textContent: '', style: {},
+    classList: { add() {}, remove() {}, contains: () => false, toggle() {} },
+    querySelector: () => null, querySelectorAll: () => [],
+    addEventListener() {}, appendChild() {}, setAttribute() {}, getAttribute: () => null
+  });
+  for (const id of ['coverage-overview-container', 'ch-lifecycle', 'lifecycle-milestones-bar', 'lifecycle-footnote', 'lifecycle-member-tabs']) {
+    els.set(id, makeFakeNode(id));
+  }
+  const fakeDoc = {
+    documentElement: { style: { setProperty() {} } },
+    body: makeFakeNode('body'),
+    getElementById: (id) => els.get(id) || null,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener() {},
+    createElement: () => makeFakeNode()
+  };
+  let lastLifecycleOption = null;
+  const sandbox = {
+    console, Math, Date, Set, Map, Array, Object, String, Number, Boolean, JSON, RegExp,
+    parseInt, parseFloat, isNaN, encodeURIComponent, decodeURIComponent,
+    setTimeout: () => 0, clearTimeout: () => {},
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    indexedDB: undefined,
+    document: fakeDoc,
+    navigator: { userAgent: 'node' },
+    location: { search: '', href: 'http://localhost/' },
+    addEventListener() {}, removeEventListener() {},
+    echarts: {
+      init: () => ({
+        setOption(opt) { lastLifecycleOption = opt; },
+        resize() {},
+        dispose() {}
+      }),
+      graphic: { LinearGradient: function () {} }
+    }
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(appSrc, sandbox);
+  vm.runInContext('globalThis.state = state;', sandbox);
+
+  const memberModel = {
+    meta: { 客户姓名: '本人' },
+    person: {
+      name: '本人',
+      personal: [],
+      group: [],
+      applicant: [],
+      dimensions: {
+        身故: { pure_amount: 500000, pure_text: '50万', accident_amount: 1500000, accident_text: '150万', amount: 500000, text: '50万', status: '可补充', policies: ['P1'], group_policies: [], source: [] },
+        疾病: { amount: 500000, text: '50万', status: '已覆盖', policies: ['P2'], group_policies: [], source: [] },
+        医疗: { amount: 2000000, text: '200万', status: '已覆盖', policies: ['P3'], group_policies: [], source: [] },
+        生存金: { amount: 0, text: '0元', status: '缺失', policies: [], group_policies: [], source: [] },
+        节税: { amount: 0, text: '0元', status: '缺失', policies: [], group_policies: [], source: [] }
+      }
+    },
+    coverage_detail: {},
+    coverage_summary: {},
+    lifecycle_timeline: {
+      startYear: 2026,
+      endYear: 2055,
+      years: Array.from({ length: 30 }, (_, i) => 2026 + i),
+      premiums: Array.from({ length: 30 }, (_, i) => (i < 5 ? 20000 : 0)),
+      premiumEstimatedFlags: new Array(30).fill(false),
+      care_payouts: Array.from({ length: 30 }, (_, i) => (i === 2 ? 5000 : 0)),
+      annuity_payouts: Array.from({ length: 30 }, (_, i) => (i >= 5 ? 12000 : 0)),
+      maturity_payouts: Array.from({ length: 30 }, (_, i) => (i === 29 ? 300000 : 0)),
+      pure_death_series: Array.from({ length: 30 }, (_, i) => (i < 15 ? 1000000 : 300000)),
+      accident_death_series: Array.from({ length: 30 }, (_, i) => (i < 15 ? 2000000 : 300000)),
+      milestones: { lastPayYear: 2030, firstPayoutYear: 2028, peakMaturityYear: 2055, peakMaturityAmt: 300000, deathDropYears: [{ year: 2041 }] },
+      summary: { currentPureDeath: 1000000, currentAccDeath: 2000000 }
+    }
+  };
+
+  sandbox.state.model = {
+    ...memberModel,
+    is_family: true,
+    family_members: [{ name: '张三' }, { name: '李四' }],
+    members_models: [memberModel, memberModel]
+  };
+
+  sandbox.renderCoverageOverview();
+  const covHtml = els.get('coverage-overview-container').innerHTML;
+  assert.ok(covHtml.includes('completeness-panel'));
+  assert.ok(covHtml.includes('completeness-ring-svg'));
+  assert.equal((covHtml.match(/class="bullet-row"/g) || []).length, 12); // 2 members * 6 bullet bars
+  assert.ok(covHtml.includes('family-completeness-matrix'));
+
+  sandbox.renderLifecycleTimeline();
+  assert.ok(lastLifecycleOption);
+  assert.equal(lastLifecycleOption.grid.length, 2, 'lifecycle chart must have dual grids');
+  assert.equal(lastLifecycleOption.xAxis[1].data.length, 30);
+
+  sandbox.setLifecycleRange('10');
+  assert.equal(lastLifecycleOption.xAxis[1].data.length, 10, '10-year toggle must slice xAxis to 10 years');
+});
+
 test('Policy Review Bento Grid, side-by-side survival/payment layout, and 产品名 ellipsis column', () => {
   const indexHtml = fs.readFileSync(path.join(ROOT, 'src/poi/index.html'), 'utf8');
   const appJs = fs.readFileSync(path.join(ROOT, 'src/poi/static/app.js'), 'utf8');
