@@ -389,12 +389,10 @@ window.openColorModal = function () {
   const dEl = document.getElementById('cfg-bm-disease');
   const mEl = document.getElementById('cfg-bm-medical');
   const deathEl = document.getElementById('cfg-bm-death');
-  const accEl = document.getElementById('cfg-bm-accident');
   const tEl = document.getElementById('cfg-bm-tax');
   if (dEl) dEl.value = bm.disease_wan || 20;
   if (mEl) mEl.value = bm.medical_wan || 100;
   if (deathEl) deathEl.value = bm.death_wan || 100;
-  if (accEl) accEl.value = bm.accident_wan || 50;
   if (tEl) tEl.value = bm.tax_yuan || 14400;
 
   // 填充三色呈现色彩
@@ -455,7 +453,6 @@ window.saveCustomColorsAndBenchmarks = function () {
   const dVal = parseFloat(document.getElementById('cfg-bm-disease')?.value) || 20;
   const mVal = parseFloat(document.getElementById('cfg-bm-medical')?.value) || 100;
   const deathVal = parseFloat(document.getElementById('cfg-bm-death')?.value) || 100;
-  const accVal = parseFloat(document.getElementById('cfg-bm-accident')?.value) || 50;
   const tVal = parseFloat(document.getElementById('cfg-bm-tax')?.value) || 14400;
 
   const newBm = {
@@ -463,7 +460,6 @@ window.saveCustomColorsAndBenchmarks = function () {
     medical_wan: mVal,
     tax_yuan: tVal,
     death_wan: deathVal,
-    accident_wan: accVal,
   };
   saveBenchmarks(newBm);
 
@@ -495,12 +491,10 @@ window.resetAllColorsAndBenchmarks = function () {
   const dEl = document.getElementById('cfg-bm-disease');
   const mEl = document.getElementById('cfg-bm-medical');
   const deathEl = document.getElementById('cfg-bm-death');
-  const accEl = document.getElementById('cfg-bm-accident');
   const tEl = document.getElementById('cfg-bm-tax');
   if (dEl) dEl.value = DEFAULT_BENCHMARKS.disease_wan;
   if (mEl) mEl.value = DEFAULT_BENCHMARKS.medical_wan;
   if (deathEl) deathEl.value = DEFAULT_BENCHMARKS.death_wan;
-  if (accEl) accEl.value = DEFAULT_BENCHMARKS.accident_wan;
   if (tEl) tEl.value = DEFAULT_BENCHMARKS.tax_yuan;
 };
 
@@ -1131,17 +1125,21 @@ function getFilteredPolicyList() {
 // 辅助函数：提取保障维度徽标 HTML
 function getPolicyDimsHtml(p) {
   let dimsList = p.covered_dims;
-  const VALID_DIMS = new Set(['身故', '疾病', '医疗', '意外', '生存金', '节税']);
+  const VALID_DIMS = new Set(['身故', '疾病', '医疗', '生存金', '节税']);
   if (!dimsList || dimsList.length === 0) {
     const dSet = new Set();
     const nm = p.保险条款名称 || "";
     const ct = p.险种类别 || "";
+    const isMedOnly = (ct.includes("医疗") && !ct.includes("疾病")) || (/(医疗|住院|门诊|特药|百万医|惠民保)/.test(nm) && !/(重疾险|重大疾病保险|疾病保险)/.test(nm));
+    const isPureAccMed = /(意外医疗|意外伤害医疗|意外门急诊|意外住院)/.test(nm) && !/(意外身故|综合意外|意外伤害保险)/.test(nm);
     if (nm.includes("寿") || ct.includes("寿")) dSet.add("身故");
-    if (nm.includes("重疾") || nm.includes("疾病") || ct.includes("疾病") || nm.includes("康健") || nm.includes("健康源")) dSet.add("疾病");
-    if (nm.includes("医疗") || ct.includes("医疗") || nm.includes("住院") || nm.includes("津贴")) dSet.add("医疗");
-    if (nm.includes("意外") || ct.includes("意外")) dSet.add("意外");
+    if ((nm.includes("意外") || ct.includes("意外")) && !isPureAccMed) dSet.add("身故");
+    if (!isMedOnly && (nm.includes("重疾") || nm.includes("疾病") || ct.includes("疾病") || nm.includes("康健") || nm.includes("健康源"))) dSet.add("疾病");
+    if (nm.includes("医疗") || ct.includes("医疗") || nm.includes("住院") || nm.includes("津贴") || isPureAccMed) dSet.add("医疗");
     if (nm.includes("养老") || nm.includes("年金") || ct.includes("年金")) dSet.add("生存金");
     dimsList = Array.from(dSet);
+  } else {
+    dimsList = dimsList.map(d => (d === '意外' ? '身故' : d));
   }
   const nm = p.保险条款名称 || "";
   const ct = p.险种类别 || "";
@@ -3160,16 +3158,35 @@ function renderCoverageBarChart() {
   if (!m) return;
   const pal = getPalette();
   const dims = m.person?.dimensions || {};
-  const order = ["身故", "疾病", "医疗", "意外", "生存金", "节税"];
+  const order = ["身故", "疾病", "医疗", "生存金", "节税"];
   const parseAmt = (t) => {
-    const mm = String(t).match(/[\d.]+/);
+    const s = String(t || '').replace(/[,，\s*]/g, '');
+    const mRange = s.match(/([\d.]+)(万|元)?[-~～—]([\d.]+)(万|元)?/);
+    if (mRange) {
+      const u2 = mRange[4] || (s.includes('万') ? '万' : '');
+      const num = parseFloat(mRange[3]) || 0;
+      return u2 === '元' && !s.includes('万') ? num / 10000 : num;
+    }
+    const mm = s.match(/[\d.]+/);
     if (!mm) return 0;
     const num = parseFloat(mm[0]);
-    if (String(t).endsWith("元") && !String(t).includes("万")) return num / 10000;
+    if (s.endsWith("元") && !s.includes("万")) return num / 10000;
     return num;
   };
   const items = order.map(d => {
     const v = dims[d] || {};
+    if (d === "身故") {
+      const pureText = v.pure_text || v.text || "0元";
+      const accText = v.accident_text || v.text || "0元";
+      const pureVal = typeof v.pure_amount === 'number' ? v.pure_amount / 10000 : parseAmt(pureText);
+      const accVal = typeof v.accident_amount === 'number' ? v.accident_amount / 10000 : parseAmt(accText);
+      return {
+        name: d,
+        value: Math.max(pureVal, accVal),
+        status: v.status || "缺失",
+        text: `纯身故 ${pureText} / 意外 ${accText}`,
+      };
+    }
     return { name: d, value: parseAmt(v.text || 0), status: v.status || "缺失", text: v.text || "0" };
   });
 
@@ -3315,13 +3332,11 @@ window.openBenchmarkModal = function () {
   const mEl = document.getElementById('bm-medical');
   const tEl = document.getElementById('bm-tax');
   const deathEl = document.getElementById('bm-death');
-  const accEl = document.getElementById('bm-accident');
   const bdayEl = document.getElementById('bm-client-birthday');
   if (dEl) dEl.value = bm.disease_wan || 20;
   if (mEl) mEl.value = bm.medical_wan || 100;
   if (tEl) tEl.value = bm.tax_yuan || 14400;
   if (deathEl) deathEl.value = bm.death_wan || 100;
-  if (accEl) accEl.value = bm.accident_wan || 50;
   if (bdayEl) bdayEl.value = getClientBirthday();
 
   const gc = state.gapColors || getGapColors();
@@ -3359,7 +3374,6 @@ window.submitBenchmarkSettings = function () {
   const mVal = parseFloat(document.getElementById('bm-medical')?.value) || 100;
   const tVal = parseFloat(document.getElementById('bm-tax')?.value) || 14400;
   const deathVal = parseFloat(document.getElementById('bm-death')?.value) || 100;
-  const accVal = parseFloat(document.getElementById('bm-accident')?.value) || 50;
   const bdayVal = document.getElementById('bm-client-birthday')?.value;
 
   if (bdayVal !== undefined && bdayVal !== null) {
@@ -3376,7 +3390,6 @@ window.submitBenchmarkSettings = function () {
     medical_wan: mVal,
     tax_yuan: tVal,
     death_wan: deathVal,
-    accident_wan: accVal,
   };
 
   const newGc = {
@@ -3400,12 +3413,10 @@ window.resetDefaultBenchmarks = function () {
   const mEl = document.getElementById('bm-medical');
   const tEl = document.getElementById('bm-tax');
   const deathEl = document.getElementById('bm-death');
-  const accEl = document.getElementById('bm-accident');
   if (dEl) dEl.value = bm.disease_wan;
   if (mEl) mEl.value = bm.medical_wan;
   if (tEl) tEl.value = bm.tax_yuan;
   if (deathEl) deathEl.value = bm.death_wan;
-  if (accEl) accEl.value = bm.accident_wan;
 
   applyGapColorPreset('classic');
   renderGap();
@@ -3438,7 +3449,7 @@ function renderCoverageOverview() {
   if (!container) return;
 
   const bm = state.benchmarks || getBenchmarks();
-  const order = ['身故', '疾病', '医疗', '意外', '生存金', '节税'];
+  const order = ['身故', '疾病', '医疗', '生存金', '节税'];
   const cls = { '已覆盖': 'ok', '仅团体': 'warn', '可补充': 'warn', '缺失': 'bad' };
   const label = { '已覆盖': '已覆盖', '仅团体': '仅团体', '可补充': '可补充', '缺失': '缺失' };
 
@@ -3447,10 +3458,19 @@ function renderCoverageOverview() {
     const st = v.status || '缺失';
     const txt = v.text || '0';
     if (d === '身故') {
-      if (st === '已覆盖') return `身故保障 ${txt}，含终身寿险与高额人身责任，家庭支柱责任覆盖充足。`;
-      if (st === '仅团体') return `仅雇主团险身故 ${txt}，离职失效，建议补充个人长期定寿。`;
-      if (st === '可补充') return `当前身故保额 ${txt}，建议适度补充个人定期寿险或终身寿险。`;
-      return '未配置身故责任，无法抵御极端身故风险，建议优先补充定寿。';
+      const pTxt = v.pure_text || txt || '0元';
+      const aTxt = v.accident_text || txt || '0元';
+      const pAmt = v._pureAmt || 0;
+      const aAmt = v._accAmt || 0;
+      if (st === '已覆盖') return `纯身故 ${pTxt} · 意外身故 ${aTxt}，含寿险与意外高额覆盖，家庭支柱责任保障充足。`;
+      if (st === '仅团体') return `仅雇主团险覆盖身故/意外，离职失效，建议补充个人长期定寿与综合意外险。`;
+      if (st === '可补充') {
+        if (pAmt === 0 && aAmt > 0) {
+          return `当前仅配置意外身故 ${aTxt}（疾病身故无赔付），建议补充个人定期寿险或终身寿险补齐纯身故保障。`;
+        }
+        return `当前纯身故 ${pTxt} · 意外身故 ${aTxt}，建议适度补充个人定期寿险、终身寿险或综合意外险。`;
+      }
+      return '未配置身故及意外身故责任，无法抵御极端身故风险，建议优先补充定寿与综合意外险。';
     }
     if (d === '疾病') {
       if (st === '已覆盖') return `重疾保额 ${txt}，大病给付与收入补偿防线扎实；建议关注轻中症多次赔付与保额通胀递增。`;
@@ -3461,11 +3481,6 @@ function renderCoverageOverview() {
       if (st === '已覆盖') return `医疗责任 ${txt}，住院自费与大病药械兜底充分；建议搭配中高端特需医疗防范高额自费风险。`;
       if (st === '可补充' || st === '仅团体') return `当前医疗保额 ${txt}，主要为基础小额医疗，建议补充百万医疗险防范高额自费支出。`;
       return '缺少医疗费用补偿，需自负医保外自费药与耗材支出。';
-    }
-    if (d === '意外') {
-      if (st === '已覆盖' || st === '可补充') return `意外保障已配置 ${txt}，日常出行与突发人身风险防御已建立。`;
-      if (st === '仅团体') return '当前主要由雇主团单提供意外守护，保障已建立。';
-      return '意外保障暂未配置，建议按需配置基础综合意外保障。';
     }
     if (d === '生存金') {
       if (st === '已覆盖') return '年金/生存金利益明确，可提供稳定长期的确定性现金流储备。';
@@ -3485,26 +3500,25 @@ function renderCoverageOverview() {
     const medicalMin = (bm.medical_wan || 100) * 10000;
     const taxMin = bm.tax_yuan || 14400;
     const deathMin = (bm.death_wan || 100) * 10000;
-    const accidentMin = (bm.accident_wan || 50) * 10000;
 
-    function parseDimAmount(v) {
-      if (!v) return 0;
-      const txt = String(v.text || '').replace(/[,，\s]/g, '');
-      if (txt && txt !== '0' && txt !== '-') {
-        const mRange = txt.match(/([\d.]+)\s*[~～-]\s*([\d.]+)\s*万?/);
+    function parseDimAmount(v, overrideText = null) {
+      if (!v && !overrideText) return 0;
+      const txt = String(overrideText !== null ? overrideText : (v?.text || '')).replace(/[,，\s*]/g, '');
+      if (txt && txt !== '0' && txt !== '-' && txt !== '已覆盖' && txt !== '仅团体') {
+        const mRange = txt.match(/([\d.]+)(万|元)?[~～—-]([\d.]+)(万|元)?/);
         if (mRange) {
-          const isWan = txt.includes('万');
-          const val = parseFloat(mRange[1]) || 0;
-          return isWan ? val * 10000 : val;
+          const u2 = mRange[4] || (txt.includes('万') ? '万' : '');
+          const val = parseFloat(mRange[3]) || 0;
+          return u2 === '万' ? val * 10000 : val;
         }
-        const mWan = txt.match(/([\d.]+)\s*万/);
+        const mWan = txt.match(/([\d.]+)万/);
         if (mWan) return (parseFloat(mWan[1]) || 0) * 10000;
-        const mYuan = txt.match(/([\d.]+)\s*元/);
+        const mYuan = txt.match(/([\d.]+)元/);
         if (mYuan) return parseFloat(mYuan[1]) || 0;
         const mNum = txt.match(/([\d.]+)/);
         if (mNum) return parseFloat(mNum[1]) || 0;
       }
-      if (typeof v.amount === 'number' && !isNaN(v.amount)) return v.amount;
+      if (overrideText === null && typeof v?.amount === 'number' && !isNaN(v.amount)) return v.amount;
       return 0;
     }
 
@@ -3514,6 +3528,11 @@ function renderCoverageOverview() {
 
       // 动态依据当前配置基准重新计算状态
       const amt = parseDimAmount(v);
+      let pureAmt = 0;
+      let accAmt = 0;
+      let pureText = v.pure_text || v.text || '0元';
+      let accText = v.accident_text || v.text || '0元';
+
       if (d === '疾病') {
         if (amt >= diseaseMin) st = '已覆盖';
         else if (amt > 0 || (v.policies || []).length > 0 || (v.group_policies || []).length > 0) st = '可补充';
@@ -3533,14 +3552,20 @@ function renderCoverageOverview() {
           st = '缺失'; // 红色缺失
         }
       } else if (d === '身故') {
-        if (amt >= deathMin) st = '已覆盖';
-        else if ((v.policies || []).length > 0) st = (amt < deathMin && deathMin > 0 ? '可补充' : '已覆盖');
-        else if ((v.group_policies || []).length > 0) st = '仅团体';
-        else st = '缺失';
-      } else if (d === '意外') {
-        if ((v.policies || []).length > 0 || amt > 0) st = '已覆盖';
-        else if ((v.group_policies || []).length > 0) st = '仅团体';
-        else st = '缺失';
+        pureAmt = typeof v.pure_amount === 'number' ? v.pure_amount : parseDimAmount(v, v.pure_text || v.text);
+        accAmt = typeof v.accident_amount === 'number' ? v.accident_amount : Math.max(pureAmt, parseDimAmount(v, v.accident_text || v.text));
+        pureText = v.pure_text || (pureAmt > 0 ? fmtProdAmt(pureAmt).replace(/\s+/g, '') : (v.text && v.text !== '0' ? v.text : '0元'));
+        accText = v.accident_text || (accAmt > 0 ? fmtProdAmt(accAmt).replace(/\s+/g, '') : pureText);
+
+        if (pureAmt >= deathMin && (deathMin > 0 || pureAmt > 0)) {
+          st = '已覆盖';
+        } else if (pureAmt > 0 || accAmt > 0 || (v.policies || []).length > 0) {
+          st = '可补充';
+        } else if ((v.group_policies || []).length > 0) {
+          st = '仅团体';
+        } else {
+          st = '缺失';
+        }
       }
 
       const statusCls = cls[st] || 'bad';
@@ -3556,7 +3581,7 @@ function renderCoverageOverview() {
       }
       const pCnt = (v.policies || []).length;
       const gCnt = (v.group_policies || []).length;
-      const adviceText = getActuarialAdvice(d, { ...v, status: st });
+      const adviceText = getActuarialAdvice(d, { ...v, status: st, pure_text: pureText, accident_text: accText, _pureAmt: pureAmt, _accAmt: accAmt });
 
       // 额度块内具体产品及保额列表（节税维度保留全部税优产品；其他维度排除附加险，避免重复计算与展示）
       const cleanProdName = (nm) => String(nm || '').replace(/[\u0000-\u001F\u007F-\u009F]/g, '').trim();
@@ -3573,11 +3598,15 @@ function renderCoverageOverview() {
         const rawNm = cleanProdName(s.名称);
         const comp = cleanProdName(s.公司 || '保司');
         const amtStr = fmtProdAmt(s.金额);
-        const fullTip = `${comp} · ${rawNm}${amtStr ? ` (${amtStr})` : ''}`;
+        const isAccOnly = d === '身故' && s.death_type === 'accident';
+        const subTag = isAccOnly ? '<span class="dim-prod-subtag">意外</span>' : '';
+        const fullTip = d === '身故' && (s.纯身故金额 > 0 || s.意外身故金额 > 0)
+          ? `${comp} · ${rawNm} (纯身故 ${fmtProdAmt(s.纯身故金额 || 0)} / 意外身故 ${fmtProdAmt(s.意外身故金额 || 0)})`
+          : `${comp} · ${rawNm}${amtStr ? ` (${amtStr})` : ''}`;
         return `
             <div class="dim-product-row" data-tooltip="${esc(fullTip)}" title="${esc(fullTip)}">
               <span class="dim-prod-company" title="${esc(s.公司 || '在案保司')}">${esc(s.公司 || '保司')}</span>
-              <span class="dim-prod-name" data-tooltip="${esc(fullTip)}" title="${esc(fullTip)}">${esc(rawNm)}</span>
+              <span class="dim-prod-name" data-tooltip="${esc(fullTip)}" title="${esc(fullTip)}">${subTag}${esc(rawNm)}</span>
               <span class="dim-prod-amt">${esc(amtStr)}</span>
             </div>
             `;
@@ -3599,8 +3628,24 @@ function renderCoverageOverview() {
         <div class="dim-empty-products">暂无在案主险</div>
       `;
 
+      const amountHtml = d === '身故'
+        ? `
+          <div class="dim-val-dual">
+            <div class="dim-val-sub">
+              <span class="dim-val-sub-label">纯身故</span>
+              <span class="dim-val-text">${esc(pureText)}</span>
+            </div>
+            <div class="dim-val-sub-divider"></div>
+            <div class="dim-val-sub">
+              <span class="dim-val-sub-label">意外身故</span>
+              <span class="dim-val-text">${esc(accText)}</span>
+            </div>
+          </div>
+        `
+        : `<div class="dim-val-text">${esc(v.text || '0 元')}</div>`;
+
       return `
-        <div class="dim ${statusCls}">
+        <div class="dim ${statusCls}" data-dim="${d}">
           <div class="dim-bg-watermark ${statusCls}">${statusText}</div>
           <div class="dim-content-box">
             <div class="dim-top-row">
@@ -3609,7 +3654,7 @@ function renderCoverageOverview() {
                 <span class="cnt-p">个 ${pCnt}</span> · <span class="cnt-g">团 ${gCnt}</span>
               </div>
             </div>
-            <div class="dim-val-text">${v.text || '0 元'}</div>
+            ${amountHtml}
             ${productsListHtml}
             <div class="dim-detail-adv">${adviceText}</div>
           </div>
@@ -5970,7 +6015,7 @@ const PRODUCT_CATEGORIES = [
   { value: '重大疾病保险', label: '🛡️ 重大疾病保险', defDim: '疾病' },
   { value: '医疗保险', label: '🏥 医疗保险', defDim: '医疗' },
   { value: '人寿保险', label: '🕊️ 人寿保险', defDim: '身故' },
-  { value: '意外伤害保险', label: '⚡ 意外伤害保险', defDim: '意外' },
+  { value: '意外伤害保险', label: '⚡ 意外伤害保险', defDim: '身故' },
   { value: '年金保险', label: '💰 年金/养老保险', defDim: '生存金' },
   { value: '两全保险', label: '🔄 两全保险', defDim: '身故' },
   { value: '长期护理保险', label: '🩺 长期护理保险', defDim: '护理' },
@@ -5979,7 +6024,7 @@ const PRODUCT_CATEGORIES = [
   { value: '其他', label: '📋 其他险种', defDim: '' },
 ];
 
-const EDITABLE_DIMS = ['身故', '疾病', '医疗', '意外', '生存金', '节税', '护理'];
+const EDITABLE_DIMS = ['身故', '疾病', '医疗', '生存金', '节税', '护理'];
 
 window.openProductTagModal = function () {
   closeToolsDropdown();

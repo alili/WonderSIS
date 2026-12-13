@@ -3183,7 +3183,7 @@ export function getSummary() {
   return _INSURERS_DATA.summary || _DEFAULT_SUMMARY;
 }
 
-export const ENGINE_VERSION = '2026.12.13-2';
+export const ENGINE_VERSION = '2026.12.13-3';
 
 function stripControlChars(s) {
   return String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\ufeff]/g, '');
@@ -3432,33 +3432,48 @@ export function cleanCompanyName(comp, termName = '', detailComp = '', parentCom
 // 三级责任 -> 保障维度
 export const DIM_THIRD = [
   ['重大疾病医疗', '医疗'],
+  ['重疾医疗', '医疗'],
+  ['特定疾病医疗', '医疗'],
   ['疾病医疗', '医疗'],
+  ['恶性肿瘤医疗', '医疗'],
+  ['癌症医疗', '医疗'],
+  ['意外医疗', '医疗'],
+  ['意外伤害医疗', '医疗'],
+  ['意外门急诊', '医疗'],
+  ['意外住院', '医疗'],
   ['医疗', '医疗'],
   ['住院', '医疗'],
   ['津贴', '医疗'],
   ['门诊', '医疗'],
   ['急诊', '医疗'],
+  ['特药', '医疗'],
+  ['特定药品', '医疗'],
+  ['抗癌药', '医疗'],
+  ['靶向药', '医疗'],
+  ['质子', '医疗'],
+  ['重离子', '医疗'],
+  ['就医', '医疗'],
+  ['绿通', '医疗'],
+  ['意外身故', '身故'],
   ['身故', '身故'],
   ['全残', '身故'],
   ['高残', '身故'],
+  ['意外伤害', '身故'],
+  ['重大疾病', '疾病'],
+  ['重度疾病', '疾病'],
+  ['重症疾病', '疾病'],
   ['重疾', '疾病'],
-  ['疾病', '疾病'],
-  ['癌症', '疾病'],
-  ['恶性肿瘤', '疾病'],
-  ['特定疾病', '疾病'],
-  ['轻症', '疾病'],
   ['中症', '疾病'],
-  ['意外伤害', '意外'],
-  ['意外身故', '意外'],
-  ['意外伤残', '意外'],
-  ['意外医疗', '意外'],
-  ['意外', '意外'],
-  ['伤残', '意外'],
-  ['残疾', '意外'],
-  ['骨折', '意外'],
-  ['灼伤', '意外'],
-  ['交通', '意外'],
-  ['航空', '意外'],
+  ['中度疾病', '疾病'],
+  ['轻症', '疾病'],
+  ['轻度疾病', '疾病'],
+  ['特定疾病', '疾病'],
+  ['少儿特定', '疾病'],
+  ['罕见病', '疾病'],
+  ['恶性肿瘤', '疾病'],
+  ['癌症', '疾病'],
+  ['原位癌', '疾病'],
+  ['疾病', '疾病'],
   ['生存金', '生存金'],
   ['年金', '生存金'],
   ['满期', '生存金'],
@@ -3480,24 +3495,24 @@ export const GROUP_CATS = {
   '税优健康保险': '节税',
   '人寿-定期寿险': '身故',
   '年金-年金保险': '生存金',
-  '意外伤害保险': '意外',
-  '意外保险': '意外',
-  '意外伤害': '意外',
+  '意外伤害保险': '身故',
+  '意外保险': '身故',
+  '意外伤害': '身故',
 };
 
-export const DIM_ORDER = ['身故', '疾病', '医疗', '意外', '生存金', '节税'];
+export const DIM_ORDER = ['身故', '疾病', '医疗', '生存金', '节税'];
 
 export const GAP_ADVICE = {
-  '身故': '身故基础保额覆盖充足，建议关注定寿与终寿的梯队配置。',
+  '身故': '身故保障覆盖纯身故与意外身故双重风险，建议关注定寿、终寿与意外险的梯队配置。',
   '疾病': '重疾保额合计中等，面临大病医疗与收入中断损失，建议按需补充纯保障重疾险。',
   '医疗': '医疗责任已建立，建议搭配百万医疗防范大额自费药械支出风险。',
-  '意外': '日常出行与突发事故意外保障已生效，建议维持长期意外险额度。',
   '生存金': '年金/生存金利益明确，可提供稳定长期的确定性现金流储备。',
   '节税': '税优健康险及个人养老金产品每年最高可享受 12,000 元个人所得税税前扣除，兼具人身保障与节税增益。',
 };
 
 export function dim_of_third(name) {
   if (!name) return null;
+  if (String(name).includes('豁免')) return null;
   for (const [kw, dim] of DIM_THIRD) {
     if (name.includes(kw)) {
       return dim;
@@ -3506,30 +3521,242 @@ export function dim_of_third(name) {
   return null;
 }
 
+export function parse_amount_range(v) {
+  if (v === null || v === undefined || v === '') {
+    return { min: 0, max: 0, isRange: false };
+  }
+  if (typeof v === 'number') {
+    const n = Number.isFinite(v) ? v : 0;
+    return { min: n, max: n, isRange: false };
+  }
+  const s = String(v).replace(/[,，\s*]/g, '').trim();
+  if (!s || s === '-' || s === '—' || s === '是') {
+    return { min: 0, max: 0, isRange: false };
+  }
+  const rangeMatch = s.match(/^([\d.]+)(万|元)?[-~～—]([\d.]+)(万|元)?$/);
+  if (rangeMatch) {
+    const u2 = rangeMatch[4] || '';
+    const u1 = rangeMatch[2] || u2;
+    let a = parseFloat(rangeMatch[1]) || 0;
+    let b = parseFloat(rangeMatch[3]) || 0;
+    if (u1 === '万') a *= 10000;
+    if (u2 === '万') b *= 10000;
+    const lo = Math.min(a, b);
+    const hi = Math.max(a, b);
+    return { min: lo, max: hi, isRange: Math.abs(hi - lo) >= 1e-6 };
+  }
+  const wanMatch = s.match(/([\d.]+)万/);
+  if (wanMatch) {
+    const n = (parseFloat(wanMatch[1]) || 0) * 10000;
+    return { min: n, max: n, isRange: false };
+  }
+  const numMatch = s.match(/([\d.]+)/);
+  if (numMatch) {
+    const n = parseFloat(numMatch[1]) || 0;
+    return { min: n, max: n, isRange: false };
+  }
+  return { min: 0, max: 0, isRange: false };
+}
+
 export function fmt_amount(v, unit = '万') {
   if (v === null || v === undefined) {
     return '-';
   }
-  const s = String(v).replace(/,/g, '');
-  const m = s.match(/^([\d.]+)(?:-([\d.]+))?\*?$/);
+  if (typeof v === 'string') {
+    const trimmed = v.trim();
+    if (!trimmed) return '-';
+    if (trimmed === '已覆盖' || trimmed === '仅团体') return trimmed;
+  }
+  const s = String(v).replace(/[,，\s*]/g, '');
+  const m = s.match(/^([\d.]+)(万|元)?(?:[-~～—]([\d.]+)(万|元)?)?$/);
   if (!m) {
-    return s;
+    return String(v);
   }
-  const a = parseFloat(m[1]);
-  const b = m[2] ? parseFloat(m[2]) : null;
+  const u2 = m[4] || '';
+  const u1 = m[2] || u2;
+  let a = parseFloat(m[1]);
+  let b = m[3] ? parseFloat(m[3]) : null;
+  if (u1 === '万') a *= 10000;
+  if (b !== null && u2 === '万') b *= 10000;
   if (b !== null) {
-    return `${Number((a / 10000).toPrecision(6))}~${Number((b / 10000).toPrecision(6))}万`;
+    if (Math.abs(a - b) < 1e-6 || (a === 0 && b > 0)) {
+      a = b;
+      b = null;
+    } else {
+      const lo = Math.min(a, b);
+      const hi = Math.max(a, b);
+      if (hi < 10000) {
+        return `${Number(lo.toPrecision(6))}~${Number(hi.toPrecision(6))}元`;
+      }
+      return `${Number((lo / 10000).toPrecision(6))}~${Number((hi / 10000).toPrecision(6))}万`;
+    }
   }
-  return a >= 10000 ? `${Number((a / 10000).toPrecision(6))}万` : `${a}元`;
+  return a >= 10000 ? `${Number((a / 10000).toPrecision(6))}万` : `${Number(a.toPrecision(6))}元`;
 }
 
 export function parse_amount(v) {
-  if (v === null || v === undefined) {
-    return 0.0;
+  return parse_amount_range(v).max;
+}
+
+function isMedicalOnlyPolicy(name = '', cat = '') {
+  const n = String(name || '');
+  const c = String(cat || '');
+  if (c.includes('医疗') && !c.includes('疾病')) return true;
+  if (/(医疗|住院|门诊|特药|百万医|惠民保)/.test(n) && !/(重疾险|重大疾病保险|疾病保险)/.test(n)) return true;
+  return false;
+}
+
+function isPureAccidentMedical(name = '', cat = '') {
+  const n = String(name || '');
+  return /(意外医疗|意外伤害医疗|意外门急诊|意外住院)/.test(n) && !/(意外身故|综合意外|意外伤害保险)/.test(n);
+}
+
+function classifyDeathDuty(dutyName = '') {
+  const n = String(dutyName || '');
+  if (!n || /(豁免|医疗|住院|门诊|急诊|津贴)/.test(n)) return null;
+  if (/(意外.*身故|交通.*身故|航空.*身故|驾乘.*身故|水陆.*身故|特定意外.*身故|意外伤害(?:身故|保险金)?$)/.test(n)) {
+    return 'accident';
   }
-  const s = String(v).replace(/,/g, '');
-  const m = s.match(/([\d.]+)/);
-  return m ? parseFloat(m[1]) : 0.0;
+  if (/(身故|全残|高残)/.test(n) && !/(意外|交通|航空|驾乘|水陆)/.test(n)) {
+    return 'pure';
+  }
+  return null;
+}
+
+function getDiseaseBenefitForPolicy(p) {
+  const duties = p.保障责任 || [];
+  let p1Max = 0, p1Duty = '', p1Raw = '';
+  let p2Max = 0, p2Duty = '', p2Raw = '';
+  let p3Max = 0, p3Duty = '', p3Raw = '';
+
+  for (const item of duties) {
+    const dName = String(item.责任 || item.名称 || '');
+    if (!dName || /(豁免|医疗|住院|门诊|急诊|津贴|特药|特定药品|身故|全残|高残)/.test(dName)) continue;
+    if (dim_of_third(dName) !== '疾病') continue;
+    const rng = parse_amount_range(item.金额);
+    const num = rng.max;
+    if (num <= 0) continue;
+
+    const isMainCI = /(重大疾病|重度疾病|重症疾病|第二类重大疾病|重疾)/.test(dName)
+      && !/(轻症|轻度|中症|中度|第一类|特定|额外|关爱|第二次|第三次|多次|复发|转移|持续|豁免)/.test(dName);
+    if (isMainCI) {
+      if (num > p1Max) {
+        p1Max = num;
+        p1Duty = dName;
+        p1Raw = item.金额;
+      }
+      continue;
+    }
+
+    const isSecondaryCI = !/(轻症|轻度|中症|中度|第一类|原位癌|极早期)/.test(dName);
+    if (isSecondaryCI) {
+      if (num > p2Max) {
+        p2Max = num;
+        p2Duty = dName;
+        p2Raw = item.金额;
+      }
+      continue;
+    }
+
+    if (num > p3Max) {
+      p3Max = num;
+      p3Duty = dName;
+      p3Raw = item.金额;
+    }
+  }
+
+  if (p1Max > 0) return { amount: p1Max, dutyName: p1Duty, rawAmt: p1Raw || p1Max };
+  if (p2Max > 0) return { amount: p2Max, dutyName: p2Duty, rawAmt: p2Raw || p2Max };
+  if (p3Max > 0) return { amount: p3Max, dutyName: p3Duty, rawAmt: p3Raw || p3Max };
+
+  const fallbackRaw = p.基本保额 || p.保额 || p.详情?.属性?.基本保额 || '';
+  const fallbackAmt = parse_amount_range(fallbackRaw).max;
+  if (fallbackAmt > 0) {
+    return { amount: fallbackAmt, dutyName: '重大疾病保障', rawAmt: fallbackRaw };
+  }
+  return { amount: 0, dutyName: '重大疾病/疾病保障', rawAmt: '' };
+}
+
+function getDeathBenefitsForPolicy(p) {
+  const duties = p.保障责任 || [];
+  const pName = String(p.保险条款名称 || '');
+  const pCat = String(p.险种类别 || '');
+  let pureDeathMax = 0, pureOtherMax = 0, pureDuty = '';
+  let genAccMax = 0, specAccMax = 0, accDuty = '', isAdditive = false;
+
+  for (const item of duties) {
+    const dName = String(item.责任 || item.名称 || '');
+    const kind = classifyDeathDuty(dName);
+    if (!kind) continue;
+    const num = parse_amount_range(item.金额).max;
+    if (num <= 0) continue;
+
+    if (kind === 'pure') {
+      if (dName.includes('身故')) {
+        if (num > pureDeathMax) {
+          pureDeathMax = num;
+          pureDuty = dName;
+        }
+      } else if (num > pureOtherMax) {
+        pureOtherMax = num;
+        if (!pureDuty) pureDuty = dName;
+      }
+    } else if (kind === 'accident') {
+      const isSpecialAcc = /(航空|交通|自驾|驾乘|水陆|特定意外)/.test(dName);
+      if (/(额外|附加|加倍)/.test(dName)) isAdditive = true;
+      if (!isSpecialAcc) {
+        if (num > genAccMax) {
+          genAccMax = num;
+          accDuty = dName;
+        }
+      } else if (num > specAccMax) {
+        specAccMax = num;
+        if (!accDuty) accDuty = dName;
+      }
+    }
+  }
+
+  const pureDutyMax = pureDeathMax || pureOtherMax;
+  const accDutyMax = genAccMax || specAccMax;
+
+  const fallbackRaw = p.基本保额 || p.保额 || p.详情?.属性?.基本保额 || '';
+  const fallbackAmt = parse_amount_range(fallbackRaw).max;
+  const isLifeCat = pName.includes('寿') || pCat.includes('寿') || pCat.includes('两全');
+  const isAccCat = (pName.includes('意外') || pCat.includes('意外')) && !isPureAccidentMedical(pName, pCat);
+
+  const pureFallback = (pureDutyMax === 0 && isLifeCat) ? fallbackAmt : 0;
+  const accOnlyFallback = (accDutyMax === 0 && pureDutyMax === 0 && !isLifeCat && isAccCat) ? fallbackAmt : 0;
+
+  const policyPure = pureDutyMax || pureFallback;
+  let policyAcc = 0;
+  if (accDutyMax > 0) {
+    policyAcc = isAdditive ? (policyPure + accDutyMax) : Math.max(policyPure, accDutyMax);
+  } else if (accOnlyFallback > 0) {
+    policyAcc = policyPure + accOnlyFallback;
+  } else {
+    policyAcc = policyPure;
+  }
+
+  let deathType = 'pure';
+  if (policyPure > 0 && policyAcc > policyPure) deathType = 'both';
+  else if (policyPure === 0 && policyAcc > 0) deathType = 'accident';
+
+  let rawDisplay = '';
+  if (deathType === 'both') {
+    rawDisplay = `${fmt_amount(policyPure)} / 意外${fmt_amount(policyAcc)}`;
+  } else if (deathType === 'accident') {
+    rawDisplay = `意外${fmt_amount(policyAcc)}`;
+  } else if (policyPure > 0) {
+    rawDisplay = fmt_amount(policyPure);
+  }
+
+  return {
+    pureAmount: policyPure,
+    accidentAmount: policyAcc,
+    dutyName: pureDuty || accDuty || (deathType === 'accident' ? '意外身故保障' : '身故责任'),
+    rawDisplay,
+    deathType,
+  };
 }
 
 export const buildAnalysis = build;
@@ -3582,6 +3809,8 @@ export function build(raw) {
     const coveredDims = new Set();
     const name = p.保险条款名称 || "";
     let cat = p.险种类别 || "";
+    const isMedicalOnly = isMedicalOnlyPolicy(name, cat);
+    const isPureAccMed = isPureAccidentMedical(name, cat);
 
     // 名字中有「意外伤害」或「意外」的保险，且未手动覆盖险种类别时，划归意外险
     if ((name.includes("意外伤害") || name.includes("意外") || cat.includes("意外伤害") || cat.includes("意外")) && (!cat || cat === '其他' || cat === '在案险种')) {
@@ -3595,17 +3824,21 @@ export function build(raw) {
       p.险种类别 = '健康-护理保险';
     }
 
-    if (cat.includes("意外") || name.includes("意外")) coveredDims.add("意外");
+    if ((cat.includes("意外") || name.includes("意外")) && !isPureAccMed) coveredDims.add("身故");
     if (cat.includes("寿") || name.includes("寿")) coveredDims.add("身故");
-    if (cat.includes("重疾") || cat.includes("疾病") || name.includes("重疾") || name.includes("疾病") || name.includes("康健") || name.includes("健康源")) coveredDims.add("疾病");
-    if (cat.includes("医疗") || name.includes("医疗") || name.includes("住院") || name.includes("津贴") || cat.includes("护理") || name.includes("护理") || name.includes("岁岁享")) coveredDims.add("医疗");
+    if (!isMedicalOnly && (cat.includes("重疾") || cat.includes("疾病") || name.includes("重疾") || name.includes("疾病") || name.includes("康健") || name.includes("健康源"))) {
+      coveredDims.add("疾病");
+    }
+    if (cat.includes("医疗") || name.includes("医疗") || name.includes("住院") || name.includes("津贴") || cat.includes("护理") || name.includes("护理") || name.includes("岁岁享") || isPureAccMed) coveredDims.add("医疗");
     if (cat.includes("年金") || cat.includes("养老") || name.includes("养老") || name.includes("年金")) coveredDims.add("生存金");
     if (cat.includes("护理") || name.includes("护理") || name.includes("岁岁享")) coveredDims.add("护理");
 
     (p.保障责任 || []).forEach(resp => {
       const respName = resp.责任 || resp.名称 || "";
       const d = dim_of_third(respName);
-      if (d) coveredDims.add(d);
+      if (!d) return;
+      if (d === '疾病' && isMedicalOnly) return;
+      coveredDims.add(d);
     });
 
     // 严格限定或遵循用户自定义税优标记
@@ -3658,8 +3891,11 @@ export function build(raw) {
     }
     p.is_tax_advantaged = isTaxAdvantaged;
 
+    const normalizeDimList = (arr) => Array.from(new Set(
+      (arr || []).map(d => (d === '意外' ? '身故' : d)).filter(d => DIM_ORDER.includes(d))
+    ));
     if (Array.isArray(p.custom_dims)) {
-      p.covered_dims = p.custom_dims.filter(d => DIM_ORDER.includes(d));
+      p.covered_dims = normalizeDimList(p.custom_dims);
       // custom_dims 包含「节税」时同步 is_tax_advantaged，确保节税模块实时更新
       if (p.custom_dims.includes('节税') || isTaxAdvantaged) {
         if (!p.covered_dims.includes('节税')) p.covered_dims.push('节税');
@@ -3669,6 +3905,7 @@ export function build(raw) {
         p.is_tax_advantaged = isTaxAdvantaged;
       }
     } else if (Array.isArray(p.covered_dims)) {
+      p.covered_dims = normalizeDimList(p.covered_dims);
       if (isTaxAdvantaged && !p.covered_dims.includes('节税')) {
         p.covered_dims.push('节税');
       }
@@ -3884,22 +4121,35 @@ export function build(raw) {
   for (const dim of DIM_ORDER) {
     dims[dim] = { amount: 0.0, text: '0', source: [], policies: [], group_policies: [] };
   }
+  dims['身故'].pure_amount = 0.0;
+  dims['身故'].pure_text = '0元';
+  dims['身故'].accident_amount = 0.0;
+  dims['身故'].accident_text = '0元';
 
-  const addSourceItem = (dim, p, dutyName, amtVal) => {
+  const upsertSourceItem = (dim, p, dutyName, amtVal, extra = null) => {
     const isRider = p.is_rider || p.主附险 === '附加险';
     if (isRider) return; // 保障额度内只记录主险，避免与附加险重复展示与计算
     const d = dims[dim];
     if (!d) return;
-    const exists = d.source.some(s => s.保单号 === p.保单号 && s.名称 === p.保险条款名称);
-    if (!exists) {
+    const existing = d.source.find(s => s.保单号 === p.保单号 && s.名称 === p.保险条款名称);
+    if (!existing) {
       d.source.push({
         '保单号': p.保单号,
         '公司': p.公司,
         '名称': p.保险条款名称,
         '责任': dutyName || '',
-        '金额': amtVal || '',
+        '金额': amtVal !== undefined && amtVal !== null ? amtVal : '',
         'is_rider': false,
+        ...(extra || {}),
       });
+    } else {
+      const prevAmt = parse_amount_range(existing.金额).max;
+      const nextAmt = parse_amount_range(amtVal).max;
+      if (nextAmt > prevAmt || (!existing.金额 && amtVal)) {
+        existing.责任 = dutyName || existing.责任;
+        existing.金额 = amtVal;
+      }
+      if (extra) Object.assign(existing, extra);
     }
   };
 
@@ -3913,18 +4163,25 @@ export function build(raw) {
     }
   };
 
+  let policyDiseaseSum = 0;
+  let policyPureDeathSum = 0;
+  let policyAccDeathSum = 0;
+
   for (const p of personal) {
     const pName = p.保险条款名称 || '';
     const pCat = p.险种类别 || '';
+    const isRider = p.is_rider || p.主附险 === '附加险';
+    const isMedicalOnly = isMedicalOnlyPolicy(pName, pCat);
+    const isPureAccMed = isPureAccidentMedical(pName, pCat);
+    const customDims = Array.isArray(p.custom_dims) ? p.custom_dims : null;
 
-    // 辅助：从当前保单所有责任中获取属于该维度的最高保额
     const getDimBenefitAmount = (dim) => {
       let maxAmt = 0;
       let rawAmt = '';
       if (p.保障责任 && p.保障责任.length > 0) {
         for (const item of p.保障责任) {
           if (dim_of_third(item.责任 || item.名称 || '') === dim) {
-            const num = parse_amount(item.金额);
+            const num = parse_amount_range(item.金额).max;
             if (num > maxAmt) {
               maxAmt = num;
               rawAmt = item.金额;
@@ -3935,39 +4192,64 @@ export function build(raw) {
       return rawAmt || (maxAmt > 0 ? maxAmt : '');
     };
 
-    // 1. 先通过条目级保障责任提取（含主附险）
+    // 1. 医疗与生存金责任（按条目标记最高保额，不锁死首条）
     if (p.保障责任 && p.保障责任.length > 0) {
       for (const item of p.保障责任) {
         const dim = dim_of_third(item.责任 || item.名称 || '');
-        if (!dim) continue;
-        const amt = parse_amount(item.金额);
-        const d = dims[dim];
-        d.amount = Math.max(d.amount, amt);
+        if (!dim || dim === '身故' || dim === '疾病' || !dims[dim]) continue;
+        const amt = parse_amount_range(item.金额).max;
+        dims[dim].amount = Math.max(dims[dim].amount, amt);
         addPolicyCount(dim, p);
-        addSourceItem(dim, p, item.责任 || item.名称, item.金额);
+        upsertSourceItem(dim, p, item.责任 || item.名称, item.金额);
       }
     }
 
-    // 2. 险种类别与条款名称保底归属
-    if (pName.includes('意外') || pCat.includes('意外') || (p.covered_dims && p.covered_dims.includes('意外'))) {
-      addPolicyCount('意外', p);
-      addSourceItem('意外', p, '意外伤害综合保障', getDimBenefitAmount('意外') || p.保障责任?.[0]?.金额 || '');
-    }
-    if (pName.includes('寿') || pCat.includes('寿') || (p.covered_dims && p.covered_dims.includes('身故'))) {
-      addPolicyCount('身故', p);
-      addSourceItem('身故', p, '身故责任', getDimBenefitAmount('身故') || '');
-    }
-    if (pName.includes('重疾') || pName.includes('疾病') || pCat.includes('疾病') || pName.includes('康健') || (p.covered_dims && p.covered_dims.includes('疾病'))) {
+    // 2. 疾病维度：严格按主重疾优先提取，且纯医疗险不自动归入疾病
+    const hasDiseaseCat = !isMedicalOnly && (
+      pName.includes('重疾') || pName.includes('疾病') || pCat.includes('疾病') || pName.includes('康健') || pName.includes('健康源') ||
+      (p.covered_dims && p.covered_dims.includes('疾病'))
+    );
+    const hasDiseaseManual = customDims && customDims.includes('疾病');
+    if (hasDiseaseCat || hasDiseaseManual) {
+      const disInfo = getDiseaseBenefitForPolicy(p);
       addPolicyCount('疾病', p);
-      addSourceItem('疾病', p, '重大疾病/疾病保障', getDimBenefitAmount('疾病') || '');
+      if (!isRider && disInfo.amount > 0) {
+        policyDiseaseSum += disInfo.amount;
+        dims['疾病'].amount = Math.max(dims['疾病'].amount, disInfo.amount);
+      }
+      upsertSourceItem('疾病', p, disInfo.dutyName, disInfo.rawAmt);
     }
-    if (pName.includes('医疗') || pCat.includes('医疗') || pName.includes('住院') || (p.covered_dims && p.covered_dims.includes('医疗'))) {
+
+    // 3. 身故维度：合并纯身故（寿险/带身故主险）与意外身故（意外险，排除纯意外医疗）
+    const hasDeathDuty = (p.保障责任 || []).some(item => classifyDeathDuty(item.责任 || item.名称 || '') !== null);
+    const hasDeathCat = pName.includes('寿') || pCat.includes('寿') || pCat.includes('两全') ||
+      ((pName.includes('意外') || pCat.includes('意外')) && !isPureAccMed) ||
+      (p.covered_dims && p.covered_dims.includes('身故'));
+    if (hasDeathDuty || hasDeathCat) {
+      const deathInfo = getDeathBenefitsForPolicy(p);
+      addPolicyCount('身故', p);
+      if (!isRider) {
+        policyPureDeathSum += deathInfo.pureAmount;
+        policyAccDeathSum += deathInfo.accidentAmount;
+        dims['身故'].pure_amount = Math.max(dims['身故'].pure_amount, deathInfo.pureAmount);
+        dims['身故'].accident_amount = Math.max(dims['身故'].accident_amount, deathInfo.accidentAmount);
+        dims['身故'].amount = Math.max(dims['身故'].amount, deathInfo.pureAmount);
+      }
+      upsertSourceItem('身故', p, deathInfo.dutyName, deathInfo.rawDisplay, {
+        纯身故金额: deathInfo.pureAmount,
+        意外身故金额: deathInfo.accidentAmount,
+        death_type: deathInfo.deathType,
+      });
+    }
+
+    // 4. 医疗与生存金保底归属
+    if (pName.includes('医疗') || pCat.includes('医疗') || pName.includes('住院') || isPureAccMed || (p.covered_dims && p.covered_dims.includes('医疗'))) {
       addPolicyCount('医疗', p);
-      addSourceItem('医疗', p, '住院医疗费用补偿', getDimBenefitAmount('医疗') || '');
+      upsertSourceItem('医疗', p, '住院医疗费用补偿', getDimBenefitAmount('医疗') || '');
     }
     if (pName.includes('养老') || pName.includes('年金') || pCat.includes('年金') || (p.covered_dims && p.covered_dims.includes('生存金'))) {
       addPolicyCount('生存金', p);
-      addSourceItem('生存金', p, '养老年金/生存金储备', getDimBenefitAmount('生存金') || '');
+      upsertSourceItem('生存金', p, '养老年金/生存金储备', getDimBenefitAmount('生存金') || '');
     }
   }
 
@@ -3977,11 +4259,14 @@ export function build(raw) {
     const pCat = p.险种类别 || '';
     let dim = GROUP_CATS[pCat];
     if (!dim) {
-      if (pName.includes('意外') || pCat.includes('意外')) dim = '意外';
+      if (isPureAccidentMedical(pName, pCat)) dim = '医疗';
+      else if (pName.includes('意外') || pCat.includes('意外')) dim = '身故';
       else if (pName.includes('医疗') || pCat.includes('医疗')) dim = '医疗';
       else if (pName.includes('疾病') || pName.includes('重疾') || pCat.includes('疾病')) dim = '疾病';
       else if (pName.includes('寿') || pCat.includes('寿')) dim = '身故';
       else if (pName.includes('年金') || pName.includes('养老')) dim = '生存金';
+    } else if (dim === '身故' && isPureAccidentMedical(pName, pCat)) {
+      dim = '医疗';
     }
     if (dim && dims[dim]) {
       const d = dims[dim];
@@ -4087,17 +4372,97 @@ export function build(raw) {
     });
   }
 
-  // 用汇总的一级金额覆盖文本（区间等）
+  // 用汇总的一级金额 / 二级明细 / 精读明细综合确定各维度最终额度
+  const coverageDetail = raw?.coverage_detail || {};
   const summary_text = {};
-  for (const [name, g] of Object.entries(summary)) {
-    summary_text[name] = g.金额;
+  for (const [name, g] of Object.entries(summary || {})) {
+    if (g && g.金额 !== undefined && g.金额 !== null && String(g.金额).trim() !== '' && String(g.金额).trim() !== '-') {
+      summary_text[name] = g.金额;
+    }
   }
+
+  const pickLevel2OrDetail = (dimKey, matcher, excludeMatcher = null) => {
+    const lv2 = summary?.[dimKey]?.['二级'] || {};
+    for (const [k, val] of Object.entries(lv2)) {
+      if (!matcher.test(k)) continue;
+      if (excludeMatcher && excludeMatcher.test(k)) continue;
+      const r = parse_amount_range(val);
+      if (r.max > 0) return val;
+    }
+    const det = coverageDetail?.[dimKey] || {};
+    for (const [k, obj] of Object.entries(det)) {
+      if (!matcher.test(k)) continue;
+      if (excludeMatcher && excludeMatcher.test(k)) continue;
+      const val = obj && typeof obj === 'object' ? obj['金额'] : obj;
+      const r = parse_amount_range(val);
+      if (r.max > 0) return val;
+    }
+    return null;
+  };
+
+  // 疾病维度：优先二级/精读主重疾，其次特定/肿瘤，其次一级区间上限，再回退个人主险叠加之和
+  const diseaseMainLv2 = pickLevel2OrDetail(
+    '疾病责任',
+    /(重大疾病|重度疾病|重症疾病|重疾)/,
+    /(医疗|豁免|津贴|轻症|轻度|中症|中度|第一类|特定|额外)/
+  );
+  const diseaseSecLv2 = diseaseMainLv2 ? null : pickLevel2OrDetail(
+    '疾病责任',
+    /(特定疾病|恶性肿瘤|癌症|中症|轻症|疾病)/,
+    /(医疗|豁免|津贴)/
+  );
+  const diseaseSumVal = parse_amount_range(summary_text['疾病责任']).max > 0 ? summary_text['疾病责任'] : null;
+  const diseaseFinalRaw = diseaseMainLv2
+    ?? diseaseSecLv2
+    ?? diseaseSumVal
+    ?? (policyDiseaseSum > 0 ? policyDiseaseSum : (dims['疾病'].amount > 0 ? dims['疾病'].amount : (dims['疾病'].policies.length > 0 ? '已覆盖' : 0)));
+
+  // 身故维度：分别提取「纯身故」与「意外身故」
+  let pureDeathRaw = pickLevel2OrDetail(
+    '身故责任',
+    /(疾病身故|一般身故|非意外身故|普通身故|自然身故|^身故(?:责任|保险金)?$)/,
+    /(意外|交通|航空|驾乘|水陆|特定|豁免)/
+  );
+  let accDeathRaw = pickLevel2OrDetail(
+    '身故责任',
+    /(身故-意外身故|一般意外身故|意外伤害身故|^意外身故$)/,
+    /(豁免|医疗)/
+  ) || pickLevel2OrDetail('身故责任', /意外身故/, /(豁免|医疗)/);
+
+  const deathSummaryVal = summary_text['身故责任'];
+  const deathSummaryRange = parse_amount_range(deathSummaryVal);
+  if (pureDeathRaw === null && accDeathRaw === null && deathSummaryVal !== undefined && deathSummaryRange.max > 0) {
+    if (deathSummaryRange.isRange) {
+      pureDeathRaw = deathSummaryRange.min;
+      accDeathRaw = deathSummaryRange.max;
+    } else if (policyPureDeathSum === 0 && policyAccDeathSum > 0) {
+      pureDeathRaw = 0;
+      accDeathRaw = deathSummaryRange.max;
+    } else {
+      pureDeathRaw = deathSummaryRange.max;
+      accDeathRaw = Math.max(deathSummaryRange.max, policyAccDeathSum);
+    }
+  }
+  if (pureDeathRaw === null) {
+    pureDeathRaw = policyPureDeathSum > 0 ? policyPureDeathSum : (dims['身故'].pure_amount > 0 ? dims['身故'].pure_amount : 0);
+  }
+  const pureAmtNum = parse_amount_range(pureDeathRaw).max;
+  if (accDeathRaw === null) {
+    const accCandidate = Math.max(pureAmtNum, policyAccDeathSum, dims['身故'].accident_amount || 0);
+    accDeathRaw = accCandidate > 0 ? accCandidate : 0;
+  } else {
+    const accNum = parse_amount_range(accDeathRaw).max;
+    if (pureAmtNum > accNum) accDeathRaw = pureAmtNum;
+  }
+
+  const medSumValid = parse_amount_range(summary_text['医疗责任']).max > 0 ? summary_text['医疗责任'] : undefined;
+  const surSumValid = parse_amount_range(summary_text['生存金责任']).max > 0 ? summary_text['生存金责任'] : undefined;
+
   const dim_text = {
-    '身故': summary_text['身故责任'] !== undefined ? summary_text['身故责任'] : (dims['身故'].amount > 0 ? dims['身故'].amount : (dims['身故'].policies.length > 0 ? '已覆盖' : 0)),
-    '疾病': summary_text['疾病责任'] !== undefined ? summary_text['疾病责任'] : (dims['疾病'].amount > 0 ? dims['疾病'].amount : (dims['疾病'].policies.length > 0 ? '已覆盖' : 0)),
-    '医疗': summary_text['医疗责任'] !== undefined ? summary_text['医疗责任'] : (dims['医疗'].amount > 0 ? dims['医疗'].amount : (dims['医疗'].policies.length > 0 ? '已覆盖' : 0)),
-    '意外': summary_text['意外责任'] !== undefined ? summary_text['意外责任'] : (dims['意外'].amount > 0 ? dims['意外'].amount : (dims['意外'].policies.length > 0 ? '已覆盖' : (dims['意外'].group_policies.length > 0 ? '仅团体' : 0))),
-    '生存金': summary_text['生存金责任'] !== undefined ? summary_text['生存金责任'] : (dims['生存金'].amount > 0 ? dims['生存金'].amount : (dims['生存金'].policies.length > 0 ? '已覆盖' : 0)),
+    '身故': pureDeathRaw,
+    '疾病': diseaseFinalRaw,
+    '医疗': medSumValid !== undefined ? medSumValid : (dims['医疗'].amount > 0 ? dims['医疗'].amount : (dims['医疗'].policies.length > 0 ? '已覆盖' : 0)),
+    '生存金': surSumValid !== undefined ? surSumValid : (dims['生存金'].amount > 0 ? dims['生存金'].amount : (dims['生存金'].policies.length > 0 ? '已覆盖' : 0)),
     '节税': taxDeductAmount,
   };
 
@@ -4109,20 +4474,43 @@ export function build(raw) {
       if (typeof rawVal === 'number') {
         d.amount = rawVal;
       } else if (typeof rawVal === 'string') {
-        const s = rawVal.replace(/[,，\s]/g, '');
-        const mWan = s.match(/([\d.]+)\s*万/);
-        if (mWan) {
-          d.amount = (parseFloat(mWan[1]) || 0) * 10000;
-        } else {
-          const mNum = s.match(/([\d.]+)/);
-          if (mNum) d.amount = parseFloat(mNum[1]) || 0;
-        }
+        const rng = parse_amount_range(rawVal);
+        if (rng.max > 0) d.amount = rng.max;
       }
     } else {
       d.text = fmt_amount(d.amount);
     }
 
-    if (dim === '疾病') {
+    if (dim === '身故') {
+      d.pure_amount = parse_amount_range(pureDeathRaw).max;
+      d.pure_text = d.pure_amount > 0 ? fmt_amount(pureDeathRaw) : (d.policies.length > 0 && parse_amount_range(accDeathRaw).max === 0 ? '已覆盖' : '0元');
+      d.accident_amount = Math.max(d.pure_amount, parse_amount_range(accDeathRaw).max);
+      d.accident_text = d.accident_amount > 0 ? fmt_amount(d.accident_amount) : '0元';
+      d.amount = d.pure_amount;
+      d.text = d.pure_text;
+
+      if (d.pure_amount >= 1000000) {
+        d.covered = true;
+        d.group_only = false;
+        d.gap = false;
+        d.status = '已覆盖';
+      } else if (d.pure_amount > 0 || d.accident_amount > 0 || d.policies.length > 0) {
+        d.covered = false;
+        d.group_only = false;
+        d.gap = false;
+        d.status = '可补充';
+      } else if (d.group_policies.length > 0) {
+        d.covered = false;
+        d.group_only = true;
+        d.gap = false;
+        d.status = '仅团体';
+      } else {
+        d.covered = false;
+        d.group_only = false;
+        d.gap = true;
+        d.status = '缺失';
+      }
+    } else if (dim === '疾病') {
       // 疾病保额低于 20w (200,000 元) 显示黄色「可补充」
       if (d.amount >= 200000) {
         d.covered = true;
@@ -4225,8 +4613,8 @@ export function build(raw) {
   // ---------- 核心保障状态与财富蓄水池指标 ----------
   const illAmt = dims['疾病']?.amount || 0;
   const medAmt = dims['医疗']?.amount || 0;
-  const lifeAmt = dims['身故']?.amount || 0;
-  const accAmt = dims['意外']?.amount || 0;
+  const lifeAmt = dims['身故']?.pure_amount ?? dims['身故']?.amount ?? 0;
+  const accAmt = dims['身故']?.accident_amount ?? 0;
   const hasProtectionIll = illAmt >= 200000;
   const hasProtectionMed = medAmt >= 1000000;
   const hasSavings = (cv_total > 50000) || (summary['生存金责任']?.金额 && summary['生存金责任']?.金额 !== '0.00') || personal.some(p => (p.险种类别 || '').includes('年金') || (p.险种类别 || '').includes('两全') || ((p.险种类别 || '').includes('寿险') && parse_amount(p.现金价值) > 30000));
@@ -4342,7 +4730,7 @@ export function build(raw) {
     const str_red = ['险种层次清晰，长短险协同良好'];
     const wk_red = [];
     const medCount = (dims['医疗']?.policies || []).length;
-    const accCount = (dims['意外']?.policies || []).length;
+    const accCount = personal.filter(p => !p.is_rider && p.主附险 !== '附加险' && ((p.险种类别 || '').includes('意外') || (p.保险条款名称 || '').includes('意外'))).length;
     if (medCount >= 4 && medAmt < 2000000) {
       sc_red -= 18;
       wk_red.push(`在案 ${medCount} 份医疗保单，存在小额报销型责任重叠`);
@@ -4572,8 +4960,8 @@ export function build(raw) {
     });
   }
 
-  // 1.5 意外伤害与伤残保障缺失
-  if (dims['意外']?.gap) {
+  // 1.5 意外身故伤残保障缺失（仅当纯身故未缺失但意外身故为 0 时补充提示）
+  if (!dims['身故']?.gap && accAmt === 0) {
     insights.push({
       category: 'danger',
       level: 'danger',
@@ -4845,7 +5233,7 @@ export function build(raw) {
       level: 'positive',
       badge: '🟢 优势亮点',
       title: '家庭顶梁柱责任对冲有力',
-      desc: `身故与人身保障覆盖达 ${dims['身故']?.text || '高额覆盖'}，对家庭中长期负债、房贷及赡养抚养责任形成了充分的杠杆保护。`,
+      desc: `身故保障覆盖达纯身故 ${dims['身故']?.pure_text || '高额覆盖'} / 意外身故 ${dims['身故']?.accident_text || '高额覆盖'}，对家庭中长期负债、房贷及赡养抚养责任形成了充分的杠杆保护。`,
     });
   }
 
@@ -5975,20 +6363,35 @@ function _parse_policy_item(item) {
   }
   out['属性'] = attrs;
 
-  // 保障责任（本项表格：序号/责任/金额）
+  // 保障责任（本项表格：序号/责任/金额，支持跨 token 换行名称、带*及区间金额）
   const texts = ws.map(w => _clean(w.t));
   const duties = [];
+  const isDutyAmt = (s) => /^[\d,]+\.\d{2}\*?(?:[-~～—][\d,]+\.\d{2}\*?)?$/.test(s)
+    || /^[\d,]{3,}\*?$/.test(s)
+    || s === '是' || s === '-' || s === '—';
   let i = 0;
   while (i < texts.length) {
     if (/^\d{2}$/.test(texts[i])) {
       const seq = texts[i];
-      const duty = texts[i + 1] || '';
-      const amt = texts[i + 2] || '';
-      if (duty && (/^[\d,]+\.\d{2}$/.test(amt) || amt === '是' || amt === '-')) {
-        duties.push({ '序号': seq, '责任': duty, '金额': amt === '是' ? undefined : amt });
-        i += 3;
-        continue;
+      let matched = false;
+      for (let span = 1; span <= 3 && i + 1 + span < texts.length; span++) {
+        const amtCandidate = texts[i + 1 + span];
+        if (isDutyAmt(amtCandidate)) {
+          const dutyParts = texts.slice(i + 1, i + 1 + span).filter(Boolean);
+          const duty = dutyParts.join('');
+          if (duty && !/^\d{2}$/.test(duty)) {
+            duties.push({
+              '序号': seq,
+              '责任': duty,
+              '金额': amtCandidate === '是' ? undefined : amtCandidate,
+            });
+            i += 2 + span;
+            matched = true;
+            break;
+          }
+        }
       }
+      if (matched) continue;
     }
     i++;
   }
@@ -6116,11 +6519,12 @@ export async function parse_family_list(doc) {
 
 // 保障责任二级项 → 一级维度归类（按名称语义）
 function match_dim2(name) {
-  if (name.startsWith('身故')) return '身故责任';
-  if (name.startsWith('全残') || name.startsWith('高残')) return '全残/高残责任';
-  if (name.startsWith('伤残')) return '伤残责任';
-  if (name.includes('医疗')) return '医疗责任';
-  if (/^(重大|中症|轻症|特定)?疾病/.test(name)) return '疾病责任';
+  if (!name) return '其他责任';
+  if (name.includes('身故')) return '身故责任';
+  if (name.includes('全残') || name.includes('高残')) return '全残/高残责任';
+  if (name.includes('伤残')) return '伤残责任';
+  if (name.includes('医疗') || /(特药|药品|质子|重离子|住院|门诊|急诊|津贴)/.test(name)) return '医疗责任';
+  if (!name.includes('豁免') && /(重大|重度|重症|中症|中度|轻症|轻度|特定|少儿|罕见)?疾病|重疾|恶性肿瘤|癌症|原位癌|极早期/.test(name)) return '疾病责任';
   if (/^(满期保险金|年金|关爱金|祝寿金|生存金|红利|分红|特别保险金|教育金)/.test(name)) return '生存金责任';
   return '其他责任';
 }
@@ -6170,11 +6574,29 @@ export async function parse_coverage_summary(doc) {
     const [header_y, boundaries, words] = tc;
     const rows = group_rows(header_y, boundaries, words, headerWords);
 
+    const anchors = rows
+      .filter(r => r.col0 && top_names.has(r.col0))
+      .sort((a, b) => a.y - b.y);
     const lv1 = {};
+    for (let idx = 0; idx < anchors.length; idx++) {
+      const a = anchors[idx];
+      const yMin = idx === 0 ? a.y - 12 : (anchors[idx - 1].y + a.y) / 2;
+      const yMax = idx + 1 < anchors.length ? (a.y + anchors[idx + 1].y) / 2 : a.y + 40;
+      const col1Parts = rows
+        .filter(r => r.col1 && r.y >= yMin && r.y < yMax && (!r.col0 || r.col0 === a.col0))
+        .sort((r1, r2) => r1.y - r2.y)
+        .map(r => r.col1.trim())
+        .filter(Boolean);
+      lv1[a.col0] = col1Parts.join('') || a.col1 || '';
+    }
+
     const lv2 = [];
     for (const r of rows) {
-      if (r.col0 && top_names.has(r.col0)) lv1[r.col0] = r.col1 || '';
-      if (r.col2) lv2.push([r.col2, r.col3 || '']);
+      if (r.col2) {
+        lv2.push([r.col2, r.col3 || '']);
+      } else if (r.col3 && lv2.length > 0 && /[-~～—]$/.test(lv2[lv2.length - 1][1])) {
+        lv2[lv2.length - 1][1] += r.col3.trim();
+      }
     }
     if (!Object.keys(lv1).length) continue;
 
@@ -6248,14 +6670,19 @@ export async function parse_coverage_detail(doc) {
         lv2.push([r.col0, r.col1 || '', r.y]);
       }
     }
+    lv2.sort((a, b) => a[2] - b[2]);
     if (!lv2.length) continue;
     const out = {};
-    for (const [name2] of lv2) out[name2] = { '金额': '', '三级': {} };
-    for (const r of rows) {
-      if (r.col0) {
-        if (/^(年度20\d{2}年|保障金额|未来.*明细|保险期间|缴费期间)/.test(r.col0)) continue;
-        out[r.col0]['金额'] = r.col1 || '';
-      }
+    for (let idx = 0; idx < lv2.length; idx++) {
+      const [name2, rawAmt2, y2] = lv2[idx];
+      const yMin = idx === 0 ? y2 - 12 : (lv2[idx - 1][2] + y2) / 2;
+      const yMax = idx + 1 < lv2.length ? (y2 + lv2[idx + 1][2]) / 2 : y2 + 40;
+      const col1Parts = rows
+        .filter(r => r.col1 && r.y >= yMin && r.y < yMax && (!r.col0 || r.col0 === name2))
+        .sort((r1, r2) => r1.y - r2.y)
+        .map(r => r.col1.trim())
+        .filter(Boolean);
+      out[name2] = { '金额': col1Parts.join('') || rawAmt2 || '', '三级': {} };
     }
     // 三级归属：名称前缀 → 金额求和 → 位置兜底
     // （三级行可能排在对应二级的上方/夹层，单靠位置不可靠；生存金“年金”由普通年金+养老年金求和得出）

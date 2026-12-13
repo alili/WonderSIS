@@ -948,3 +948,292 @@ test('Policy Review removes Noninsurance branding and unifies AIA Red (#D31145) 
   assert.ok(listTabActive && listTabActive[0].includes('background: var(--primary)') && listTabActive[0].includes('color: var(--primary-text)'));
   assert.ok(appJs.includes('.footer-agent-qrcode-wrap.is-empty'));
 });
+
+test('POI engine removes 意外 dimension, splits 身故 into pure & accident death, and fixes 疾病 quota recognition', async () => {
+  const engineUrl = pathToFileURL(path.join(ROOT, 'src/poi/static/poi_engine.js')).href;
+  const engine = await import(engineUrl);
+
+  assert.deepEqual(engine.DIM_ORDER, ['身故', '疾病', '医疗', '生存金', '节税']);
+  assert.equal(engine.dim_of_third('重大疾病豁免保费'), null);
+  assert.equal(engine.dim_of_third('恶性肿瘤院外特定药品费用医疗'), '医疗');
+  assert.equal(engine.dim_of_third('意外身故保险金'), '身故');
+
+  // 1. coverage_summary 含二级拆分 + 疾病区间（一级 10~50万，二级重大疾病 50万）
+  const rawWithSummary = {
+    meta: { 客户姓名: '测试甲', 生成日期: '2026-12-13' },
+    overview: {},
+    insured_policies: [
+      {
+        团个: '个人',
+        公司: '友邦人寿',
+        险种类别: '健康-疾病保险',
+        保险条款名称: '友邦友如意重疾险',
+        保单号: 'CI01',
+        主附险: '主险',
+        is_rider: false
+      },
+      {
+        团个: '个人',
+        公司: '平安人寿',
+        险种类别: '意外伤害保险',
+        保险条款名称: '平安百万综合意外险',
+        保单号: 'ACC01',
+        主附险: '主险',
+        is_rider: false
+      }
+    ],
+    applicant_policies: [],
+    coverage_summary: {
+      身故责任: {
+        金额: '500,000.00-1,500,000.00',
+        二级: {
+          '身故-疾病身故': '500,000.00',
+          '身故-意外身故': '1,500,000.00'
+        }
+      },
+      疾病责任: {
+        金额: '100,000.00-500,000.00',
+        二级: {
+          '轻症疾病': '100,000.00',
+          '重大疾病': '500,000.00'
+        }
+      },
+      医疗责任: { 金额: '2,000,000.00', 二级: {} },
+      生存金责任: { 金额: '0.00', 二级: {} }
+    },
+    monthly: [],
+    annual: {},
+    policy_details: [
+      {
+        保单号: 'CI01',
+        公司: '友邦人寿',
+        条款名称: '友邦友如意重疾险',
+        主附险: '主险',
+        保障责任: [
+          { 序号: '01', 责任: '轻症疾病保险金', 金额: '100,000.00' },
+          { 序号: '02', 责任: '重大疾病豁免保费', 金额: '-' },
+          { 序号: '03', 责任: '第二类重大疾病保险金', 金额: '500,000.00' }
+        ]
+      }
+    ],
+    family_list: {},
+    coverage_detail: {},
+    future_detail: {}
+  };
+
+  const m1 = engine.build(rawWithSummary);
+  assert.equal('意外' in m1.person.dimensions, false);
+  assert.equal(m1.person.dimensions['身故'].pure_amount, 500000);
+  assert.equal(m1.person.dimensions['身故'].pure_text, '50万');
+  assert.equal(m1.person.dimensions['身故'].accident_amount, 1500000);
+  assert.equal(m1.person.dimensions['身故'].accident_text, '150万');
+  assert.equal(m1.person.dimensions['疾病'].amount, 500000);
+  assert.equal(m1.person.dimensions['疾病'].text, '50万');
+  assert.equal(m1.person.dimensions['疾病'].status, '已覆盖');
+  const ciSrc = m1.person.dimensions['疾病'].source.find(s => s.保单号 === 'CI01');
+  assert.ok(ciSrc);
+  assert.equal(ciSrc.金额, '500,000.00');
+
+  // 2. 无二级时疾病一级区间取上限；身故一级区间拆分纯身故与意外身故
+  const rawRangeOnly = {
+    meta: { 客户姓名: '测试乙', 生成日期: '2026-12-13' },
+    overview: {},
+    insured_policies: [],
+    applicant_policies: [],
+    coverage_summary: {
+      身故责任: { 金额: '500,000.00-1,500,000.00', 二级: {} },
+      疾病责任: { 金额: '100,000.00-500,000.00', 二级: {} }
+    },
+    monthly: [],
+    annual: {},
+    policy_details: [],
+    family_list: {},
+    coverage_detail: {},
+    future_detail: {}
+  };
+  const m2 = engine.build(rawRangeOnly);
+  assert.equal(m2.person.dimensions['身故'].pure_amount, 500000);
+  assert.equal(m2.person.dimensions['身故'].accident_amount, 1500000);
+  assert.equal(m2.person.dimensions['疾病'].amount, 500000);
+  assert.equal(m2.person.dimensions['疾病'].status, '已覆盖');
+
+  // 3. 无 summary 时多保单聚合：定寿50万 + 意外100万 => 纯身故50万/意外身故150万；两份重疾30万+20万 => 50万；医疗险特药不污染疾病
+  const rawPoliciesOnly = {
+    meta: { 客户姓名: '测试丙', 生成日期: '2026-12-13' },
+    overview: {},
+    insured_policies: [
+      { 团个: '个人', 公司: '友邦人寿', 险种类别: '人寿-定期寿险', 保险条款名称: '定寿A', 保单号: 'L1', 主附险: '主险' },
+      { 团个: '个人', 公司: '平安人寿', 险种类别: '意外伤害保险', 保险条款名称: '综合意外B', 保单号: 'A1', 主附险: '主险' },
+      { 团个: '个人', 公司: '平安人寿', 险种类别: '健康-医疗保险', 保险条款名称: '意外医疗险C', 保单号: 'AM1', 主附险: '主险' },
+      { 团个: '个人', 公司: '友邦人寿', 险种类别: '健康-疾病保险', 保险条款名称: '重疾D', 保单号: 'D1', 主附险: '主险' },
+      { 团个: '个人', 公司: '中信保诚人寿', 险种类别: '健康-疾病保险', 保险条款名称: '重疾E', 保单号: 'D2', 主附险: '主险' },
+      { 团个: '个人', 公司: '平安人寿', 险种类别: '健康-医疗保险', 保险条款名称: '百万医疗F', 保单号: 'M1', 主附险: '主险' }
+    ],
+    applicant_policies: [],
+    coverage_summary: {},
+    monthly: [],
+    annual: {},
+    policy_details: [
+      { 保单号: 'L1', 保障责任: [{ 序号: '01', 责任: '身故保险金', 金额: '500,000.00' }] },
+      { 保单号: 'A1', 保障责任: [{ 序号: '01', 责任: '意外身故保险金', 金额: '1,000,000.00' }] },
+      { 保单号: 'AM1', 保障责任: [{ 序号: '01', 责任: '意外伤害医疗费用补偿', 金额: '20,000.00' }] },
+      { 保单号: 'D1', 保障责任: [{ 序号: '01', 责任: '轻症疾病保险金', 金额: '90,000.00' }, { 序号: '02', 责任: '重大疾病保险金', 金额: '300,000.00' }] },
+      { 保单号: 'D2', 保障责任: [{ 序号: '01', 责任: '重大疾病保险金', 金额: '200,000.00' }] },
+      { 保单号: 'M1', 保障责任: [{ 序号: '01', 责任: '恶性肿瘤院外特定药品费用医疗', 金额: '2,000,000.00' }] }
+    ],
+    family_list: {},
+    coverage_detail: {},
+    future_detail: {}
+  };
+  const m3 = engine.build(rawPoliciesOnly);
+  assert.equal(m3.person.dimensions['身故'].pure_amount, 500000);
+  assert.equal(m3.person.dimensions['身故'].accident_amount, 1500000);
+  assert.equal(m3.person.dimensions['身故'].policies.includes('AM1'), false, 'pure accident medical must not enter 身故');
+  assert.equal(m3.person.dimensions['疾病'].amount, 500000);
+  assert.equal(m3.person.dimensions['疾病'].policies.includes('M1'), false, 'medical policy must not enter 疾病');
+
+  // 4. 仅有意外险时纯身故为 0 且状态为 可补充
+  const rawAccOnly = {
+    meta: { 客户姓名: '测试丁', 生成日期: '2026-12-13' },
+    overview: {},
+    insured_policies: [
+      { 团个: '个人', 公司: '平安人寿', 险种类别: '意外伤害保险', 保险条款名称: '综合意外险', 保单号: 'A2', 主附险: '主险' }
+    ],
+    applicant_policies: [],
+    coverage_summary: {},
+    monthly: [],
+    annual: {},
+    policy_details: [
+      { 保单号: 'A2', 保障责任: [{ 序号: '01', 责任: '意外身故保险金', 金额: '1,000,000.00' }] }
+    ],
+    family_list: {},
+    coverage_detail: {},
+    future_detail: {}
+  };
+  const m4 = engine.build(rawAccOnly);
+  assert.equal(m4.person.dimensions['身故'].pure_amount, 0);
+  assert.equal(m4.person.dimensions['身故'].pure_text, '0元');
+  assert.equal(m4.person.dimensions['身故'].accident_amount, 1000000);
+  assert.equal(m4.person.dimensions['身故'].accident_text, '100万');
+  assert.equal(m4.person.dimensions['身故'].status, '可补充');
+
+  // 5. parse_coverage_summary 跨行 col1 拼接
+  const pageHeight = 800;
+  const makeItem = (str, x, yTop) => ({
+    str,
+    width: str.length * 8,
+    height: 10,
+    transform: [1, 0, 0, 1, x, pageHeight - yTop - 10]
+  });
+  const summaryPage = {
+    getViewport: () => ({ height: pageHeight }),
+    getTextContent: async () => ({
+      items: [
+        makeItem('保障责任汇总', 60, 20),
+        makeItem('保障责任-一级', 60, 50),
+        makeItem('保障金额-一级', 180, 50),
+        makeItem('保障责任-二级', 320, 50),
+        makeItem('保障金额-二级', 460, 50),
+        makeItem('身故责任', 60, 90),
+        makeItem('500,000.00', 180, 90),
+        makeItem('身故-疾病身故', 320, 90),
+        makeItem('500,000.00', 460, 90),
+        makeItem('疾病责任', 60, 130),
+        makeItem('100,000.00-', 180, 126),
+        makeItem('500,000.00', 180, 138),
+        makeItem('重大疾病', 320, 130),
+        makeItem('500,000.00', 460, 130),
+        makeItem('医疗责任', 60, 170),
+        makeItem('2,000,000.00', 180, 170),
+        makeItem('全残/高残责任', 60, 200),
+        makeItem('0.00', 180, 200),
+        makeItem('伤残责任', 60, 230),
+        makeItem('0.00', 180, 230)
+      ]
+    })
+  };
+  const mockDoc = { numPages: 1, getPage: async () => summaryPage };
+  const parsedSummary = await engine.parse_coverage_summary(mockDoc);
+  assert.equal(parsedSummary['疾病责任'].金额, '100,000.00-500,000.00');
+});
+
+test('Policy Review app.js renders 5 coverage cards with dual 身故 amounts and upper-bound 疾病 check', () => {
+  const vm = require('node:vm');
+  const appSrc = fs.readFileSync(path.join(ROOT, 'src/poi/static/app.js'), 'utf8');
+  const els = new Map();
+  const makeFakeNode = (id = '') => ({
+    id,
+    innerHTML: '',
+    textContent: '',
+    style: {},
+    classList: { add() {}, remove() {}, contains: () => false, toggle() {} },
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener() {},
+    appendChild() {},
+    setAttribute() {},
+    getAttribute: () => null
+  });
+  for (const id of ['coverage-overview-container', 'policyModal', 'modalTitle', 'modalBody']) {
+    els.set(id, makeFakeNode(id));
+  }
+  const fakeDoc = {
+    documentElement: { style: { setProperty() {} } },
+    body: makeFakeNode('body'),
+    getElementById: (id) => els.get(id) || null,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener() {},
+    createElement: () => makeFakeNode()
+  };
+  const sandbox = {
+    console, Math, Date, Set, Map, Array, Object, String, Number, Boolean, JSON, RegExp,
+    parseInt, parseFloat, isNaN, encodeURIComponent, decodeURIComponent,
+    setTimeout: () => 0, clearTimeout: () => {},
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    indexedDB: undefined,
+    document: fakeDoc,
+    navigator: { userAgent: 'node' },
+    location: { search: '', href: 'http://localhost/' },
+    addEventListener() {}, removeEventListener() {},
+    echarts: { init: () => ({ setOption() {}, resize() {}, dispose() {} }), graphic: { LinearGradient: function () {} } }
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(appSrc, sandbox);
+  vm.runInContext('globalThis.state = state;', sandbox);
+
+  sandbox.state.model = {
+    meta: { 客户姓名: '张三' },
+    is_family: false,
+    person: {
+      name: '张三',
+      personal: [
+        { 保单号: 'P1', 公司: '友邦人寿', 保险条款名称: '友邦定寿', 险种类别: '人寿-定期寿险', 团个: '个人', 被保人: '本人', 主附险: '主险', is_rider: false }
+      ],
+      group: [],
+      applicant: [],
+      dimensions: {
+        身故: { pure_amount: 500000, pure_text: '50万', accident_amount: 1500000, accident_text: '150万', amount: 500000, text: '50万', status: '可补充', policies: ['P1'], group_policies: [], source: [{ 保单号: 'P1', 公司: '友邦人寿', 名称: '友邦定寿', 金额: '50万', 纯身故金额: 500000, 意外身故金额: 1500000, death_type: 'both' }] },
+        疾病: { amount: 500000, text: '10~50万', status: '已覆盖', policies: ['P2'], group_policies: [], source: [] },
+        医疗: { amount: 2000000, text: '200万', status: '已覆盖', policies: ['P3'], group_policies: [], source: [] },
+        生存金: { amount: 0, text: '0元', status: '缺失', policies: [], group_policies: [], source: [] },
+        节税: { amount: 0, text: '0元', status: '缺失', policies: [], group_policies: [], source: [] }
+      }
+    },
+    coverage_detail: {},
+    coverage_summary: {}
+  };
+
+  sandbox.renderCoverageOverview();
+  const html = els.get('coverage-overview-container').innerHTML;
+  const dimCards = html.match(/data-dim="[^"]+"/g) || [];
+  assert.deepEqual(dimCards, ['data-dim="身故"', 'data-dim="疾病"', 'data-dim="医疗"', 'data-dim="生存金"', 'data-dim="节税"']);
+  assert.equal(html.includes('data-dim="意外"'), false);
+  assert.ok(html.includes('纯身故'));
+  assert.ok(html.includes('意外身故'));
+  assert.ok(html.includes('50万'));
+  assert.ok(html.includes('150万'));
+  assert.ok(html.includes('<div class="dim ok" data-dim="疾病">'), '疾病 10~50万 must evaluate upper bound 50万 as ok');
+});
