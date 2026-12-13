@@ -3177,10 +3177,6 @@
 
     .bento-coverage-grid .dim[data-dim="身故"],
     .bento-coverage-grid .dim[data-dim="疾病"],
-    .bento-coverage-grid .dim[data-dim="医疗"] {
-      grid-column: span 2;
-    }
-
     .bento-coverage-grid .dim[data-dim="生存金"],
     .bento-coverage-grid .dim[data-dim="节税"] {
       grid-column: span 3;
@@ -3213,12 +3209,11 @@
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 8px;
       }
-      .bento-coverage-grid .dim[data-dim="身故"],
       .bento-coverage-grid .med-cat-card {
         grid-column: 1 / -1;
       }
+      .bento-coverage-grid .dim[data-dim="身故"],
       .bento-coverage-grid .dim[data-dim="疾病"],
-      .bento-coverage-grid .dim[data-dim="医疗"],
       .bento-coverage-grid .dim[data-dim="生存金"],
       .bento-coverage-grid .dim[data-dim="节税"] {
         grid-column: span 1;
