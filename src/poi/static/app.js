@@ -159,6 +159,8 @@ function switchGapMember(idx) {
 
 /* 保单检视分析仪表盘 · 前端全局状态管理 */
 const state = {
+  config: null,
+  raw: null,
   model: null,
   charts: {},
   currentTheme: "red",
@@ -1885,6 +1887,7 @@ const poiStore = (function () {
         await new Promise((resolve, reject) => {
           const tx = db.transaction(STORE_NAME, "readwrite");
           tx.objectStore(STORE_NAME).put({
+            config: payload.config || null,
             raw: payload.raw || null,
             model: payload.model || null,
             updatedAt: Date.now()
@@ -1934,8 +1937,11 @@ const poiStore = (function () {
 window.clearSavedReport = async function () {
   closeToolsDropdown();
   await poiStore.clear();
+  state.config = null;
   state.raw = null;
+  state.model = null;
   if (typeof jsonState !== "undefined") {
+    jsonState.configData = null;
     jsonState.rawData = null;
     jsonState.analysisData = null;
   }
@@ -1946,13 +1952,20 @@ window.clearSavedReport = async function () {
 async function loadData() {
   try {
     const saved = await poiStore.load();
-    let m = saved && saved.model;
-    if (saved && saved.raw) {
+    let cfg = saved && saved.config ? saved.config : null;
+    let raw = saved && saved.raw ? saved.raw : null;
+    let m = saved && saved.model ? saved.model : null;
+
+    if (cfg || raw) {
       try {
         const engine = await (window.__loadPoiEngine ? window.__loadPoiEngine() : import("./static/poi_engine.js"));
-        if (!m || m.engine_version !== engine.ENGINE_VERSION) {
-          m = engine.enrichModel(engine.build(saved.raw));
-          await poiStore.save({ raw: saved.raw, model: m });
+        if (!cfg && raw && typeof engine.generateStructuredConfig === "function") {
+          cfg = engine.generateStructuredConfig(raw, { preferences: collectCurrentPreferences() });
+        }
+        if (cfg && (!m || m.engine_version !== engine.ENGINE_VERSION || !saved.config)) {
+          raw = engine.configToRaw ? engine.configToRaw(cfg) : raw;
+          m = engine.buildFromConfig ? engine.buildFromConfig(cfg) : engine.enrichModel(engine.build(raw));
+          await poiStore.save({ config: cfg, raw, model: m });
         }
       } catch (e) {
         // Fallback to saved model if engine fails to load
@@ -1962,7 +1975,8 @@ async function loadData() {
       showEmptyUploadHero();
       return;
     }
-    state.raw = saved.raw || null;
+    state.config = cfg || null;
+    state.raw = raw || null;
     state.model = m;
     showAnalysisOverview();
     renderAll();
@@ -2040,6 +2054,10 @@ function setClientBirthday(bday) {
     localStorage.setItem('poi_client_birthday', state.clientBirthday);
   } else {
     localStorage.removeItem('poi_client_birthday');
+  }
+  if (state.config && state.config.client) {
+    state.config.client.birthday = state.clientBirthday;
+    poiStore.save({ config: state.config, raw: state.raw || null, model: state.model || null });
   }
   renderAll();
 }
@@ -2132,6 +2150,22 @@ function updateHeaderClientName() {
     } else {
       bdayText.textContent = '设置生日';
       bdayBtn.classList.add('is-empty');
+    }
+  }
+  const cfgBtn = document.getElementById('head-config-btn');
+  const cfgText = document.getElementById('head-config-text');
+  if (cfgBtn) {
+    if (state.config) {
+      cfgBtn.style.display = 'inline-flex';
+      if (cfgText) {
+        cfgText.textContent = `结构化配置 v${state.config.schema_version || '1.0'}`;
+      }
+      const filesText = Array.isArray(state.config.source_files) && state.config.source_files.length
+        ? state.config.source_files.join('、')
+        : '当前报告';
+      cfgBtn.title = `查看、编辑或导出结构化配置文件 (${filesText})`;
+    } else {
+      cfgBtn.style.display = 'none';
     }
   }
   document.title = `${displayName} 的保单检视报告`;
@@ -3771,6 +3805,10 @@ window.submitBenchmarkSettings = function () {
 
   saveBenchmarks(newBm);
   saveGapColors(newGc);
+  if (state.config) {
+    state.config.preferences = collectCurrentPreferences();
+    poiStore.save({ config: state.config, raw: state.raw || null, model: state.model || null });
+  }
   closeBenchmarkModal();
   renderGap();
   renderCoverageBarChart();
@@ -5150,24 +5188,333 @@ function generateMedicalResponsibilityHtml(medical, medicalSum) {
   `;
 }
 
-function generateSurvivalResponsibilityHtml(survival, survivalSum, customBirthday) {
-  const matureItem = (survival || {})['满期保险金'] || {};
-  const annuityItem = (survival || {})['年金'] || {};
-  const careItem = (survival || {})['关爱金/特别保险金'] || {};
-  const annuityTimeline = (survival || {})['未来年金明细'] || {};
-  const careTimeline = (survival || {})['未来关爱金/特别保险金明细']
-    || (survival || {})['未来特别保险金明细']
-    || (survival || {})['未来关爱金明细']
-    || (survival || {})['未来生存金明细']
+function _parseYearBoundLocal(dateStr) {
+  const m = String(dateStr || '').match(/(19|20|21)\d{2}/);
+  return m ? parseInt(m[0], 10) : null;
+}
+
+function _extractSurvivalCandidatesLocal(policies) {
+  const seen = new Set();
+  const candidates = [];
+  const push = (company, name, effDate, matDate, duties) => {
+    const cleanName = String(name || '').trim();
+    if (!cleanName) return;
+    const startYear = _parseYearBoundLocal(effDate);
+    const endYear = _parseYearBoundLocal(matDate);
+    let maturityTotal = 0;
+    let annuityTotal = 0;
+    let careTotal = 0;
+    for (const r of (duties || [])) {
+      const rName = String(r?.责任 || r?.名称 || '').trim();
+      if (!rName) continue;
+      const amt = parseAmtNum(r?.金额);
+      if (amt <= 0) continue;
+      if (/满期/.test(rName)) maturityTotal += amt;
+      else if (/(?:普通年金|养老年金|生存年金|年金)/.test(rName)) annuityTotal += amt;
+      else if (/(?:关爱金|特别保险金|特别生存金|生存保险金|生存金|教育金|祝寿金)/.test(rName)) careTotal += amt;
+    }
+    maturityTotal = Math.round(maturityTotal * 100) / 100;
+    annuityTotal = Math.round(annuityTotal * 100) / 100;
+    careTotal = Math.round(careTotal * 100) / 100;
+    if (maturityTotal <= 0 && annuityTotal <= 0 && careTotal <= 0) return;
+    const key = `${company || ''}|${cleanName}|${startYear ?? ''}|${endYear ?? ''}|${maturityTotal}|${annuityTotal}|${careTotal}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    candidates.push({ company: String(company || '').trim(), name: cleanName, startYear, endYear, maturityTotal, annuityTotal, careTotal });
+  };
+  for (const p of (policies || [])) {
+    if (!p) continue;
+    const items = Array.isArray(p.详情?.保障项) ? p.详情.保障项 : [];
+    if (items.length > 0) {
+      for (const sub of items) {
+        push(p.公司 || '', sub?.条款名称 || p.保险条款名称, sub?.属性?.生效日期 || p.生效日期, sub?.属性?.满期日期 || p.满期日期, sub?.保障责任 || []);
+      }
+    } else {
+      push(p.公司 || '', p.保险条款名称, p.生效日期, p.满期日期, p.保障责任 || []);
+    }
+  }
+  return candidates;
+}
+
+function _solvePeriodicLocal(entries, candidates, totalField) {
+  const pool = candidates
+    .filter(c => c[totalField] > 0)
+    .map(c => ({ company: c.company, name: c.name, startYear: c.startYear, endYear: c.endYear, total: c[totalField] }));
+  const assigned = entries.map(() => []);
+  if (!pool.length || !entries.length) return assigned;
+  if (pool.length === 1) {
+    const only = pool[0];
+    entries.forEach((e, i) => { assigned[i].push({ company: only.company, name: only.name, amount: Math.round(e.amount * 100) / 100 }); });
+    return assigned;
+  }
+  const n = entries.length;
+  const rem = entries.map(e => e.amount);
+  let pending = pool.slice();
+  const cmp = (a, b) => {
+    if (a.exactRatio !== b.exactRatio) return a.exactRatio - b.exactRatio;
+    if (a.isCentExact !== b.isCentExact) return (a.isCentExact ? 1 : 0) - (b.isCentExact ? 1 : 0);
+    if (a.endMatch !== b.endMatch) return (a.endMatch ? 1 : 0) - (b.endMatch ? 1 : 0);
+    if (a.isContiguous !== b.isContiguous) return (a.isContiguous ? 1 : 0) - (b.isContiguous ? 1 : 0);
+    return a.exactZeroCount - b.exactZeroCount;
+  };
+  while (pending.length > 0) {
+    let best = null;
+    for (let pi = 0; pi < pending.length; pi++) {
+      const c = pending[pi];
+      const minY = c.startYear || 0;
+      const maxY = c.endYear || 9999;
+      for (let L = 0; L < n; L++) {
+        if (entries[L].year < minY) continue;
+        for (let R = L; R < n; R++) {
+          if (entries[R].year > maxY) break;
+          const k = R - L + 1;
+          const rate = c.total / k;
+          if (rate <= 0) continue;
+          let feasible = true;
+          let exactZeroCount = 0;
+          for (let i = L; i <= R; i++) {
+            if (rem[i] < rate - 0.05) { feasible = false; break; }
+            if (Math.abs(rem[i] - rate) < 0.05) exactZeroCount++;
+          }
+          if (!feasible || exactZeroCount === 0) continue;
+          const score = {
+            exactRatio: exactZeroCount / k,
+            isCentExact: Math.abs(rate * 100 - Math.round(rate * 100)) < 1e-3,
+            endMatch: c.endYear !== null && (entries[R].year === c.endYear - 1 || entries[R].year === c.endYear),
+            isContiguous: (entries[R].year - entries[L].year) === (k - 1),
+            exactZeroCount,
+          };
+          if (!best || cmp(score, best.score) > 0) best = { pi, L, R, rate, score };
+        }
+      }
+    }
+    if (!best) break;
+    const cand = pending[best.pi];
+    const amtR = Math.round(best.rate * 100) / 100;
+    for (let i = best.L; i <= best.R; i++) {
+      rem[i] = Math.max(0, rem[i] - best.rate);
+      if (rem[i] < 0.05) rem[i] = 0;
+      assigned[i].push({ company: cand.company, name: cand.name, amount: amtR });
+    }
+    pending.splice(best.pi, 1);
+  }
+  if (pending.length >= 2) {
+    const active = [];
+    for (let i = 0; i < n; i++) if (rem[i] > 0.05) active.push(i);
+    if (active.length > 0 && active[active.length - 1] - active[0] + 1 === active.length) {
+      const L = active[0], R = active[active.length - 1], k = active.length;
+      if (pending.every(c => entries[L].year >= (c.startYear || 0) && entries[R].year <= (c.endYear || 9999))) {
+        const sumTot = pending.reduce((s, c) => s + c.total, 0);
+        const sumRem = active.reduce((s, i) => s + rem[i], 0);
+        if (Math.abs(sumTot - sumRem) < 0.1 * k) {
+          for (const c of pending) {
+            const rate = c.total / k, amtR = Math.round(rate * 100) / 100;
+            for (const i of active) {
+              rem[i] = Math.max(0, rem[i] - rate);
+              if (rem[i] < 0.05) rem[i] = 0;
+              assigned[i].push({ company: c.company, name: c.name, amount: amtR });
+            }
+          }
+          pending = [];
+        }
+      }
+    }
+  }
+  if (pending.length === 1) {
+    const only = pending[0];
+    let absorbed = false;
+    for (let i = 0; i < n; i++) {
+      if (rem[i] > 0.05 && entries[i].year >= (only.startYear || 0) && entries[i].year <= (only.endYear || 9999)) {
+        assigned[i].push({ company: only.company, name: only.name, amount: Math.round(rem[i] * 100) / 100 });
+        rem[i] = 0;
+        absorbed = true;
+      }
+    }
+    if (absorbed) pending = [];
+  }
+  if (pending.length > 0) {
+    for (let i = 0; i < n; i++) {
+      if (rem[i] <= 0.05) continue;
+      const eligible = pending.filter(c => entries[i].year >= (c.startYear || 0) && entries[i].year <= (c.endYear || 9999));
+      if (eligible.length === 1) {
+        assigned[i].push({ company: eligible[0].company, name: eligible[0].name, amount: Math.round(rem[i] * 100) / 100 });
+      } else if (eligible.length > 1) {
+        eligible.forEach(c => assigned[i].push({ company: c.company, name: c.name, amount: null }));
+      }
+    }
+  }
+  return assigned;
+}
+
+function _solveMaturityLocal(entries, candidates) {
+  const pool = candidates.filter(c => c.maturityTotal > 0);
+  const assigned = entries.map(() => []);
+  if (!pool.length || !entries.length) return assigned;
+  const used = new Set();
+  entries.forEach((e, i) => {
+    const idx = pool.findIndex((c, ci) => !used.has(ci) && c.endYear === e.year && Math.abs(c.maturityTotal - e.amount) < 0.05);
+    if (idx !== -1) {
+      used.add(idx);
+      assigned[i].push({ company: pool[idx].company, name: pool[idx].name, amount: Math.round(pool[idx].maturityTotal * 100) / 100 });
+    }
+  });
+  entries.forEach((e, i) => {
+    if (assigned[i].length > 0) return;
+    const sameYr = pool.map((c, ci) => (!used.has(ci) && c.endYear === e.year ? ci : -1)).filter(ci => ci !== -1);
+    if (sameYr.length >= 2 && Math.abs(sameYr.reduce((s, ci) => s + pool[ci].maturityTotal, 0) - e.amount) < 0.05 * sameYr.length) {
+      sameYr.forEach(ci => { used.add(ci); assigned[i].push({ company: pool[ci].company, name: pool[ci].name, amount: Math.round(pool[ci].maturityTotal * 100) / 100 }); });
+    }
+  });
+  entries.forEach((e, i) => {
+    if (assigned[i].length > 0) return;
+    const idx = pool.findIndex((c, ci) => !used.has(ci) && Math.abs(c.maturityTotal - e.amount) < 0.05);
+    if (idx !== -1) {
+      used.add(idx);
+      assigned[i].push({ company: pool[idx].company, name: pool[idx].name, amount: Math.round(pool[idx].maturityTotal * 100) / 100 });
+    }
+  });
+  if (pool.length === 1) {
+    entries.forEach((e, i) => {
+      if (assigned[i].length === 0) assigned[i].push({ company: pool[0].company, name: pool[0].name, amount: Math.round(e.amount * 100) / 100 });
+    });
+  }
+  return assigned;
+}
+
+function attributeSurvivalPayoutProductsLocal(survival, policies) {
+  if (!survival || typeof survival !== 'object') return survival || {};
+  if (!Array.isArray(policies) || policies.length === 0) return survival;
+  const candidates = _extractSurvivalCandidatesLocal(policies);
+  const out = { ...survival };
+  const parseEntries = (obj) => {
+    const yrs = obj?.年度 || [], amts = obj?.金额 || [];
+    const list = [];
+    for (let i = 0; i < yrs.length; i++) {
+      const yNum = _parseYearBoundLocal(yrs[i]);
+      if (yNum !== null) list.push({ idx: i, year: yNum, amount: parseFloat(amts[i]) || 0 });
+    }
+    return list;
+  };
+  if (out['未来年金明细']?.年度 && !Array.isArray(out['未来年金明细'].来源)) {
+    const entries = parseEntries(out['未来年金明细']);
+    const solved = _solvePeriodicLocal(entries, candidates, 'annuityTotal');
+    const sources = out['未来年金明细'].年度.map(() => []);
+    entries.forEach((e, idx) => { sources[e.idx] = solved[idx] || []; });
+    out['未来年金明细'] = { ...out['未来年金明细'], 来源: sources };
+  }
+  for (const ck of ['未来关爱金/特别保险金明细', '未来特别保险金明细', '未来关爱金明细', '未来生存金明细']) {
+    if (out[ck]?.年度 && !Array.isArray(out[ck].来源)) {
+      const entries = parseEntries(out[ck]);
+      const solved = _solvePeriodicLocal(entries, candidates, 'careTotal');
+      const sources = out[ck].年度.map(() => []);
+      entries.forEach((e, idx) => { sources[e.idx] = solved[idx] || []; });
+      out[ck] = { ...out[ck], 来源: sources };
+    }
+  }
+  if (out['未来满期保险金明细']?.年度 && !Array.isArray(out['未来满期保险金明细'].来源)) {
+    const entries = parseEntries(out['未来满期保险金明细']);
+    const solved = _solveMaturityLocal(entries, candidates);
+    const sources = out['未来满期保险金明细'].年度.map(() => []);
+    entries.forEach((e, idx) => { sources[e.idx] = solved[idx] || []; });
+    out['未来满期保险金明细'] = { ...out['未来满期保险金明细'], 来源: sources };
+  }
+  if (!out['产品汇总']) {
+    out['产品汇总'] = {
+      annuity: candidates.filter(c => c.annuityTotal > 0).map(c => ({ company: c.company, name: c.name, amount: c.annuityTotal })),
+      care: candidates.filter(c => c.careTotal > 0).map(c => ({ company: c.company, name: c.name, amount: c.careTotal })),
+      maturity: candidates.filter(c => c.maturityTotal > 0).map(c => ({ company: c.company, name: c.name, amount: c.maturityTotal })),
+    };
+  }
+  return out;
+}
+
+function mergePayoutSources(target, list) {
+  for (const src of (list || [])) {
+    if (!src || !src.name) continue;
+    const key = `${src.company || ''}|${src.name}`;
+    const existing = target.find(x => `${x.company || ''}|${x.name}` === key);
+    if (existing) {
+      if (typeof existing.amount === 'number' && typeof src.amount === 'number') {
+        existing.amount = Math.round((existing.amount + src.amount) * 100) / 100;
+      } else {
+        existing.amount = null;
+      }
+    } else {
+      target.push({ company: src.company || '', name: src.name, amount: typeof src.amount === 'number' ? src.amount : null });
+    }
+  }
+}
+
+function renderPayoutChips(sources, totalAmt, kind) {
+  const cfg = kind === 'care'
+    ? { cls: 'is-care', tag: '关爱金', fallback: '🎁 关爱金 / 特别生存金给付' }
+    : (kind === 'maturity'
+      ? { cls: 'is-mature', tag: '满期', fallback: '🎉 满期保险金给付 (保单期满确定性给付)' }
+      : { cls: 'is-annuity', tag: '年金', fallback: '💰 年金领取 (确定性现金流)' });
+
+  const list = Array.isArray(sources) ? sources.filter(s => s && s.name) : [];
+  if (list.length > 0) {
+    const allHaveAmount = list.every(s => typeof s.amount === 'number' && s.amount > 0);
+    if (allHaveAmount) {
+      return list.map(s => {
+        const tip = `${cfg.tag} · ${s.company ? s.company + ' · ' : ''}${s.name} (${respFmtAmt(s.amount)})`;
+        return `
+          <div class="survival-timeline-chip ${cfg.cls}" title="${esc(tip)}">
+            <span class="survival-chip-info">
+              <span class="survival-type-tag ${cfg.cls}">${cfg.tag}</span>
+              <span class="survival-prod-name">${esc(s.name)}</span>
+            </span>
+            <span class="survival-chip-amt ${cfg.cls}">${respFmtAmt(s.amount)}</span>
+          </div>
+        `;
+      }).join('');
+    }
+    const joinedNames = list.map(s => s.name).join('、');
+    const tip = `${cfg.tag} · ${joinedNames} (${respFmtAmt(totalAmt)})`;
+    return `
+      <div class="survival-timeline-chip ${cfg.cls}" title="${esc(tip)}">
+        <span class="survival-chip-info">
+          <span class="survival-type-tag ${cfg.cls}">${cfg.tag}</span>
+          <span class="survival-prod-name">${esc(joinedNames)}</span>
+        </span>
+        <span class="survival-chip-amt ${cfg.cls}">${respFmtAmt(totalAmt)}</span>
+      </div>
+    `;
+  }
+
+  return `
+    <div class="survival-timeline-chip ${cfg.cls}">
+      <span class="survival-chip-info">
+        <span class="survival-type-tag ${cfg.cls}">${cfg.tag}</span>
+        <span class="survival-prod-name">${cfg.fallback}</span>
+      </span>
+      <span class="survival-chip-amt ${cfg.cls}">${respFmtAmt(totalAmt)}</span>
+    </div>
+  `;
+}
+
+function generateSurvivalResponsibilityHtml(survival, survivalSum, customBirthday, policies = null) {
+  const enrichedSurvival = attributeSurvivalPayoutProductsLocal(survival, policies);
+  const matureItem = (enrichedSurvival || {})['满期保险金'] || {};
+  const annuityItem = (enrichedSurvival || {})['年金'] || {};
+  const careItem = (enrichedSurvival || {})['关爱金/特别保险金'] || {};
+  const annuityTimeline = (enrichedSurvival || {})['未来年金明细'] || {};
+  const careTimeline = (enrichedSurvival || {})['未来关爱金/特别保险金明细']
+    || (enrichedSurvival || {})['未来特别保险金明细']
+    || (enrichedSurvival || {})['未来关爱金明细']
+    || (enrichedSurvival || {})['未来生存金明细']
     || {};
-  const maturityTimeline = (survival || {})['未来满期保险金明细'] || {};
+  const maturityTimeline = (enrichedSurvival || {})['未来满期保险金明细'] || {};
 
   const annYears = annuityTimeline['年度'] || [];
   const annAmts = annuityTimeline['金额'] || [];
+  const annSourcesList = annuityTimeline['来源'] || [];
   const careYears = careTimeline['年度'] || [];
   const careAmts = careTimeline['金额'] || [];
+  const careSourcesList = careTimeline['来源'] || [];
   const matYears = maturityTimeline['年度'] || [];
   const matAmts = maturityTimeline['金额'] || [];
+  const matSourcesList = maturityTimeline['来源'] || [];
 
   // 将未来年金明细、未来关爱金/特别保险金明细、未来满期保险金明细按年份聚合
   const yearMap = new Map();
@@ -5176,22 +5523,31 @@ function generateSurvivalResponsibilityHtml(survival, survivalSum, customBirthda
     if (!yNum) return null;
     if (!yearMap.has(yNum)) {
       const s = String(yr);
-      yearMap.set(yNum, { yearNum: yNum, yearStr: s.includes('年') ? s : `${s}年`, annAmt: 0, careAmt: 0, matAmt: 0 });
+      yearMap.set(yNum, { yearNum: yNum, yearStr: s.includes('年') ? s : `${s}年`, annAmt: 0, careAmt: 0, matAmt: 0, annSources: [], careSources: [], matSources: [] });
     }
     return yearMap.get(yNum);
   };
 
   annYears.forEach((yr, idx) => {
     const entry = ensureYear(yr);
-    if (entry) entry.annAmt += (parseFloat(annAmts[idx]) || 0);
+    if (entry) {
+      entry.annAmt += (parseFloat(annAmts[idx]) || 0);
+      mergePayoutSources(entry.annSources, annSourcesList[idx]);
+    }
   });
   careYears.forEach((yr, idx) => {
     const entry = ensureYear(yr);
-    if (entry) entry.careAmt += (parseFloat(careAmts[idx]) || 0);
+    if (entry) {
+      entry.careAmt += (parseFloat(careAmts[idx]) || 0);
+      mergePayoutSources(entry.careSources, careSourcesList[idx]);
+    }
   });
   matYears.forEach((yr, idx) => {
     const entry = ensureYear(yr);
-    if (entry) entry.matAmt += (parseFloat(matAmts[idx]) || 0);
+    if (entry) {
+      entry.matAmt += (parseFloat(matAmts[idx]) || 0);
+      mergePayoutSources(entry.matSources, matSourcesList[idx]);
+    }
   });
 
   const mergedTimelineList = Array.from(yearMap.values())
@@ -5267,24 +5623,9 @@ function generateSurvivalResponsibilityHtml(survival, survivalSum, customBirthda
                     </div>
                     <span class="survival-timeline-amt" style="${hasMat && !hasAnn && !hasCare ? 'color:#78350F;' : ''}">+${respFmtAmt(totalYearAmt)}</span>
                   </div>
-                  ${hasCare ? `
-                    <div class="survival-timeline-chip" style="background:#EFF6FF;border:1px solid #BFDBFE;">
-                      <span style="color:#1E40AF;font-weight:700;">🎁 关爱金 / 特别生存金给付</span>
-                      <span style="font-weight:800;color:#1D4ED8;">${respFmtAmt(item.careAmt)}</span>
-                    </div>
-                  ` : ''}
-                  ${hasAnn ? `
-                    <div class="survival-timeline-chip" style="${hasCare ? 'margin-top:4px;' : ''}">
-                      <span>💰 年金领取 (确定性现金流)</span>
-                      <span style="font-weight:700;color:#047857;">${respFmtAmt(item.annAmt)}</span>
-                    </div>
-                  ` : ''}
-                  ${hasMat ? `
-                    <div class="survival-timeline-chip" style="background:#FEF3C7;border:1px solid #FCD34D;${(hasAnn || hasCare) ? 'margin-top:4px;' : ''}">
-                      <span style="color:#78350F;font-weight:700;">🎉 满期保险金给付 (保单期满确定性给付)</span>
-                      <span style="font-weight:900;color:#78350F;">${respFmtAmt(item.matAmt)}</span>
-                    </div>
-                  ` : ''}
+                  ${hasCare ? renderPayoutChips(item.careSources, item.careAmt, 'care') : ''}
+                  ${hasAnn ? renderPayoutChips(item.annSources, item.annAmt, 'annuity') : ''}
+                  ${hasMat ? renderPayoutChips(item.matSources, item.matAmt, 'maturity') : ''}
                 </div>
               `;
             }).join('')}
@@ -5297,6 +5638,7 @@ function generateSurvivalResponsibilityHtml(survival, survivalSum, customBirthda
     const hasMature = parseAmtNum(matureAmt) > 0;
     const hasAnnuity = parseAmtNum(annuityAmt) > 0;
     const hasCare = parseAmtNum(careAmt) > 0;
+    const prodSum = enrichedSurvival?.['产品汇总'] || {};
     const fallbackBody = (hasMature || hasAnnuity || hasCare) ? `
       <div class="survival-timeline-box">
         ${hasCare ? `
@@ -5306,10 +5648,7 @@ function generateSurvivalResponsibilityHtml(survival, survivalSum, customBirthda
               <span class="survival-timeline-year">关爱金/特别保险金</span>
               <span class="survival-timeline-amt" style="color:#1D4ED8;">${respFmtAmt(careAmt)}</span>
             </div>
-            <div class="survival-timeline-chip" style="background:#EFF6FF;border:1px solid #BFDBFE;">
-              <span style="color:#1E40AF;font-weight:700;">生存关爱金 / 特别生存金给付</span>
-              <span style="font-weight:800;color:#1D4ED8;">${respFmtAmt(careAmt)}</span>
-            </div>
+            ${renderPayoutChips(prodSum.care, careAmt, 'care')}
           </div>
         ` : ''}
         ${hasAnnuity ? `
@@ -5319,10 +5658,7 @@ function generateSurvivalResponsibilityHtml(survival, survivalSum, customBirthda
               <span class="survival-timeline-year">年金给付利益</span>
               <span class="survival-timeline-amt">${respFmtAmt(annuityAmt)}</span>
             </div>
-            <div class="survival-timeline-chip">
-              <span>年金与生存利益储备</span>
-              <span style="font-weight:700;color:#047857;">${respFmtAmt(annuityAmt)}</span>
-            </div>
+            ${renderPayoutChips(prodSum.annuity, annuityAmt, 'annuity')}
           </div>
         ` : ''}
         ${hasMature ? `
@@ -5332,10 +5668,7 @@ function generateSurvivalResponsibilityHtml(survival, survivalSum, customBirthda
               <span class="survival-timeline-year">满期保险金</span>
               <span class="survival-timeline-amt" style="color:#78350F;font-weight:800;">${respFmtAmt(matureAmt)}</span>
             </div>
-            <div class="survival-timeline-chip" style="background:#FEF3C7;border:1px solid #FCD34D;">
-              <span style="color:#78350F;font-weight:700;">满期确定性给付</span>
-              <span style="font-weight:900;color:#78350F;">${respFmtAmt(matureAmt)}</span>
-            </div>
+            ${renderPayoutChips(prodSum.maturity, matureAmt, 'maturity')}
           </div>
         ` : ''}
       </div>
@@ -5440,6 +5773,7 @@ function renderSurvivalResponsibility(survival, survivalSum) {
       const survSum = memSummary['生存金责任'] || {};
       const { matureAmt, annuityAmt, careAmt } = calcSurvivalMetrics(survDetail, survSum);
       const memBirthday = memModel.meta?.出生日期 || memModel.person?.birthday || '';
+      const memPolicies = memModel.person?.insured_policies || [...(memModel.person?.personal || []), ...(memModel.person?.group || [])];
       return `
         <div class="family-survival-member-block" style="${idx > 0 ? 'margin-top:14px;padding-top:12px;border-top:1px dashed var(--line);' : ''}">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
@@ -5450,7 +5784,7 @@ function renderSurvivalResponsibility(survival, survivalSum) {
               ${parseAmtNum(careAmt) > 0 ? `<span class="detail-badge-pill">关爱/特别金 <b>${respFmtAmt(careAmt)}</b></span>` : ''}
             </div>
           </div>
-          ${generateSurvivalResponsibilityHtml(survDetail, survSum, memBirthday)}
+          ${generateSurvivalResponsibilityHtml(survDetail, survSum, memBirthday, memPolicies)}
         </div>
       `;
     }).join('');
@@ -5465,7 +5799,8 @@ function renderSurvivalResponsibility(survival, survivalSum) {
       ${parseAmtNum(careAmt) > 0 ? `<span class="detail-badge-pill">关爱/特别金 <b>${respFmtAmt(careAmt)}</b></span>` : ''}
     `;
   }
-  container.innerHTML = generateSurvivalResponsibilityHtml(survival, survivalSum, getClientBirthday());
+  const singlePolicies = m?.person?.insured_policies || [...(m?.person?.personal || []), ...(m?.person?.group || [])];
+  container.innerHTML = generateSurvivalResponsibilityHtml(survival, survivalSum, getClientBirthday(), singlePolicies);
 }
 
 function renderCoverageDetailModules() {
@@ -6192,12 +6527,136 @@ const dragOverlay = document.getElementById("dragDropOverlay");
 // 全局待处理文件暂存（用于输入密码后重新解析）
 state.pendingPdfFiles = null;
 
-// 统一上传文件处理函数（100% 浏览器本地安全解析，零网络上传，零服务器 CPU 消耗）
+function collectCurrentPreferences() {
+  let benchmarks = null;
+  let familyProfile = null;
+  try {
+    benchmarks = typeof getBenchmarks === "function" ? getBenchmarks() : null;
+  } catch {}
+  try {
+    const fpRaw = localStorage.getItem("poi_family_profile");
+    if (fpRaw) familyProfile = JSON.parse(fpRaw);
+  } catch {}
+  const advisorName = localStorage.getItem("poi_agent_name") || "";
+  const advisorContact = localStorage.getItem("poi_agent_contact") || "";
+  return {
+    benchmarks,
+    family_profile: familyProfile,
+    advisor: {
+      name: advisorName,
+      contact: advisorContact,
+    },
+  };
+}
+
+function applyConfigPreferences(config, options = {}) {
+  if (!config || typeof config !== "object") return;
+  const bday = config.client?.birthday;
+  if (bday) {
+    state.clientBirthday = String(bday).trim();
+    localStorage.setItem("poi_client_birthday", state.clientBirthday);
+  }
+  if (!options.applyPreferences || !config.preferences) return;
+  const prefs = config.preferences;
+  if (prefs.benchmarks && typeof prefs.benchmarks === "object" && typeof saveBenchmarks === "function") {
+    saveBenchmarks(prefs.benchmarks);
+  }
+  if (prefs.family_profile && typeof prefs.family_profile === "object" && typeof saveFamilyProfile === "function") {
+    saveFamilyProfile(prefs.family_profile);
+  }
+  if (prefs.advisor && typeof prefs.advisor === "object") {
+    if (prefs.advisor.name) localStorage.setItem("poi_agent_name", String(prefs.advisor.name));
+    if (prefs.advisor.contact) localStorage.setItem("poi_agent_contact", String(prefs.advisor.contact));
+    if (typeof loadAgentFooterInfo === "function") loadAgentFooterInfo();
+  }
+}
+
+async function renderFromConfig(config, options = {}) {
+  const engine = options.engine || await (window.__loadPoiEngine ? window.__loadPoiEngine() : import("./static/poi_engine.js"));
+  const normalizedConfig = engine.isStructuredConfig(config)
+    ? engine.generateStructuredConfig(config, { preferences: collectCurrentPreferences() })
+    : engine.generateStructuredConfig(config, {
+        birthday: getClientBirthday(),
+        preferences: collectCurrentPreferences(),
+      });
+
+  applyConfigPreferences(normalizedConfig, options);
+
+  const raw = engine.configToRaw(normalizedConfig);
+  const model = engine.buildFromConfig(normalizedConfig);
+
+  state.config = normalizedConfig;
+  state.raw = raw;
+  state.model = model;
+
+  if (typeof jsonState !== "undefined") {
+    jsonState.configData = normalizedConfig;
+    jsonState.rawData = raw;
+    jsonState.analysisData = model;
+  }
+
+  if (!options.skipSave) {
+    await poiStore.save({ config: normalizedConfig, raw, model });
+  }
+
+  if (!options.skipRender) {
+    showAnalysisOverview();
+    renderAll();
+    if (typeof recomputePortfolioEvaluation === "function") {
+      recomputePortfolioEvaluation({ silent: true });
+    }
+  }
+
+  return { config: normalizedConfig, raw, model };
+}
+window.renderFromConfig = renderFromConfig;
+
+async function importConfigJsonFile(file) {
+  if (!file) return;
+  clearAllExistingContent();
+  showUploadMask("正在读取结构化配置文件");
+  updateUploadMaskProgress(35, "正在校验结构化配置 JSON...");
+  try {
+    const text = await file.text();
+    const parsed = JSON.parse(text);
+    const engine = await (window.__loadPoiEngine ? window.__loadPoiEngine() : import("./static/poi_engine.js"));
+    if (!engine.isStructuredConfig(parsed) && !parsed.insured_policies && !parsed.policy_details) {
+      throw new Error("文件内容不是有效的 WonderSIS 保单配置文件或原始报告 JSON");
+    }
+    updateUploadMaskProgress(75, "正在基于配置文件构建渲染模型...");
+    await renderFromConfig(parsed, { engine, applyPreferences: true, skipRender: true });
+    updateUploadMaskProgress(100, "配置文件渲染完成！");
+    setTimeout(() => {
+      hideUploadMask();
+      showAnalysisOverview();
+      renderAll();
+      if (typeof recomputePortfolioEvaluation === "function") {
+        recomputePortfolioEvaluation({ silent: true });
+      }
+    }, 250);
+  } catch (err) {
+    hideUploadMask();
+    alert("配置文件导入失败: " + (err.message || "JSON 格式有误"));
+    if (!state.model) showEmptyUploadHero();
+  } finally {
+    if (fileInput) fileInput.value = "";
+  }
+}
+
+// 统一上传文件处理函数（先解析生成结构化配置文件，再基于配置文件渲染）
 async function uploadPdfFiles(files, explicitPwd = '') {
   if (!files || files.length === 0) return;
-  const validFiles = Array.from(files).filter(f => f && f.name && (String(f.name).toLowerCase().endsWith(".pdf") || String(f.type || '').includes("pdf")));
+  const fileArr = Array.from(files).filter(Boolean);
+  const validFiles = fileArr.filter(f => f.name && (String(f.name).toLowerCase().endsWith(".pdf") || String(f.type || '').includes("pdf")));
+  const jsonFiles = fileArr.filter(f => f.name && (String(f.name).toLowerCase().endsWith(".json") || String(f.type || '').includes("json")));
+
+  if (validFiles.length === 0 && jsonFiles.length > 0) {
+    await importConfigJsonFile(jsonFiles[0]);
+    return;
+  }
+
   if (validFiles.length === 0) {
-    alert("请上传 PDF 格式的保单检视报告文件！");
+    alert("请上传 PDF 保单检视报告，或已生成的结构化配置文件 (.json)！");
     return;
   }
 
@@ -6207,35 +6666,34 @@ async function uploadPdfFiles(files, explicitPwd = '') {
   clearAllExistingContent();
 
   showUploadMask(validFiles.length > 1 ? ("正在本地合并解析 " + validFiles.length + " 份家庭报告") : "正在本地安全解析保单报告");
-  updateUploadMaskProgress(20, "正在初始化本地安全解析内核...");
+  updateUploadMaskProgress(15, "正在初始化本地安全解析内核...");
 
   try {
     let pdfjsLib = window.pdfjsLib;
     if (!pdfjsLib) {
-      updateUploadMaskProgress(35, "正在加载本地解析组件...");
+      updateUploadMaskProgress(30, "正在加载本地解析组件...");
       pdfjsLib = await import("./static/pdf.min.mjs");
       if (pdfjsLib.GlobalWorkerOptions) {
         pdfjsLib.GlobalWorkerOptions.workerSrc = "./static/pdf.worker.min.mjs";
       }
       window.pdfjsLib = pdfjsLib;
     }
-    
-    updateUploadMaskProgress(50, "正在提取保单财务数据与保险条款...");
-    const engine = await (window.__loadPoiEngine ? window.__loadPoiEngine() : import("./static/poi_engine.js"));
-    const localResult = await engine.parseAndBuildLocal(validFiles, explicitPwd, (p, text) => {
-      updateUploadMaskProgress(p, text);
-    }, pdfjsLib);
 
-    const m = localResult.model;
-    if (localResult.raw) {
-      state.raw = localResult.raw;
-    }
+    updateUploadMaskProgress(45, "阶段 1/2：正在提取保单数据并生成结构化配置文件...");
+    const engine = await (window.__loadPoiEngine ? window.__loadPoiEngine() : import("./static/poi_engine.js"));
+    const { config } = await engine.parsePdfFilesToConfig(validFiles, explicitPwd, (p, text) => {
+      updateUploadMaskProgress(p, text);
+    }, pdfjsLib, {
+      birthday: getClientBirthday(),
+      preferences: collectCurrentPreferences(),
+    });
+
+    updateUploadMaskProgress(86, "阶段 2/2：结构化配置文件已生成，正在基于配置渲染报告...");
+    await renderFromConfig(config, { engine, skipRender: true });
 
     closePdfPasswordModal();
-    state.model = m;
-    await poiStore.save({ raw: localResult.raw || null, model: m });
-    updateUploadMaskProgress(100, "本地解析完成！");
-    
+    updateUploadMaskProgress(100, "配置文件生成并渲染完成！");
+
     setTimeout(() => {
       hideUploadMask();
       const heroSection = document.getElementById('hero-upload-section');
@@ -6246,6 +6704,9 @@ async function uploadPdfFiles(files, explicitPwd = '') {
         overviewTab.classList.add('active');
       }
       renderAll();
+      if (typeof recomputePortfolioEvaluation === 'function') {
+        recomputePortfolioEvaluation({ silent: true });
+      }
     }, 350);
 
   } catch (err) {
@@ -6341,13 +6802,13 @@ window.closeToolsDropdown = function () {
   if (wrap) wrap.classList.remove("open");
 };
 
-// 顶部快速进入数据管理 (JSON 编辑与重算 Modal 弹窗)
+// 顶部快速进入结构化配置文件管理 (JSON 编辑与重算 Modal 弹窗)
 window.openJsonViewFromTop = function () {
   closeToolsDropdown();
   const modal = document.getElementById("jsonDataModal");
   if (modal) {
     modal.style.display = "flex";
-    loadJsonData();
+    switchJsonView(jsonState.currentType || "config");
   }
 };
 
@@ -7227,7 +7688,8 @@ window.addEventListener('DOMContentLoaded', () => {
 
 /* ---------- 数据管理 (JSON 查看/修改/导出) ---------- */
 const jsonState = {
-  currentType: "raw", // "raw" | "analysis"
+  currentType: "config", // "config" | "raw" | "analysis"
+  configData: null,
   rawData: null,
   analysisData: null,
 };
@@ -7237,14 +7699,30 @@ async function loadJsonData(force = false) {
   if (!editor) return;
 
   try {
-    if (force || (!state.raw && !state.model)) {
+    if (force || (!state.config && !state.raw && !state.model)) {
       const saved = await poiStore.load();
       if (saved) {
+        if (saved.config && (!state.config || force)) state.config = saved.config;
         if (saved.raw && (!state.raw || force)) state.raw = saved.raw;
         if (saved.model && (!state.model || force)) state.model = saved.model;
       }
     }
-    if (jsonState.currentType === "raw") {
+    if (jsonState.currentType === "config") {
+      if (!jsonState.configData || force) {
+        if (state.config) {
+          jsonState.configData = state.config;
+        } else if (state.raw) {
+          const engine = await (window.__loadPoiEngine ? window.__loadPoiEngine() : import("./static/poi_engine.js"));
+          jsonState.configData = engine.generateStructuredConfig(state.raw, {
+            birthday: getClientBirthday(),
+            preferences: collectCurrentPreferences(),
+          });
+        } else {
+          jsonState.configData = null;
+        }
+      }
+      editor.value = jsonState.configData ? JSON.stringify(jsonState.configData, null, 2) : "// 暂无结构化配置数据，请先上传保单 PDF 或导入配置文件";
+    } else if (jsonState.currentType === "raw") {
       if (!jsonState.rawData || force) {
         jsonState.rawData = state.raw || (state.model ? {
           meta: state.model.meta || {},
@@ -7273,23 +7751,30 @@ async function loadJsonData(force = false) {
 
 function switchJsonView(type) {
   jsonState.currentType = type;
+  const btnConfig = document.getElementById("btn-show-config");
   const btnRaw = document.getElementById("btn-show-raw");
   const btnAnalysis = document.getElementById("btn-show-analysis");
   const hint = document.getElementById("json-hint");
   const saveBtn = document.getElementById("btn-save-json");
 
-  if (type === "raw") {
-    btnRaw?.classList.add("active");
-    btnAnalysis?.classList.remove("active");
-    if (hint) hint.textContent = "当前正在查看原始解析数据 (raw.json)，可在此直接编辑修改并点击右上角「保存修改并重新分析」。";
+  btnConfig?.classList.toggle("active", type === "config");
+  btnRaw?.classList.toggle("active", type === "raw");
+  btnAnalysis?.classList.toggle("active", type === "analysis");
+
+  if (type === "config") {
+    if (hint) hint.textContent = "当前正在查看结构化配置文件 (config.json)，可在此编辑并点击右上角「保存配置并重新渲染」。";
+    if (saveBtn) {
+      saveBtn.style.display = "inline-block";
+      saveBtn.textContent = "💾 保存配置并重新渲染";
+    }
+  } else if (type === "raw") {
+    if (hint) hint.textContent = "当前正在查看原始提取数据 (raw.json)，修改后将自动同步更新结构化配置并重新渲染。";
     if (saveBtn) {
       saveBtn.style.display = "inline-block";
       saveBtn.textContent = "💾 保存修改并重新分析";
     }
   } else {
-    btnRaw?.classList.remove("active");
-    btnAnalysis?.classList.add("active");
-    if (hint) hint.textContent = "当前正在查看分析结果模型 (analysis.json)。此模型由 raw.json 计算生成，建议直接修改 raw.json。";
+    if (hint) hint.textContent = "当前正在查看渲染结果模型 (analysis.json)。此模型由结构化配置文件编译生成，建议修改 config.json。";
     if (saveBtn) {
       saveBtn.style.display = "none";
     }
@@ -7352,25 +7837,19 @@ async function saveRawJsonData() {
   if (saveBtn) saveBtn.textContent = "⏳ 正在本地重算...";
 
   try {
-    if (jsonState.currentType === "raw") {
-      const engine = await (window.__loadPoiEngine ? window.__loadPoiEngine() : import("./static/poi_engine.js"));
-      const nextModel = engine.enrichModel(engine.build(parsed));
-      state.raw = parsed;
-      state.model = nextModel;
-      jsonState.rawData = parsed;
-      jsonState.analysisData = nextModel;
+    if (jsonState.currentType === "config" || jsonState.currentType === "raw") {
+      await renderFromConfig(parsed, { applyPreferences: jsonState.currentType === "config" });
     } else {
       state.model = parsed;
       jsonState.analysisData = parsed;
+      await poiStore.save({ config: state.config || null, raw: state.raw || null, model: state.model });
+      showAnalysisOverview();
+      switchTab("t-overview");
+      renderAll();
     }
 
-    await poiStore.save({ raw: state.raw || null, model: state.model });
-    showAnalysisOverview();
-    switchTab("t-overview");
-    renderAll();
-
     setTimeout(() => {
-      alert("🎉 JSON 修改保存成功！\n仪表盘分析页面已同步更新为最新数据。");
+      alert("🎉 配置文件保存成功！\n仪表盘分析页面已基于最新配置重新渲染。");
     }, 80);
   } catch (err) {
     alert("本地重算失败: " + err.message);
@@ -7381,7 +7860,19 @@ async function saveRawJsonData() {
 
 function downloadCurrentJson() {
   const type = jsonState.currentType;
-  const data = type === "analysis" ? (jsonState.analysisData || state.model) : (jsonState.rawData || state.raw);
+  let data = null;
+  let filename = "poi-config.json";
+  if (type === "config") {
+    data = jsonState.configData || state.config;
+    const clientName = String(data?.client?.name || state.model?.meta?.客户姓名 || "").replace(/[\\/:*?"<>|]/g, "").trim();
+    filename = clientName ? `${clientName}-保单结构化配置.json` : "poi-config.json";
+  } else if (type === "analysis") {
+    data = jsonState.analysisData || state.model;
+    filename = "poi-analysis.json";
+  } else {
+    data = jsonState.rawData || state.raw;
+    filename = "poi-raw.json";
+  }
   if (!data) {
     alert("暂无可导出的 JSON 数据");
     return;
@@ -7390,7 +7881,7 @@ function downloadCurrentJson() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = type === "analysis" ? "poi-analysis.json" : "poi-raw.json";
+  a.download = filename;
   document.body.appendChild(a);
   a.click();
   setTimeout(() => {
@@ -7398,6 +7889,28 @@ function downloadCurrentJson() {
     a.remove();
   }, 1500);
 }
+
+window.triggerConfigImport = function () {
+  const input = document.getElementById("config-file-input");
+  if (input) input.click();
+};
+
+window.handleConfigFileImport = async function (e) {
+  const file = e?.target?.files?.[0];
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const parsed = JSON.parse(text);
+    await renderFromConfig(parsed, { applyPreferences: true });
+    switchJsonView("config");
+    loadJsonData(true);
+    alert("🎉 结构化配置文件导入成功！页面已基于导入配置重新渲染。");
+  } catch (err) {
+    alert("导入配置文件失败: " + (err.message || "JSON 格式有误"));
+  } finally {
+    if (e?.target) e.target.value = "";
+  }
+};
 
 function searchJsonText() {
   const kw = (document.getElementById("json-search-kw")?.value || "").trim();
@@ -7918,12 +8431,21 @@ window.saveProductTagsModal = async function () {
       }
     }
 
-    // 3. 本地调用 POI_ENGINE 重新全景分析
+    // 3. 本地调用 POI_ENGINE 同步结构化配置并重新全景分析
     try {
       const engine = await (window.__loadPoiEngine ? window.__loadPoiEngine() : import("./static/poi_engine.js"));
       if (state.raw) {
-        const newModel = engine.build(state.raw);
-        state.model = engine.enrichModel(newModel);
+        if (typeof engine.generateStructuredConfig === 'function' && typeof engine.buildFromConfig === 'function') {
+          state.config = engine.generateStructuredConfig(state.raw, {
+            generatedAt: state.config?.generated_at,
+            birthday: getClientBirthday(),
+            preferences: collectCurrentPreferences(),
+          });
+          state.model = engine.buildFromConfig(state.config);
+        } else {
+          const newModel = engine.build(state.raw);
+          state.model = engine.enrichModel(newModel);
+        }
       }
     } catch (e) {
       console.warn("本地重新分析模块调用失败，尝试向服务端同步:", e);
@@ -7937,11 +8459,12 @@ window.saveProductTagsModal = async function () {
 
     // 重置 JSON 视图缓存
     if (typeof jsonState !== 'undefined') {
+      jsonState.configData = state.config || null;
       jsonState.rawData = state.raw || null;
       jsonState.analysisData = state.model;
     }
 
-    await poiStore.save({ raw: state.raw || null, model: state.model });
+    await poiStore.save({ config: state.config || null, raw: state.raw || null, model: state.model });
     closeProductTagModal();
     renderAll();
 
@@ -8329,6 +8852,7 @@ function renderInsurersLibraryList() {
       case "searchJsonText": window.searchJsonText?.(); break;
       case "formatJsonEditor": window.formatJsonEditor?.(); break;
       case "downloadCurrentJson": window.downloadCurrentJson?.(); break;
+      case "triggerConfigImport": window.triggerConfigImport?.(); break;
       case "loadJsonDataForce": window.loadJsonData?.(true); break;
       case "saveRawJsonData": window.saveRawJsonData?.(); break;
       case "closeColorModal": window.closeColorModal?.(); break;
@@ -8360,6 +8884,7 @@ function renderInsurersLibraryList() {
     const action = el.getAttribute("data-poi-change");
     if (action === "handleAgentAvatarUpload") window.handleAgentAvatarUpload?.(e);
     else if (action === "handleAgentQrUpload") window.handleAgentQrUpload?.(e);
+    else if (action === "handleConfigFileImport") window.handleConfigFileImport?.(e);
     else if (action === "toggleColumnVisibility") window.toggleColumnVisibility?.(el.getAttribute("data-arg") || "");
     else if (action === "onProductCategoryChange") window.onProductCategoryChange?.(Number(el.getAttribute("data-idx") || "0"), el.value);
   });

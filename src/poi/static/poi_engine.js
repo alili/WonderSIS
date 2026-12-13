@@ -3183,7 +3183,9 @@ export function getSummary() {
   return _INSURERS_DATA.summary || _DEFAULT_SUMMARY;
 }
 
-export const ENGINE_VERSION = '2026.12.13-7';
+export const ENGINE_VERSION = '2026.12.13-8';
+export const CONFIG_SCHEMA = 'wondersis.poi.config';
+export const CONFIG_SCHEMA_VERSION = '1.0.0';
 
 function stripControlChars(s) {
   return String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\ufeff]/g, '');
@@ -5018,7 +5020,9 @@ export function build(raw) {
       if (fd['未来年金明细']) surv['未来年金明细'] = fd['未来年金明细'];
       if (fd['未来关爱金/特别保险金明细']) surv['未来关爱金/特别保险金明细'] = fd['未来关爱金/特别保险金明细'];
       if (fd['未来满期保险金明细']) surv['未来满期保险金明细'] = fd['未来满期保险金明细'];
-      if (Object.keys(fd).length) cd['生存金责任'] = surv;
+      if (Object.keys(fd).length || Object.keys(surv).length) {
+        cd['生存金责任'] = attributeSurvivalPayoutProducts(surv, policies);
+      }
       return cd;
     })(),
     financials: {
@@ -8269,6 +8273,355 @@ export async function parse_future_annuity_maturity(doc) {
   return result;
 }
 
+// ---------- 未来领取给付时间轴产品归因（将年度汇总金额拆分归因到具体保单条款） ----------
+function _parseYearBound(dateStr) {
+  const m = String(dateStr || '').match(/(19|20|21)\d{2}/);
+  return m ? parseInt(m[0], 10) : null;
+}
+
+function _parseDutyAmtNum(raw) {
+  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : 0;
+  const s = String(raw || '').replace(/,/g, '').trim();
+  const m = s.match(/[\d.]+/);
+  if (!m) return 0;
+  const v = parseFloat(m[0]);
+  return Number.isFinite(v) ? v : 0;
+}
+
+function _extractSurvivalPolicyCandidates(policies) {
+  const seen = new Set();
+  const candidates = [];
+
+  const pushCandidate = (company, name, effDate, matDate, duties) => {
+    const cleanName = String(name || '').trim();
+    if (!cleanName) return;
+    const startYear = _parseYearBound(effDate);
+    const endYear = _parseYearBound(matDate);
+    let maturityTotal = 0;
+    let annuityTotal = 0;
+    let careTotal = 0;
+
+    for (const r of (duties || [])) {
+      const rName = String(r?.责任 || r?.名称 || '').trim();
+      if (!rName) continue;
+      const amt = _parseDutyAmtNum(r?.金额);
+      if (amt <= 0) continue;
+      if (/满期/.test(rName)) {
+        maturityTotal += amt;
+      } else if (/(?:普通年金|养老年金|生存年金|年金)/.test(rName)) {
+        annuityTotal += amt;
+      } else if (/(?:关爱金|特别保险金|特别生存金|生存保险金|生存金|教育金|祝寿金)/.test(rName)) {
+        careTotal += amt;
+      }
+    }
+
+    maturityTotal = Math.round(maturityTotal * 100) / 100;
+    annuityTotal = Math.round(annuityTotal * 100) / 100;
+    careTotal = Math.round(careTotal * 100) / 100;
+    if (maturityTotal <= 0 && annuityTotal <= 0 && careTotal <= 0) return;
+
+    const dedupKey = `${company || ''}|${cleanName}|${startYear ?? ''}|${endYear ?? ''}|${maturityTotal}|${annuityTotal}|${careTotal}`;
+    if (seen.has(dedupKey)) return;
+    seen.add(dedupKey);
+
+    candidates.push({
+      company: String(company || '').trim(),
+      name: cleanName,
+      startYear,
+      endYear,
+      maturityTotal,
+      annuityTotal,
+      careTotal,
+    });
+  };
+
+  for (const p of (policies || [])) {
+    if (!p) continue;
+    const company = p.公司 || '';
+    const items = Array.isArray(p.详情?.保障项) ? p.详情.保障项 : [];
+    if (items.length > 0) {
+      for (const sub of items) {
+        pushCandidate(
+          company,
+          sub?.条款名称 || p.保险条款名称,
+          sub?.属性?.生效日期 || p.生效日期,
+          sub?.属性?.满期日期 || p.满期日期,
+          sub?.保障责任 || []
+        );
+      }
+    } else {
+      pushCandidate(company, p.保险条款名称, p.生效日期, p.满期日期, p.保障责任 || []);
+    }
+  }
+  return candidates;
+}
+
+function _solveMaturityPayouts(timelineEntries, candidates) {
+  const pool = candidates.filter(c => c.maturityTotal > 0);
+  const assigned = timelineEntries.map(() => []);
+  if (!pool.length || !timelineEntries.length) return assigned;
+
+  const used = new Set();
+
+  // Pass 1: 满期年份 + 金额精确匹配
+  timelineEntries.forEach((entry, i) => {
+    const idx = pool.findIndex((c, ci) =>
+      !used.has(ci) && c.endYear === entry.year && Math.abs(c.maturityTotal - entry.amount) < 0.05
+    );
+    if (idx !== -1) {
+      used.add(idx);
+      assigned[i].push({ company: pool[idx].company, name: pool[idx].name, amount: Math.round(pool[idx].maturityTotal * 100) / 100 });
+    }
+  });
+
+  // Pass 2: 同年多单合计匹配
+  timelineEntries.forEach((entry, i) => {
+    if (assigned[i].length > 0) return;
+    const sameYearIndices = pool
+      .map((c, ci) => (!used.has(ci) && c.endYear === entry.year ? ci : -1))
+      .filter(ci => ci !== -1);
+    if (sameYearIndices.length >= 2) {
+      const sumAmt = sameYearIndices.reduce((s, ci) => s + pool[ci].maturityTotal, 0);
+      if (Math.abs(sumAmt - entry.amount) < 0.05 * sameYearIndices.length) {
+        sameYearIndices.forEach(ci => {
+          used.add(ci);
+          assigned[i].push({ company: pool[ci].company, name: pool[ci].name, amount: Math.round(pool[ci].maturityTotal * 100) / 100 });
+        });
+      }
+    }
+  });
+
+  // Pass 3: 仅金额精确匹配（缺失或非标准满期日期）
+  timelineEntries.forEach((entry, i) => {
+    if (assigned[i].length > 0) return;
+    const idx = pool.findIndex((c, ci) => !used.has(ci) && Math.abs(c.maturityTotal - entry.amount) < 0.05);
+    if (idx !== -1) {
+      used.add(idx);
+      assigned[i].push({ company: pool[idx].company, name: pool[idx].name, amount: Math.round(pool[idx].maturityTotal * 100) / 100 });
+    }
+  });
+
+  // Pass 4: 单候选兜底
+  if (pool.length === 1) {
+    timelineEntries.forEach((entry, i) => {
+      if (assigned[i].length === 0) {
+        assigned[i].push({ company: pool[0].company, name: pool[0].name, amount: Math.round(entry.amount * 100) / 100 });
+      }
+    });
+  }
+
+  return assigned;
+}
+
+function _solvePeriodicPayouts(timelineEntries, candidates, totalField) {
+  const pool = candidates
+    .filter(c => c[totalField] > 0)
+    .map(c => ({ company: c.company, name: c.name, startYear: c.startYear, endYear: c.endYear, total: c[totalField] }));
+  const assigned = timelineEntries.map(() => []);
+  if (!pool.length || !timelineEntries.length) return assigned;
+
+  if (pool.length === 1) {
+    const only = pool[0];
+    timelineEntries.forEach((entry, i) => {
+      assigned[i].push({ company: only.company, name: only.name, amount: Math.round(entry.amount * 100) / 100 });
+    });
+    return assigned;
+  }
+
+  const n = timelineEntries.length;
+  const rem = timelineEntries.map(e => e.amount);
+  let pending = pool.slice();
+
+  const compareScore = (a, b) => {
+    if (a.exactRatio !== b.exactRatio) return a.exactRatio - b.exactRatio;
+    if (a.isCentExact !== b.isCentExact) return (a.isCentExact ? 1 : 0) - (b.isCentExact ? 1 : 0);
+    if (a.endMatch !== b.endMatch) return (a.endMatch ? 1 : 0) - (b.endMatch ? 1 : 0);
+    if (a.isContiguous !== b.isContiguous) return (a.isContiguous ? 1 : 0) - (b.isContiguous ? 1 : 0);
+    if (a.exactZeroCount !== b.exactZeroCount) return a.exactZeroCount - b.exactZeroCount;
+    return 0;
+  };
+
+  // Pass 1: 精确归零剥离循环
+  while (pending.length > 0) {
+    let bestMove = null;
+
+    for (let pi = 0; pi < pending.length; pi++) {
+      const c = pending[pi];
+      const minY = c.startYear || 0;
+      const maxY = c.endYear || 9999;
+
+      for (let L = 0; L < n; L++) {
+        if (timelineEntries[L].year < minY) continue;
+        for (let R = L; R < n; R++) {
+          if (timelineEntries[R].year > maxY) break;
+          const k = R - L + 1;
+          const rate = c.total / k;
+          if (rate <= 0) continue;
+
+          let feasible = true;
+          let exactZeroCount = 0;
+          for (let i = L; i <= R; i++) {
+            if (rem[i] < rate - 0.05) {
+              feasible = false;
+              break;
+            }
+            if (Math.abs(rem[i] - rate) < 0.05) {
+              exactZeroCount++;
+            }
+          }
+          if (!feasible || exactZeroCount === 0) continue;
+
+          const score = {
+            exactRatio: exactZeroCount / k,
+            isCentExact: Math.abs(rate * 100 - Math.round(rate * 100)) < 1e-3,
+            endMatch: c.endYear !== null && (timelineEntries[R].year === c.endYear - 1 || timelineEntries[R].year === c.endYear),
+            isContiguous: (timelineEntries[R].year - timelineEntries[L].year) === (k - 1),
+            exactZeroCount,
+          };
+
+          if (!bestMove || compareScore(score, bestMove.score) > 0) {
+            bestMove = { pi, L, R, rate, score };
+          }
+        }
+      }
+    }
+
+    if (!bestMove) break;
+
+    const cand = pending[bestMove.pi];
+    const amtRounded = Math.round(bestMove.rate * 100) / 100;
+    for (let i = bestMove.L; i <= bestMove.R; i++) {
+      rem[i] = Math.max(0, rem[i] - bestMove.rate);
+      if (rem[i] < 0.05) rem[i] = 0;
+      assigned[i].push({ company: cand.company, name: cand.name, amount: amtRounded });
+    }
+    pending.splice(bestMove.pi, 1);
+  }
+
+  // Pass 2: 同区间多保单同步剥离
+  if (pending.length >= 2) {
+    const activeIndices = [];
+    for (let i = 0; i < n; i++) {
+      if (rem[i] > 0.05) activeIndices.push(i);
+    }
+    if (activeIndices.length > 0) {
+      const L = activeIndices[0];
+      const R = activeIndices[activeIndices.length - 1];
+      if (R - L + 1 === activeIndices.length) {
+        const k = activeIndices.length;
+        const allCover = pending.every(c =>
+          timelineEntries[L].year >= (c.startYear || 0) && timelineEntries[R].year <= (c.endYear || 9999)
+        );
+        if (allCover) {
+          const sumTotals = pending.reduce((s, c) => s + c.total, 0);
+          const sumRem = activeIndices.reduce((s, i) => s + rem[i], 0);
+          if (Math.abs(sumTotals - sumRem) < 0.1 * k) {
+            for (const c of pending) {
+              const rate = c.total / k;
+              const amtRounded = Math.round(rate * 100) / 100;
+              for (const i of activeIndices) {
+                rem[i] = Math.max(0, rem[i] - rate);
+                if (rem[i] < 0.05) rem[i] = 0;
+                assigned[i].push({ company: c.company, name: c.name, amount: amtRounded });
+              }
+            }
+            pending = [];
+          }
+        }
+      }
+    }
+  }
+
+  // Pass 3: 单剩余候选整段吸收（兼容递增型年金）
+  if (pending.length === 1) {
+    const only = pending[0];
+    const minY = only.startYear || 0;
+    const maxY = only.endYear || 9999;
+    let absorbed = false;
+    for (let i = 0; i < n; i++) {
+      if (rem[i] > 0.05 && timelineEntries[i].year >= minY && timelineEntries[i].year <= maxY) {
+        assigned[i].push({ company: only.company, name: only.name, amount: Math.round(rem[i] * 100) / 100 });
+        rem[i] = 0;
+        absorbed = true;
+      }
+    }
+    if (absorbed) pending = [];
+  }
+
+  // Pass 4: 安全有效年限兜底
+  if (pending.length > 0) {
+    for (let i = 0; i < n; i++) {
+      if (rem[i] <= 0.05) continue;
+      const y = timelineEntries[i].year;
+      const eligible = pending.filter(c => y >= (c.startYear || 0) && y <= (c.endYear || 9999));
+      if (eligible.length === 1) {
+        assigned[i].push({ company: eligible[0].company, name: eligible[0].name, amount: Math.round(rem[i] * 100) / 100 });
+      } else if (eligible.length > 1) {
+        for (const c of eligible) {
+          assigned[i].push({ company: c.company, name: c.name, amount: null });
+        }
+      }
+    }
+  }
+
+  return assigned;
+}
+
+export function attributeSurvivalPayoutProducts(survivalDetail, policies) {
+  if (!survivalDetail || typeof survivalDetail !== 'object') return survivalDetail;
+  const candidates = _extractSurvivalPolicyCandidates(policies);
+  const out = { ...survivalDetail };
+
+  const parseEntries = (bucketObj) => {
+    const yrs = bucketObj?.年度 || [];
+    const amts = bucketObj?.金额 || [];
+    const entries = [];
+    for (let i = 0; i < yrs.length; i++) {
+      const yNum = _parseYearBound(yrs[i]);
+      const amt = parseFloat(amts[i]) || 0;
+      if (yNum !== null) {
+        entries.push({ idx: i, year: yNum, amount: amt });
+      }
+    }
+    return entries;
+  };
+
+  if (out['未来年金明细'] && Array.isArray(out['未来年金明细'].年度)) {
+    const entries = parseEntries(out['未来年金明细']);
+    const solved = _solvePeriodicPayouts(entries, candidates, 'annuityTotal');
+    const sources = (out['未来年金明细'].年度 || []).map(() => []);
+    entries.forEach((e, idx) => { sources[e.idx] = solved[idx] || []; });
+    out['未来年金明细'] = { ...out['未来年金明细'], 来源: sources };
+  }
+
+  const careKeys = ['未来关爱金/特别保险金明细', '未来特别保险金明细', '未来关爱金明细', '未来生存金明细'];
+  for (const ck of careKeys) {
+    if (out[ck] && Array.isArray(out[ck].年度)) {
+      const entries = parseEntries(out[ck]);
+      const solved = _solvePeriodicPayouts(entries, candidates, 'careTotal');
+      const sources = (out[ck].年度 || []).map(() => []);
+      entries.forEach((e, idx) => { sources[e.idx] = solved[idx] || []; });
+      out[ck] = { ...out[ck], 来源: sources };
+    }
+  }
+
+  if (out['未来满期保险金明细'] && Array.isArray(out['未来满期保险金明细'].年度)) {
+    const entries = parseEntries(out['未来满期保险金明细']);
+    const solved = _solveMaturityPayouts(entries, candidates);
+    const sources = (out['未来满期保险金明细'].年度 || []).map(() => []);
+    entries.forEach((e, idx) => { sources[e.idx] = solved[idx] || []; });
+    out['未来满期保险金明细'] = { ...out['未来满期保险金明细'], 来源: sources };
+  }
+
+  out['产品汇总'] = {
+    annuity: candidates.filter(c => c.annuityTotal > 0).map(c => ({ company: c.company, name: c.name, amount: c.annuityTotal })),
+    care: candidates.filter(c => c.careTotal > 0).map(c => ({ company: c.company, name: c.name, amount: c.careTotal })),
+    maturity: candidates.filter(c => c.maturityTotal > 0).map(c => ({ company: c.company, name: c.name, amount: c.maturityTotal })),
+  };
+
+  return out;
+}
+
 export function extract_client_name(pdfPath) {
   if (!pdfPath) return null;
   let fn = String(pdfPath).split(/[/\\]/).pop() || '';
@@ -8458,6 +8811,16 @@ export function enrichModel(m) {
   enrichPolicyList(clone?.person?.applicant);
   enrichPolicyList(clone?.person?.insured_policies);
   enrichPolicyList(clone?.applicant_view?.policies);
+  if (clone?.coverage_detail?.['生存金责任']) {
+    const attrPolicies = clone?.person?.insured_policies || [
+      ...(clone?.person?.personal || []),
+      ...(clone?.person?.group || []),
+    ];
+    clone.coverage_detail['生存金责任'] = attributeSurvivalPayoutProducts(
+      clone.coverage_detail['生存金责任'],
+      attrPolicies
+    );
+  }
   if (Array.isArray(clone?.members_models)) {
     clone.members_models = clone.members_models.map(sub => enrichModel(sub));
   }
@@ -8525,25 +8888,213 @@ export async function parsePdfWithPdfjs(fileBuffer, password, fixedName, pdfjsLi
   };
 }
 
-export async function parseAndBuildLocal(files, password, onProgress, pdfjsLib) {
+function deepCloneConfigData(val, fallback = null) {
+  if (val === undefined || val === null) return fallback;
+  return JSON.parse(JSON.stringify(val));
+}
+
+export function isStructuredConfig(obj) {
+  return Boolean(
+    obj &&
+    typeof obj === 'object' &&
+    obj.schema === CONFIG_SCHEMA &&
+    obj.policies &&
+    typeof obj.policies === 'object'
+  );
+}
+
+export function generateStructuredConfig(mergedRaw, options = {}) {
+  if (isStructuredConfig(mergedRaw)) {
+    const cloned = deepCloneConfigData(mergedRaw, {});
+    cloned.schema = CONFIG_SCHEMA;
+    cloned.schema_version = cloned.schema_version || CONFIG_SCHEMA_VERSION;
+    cloned.engine_version = ENGINE_VERSION;
+    cloned.generated_at = cloned.generated_at || options.generatedAt || new Date().toISOString();
+    if (!Array.isArray(cloned.source_files)) {
+      cloned.source_files = options.sourceFiles ? [...options.sourceFiles] : [];
+    }
+    if (!cloned.client || typeof cloned.client !== 'object') {
+      cloned.client = {};
+    }
+    if (options.birthday && !cloned.client.birthday) {
+      cloned.client.birthday = String(options.birthday).trim();
+    }
+    if (!cloned.preferences || typeof cloned.preferences !== 'object') {
+      cloned.preferences = {
+        benchmarks: options.preferences?.benchmarks ? deepCloneConfigData(options.preferences.benchmarks, null) : null,
+        family_profile: options.preferences?.family_profile ? deepCloneConfigData(options.preferences.family_profile, null) : null,
+        advisor: {
+          name: options.preferences?.advisor?.name || '',
+          contact: options.preferences?.advisor?.contact || '',
+        },
+      };
+    }
+    if (!Array.isArray(cloned.members_configs)) {
+      cloned.members_configs = [];
+    }
+    return cloned;
+  }
+
+  const raw = mergedRaw && typeof mergedRaw === 'object' ? mergedRaw : {};
+  const meta = raw.meta && typeof raw.meta === 'object' ? raw.meta : {};
+  const knownMetaKeys = new Set(['客户姓名', '生成日期', '邀请机构', '报告编号', '任务编号', '出生日期', '客户生日']);
+  const extraMeta = {};
+  for (const [k, v] of Object.entries(meta)) {
+    if (!knownMetaKeys.has(k) && v !== undefined) {
+      extraMeta[k] = deepCloneConfigData(v, v);
+    }
+  }
+
+  let sourceFiles = [];
+  if (Array.isArray(options.sourceFiles) && options.sourceFiles.length > 0) {
+    sourceFiles = options.sourceFiles.filter(Boolean).map(s => String(s));
+  } else if (raw.source_file) {
+    sourceFiles = String(raw.source_file).split('、').map(s => s.trim()).filter(Boolean);
+  }
+
+  const generatedAt = options.generatedAt || new Date().toISOString();
+  const prefs = options.preferences || {};
+
+  const config = {
+    schema: CONFIG_SCHEMA,
+    schema_version: CONFIG_SCHEMA_VERSION,
+    engine_version: ENGINE_VERSION,
+    generated_at: generatedAt,
+    source_files: sourceFiles,
+    client: {
+      name: meta['客户姓名'] || '本人',
+      birthday: options.birthday || meta['出生日期'] || meta['客户生日'] || '',
+      report_date: meta['生成日期'] || '',
+      invite_org: meta['邀请机构'] || '',
+      report_no: meta['报告编号'] || '',
+      task_no: meta['任务编号'] || '',
+      is_family: Boolean(raw.is_family),
+      members: deepCloneConfigData(raw.family_members, []),
+    },
+    overview: deepCloneConfigData(raw.overview, {}),
+    policies: {
+      insured: deepCloneConfigData(raw.insured_policies, []),
+      applicant: deepCloneConfigData(raw.applicant_policies, []),
+      details: deepCloneConfigData(raw.policy_details, []),
+      family_list: deepCloneConfigData(raw.family_list, {}),
+    },
+    coverage: {
+      summary: deepCloneConfigData(raw.coverage_summary, {}),
+      detail: deepCloneConfigData(raw.coverage_detail, {}),
+      future_detail: deepCloneConfigData(raw.future_detail, {}),
+    },
+    cashflow: {
+      monthly: deepCloneConfigData(raw.monthly, []),
+      annual: deepCloneConfigData(raw.annual, {}),
+    },
+    preferences: {
+      benchmarks: prefs.benchmarks ? deepCloneConfigData(prefs.benchmarks, null) : null,
+      family_profile: prefs.family_profile ? deepCloneConfigData(prefs.family_profile, null) : null,
+      advisor: {
+        name: prefs.advisor?.name || '',
+        contact: prefs.advisor?.contact || '',
+      },
+    },
+    members_configs: (raw.is_family && Array.isArray(raw.raw_reports) && raw.raw_reports.length > 1)
+      ? raw.raw_reports.map(sub => generateStructuredConfig(sub, { generatedAt }))
+      : [],
+  };
+
+  if (Object.keys(extraMeta).length > 0) {
+    config.client.extra_meta = extraMeta;
+  }
+
+  return config;
+}
+
+export function configToRaw(config) {
+  if (!config || typeof config !== 'object') {
+    throw new Error('无效的配置文件对象');
+  }
+  if (!isStructuredConfig(config)) {
+    return deepCloneConfigData(config, {});
+  }
+
+  const client = config.client || {};
+  const meta = {
+    ...(client.extra_meta ? deepCloneConfigData(client.extra_meta, {}) : {}),
+    '客户姓名': client.name || '本人',
+    '生成日期': client.report_date || '',
+    '邀请机构': client.invite_org || '',
+    '报告编号': client.report_no || '',
+    '任务编号': client.task_no || '',
+  };
+  if (client.birthday) {
+    meta['出生日期'] = client.birthday;
+  }
+
+  const raw = {
+    meta,
+    overview: deepCloneConfigData(config.overview, {}),
+    insured_policies: deepCloneConfigData(config.policies?.insured, []),
+    applicant_policies: deepCloneConfigData(config.policies?.applicant, []),
+    policy_details: deepCloneConfigData(config.policies?.details, []),
+    family_list: deepCloneConfigData(config.policies?.family_list, {}),
+    coverage_summary: deepCloneConfigData(config.coverage?.summary, {}),
+    coverage_detail: deepCloneConfigData(config.coverage?.detail, {}),
+    future_detail: deepCloneConfigData(config.coverage?.future_detail, {}),
+    monthly: deepCloneConfigData(config.cashflow?.monthly, []),
+    annual: deepCloneConfigData(config.cashflow?.annual, {}),
+    source_file: Array.isArray(config.source_files) ? config.source_files.join('、') : '',
+    is_family: Boolean(client.is_family),
+    family_members: deepCloneConfigData(client.members, []),
+  };
+
+  if (Array.isArray(config.members_configs) && config.members_configs.length > 1) {
+    raw.raw_reports = config.members_configs.map(subCfg => configToRaw(subCfg));
+  }
+
+  return raw;
+}
+
+export function buildFromConfig(config) {
+  const normalizedConfig = isStructuredConfig(config) ? config : generateStructuredConfig(config);
+  const raw = configToRaw(normalizedConfig);
+  const enriched = enrichModel(build(raw));
+  enriched.config_meta = {
+    schema: normalizedConfig.schema,
+    schema_version: normalizedConfig.schema_version,
+    generated_at: normalizedConfig.generated_at,
+    source_files: deepCloneConfigData(normalizedConfig.source_files, []),
+  };
+  return enriched;
+}
+
+export async function parsePdfFilesToConfig(files, password, onProgress, pdfjsLib, options = {}) {
   if (!files || files.length === 0) {
     throw new Error("未选择任何保单文件");
   }
 
   const rawList = [];
+  const sourceFiles = [];
   for (let i = 0; i < files.length; i++) {
     const file = files[i];
     const fixedName = file.name || ("报告" + (i + 1) + ".pdf");
-    if (onProgress) onProgress(20 + Math.floor((i / files.length) * 50), "正在本地秒级解析第 " + (i + 1) + "/" + files.length + " 份保单: " + fixedName);
-    
+    sourceFiles.push(fixedName);
+    if (onProgress) onProgress(20 + Math.floor((i / files.length) * 45), "正在本地解析第 " + (i + 1) + "/" + files.length + " 份保单: " + fixedName);
+
     const arrayBuf = await file.arrayBuffer();
     const raw = await parsePdfWithPdfjs(arrayBuf, password, fixedName, pdfjsLib);
     rawList.push(raw);
   }
 
-  if (onProgress) onProgress(80, "正在合并家庭方案并执行全景分析...");
+  if (onProgress) onProgress(72, "正在合并保单数据并生成结构化配置文件...");
   const mergedRaw = mergeFamilyRawReports(rawList);
-  const model = build(mergedRaw);
-  const enriched = enrichModel(model);
-  return { model: enriched, raw: mergedRaw };
+  const config = generateStructuredConfig(mergedRaw, {
+    ...options,
+    sourceFiles,
+  });
+  return { config, raw: mergedRaw };
+}
+
+export async function parseAndBuildLocal(files, password, onProgress, pdfjsLib, options = {}) {
+  const { config, raw } = await parsePdfFilesToConfig(files, password, onProgress, pdfjsLib, options);
+  if (onProgress) onProgress(88, "结构化配置文件已生成，正在基于配置构建渲染模型...");
+  const model = buildFromConfig(config);
+  return { config, raw, model };
 }

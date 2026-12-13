@@ -251,6 +251,28 @@
       color: var(--primary);
     }
 
+    .head-config-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      border: 1px solid #CBD5E1;
+      background: #F8FAFC;
+      color: #334155;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all .15s ease;
+      line-height: 1.4;
+    }
+
+    .head-config-pill:hover {
+      border-color: var(--primary);
+      background: #FFF1F2;
+      color: var(--primary);
+    }
+
     .btn-health-card {
       background: #FFF7ED;
       color: #9A3412;
@@ -1924,6 +1946,86 @@
       align-items: center;
       justify-content: space-between;
       gap: 6px;
+    }
+
+    .survival-timeline-chip.is-care {
+      background: #EFF6FF;
+      border-color: #BFDBFE;
+    }
+
+    .survival-timeline-chip.is-annuity {
+      background: #F0FDF4;
+      border-color: #DCFCE7;
+    }
+
+    .survival-timeline-chip.is-mature {
+      background: #FEF3C7;
+      border-color: #FCD34D;
+    }
+
+    .survival-chip-info {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    .survival-type-tag {
+      font-size: 9.5px;
+      font-weight: 800;
+      padding: 0 5px;
+      border-radius: 3px;
+      flex-shrink: 0;
+      white-space: nowrap;
+      line-height: 1.45;
+    }
+
+    .survival-type-tag.is-annuity {
+      color: #047857;
+      background: #D1FAE5;
+      border: 1px solid #A7F3D0;
+    }
+
+    .survival-type-tag.is-care {
+      color: #1D4ED8;
+      background: #DBEAFE;
+      border: 1px solid #BFDBFE;
+    }
+
+    .survival-type-tag.is-mature {
+      color: #78350F;
+      background: #FDE68A;
+      border: 1px solid #FCD34D;
+    }
+
+    .survival-prod-name {
+      font-weight: 700;
+      color: var(--ink);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+      font-size: 11px;
+    }
+
+    .survival-chip-amt {
+      font-weight: 800;
+      white-space: nowrap;
+      flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
+      font-size: 11px;
+      color: #047857;
+    }
+
+    .survival-chip-amt.is-care {
+      color: #1D4ED8;
+    }
+
+    .survival-chip-amt.is-mature {
+      color: #78350F;
+      font-weight: 900;
     }
 
     .survival-timeline-note {
@@ -6087,7 +6189,14 @@
                 <span id="head-birthday-text">设置生日</span>
               </button>
             </div>
-            <div class="t2" id="head-sub">报告日期：--</div>
+            <div class="head-sub-row" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:2px;">
+              <div class="t2" id="head-sub">报告日期：--</div>
+              <button type="button" id="head-config-btn" class="head-config-pill no-export" style="display:none;"
+                data-poi-click="openJsonViewFromTop" title="查看、编辑或导出当前生成的结构化配置文件 (JSON)">
+                <span>🧩</span>
+                <span id="head-config-text">结构化配置</span>
+              </button>
+            </div>
           </div>
         </div>
         <div class="actions">
@@ -6096,8 +6205,8 @@
           <button class="btn btn-health-card" id="btn-health-card" data-poi-click="openHealthCardModal">🪪 生成体检卡</button>
 
           <!-- 2. 上传保单报告区域 -->
-          <label class="drop-zone" id="dz">📄 上传保单报告 (支持多选PDF)</label>
-          <input type="file" id="file" class="file-input" accept=".pdf" multiple>
+          <label class="drop-zone" id="dz">📄 上传保单报告 (PDF / 配置文件)</label>
+          <input type="file" id="file" class="file-input" accept=".pdf,.json" multiple>
 
           <!-- 3. 页面宽度切换 (宽屏 vs 紧凑，不写长图) -->
           <div class="width-selector">
@@ -6114,15 +6223,15 @@
         <div class="hero-upload-inner" data-poi-click="triggerFileUpload">
           <div class="hero-upload-icon">📄</div>
           <div class="hero-upload-title">上传保单检视报告，开启全景智能分析</div>
-          <div class="hero-upload-sub">点击此处选择文件，或直接将 PDF 报告拖拽至页面任意区域</div>
+          <div class="hero-upload-sub">点击此处选择文件，或直接将 PDF 报告 / 已生成的结构化配置文件 (.json) 拖拽至页面任意区域</div>
           <div class="hero-upload-tags">
             <span class="hero-tag">✨ 支持中国银保信与保司官方在案合同</span>
-            <span class="hero-tag">👨‍👩‍👧 支持多选 PDF 自动识别合并家庭方案</span>
+            <span class="hero-tag">🧩 先生成结构化配置文件再驱动全景渲染</span>
             <span class="hero-tag">🔒 本地安全解析 · 隐私数据不离身</span>
           </div>
           <button class="btn btn-primary hero-upload-btn"
             data-poi-click="triggerFileUpload" data-stop="1">
-            📤 立即选择保单报告 (PDF)
+            📤 立即选择报告 (PDF / JSON)
           </button>
         </div>
       </div>
@@ -6826,9 +6935,8 @@
         <div style="display:flex;align-items:center;gap:10px;">
           <span style="font-size:22px;">📊</span>
           <div>
-            <div class="modal-title" style="font-size:17px;font-weight:800;color:var(--deep);">保单数据管理 (JSON 编辑与重算)</div>
-            <div style="font-size:11.5px;color:var(--gray);margin-top:2px;">实时查看与修改原始提取数据 (raw.json) 或分析模型
-              (analysis.json)</div>
+            <div class="modal-title" style="font-size:17px;font-weight:800;color:var(--deep);">结构化配置文件管理 (JSON 查看 / 编辑 / 导入导出)</div>
+            <div style="font-size:11.5px;color:var(--gray);margin-top:2px;">查看、编辑或导入导出由 PDF 解析生成的结构化配置文件 (config.json)，并据此驱动页面渲染</div>
           </div>
         </div>
         <button class="modal-close" data-poi-click="closeJsonModal">✕</button>
@@ -6839,27 +6947,31 @@
         <div class="json-btn-group" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
           <div class="json-type-selector"
             style="display:flex;background:var(--light);border:1px solid var(--line);border-radius:8px;padding:2px;">
-            <button class="json-type-btn active" id="btn-show-raw" data-poi-click="switchJsonView" data-arg="raw"
-              style="padding:5px 12px;font-size:12px;">📄 原始解析数据 (raw.json)</button>
+            <button class="json-type-btn active" id="btn-show-config" data-poi-click="switchJsonView" data-arg="config"
+              style="padding:5px 12px;font-size:12px;">🧩 结构化配置 (config.json)</button>
+            <button class="json-type-btn" id="btn-show-raw" data-poi-click="switchJsonView" data-arg="raw"
+              style="padding:5px 12px;font-size:12px;">📄 原始提取 (raw.json)</button>
             <button class="json-type-btn" id="btn-show-analysis" data-poi-click="switchJsonView" data-arg="analysis"
-              style="padding:5px 12px;font-size:12px;">📊 分析结果模型 (analysis.json)</button>
+              style="padding:5px 12px;font-size:12px;">📊 渲染模型 (analysis.json)</button>
           </div>
           <input type="text" class="json-search-input" id="json-search-kw" placeholder="🔍 搜索字段或保单..."
             style="padding:5px 10px;font-size:12px;width:150px;" data-poi-enter="searchJsonText">
           <button class="mini-btn" data-poi-click="searchJsonText" style="padding:5px 10px;font-size:12px;">查找</button>
         </div>
         <div class="json-btn-group" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <input type="file" id="config-file-input" accept=".json" style="display:none;" data-poi-change="handleConfigFileImport">
+          <button class="mini-btn" data-poi-click="triggerConfigImport" style="padding:5px 12px;font-size:12px;">📂 导入配置</button>
           <button class="mini-btn" data-poi-click="formatJsonEditor" style="padding:5px 12px;font-size:12px;">✨ 格式化</button>
           <button class="mini-btn" data-poi-click="downloadCurrentJson" style="padding:5px 12px;font-size:12px;">⬇ 导出
             JSON</button>
           <button class="mini-btn" data-poi-click="loadJsonDataForce" style="padding:5px 12px;font-size:12px;">🔄
             重新加载</button>
           <button class="btn btn-primary" style="padding:7px 18px;font-size:12.5px;font-weight:700;" id="btn-save-json"
-            data-poi-click="saveRawJsonData">💾 保存修改并重新分析</button>
+            data-poi-click="saveRawJsonData">💾 保存配置并重新渲染</button>
         </div>
       </div>
-      <div class="sub" id="json-hint" style="font-size:12px;color:var(--gray);margin-bottom:8px;">当前正在查看原始解析数据
-        (raw.json)，可在此直接编辑修改并点击右上角「保存修改并重新分析」。</div>
+      <div class="sub" id="json-hint" style="font-size:12px;color:var(--gray);margin-bottom:8px;">当前正在查看结构化配置文件
+        (config.json)，可在此编辑并点击右上角「保存配置并重新渲染」。</div>
 
       <div class="json-editor-box">
         <textarea class="json-editor-textarea" id="json-editor" style="height:460px;font-size:12.5px;line-height:1.55;"

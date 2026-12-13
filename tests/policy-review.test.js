@@ -2791,3 +2791,173 @@ test('Policy Review removes 更多设置, adds header birthday pill, skips colla
   assert.equal(downloads.length, 1);
   assert.ok(downloads[0].download.includes('家庭保单体检卡') && downloads[0].download.endsWith('.png'));
 });
+
+test('POI engine generates structured config first and builds identical model via buildFromConfig', async () => {
+  const engineUrl = pathToFileURL(path.join(ROOT, 'src/poi/static/poi_engine.js')).href;
+  const engine = await import(engineUrl);
+  const raw1 = {
+    meta: { 客户姓名: '张三', 生成日期: '2026-12-13', 邀请机构: '友邦人寿', 报告编号: 'R001', 任务编号: 'T001' },
+    overview: { 有效保单件数: '1', 累计已交保费万元: '12.00', 现金价值万元: '8.50' },
+    insured_policies: [
+      { 保单号: 'P001**001', 公司: '友邦人寿', 保险条款名称: '友邦充裕人生年金保险', 险种类别: '年金-年金保险', 团个: '个人', 生效日期: '2023-01-01', 满期日期: '2053-01-01', 主附险: '主险' },
+    ],
+    applicant_policies: [],
+    policy_details: [
+      {
+        保单号: 'P001**001',
+        公司: '友邦人寿',
+        条款名称: '友邦充裕人生年金保险',
+        主附险: '主险',
+        已交保费合计: 120000,
+        属性: { 现金价值: '85,000', 已交保费: 120000, 生效日期: '2023-01-01', 满期日期: '2053-01-01' },
+        保障责任: [{ 责任: '年金领取', 金额: '12000' }],
+        年度保费: { '2026': 40000 },
+      },
+    ],
+    coverage_summary: {},
+    coverage_detail: { 生存金责任: { 未来年金明细: { 年度: ['2027年'], 金额: [12000] } } },
+    future_detail: {},
+    monthly: [{ 月份: '2027年1月', 保费合计: 40000, 明细: [{ 保单号: 'P001**001', 保费金额: 40000 }] }],
+    annual: { years: [2026], values: [40000], details: {} },
+    source_file: '张三的专属保单检视报告.pdf',
+  };
+
+  const cfg = engine.generateStructuredConfig(raw1, {
+    birthday: '1991-03-15',
+    preferences: { benchmarks: { disease_wan: 50, medical_wan: 200, tax_yuan: 14400, death_wan: 100, accident_wan: 200 }, advisor: { name: '李顾问', contact: '13800001111' } },
+  });
+  assert.equal(engine.isStructuredConfig(cfg), true);
+  assert.equal(cfg.schema, 'wondersis.poi.config');
+  assert.equal(cfg.client.name, '张三');
+  assert.equal(cfg.client.birthday, '1991-03-15');
+  assert.deepEqual(cfg.source_files, ['张三的专属保单检视报告.pdf']);
+  assert.equal(cfg.policies.insured.length, 1);
+
+  const modelFromConfig = engine.buildFromConfig(cfg);
+  const modelFromRaw = engine.enrichModel(engine.build(raw1));
+  assert.equal(modelFromConfig.meta['出生日期'], '1991-03-15');
+  assert.equal(modelFromConfig.config_meta.schema, 'wondersis.poi.config');
+  assert.deepEqual(modelFromConfig.overview, modelFromRaw.overview);
+  assert.deepEqual(modelFromConfig.person.dimensions, modelFromRaw.person.dimensions);
+  assert.deepEqual(modelFromConfig.lifecycle?.survival_benefit, modelFromRaw.lifecycle?.survival_benefit);
+
+  // 多份家庭合并配置
+  const raw2 = {
+    ...JSON.parse(JSON.stringify(raw1)),
+    meta: { 客户姓名: '李四', 生成日期: '2026-12-13' },
+    source_file: '李四的专属保单检视报告.pdf',
+  };
+  const mergedRaw = engine.mergeFamilyRawReports([JSON.parse(JSON.stringify(raw1)), raw2]);
+  const famCfg = engine.generateStructuredConfig(mergedRaw);
+  assert.equal(famCfg.client.is_family, true);
+  assert.equal(famCfg.members_configs.length, 2);
+  const famModel = engine.buildFromConfig(famCfg);
+  assert.equal(famModel.is_family, true);
+  assert.equal(famModel.members_models.length, 2);
+});
+
+test('Policy Review app.js renders strictly via renderFromConfig and supports config.json modal & upload', async () => {
+  const vm = require('node:vm');
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'src/poi/index.html'), 'utf8');
+  const appSrc = fs.readFileSync(path.join(ROOT, 'src/poi/static/app.js'), 'utf8');
+  const engineUrl = pathToFileURL(path.join(ROOT, 'src/poi/static/poi_engine.js')).href;
+  const engine = await import(engineUrl);
+
+  assert.ok(indexHtml.includes('accept=".pdf,.json"'), '#file must accept both .pdf and .json');
+  assert.ok(indexHtml.includes('id="head-config-btn"') && indexHtml.includes('no-export'), '#head-config-btn must exist with no-export');
+  assert.ok(indexHtml.includes('id="btn-show-config"') && indexHtml.includes('id="config-file-input"'), 'json modal must support config.json view and import');
+  assert.equal(indexHtml.includes('id="toolsDropdownWrap"'), false, '更多设置 dropdown must stay removed');
+  assert.equal(/\sonclick\s*=|\sonchange\s*=/.test(indexHtml), false, 'index.html must satisfy MV3 CSP with no inline handlers');
+
+  const els = new Map();
+  const makeNode = (id = '') => {
+    const classSet = new Set();
+    return {
+      id,
+      value: '',
+      innerHTML: '',
+      textContent: '',
+      title: '',
+      style: {},
+      classList: {
+        add: (...c) => c.forEach(x => classSet.add(x)),
+        remove: (...c) => c.forEach(x => classSet.delete(x)),
+        contains: (c) => classSet.has(c),
+        toggle: (c, f) => (f === undefined ? (classSet.has(c) ? (classSet.delete(c), false) : (classSet.add(c), true)) : (f ? (classSet.add(c), true) : (classSet.delete(c), false))),
+      },
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      appendChild: () => {},
+      addEventListener: () => {},
+      click: () => {},
+    };
+  };
+
+  for (const id of [
+    'head-client-name', 'head-sub', 'head-birthday-btn', 'head-birthday-text',
+    'head-config-btn', 'head-config-text', 'hero-upload-section', 't-overview',
+    'jsonDataModal', 'json-editor', 'json-hint', 'btn-save-json',
+    'btn-show-config', 'btn-show-raw', 'btn-show-analysis', 'json-info-left', 'json-info-right',
+  ]) {
+    els.set(id, makeNode(id));
+  }
+
+  const fakeDoc = {
+    documentElement: { style: { setProperty() {} } },
+    body: makeNode('body'),
+    title: '',
+    getElementById: (id) => els.get(id) || null,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener: () => {},
+    createElement: (tag) => makeNode(tag),
+  };
+
+  const store = new Map();
+  const sandbox = {
+    console, Math, Date, Set, Map, Array, Object, String, Number, Boolean, JSON, RegExp,
+    parseInt, parseFloat, isNaN, encodeURIComponent, decodeURIComponent,
+    setTimeout: (fn) => { if (typeof fn === 'function') fn(); return 0; },
+    clearTimeout: () => {},
+    alert: () => {},
+    localStorage: {
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(k, String(v)),
+      removeItem: (k) => store.delete(k),
+    },
+    indexedDB: undefined,
+    document: fakeDoc,
+    navigator: { userAgent: 'node' },
+    location: { search: '', href: 'http://localhost/' },
+    getComputedStyle: () => ({ getPropertyValue: () => '' }),
+    addEventListener() {}, removeEventListener() {},
+    echarts: { init: () => ({ setOption() {}, resize() {}, dispose() {} }), graphic: { LinearGradient: function () {} } },
+    __loadPoiEngine: async () => engine,
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(appSrc, sandbox);
+  vm.runInContext('globalThis.state = state; globalThis.switchJsonView = switchJsonView; globalThis.loadJsonData = loadJsonData;', sandbox);
+
+  const sampleCfg = engine.generateStructuredConfig({
+    meta: { 客户姓名: '王测试', 生成日期: '2026-12-13' },
+    overview: { 有效保单件数: '1', 累计已交保费万元: '5.00', 现金价值万元: '3.00' },
+    insured_policies: [{ 保单号: 'A100**01', 公司: '友邦人寿', 保险条款名称: '友邦传世无忧医疗保险', 险种类别: '健康-医疗保险', 团个: '个人', 主附险: '主险' }],
+    policy_details: [{ 保单号: 'A100**01', 公司: '友邦人寿', 条款名称: '友邦传世无忧医疗保险', 主附险: '主险', 保障责任: [] }],
+  }, { birthday: '1988-08-08' });
+
+  const result = await sandbox.renderFromConfig(sampleCfg, { skipRender: true });
+  assert.equal(sandbox.state.config.schema, 'wondersis.poi.config');
+  assert.equal(sandbox.state.model.meta['客户姓名'], '王测试');
+  assert.equal(sandbox.state.clientBirthday, '1988-08-08');
+
+  sandbox.updateHeaderClientName();
+  assert.equal(els.get('head-config-btn').style.display, 'inline-flex');
+  assert.ok(els.get('head-config-text').textContent.includes('1.0.0'));
+
+  sandbox.switchJsonView('config');
+  await new Promise(r => setTimeout(r, 0));
+  assert.ok(els.get('json-editor').value.includes('"schema": "wondersis.poi.config"'));
+  assert.equal(els.get('btn-save-json').textContent, '💾 保存配置并重新渲染');
+});
