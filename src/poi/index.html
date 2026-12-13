@@ -2911,7 +2911,7 @@
       gap: 10px;
       flex: 1;
       width: 100%;
-      align-content: start;
+      align-content: stretch;
     }
 
     .bento-coverage-grid .dim[data-dim="身故"],
@@ -2941,6 +2941,18 @@
     .bento-coverage-grid .dim {
       padding: 10px 12px;
       min-height: 80px;
+      height: 100%;
+    }
+
+    .bento-coverage-grid .dim-content-box > .dim-val-text,
+    .bento-coverage-grid .dim-content-box > .dim-val-dual {
+      margin: auto 0;
+    }
+
+    .coverage-dim-subblock .pyramid-wrapper,
+    .coverage-dim-subblock .pyramid-row,
+    .coverage-dim-subblock .pyramid-row > [class^="pyramid-row-grid-"] {
+      flex: 1;
     }
 
     @media (max-width: 768px) {

@@ -1548,6 +1548,10 @@ test('Policy Review Bento Grid, side-by-side survival/payment layout, and 产品
   }
   const bentoDimTopMatch = indexHtml.match(/\.bento-coverage-grid\s+\.dim\[data-dim="身故"\][\s\S]*?\{[\s\S]*?\}/);
   assert.ok(bentoDimTopMatch && bentoDimTopMatch[0].includes('grid-column: span 3'), '4 non-medical dim cards must use grid-column: span 3');
+  const bentoGridCssMatch = indexHtml.match(/\.bento-coverage-grid\s*\{[\s\S]*?\}/);
+  assert.ok(bentoGridCssMatch && bentoGridCssMatch[0].includes('align-content: stretch;'), '.bento-coverage-grid must stretch rows to align bottom spacing');
+  assert.equal(bentoGridCssMatch[0].includes('align-content: start;'), false, '.bento-coverage-grid must not use align-content: start');
+  assert.ok(indexHtml.includes('.coverage-dim-subblock .pyramid-wrapper'), 'index.html must stretch .coverage-dim-subblock .pyramid-wrapper symmetrically');
 
   const nameTextCss = indexHtml.match(/\.policy-name-cell\s+\.policy-list-name-text\s*\{[\s\S]*?\}/);
   assert.ok(nameTextCss, 'index.html must define .policy-name-cell .policy-list-name-text');
