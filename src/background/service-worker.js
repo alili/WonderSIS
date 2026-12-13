@@ -613,11 +613,21 @@
           .catch(function (err) {
             if (timeoutId) clearTimeout(timeoutId);
             var isAbort = err && err.name === 'AbortError';
+            var rawMsg = err && err.message ? String(err.message) : '';
+            var friendlyMsg = '网络请求失败';
+            if (isAbort) {
+              friendlyMsg = '请求超时，请检查网络连接';
+            } else if (/failed to fetch|load failed|networkerror/i.test(rawMsg)) {
+              var host = reqUrl.replace(/^https?:\/\//i, '').split('/')[0] || '云端服务';
+              friendlyMsg = '无法连接云端服务（' + host + '）：当前网络可能无法访问 *.workers.dev，请检查网络/代理或更换自定义服务地址';
+            } else if (rawMsg) {
+              friendlyMsg = rawMsg;
+            }
             sendResponse({
               ok: false,
               status: 0,
               networkError: true,
-              error: isAbort ? '请求超时，请检查网络连接' : (err && err.message ? err.message : '网络请求失败')
+              error: friendlyMsg
             });
           });
         return true;

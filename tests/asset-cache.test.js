@@ -92,10 +92,10 @@ function evaluateDnrRules(rules, url, resourceType = 'script') {
   return { modified: true, headers };
 }
 
-test('manifest.json declares v1.2.13, DNR ruleset, origin-wide host_permissions, and background worker', () => {
+test('manifest.json declares v1.2.14, DNR ruleset, origin-wide host_permissions, and background worker', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
 
-  assert.equal(manifest.version, '1.2.13');
+  assert.equal(manifest.version, '1.2.14');
   assert.ok(manifest.permissions.includes('declarativeNetRequest'));
   assert.ok(manifest.permissions.includes('webRequest'));
   assert.ok(manifest.permissions.includes('browsingData'));
@@ -103,7 +103,8 @@ test('manifest.json declares v1.2.13, DNR ruleset, origin-wide host_permissions,
     'https://m.aia.com.cn/*',
     'http://m.aia.com.cn/*',
     'https://*.workers.dev/*',
-    'http://127.0.0.1:8787/*'
+    'http://127.0.0.1:8787/*',
+    'http://localhost:8787/*'
   ]);
   assert.equal(manifest.background && manifest.background.service_worker, 'src/background/service-worker.js');
   assert.deepEqual(manifest.declarative_net_request && manifest.declarative_net_request.rule_resources, [

@@ -425,6 +425,11 @@
       if (err && err.name === 'AbortError') {
         throw new Error('请求超时，请检查网络或云端服务地址');
       }
+      var msg = (err && err.message) ? String(err.message) : '';
+      if (/failed to fetch|load failed|networkerror/i.test(msg)) {
+        var host = String(url || '').replace(/^https?:\/\//i, '').split('/')[0] || '云端服务';
+        throw new Error('无法连接云端服务（' + host + '）：当前网络可能无法直连，请检查网络/代理或确认已在扩展管理页重新加载 WonderSIS');
+      }
       throw err;
     });
   }
