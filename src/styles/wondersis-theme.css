@@ -2985,6 +2985,26 @@ html.ws-enabled.ws-theme-on[data-ws-page="product-express"] #wsProductExpressHea
   margin-bottom: 14px !important;
 }
 
+html.ws-enabled.ws-theme-on[data-ws-page="product-express"] .ws-express-quick-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  border-radius: var(--ws-radius-md);
+  background: linear-gradient(135deg, #FFF1F2 0%, #FFF7ED 100%);
+  border: 1px solid var(--ws-crimson-border);
+  box-shadow: var(--ws-shadow-sm);
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="product-express"] .ws-express-quick-text {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ws-crimson);
+  line-height: 1.45;
+}
+
 html.ws-enabled.ws-theme-on[data-ws-page="product-express"] .contentChild,
 html.ws-enabled.ws-theme-on[data-ws-page="product-express"] #rsjdId {
   width: 100% !important;

@@ -7,6 +7,8 @@
 
   var PRESETS_KEY = 'ws_customer_presets';
   var FAVORITES_KEY = 'ws_favorite_products';
+  var QUICK_PROPOSAL_KEY = 'ws_poi_quick_proposal';
+  var QUICK_PROPOSAL_TTL_MS = 15 * 60 * 1000;
 
   var BUILTIN_PRESETS = [
     {
@@ -1776,7 +1778,7 @@
   function applyCustomerPreset(preset) {
     // Policyholder
     setInputValue(document.getElementById('userNameId'), preset.tName || '');
-    setInputValue(document.getElementById('test1'), computeBirthDate(preset.tAge));
+    setInputValue(document.getElementById('test1'), preset.tBirthDate || computeBirthDate(preset.tAge));
     setInputValue(document.getElementById('userAgeId'), String(preset.tAge));
 
     var tGenderEl = document.getElementById(preset.tGender === 'F' ? 't_f' : 't_m');
@@ -1809,7 +1811,7 @@
       setTimeout(function () {
         setInputValue(document.getElementById('bbrNameId'), preset.bName || '');
         if (preset.bAge !== undefined) {
-          setInputValue(document.getElementById('test2'), computeBirthDate(preset.bAge));
+          setInputValue(document.getElementById('test2'), preset.bBirthDate || computeBirthDate(preset.bAge));
           setInputValue(document.getElementById('bbrAgeId'), String(preset.bAge));
         }
         var bGenderEl = document.getElementById(preset.bGender === 'F' ? 'b_f' : 'b_m');
@@ -1846,7 +1848,7 @@
       var targetAge = relIdx === 0 ? preset.tAge : preset.bAge;
       var targetName = relIdx === 0 ? preset.tName : (preset.bName || preset.tName);
       if (remarkEl.dataset) remarkEl.dataset.wsAutoRemark = '1';
-      setInputValue(remarkEl, targetName + '_' + targetAge + '岁计划书');
+      setInputValue(remarkEl, preset.customRemark || (targetName + '_' + targetAge + '岁计划书'));
     }
 
     toast('已填充客户预设：' + preset.label, 'success');
@@ -1875,6 +1877,186 @@
     } catch (e) {
       // Ignore localStorage removal errors
     }
+  }
+
+  function isValidQuickProposalPayload(parsed) {
+    if (!parsed || typeof parsed !== 'object' || parsed.type !== QUICK_PROPOSAL_KEY) return false;
+    var ts = Number(parsed.timestamp || 0);
+    if (ts > 0 && (Date.now() - ts) > QUICK_PROPOSAL_TTL_MS) return false;
+    return true;
+  }
+
+  function readPoiQuickProposal() {
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage) {
+        var raw = localStorage.getItem(QUICK_PROPOSAL_KEY);
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (isValidQuickProposalPayload(parsed)) return parsed;
+          localStorage.removeItem(QUICK_PROPOSAL_KEY);
+        }
+      }
+    } catch (e) {
+      // Ignore malformed quick proposal payload
+    }
+    return null;
+  }
+
+  function clearPoiQuickProposal() {
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage) {
+        localStorage.removeItem(QUICK_PROPOSAL_KEY);
+      }
+    } catch (e) {
+      // Ignore localStorage removal errors
+    }
+    try {
+      if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local && chrome.storage.local.remove) {
+        chrome.storage.local.remove(QUICK_PROPOSAL_KEY);
+      }
+    } catch (e2) {
+      // Ignore extension storage removal errors
+    }
+  }
+
+  function hydratePoiQuickProposalFromStorage(callback) {
+    var localPayload = readPoiQuickProposal();
+    if (localPayload) {
+      callback(localPayload);
+      return;
+    }
+    try {
+      if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local && chrome.storage.local.get) {
+        chrome.storage.local.get(QUICK_PROPOSAL_KEY, function (res) {
+          var payload = res && res[QUICK_PROPOSAL_KEY];
+          if (isValidQuickProposalPayload(payload)) {
+            try {
+              if (typeof localStorage !== 'undefined' && localStorage) {
+                localStorage.setItem(QUICK_PROPOSAL_KEY, JSON.stringify(payload));
+              }
+            } catch (err) {}
+            callback(payload);
+          } else {
+            if (payload) clearPoiQuickProposal();
+            callback(null);
+          }
+        });
+        return;
+      }
+    } catch (e) {
+      // Ignore extension storage read errors
+    }
+    callback(null);
+  }
+
+  function resolveQuickBirthDate(client) {
+    var bday = client && client.birthday ? String(client.birthday).trim() : '';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(bday)) return bday;
+    var age = client && client.age !== null && client.age !== undefined ? parseInt(client.age, 10) : NaN;
+    if (Number.isFinite(age) && age >= 0 && age <= 105) {
+      return computeBirthDate(age);
+    }
+    if (/^\d{4}$/.test(bday)) return bday + '-01-01';
+    return '';
+  }
+
+  function resolveQuickAge(client) {
+    if (client && client.age !== null && client.age !== undefined && client.age !== '') {
+      var n = parseInt(client.age, 10);
+      if (Number.isFinite(n) && n >= 0 && n <= 105) return n;
+    }
+    var bday = client && client.birthday ? String(client.birthday).trim() : '';
+    var m = bday.match(/(\d{4})/);
+    if (m) {
+      var age = new Date().getFullYear() - parseInt(m[1], 10);
+      if (age >= 0 && age <= 105) return age;
+    }
+    return null;
+  }
+
+  function applyQuickProposalOnCustomer(payload) {
+    if (!payload || !payload.client) return false;
+    var client = payload.client;
+    var resolvedAge = resolveQuickAge(client);
+    var resolvedName = client.name ? String(client.name).trim() : '';
+    var resolvedGender = client.gender === 'F' ? 'F' : 'M';
+    var resolvedBirth = resolveQuickBirthDate(client);
+
+    // Always consume payload once on customer step to prevent back-navigation loops
+    clearPoiQuickProposal();
+
+    if (resolvedAge === null) {
+      if (resolvedName) {
+        setInputValue(document.getElementById('userNameId'), resolvedName);
+      }
+      setOccupationFields(
+        document.getElementById('jobId1'),
+        document.getElementById('jobId'),
+        '企业内勤人员(不从事危险工作)',
+        'AA1',
+        '.careerName'
+      );
+      var selfRel = document.getElementById('relatin_b_0');
+      if (selfRel) selfRel.click();
+      updateRelationStatus();
+      var ageInput = document.getElementById('userAgeId');
+      if (ageInput && typeof ageInput.focus === 'function') ageInput.focus();
+      toast('已带入客户姓名，请补充客户年龄后点击下一步', 'info');
+      return false;
+    }
+
+    var isChild = resolvedAge < 18;
+    var displayClientName = resolvedName || (isChild ? '宝宝' : '客户');
+    var preset = isChild
+      ? {
+          label: displayClientName + '·' + resolvedAge + '岁（快捷测算）',
+          relation: 3,
+          tName: (resolvedName ? resolvedName.charAt(0) : '王') + '家长',
+          tAge: 32,
+          tGender: 'M',
+          tJobName: '企业内勤人员(不从事危险工作)',
+          tJobCode: 'AA1',
+          bName: displayClientName,
+          bAge: resolvedAge,
+          bBirthDate: resolvedBirth,
+          bGender: resolvedGender,
+          bJobName: '儿童',
+          bJobCode: 'RE3',
+          customRemark: displayClientName + '_' + resolvedAge + '岁_' + (payload.planLabel || '快捷测算')
+        }
+      : {
+          label: displayClientName + '·' + resolvedAge + '岁（快捷测算）',
+          relation: 0,
+          tName: displayClientName,
+          tAge: resolvedAge,
+          tBirthDate: resolvedBirth,
+          tGender: resolvedGender,
+          tJobName: '企业内勤人员(不从事危险工作)',
+          tJobCode: 'AA1',
+          customRemark: displayClientName + '_' + resolvedAge + '岁_' + (payload.planLabel || '快捷测算')
+        };
+
+    applyCustomerPreset(preset);
+
+    setTimeout(function () {
+      var tNameOk = Boolean(document.getElementById('userNameId')?.value?.trim());
+      var tAgeOk = Boolean(document.getElementById('userAgeId')?.value?.trim());
+      var tJobOk = Boolean(document.getElementById('jobId')?.value?.trim());
+      var insuredOk = !isChild || (
+        Boolean(document.getElementById('bbrNameId')?.value?.trim()) &&
+        Boolean(document.getElementById('bbrAgeId')?.value?.trim()) &&
+        Boolean(document.getElementById('bbrjobId')?.value?.trim())
+      );
+      if (tNameOk && tAgeOk && tJobOk && insuredOk) {
+        var nextBtn = document.querySelector('.next_tap');
+        if (nextBtn) {
+          toast('已自动填充客户信息，正在前往产品配置测算…', 'info');
+          nextBtn.click();
+        }
+      }
+    }, 220);
+
+    return true;
   }
 
   function createNewProposalLink() {
@@ -2084,6 +2266,12 @@
       });
       jobObserver.observe(document.body, { childList: true, subtree: true });
     }
+
+    hydratePoiQuickProposalFromStorage(function (quickPayload) {
+      if (quickPayload) {
+        applyQuickProposalOnCustomer(quickPayload);
+      }
+    });
   }
 
   function getVisibleCategoryTabs(tagsEl) {
@@ -2208,9 +2396,44 @@
       var visibleCount = 0;
 
       if (listsEl) {
+        var expressQuickPayload = rsjd && rsjd._wsExpressQuickPayload;
+        if (expressQuickPayload && !rsjd._wsExpressTabApplied && expressQuickPayload.expressTab) {
+          var tabEls = rsjd.querySelectorAll('.contentProcess > div');
+          for (var ti = 0; ti < tabEls.length; ti++) {
+            var tabEl = tabEls[ti];
+            var tabTxt = String(tabEl.textContent || '').replace(/\s+/g, '').trim();
+            if (tabTxt && tabTxt.indexOf(expressQuickPayload.expressTab) !== -1) {
+              rsjd._wsExpressTabApplied = true;
+              if (!tabEl.classList.contains('processact')) {
+                (function (targetTab) {
+                  setTimeout(function () { targetTab.click(); }, 0);
+                })(tabEl);
+                return;
+              }
+              break;
+            }
+          }
+        }
+
         var items = Array.prototype.filter.call(listsEl.children || [], function (el) {
           return el.tagName === 'LI';
         });
+
+        if (expressQuickPayload && !rsjd._wsExpressHintApplied && expressQuickPayload.searchHint && searchInp && !searchInp.value && items.length > 0) {
+          var hintLow = String(expressQuickPayload.searchHint).toLowerCase();
+          var anyHit = items.some(function (li) {
+            var c = String(li.getAttribute('data-code') || '').trim();
+            var tEl = li.querySelector('.product_txt');
+            var tTxt = String(tEl ? tEl.textContent : li.textContent || '').replace(/\s+/g, ' ').trim();
+            return (c || tTxt) && (tTxt + ' ' + c).toLowerCase().indexOf(hintLow) !== -1;
+          });
+          rsjd._wsExpressHintApplied = true;
+          if (anyHit) {
+            searchInp.value = expressQuickPayload.searchHint;
+            query = hintLow;
+            if (resetBtn) resetBtn.disabled = false;
+          }
+        }
 
         items.forEach(function (li) {
           var code = String(li.getAttribute('data-code') || '').trim();
@@ -2380,6 +2603,57 @@
     }
 
     syncProductExpressState();
+
+    hydratePoiQuickProposalFromStorage(function (quickPayload) {
+      if (!quickPayload) return;
+      var targetRsjd = rsjd || document.getElementById('rsjdId') || document.querySelector('.contentChild');
+      if (targetRsjd) {
+        targetRsjd._wsExpressQuickPayload = quickPayload;
+      }
+
+      if (container && !document.getElementById('wsExpressQuickBanner')) {
+        var clientDesc = [];
+        if (quickPayload.client?.name) clientDesc.push(quickPayload.client.name);
+        if (quickPayload.client?.age !== null && quickPayload.client?.age !== undefined && quickPayload.client.age !== '') {
+          clientDesc.push(quickPayload.client.age + '岁');
+        }
+        var summaryText = '快捷测算：' + (quickPayload.planLabel || quickPayload.planKey || '产品直通车') +
+          (clientDesc.length ? '（' + clientDesc.join(' · ') + '，点击下方任意产品将自动填写客户信息并进入配置）' : '（点击下方任意产品将快速进入计划书配置）');
+
+        var banner = createEl('div', { id: 'wsExpressQuickBanner', className: 'ws-express-quick-banner' }, [
+          createEl('span', { className: 'ws-express-quick-text', textContent: '⚡ ' + summaryText }),
+          createEl('button', {
+            type: 'button',
+            className: 'ws-filter-reset-btn',
+            textContent: '取消快捷填表'
+          })
+        ]);
+        var cancelBtn = banner.querySelector('button');
+        if (cancelBtn) {
+          cancelBtn.addEventListener('click', function () {
+            clearPoiQuickProposal();
+            if (targetRsjd) targetRsjd._wsExpressQuickPayload = null;
+            if (typeof banner.remove === 'function') banner.remove();
+            else if (banner.parentNode && typeof banner.parentNode.removeChild === 'function') banner.parentNode.removeChild(banner);
+            else { banner.hidden = true; if (banner.style) banner.style.display = 'none'; }
+          });
+        }
+        var headerEl = document.getElementById('wsProductExpressHeader');
+        if (headerEl && headerEl.parentNode === container) {
+          if (typeof headerEl.insertAdjacentElement === 'function') {
+            headerEl.insertAdjacentElement('afterend', banner);
+          } else if (typeof container.insertBefore === 'function') {
+            container.insertBefore(banner, headerEl.nextSibling || null);
+          } else {
+            container.appendChild(banner);
+          }
+        } else {
+          container.insertBefore(banner, container.firstChild);
+        }
+      }
+
+      syncProductExpressState();
+    });
   }
 
   function enhanceProductStep() {
@@ -5020,7 +5294,9 @@
     _enhanceProductExpress: enhanceProductExpress,
     _syncProductExpressState: syncProductExpressState,
     _hydrateCustomerProposalCounts: hydrateCustomerProposalCounts,
-    _resetMyCustomersCacheForTest: resetMyCustomersCacheForTest
+    _resetMyCustomersCacheForTest: resetMyCustomersCacheForTest,
+    _applyQuickProposalOnCustomer: applyQuickProposalOnCustomer,
+    _readPoiQuickProposal: readPoiQuickProposal
   };
 
   if (typeof root !== 'undefined') {

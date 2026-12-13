@@ -10,12 +10,14 @@
   var RAIL_TAB_CLASS = 'ws-policy-review-tab';
   var HOME_CARD_CLASS = 'ws-home-poi-card';
   var SUSPENDED_ACTIVE_CLASS = 'ws-rail-suspended-active';
+  var QUICK_PROPOSAL_KEY = 'ws_poi_quick_proposal';
 
   var state = {
     page: 'other',
     settings: null,
     open: false,
     observer: null,
+    messageListenerBound: false,
     boundRails: typeof WeakSet === 'function' ? new WeakSet() : null
   };
 
@@ -400,10 +402,67 @@
     state.observer.observe(target, { childList: true, subtree: true });
   }
 
+  function resolveProductExpressUrl() {
+    var p = typeof window !== 'undefined' && window.location && window.location.pathname
+      ? String(window.location.pathname)
+      : '';
+    if (p.indexOf('/NewSIS/SIS/web/') !== -1) {
+      return '../productModem/productModemIndex.html';
+    }
+    return '/NewSIS/SIS/web/productModem/productModemIndex.html';
+  }
+
+  function isTrustedPoiMessage(e) {
+    if (!e || !e.data || e.data.type !== QUICK_PROPOSAL_KEY) return false;
+    if (typeof document !== 'undefined') {
+      var frame = document.getElementById(FRAME_ID);
+      if (frame && frame.contentWindow && e.source === frame.contentWindow) return true;
+    }
+    var origin = String(e.origin || '');
+    if (origin && (origin.indexOf('chrome-extension://') === 0 || origin.indexOf('safari-web-extension://') === 0 || origin.indexOf('wondersis-app://') === 0)) {
+      return true;
+    }
+    if (typeof window !== 'undefined' && window.location && window.location.origin && origin === window.location.origin) {
+      return true;
+    }
+    return false;
+  }
+
+  function handlePoiMessage(e) {
+    if (!isTrustedPoiMessage(e)) return false;
+    var payload = e.data;
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage) {
+        localStorage.setItem(QUICK_PROPOSAL_KEY, JSON.stringify(payload));
+        localStorage.removeItem('directData');
+      }
+    } catch (err) {
+      // Ignore storage errors
+    }
+    try {
+      if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+        chrome.storage.local.set({ ws_poi_quick_proposal: payload });
+      }
+    } catch (err2) {
+      // Ignore extension storage errors
+    }
+
+    close();
+    if (typeof window !== 'undefined' && window.location) {
+      window.location.href = resolveProductExpressUrl();
+    }
+    return true;
+  }
+
   function init(page, settings) {
     state.page = page || (Settings ? Settings.detectPage() : 'other');
     state.settings = settings || null;
     if (state.page === 'login') return;
+
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function' && !state.messageListenerBound) {
+      window.addEventListener('message', handlePoiMessage);
+      state.messageListenerBound = true;
+    }
 
     ensureLeftRailTab();
     if (state.page === 'home') {
@@ -414,6 +473,10 @@
 
   function destroy() {
     close();
+    if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function' && state.messageListenerBound) {
+      window.removeEventListener('message', handlePoiMessage);
+      state.messageListenerBound = false;
+    }
     if (state.observer) {
       state.observer.disconnect();
       state.observer = null;
@@ -441,7 +504,9 @@
     toggle: toggle,
     isOpen: isOpen,
     destroy: destroy,
-    resolvePoiUrl: resolvePoiUrl
+    resolvePoiUrl: resolvePoiUrl,
+    _handlePoiMessage: handlePoiMessage,
+    _resolveProductExpressUrl: resolveProductExpressUrl
   };
 
   if (typeof root !== 'undefined') {

@@ -381,3 +381,139 @@ test('LoginEnhancer._enhanceStitchLayout and wondersis-theme.css hide captcha ro
     global.document = origDocument;
   }
 });
+
+test('CreationEnhancer auto-fills adult/child quick proposal client info on step-customer and advances when age is known', async () => {
+  const origDocument = global.document;
+  const origEvent = global.Event;
+  const origLS = global.localStorage;
+
+  const lsMap = new Map();
+  global.localStorage = {
+    getItem: (k) => (lsMap.has(k) ? lsMap.get(k) : null),
+    setItem: (k, v) => lsMap.set(k, String(v)),
+    removeItem: (k) => lsMap.delete(k)
+  };
+  global.Event = class FakeEvent {
+    constructor(type, opts = {}) {
+      this.type = type;
+      this.bubbles = Boolean(opts.bubbles);
+    }
+  };
+
+  function buildCustomerFormDom() {
+    const byId = {};
+    const byClass = { '.careerName': [createMockElement('div')], '.careerName1': [createMockElement('div')] };
+    const mkInput = (id) => {
+      const el = createMockElement('input', { id });
+      byId[id] = el;
+      return el;
+    };
+    const userName = mkInput('userNameId');
+    const userBirth = mkInput('test1');
+    const userAge = mkInput('userAgeId');
+    const jobId1 = mkInput('jobId1');
+    const jobId = mkInput('jobId');
+    const bbrName = mkInput('bbrNameId');
+    const bbrBirth = mkInput('test2');
+    const bbrAge = mkInput('bbrAgeId');
+    const bbrjobId1 = mkInput('bbrjobId1');
+    const bbrjobId = mkInput('bbrjobId');
+    const remark = mkInput('bbrRemarkId');
+    const tM = mkInput('t_m');
+    const tF = mkInput('t_f');
+    const bM = mkInput('b_m');
+    const bF = mkInput('b_f');
+    const rel0 = mkInput('relatin_b_0');
+    const rel3 = mkInput('relatin_b_3');
+    rel0.click = () => { rel0.checked = true; rel3.checked = false; };
+    rel3.click = () => { rel3.checked = true; rel0.checked = false; };
+    tM.click = () => { tM.checked = true; tF.checked = false; };
+    tF.click = () => { tF.checked = true; tM.checked = false; };
+    bM.click = () => { bM.checked = true; bF.checked = false; };
+    bF.click = () => { bF.checked = true; bM.checked = false; };
+
+    let nextClickCount = 0;
+    const nextBtn = createMockElement('a', { classes: ['next_tap'] });
+    nextBtn.click = () => { nextClickCount += 1; };
+
+    const mainContain = createMockElement('div', { classes: ['main_contain'] });
+    const body = createMockElement('body');
+    body.appendChild(mainContain);
+
+    global.document = {
+      body,
+      createElement: (t) => createMockElement(t),
+      createTextNode: (t) => createMockElement('#text', { textContent: t }),
+      getElementById: (id) => byId[id] || null,
+      querySelector: (sel) => {
+        if (sel === '.main_contain') return mainContain;
+        if (sel === '.next_tap') return nextBtn;
+        return null;
+      },
+      querySelectorAll: (sel) => byClass[sel] || []
+    };
+
+    return {
+      userName, userBirth, userAge, jobId1, jobId,
+      bbrName, bbrBirth, bbrAge, bbrjobId1, bbrjobId,
+      remark, tF, bM, rel0, rel3,
+      getNextClickCount: () => nextClickCount
+    };
+  }
+
+  try {
+    // 1. Adult client (35岁女) -> auto-fill self + AA1 + auto-click .next_tap
+    const dom1 = buildCustomerFormDom();
+    lsMap.set('ws_poi_quick_proposal', JSON.stringify({
+      type: 'ws_poi_quick_proposal',
+      timestamp: Date.now(),
+      planLabel: '重疾保障',
+      client: { name: '林女士', age: 35, birthday: '1991-06-18', gender: 'F' }
+    }));
+    CreationEnhancer._applyQuickProposalOnCustomer(CreationEnhancer._readPoiQuickProposal());
+    await new Promise((r) => setTimeout(r, 260));
+
+    assert.equal(lsMap.has('ws_poi_quick_proposal'), false, 'payload must be consumed on customer step');
+    assert.equal(dom1.userName.value, '林女士');
+    assert.equal(dom1.userAge.value, '35');
+    assert.equal(dom1.userBirth.value, '1991-06-18');
+    assert.equal(dom1.tF.checked, true);
+    assert.equal(dom1.jobId.value, 'AA1');
+    assert.equal(dom1.rel0.checked, true);
+    assert.equal(dom1.getNextClickCount(), 1, 'must auto-advance to product config when age is known');
+
+    // 2. Child client (5岁男) -> policyholder 32 parent + relation 3 (子女) + insured RE3 + auto-advance
+    const dom2 = buildCustomerFormDom();
+    CreationEnhancer._applyQuickProposalOnCustomer({
+      type: 'ws_poi_quick_proposal',
+      timestamp: Date.now(),
+      planLabel: '教育金/年金',
+      client: { name: '小宝', age: 5, birthday: '', gender: 'M' }
+    });
+    await new Promise((r) => setTimeout(r, 260));
+
+    assert.equal(dom2.rel3.checked, true);
+    assert.equal(dom2.bbrName.value, '小宝');
+    assert.equal(dom2.bbrAge.value, '5');
+    assert.equal(dom2.bbrjobId.value, 'RE3');
+    assert.equal(dom2.getNextClickCount(), 1);
+
+    // 3. Name only without age -> fill name & default job, do NOT auto-submit
+    const dom3 = buildCustomerFormDom();
+    CreationEnhancer._applyQuickProposalOnCustomer({
+      type: 'ws_poi_quick_proposal',
+      timestamp: Date.now(),
+      planLabel: '重疾保障',
+      client: { name: '赵先生', age: null, birthday: '', gender: 'M' }
+    });
+    await new Promise((r) => setTimeout(r, 260));
+
+    assert.equal(dom3.userName.value, '赵先生');
+    assert.equal(dom3.jobId.value, 'AA1');
+    assert.equal(dom3.getNextClickCount(), 0, 'must wait for manual age input when age is missing');
+  } finally {
+    global.document = origDocument;
+    global.Event = origEvent;
+    global.localStorage = origLS;
+  }
+});

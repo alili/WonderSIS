@@ -251,6 +251,59 @@
       color: var(--primary);
     }
 
+    .head-age-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid #E2E8F0;
+      background: #F8FAFC;
+      color: var(--ink);
+      font-size: 12px;
+      font-weight: 700;
+      transition: all .15s ease;
+      line-height: 1.4;
+      vertical-align: middle;
+    }
+
+    .head-age-pill:focus-within {
+      border-color: var(--primary);
+      background: #FFF1F2;
+      box-shadow: 0 0 0 2px rgba(211, 17, 69, 0.12);
+    }
+
+    .head-age-input {
+      width: 44px;
+      border: none;
+      background: transparent;
+      color: var(--deep);
+      font-size: 12.5px;
+      font-weight: 800;
+      text-align: center;
+      outline: none;
+      padding: 0;
+      font-variant-numeric: tabular-nums;
+      -moz-appearance: textfield;
+    }
+
+    .head-age-input::-webkit-outer-spin-button,
+    .head-age-input::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+
+    .head-age-input::placeholder {
+      color: #94A3B8;
+      font-weight: 600;
+    }
+
+    .head-age-unit {
+      font-size: 11.5px;
+      color: var(--gray);
+      font-weight: 700;
+    }
+
     .btn-health-card {
       background: #FFF7ED;
       color: #9A3412;
@@ -1765,6 +1818,13 @@
     .med-sub-tag b {
       color: var(--deep);
       font-weight: 700;
+    }
+
+    .med-cat-foot {
+      margin-top: auto;
+      padding-top: 6px;
+      display: flex;
+      justify-content: flex-end;
     }
 
     /* ---------- 领取计划 (表头满期/年金 + 纵向领取时间轴) ---------- */
@@ -4686,7 +4746,39 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 6px;
       margin-bottom: 2px;
+    }
+
+    .dim-top-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .quick-plan-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      border: 1px solid rgba(211, 17, 69, 0.28);
+      background: #FFF1F2;
+      color: var(--primary);
+      cursor: pointer;
+      white-space: nowrap;
+      line-height: 1.35;
+      transition: all .15s ease;
+    }
+
+    .quick-plan-btn:hover {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #FFFFFF;
+      transform: translateY(-0.5px);
     }
 
     .dim-name-title {
@@ -6342,6 +6434,13 @@
                 style="cursor:pointer;user-select:none;border-bottom:1.5px dashed var(--gray);padding:0 2px;transition:opacity .15s;"
                 data-poi-click="toggleClientNameMask" title="点击隐藏/显示客户姓名">客户</span>
               <span> 的保单检视报告</span>
+              <span class="head-age-pill is-empty" id="head-age-wrap" title="直接输入客户当前年龄，自动推算出生年份并同步至快捷创建计划书">
+                <span class="head-age-icon">👤</span>
+                <input type="number" id="head-age-input" class="head-age-input" min="0" max="105" step="1"
+                  placeholder="年龄" aria-label="客户年龄" inputmode="numeric"
+                  data-poi-change="onHeaderAgeChange" data-poi-enter="commitHeaderAge">
+                <span class="head-age-unit">岁</span>
+              </span>
               <button type="button" id="head-birthday-btn" class="head-birthday-pill is-empty"
                 data-poi-click="openClientBirthdayModal" title="点击配置客户生日，自动推算各年度年龄">
                 <span>🎂</span>

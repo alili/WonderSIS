@@ -2062,12 +2062,90 @@ function getClientBirthday() {
   return m?.meta?.出生日期 || m?.meta?.客户生日 || m?.person?.birthday || m?.person?.出生日期 || '';
 }
 
+function getClientAge() {
+  if (state.clientAge !== undefined && state.clientAge !== null && state.clientAge !== '') {
+    const n = parseInt(state.clientAge, 10);
+    if (Number.isFinite(n) && n >= 0 && n <= 105) return n;
+  }
+  const stored = localStorage.getItem('poi_client_age');
+  if (stored !== null && stored !== '') {
+    const n = parseInt(stored, 10);
+    if (Number.isFinite(n) && n >= 0 && n <= 105) return n;
+  }
+  const bday = getClientBirthday();
+  if (bday) {
+    const mYear = String(bday).match(/(\d{4})/);
+    if (mYear) {
+      const age = new Date().getFullYear() - parseInt(mYear[1], 10);
+      if (age >= 0 && age <= 105) return age;
+    }
+  }
+  return null;
+}
+
+function syncHeaderAgeDisplay() {
+  const inputEl = document.getElementById('head-age-input');
+  const wrapEl = document.getElementById('head-age-wrap');
+  const age = getClientAge();
+  if (inputEl) {
+    inputEl.value = age !== null ? String(age) : '';
+  }
+  if (wrapEl) {
+    wrapEl.classList.toggle('is-empty', age === null);
+  }
+}
+
+window.setClientAge = function (rawVal) {
+  const trimmed = String(rawVal ?? '').trim();
+  if (!trimmed) {
+    state.clientAge = null;
+    localStorage.removeItem('poi_client_age');
+    syncHeaderAgeDisplay();
+    return;
+  }
+  const ageNum = parseInt(trimmed, 10);
+  if (!Number.isFinite(ageNum) || ageNum < 0 || ageNum > 105) {
+    syncHeaderAgeDisplay();
+    return;
+  }
+  state.clientAge = ageNum;
+  localStorage.setItem('poi_client_age', String(ageNum));
+
+  const curYear = new Date().getFullYear();
+  const birthYear = curYear - ageNum;
+  const prevBday = getClientBirthday();
+  const mdMatch = String(prevBday || '').match(/^\d{4}(-\d{2}-\d{2})$/);
+  const nextBday = mdMatch ? `${birthYear}${mdMatch[1]}` : String(birthYear);
+
+  state.clientBirthday = nextBday;
+  localStorage.setItem('poi_client_birthday', nextBday);
+  if (state.config && state.config.client) {
+    state.config.client.birthday = nextBday;
+    poiStore.save({ config: state.config, raw: state.raw || null, model: state.model || null });
+  }
+  if (state.model) {
+    renderAll();
+  } else {
+    syncHeaderAgeDisplay();
+  }
+};
+
 function setClientBirthday(bday) {
   state.clientBirthday = bday ? String(bday).trim() : '';
   if (state.clientBirthday) {
     localStorage.setItem('poi_client_birthday', state.clientBirthday);
+    const mYear = state.clientBirthday.match(/(\d{4})/);
+    if (mYear) {
+      const age = new Date().getFullYear() - parseInt(mYear[1], 10);
+      if (age >= 0 && age <= 105) {
+        state.clientAge = age;
+        localStorage.setItem('poi_client_age', String(age));
+      }
+    }
   } else {
     localStorage.removeItem('poi_client_birthday');
+    state.clientAge = null;
+    localStorage.removeItem('poi_client_age');
   }
   if (state.config && state.config.client) {
     state.config.client.birthday = state.clientBirthday;
@@ -2166,8 +2244,112 @@ function updateHeaderClientName() {
       bdayBtn.classList.add('is-empty');
     }
   }
+  syncHeaderAgeDisplay();
   document.title = `${displayName} 的保单检视报告`;
 }
+
+const POI_QUICK_PROPOSAL_MAP = {
+  '终身寿险': { expressTab: '财富', searchHint: '传世', label: '终身寿险' },
+  '养老年金': { expressTab: '财富', searchHint: '养老', label: '养老年金' },
+  '教育金/年金': { expressTab: '财富', searchHint: '年金', label: '教育金/年金' },
+  '意外伤害': { expressTab: '医疗意外', searchHint: '意外', label: '意外伤害' },
+  '重疾/疾病': { expressTab: '保障', searchHint: '如意', label: '重疾/疾病' },
+  '医疗保险': { expressTab: '医疗意外', searchHint: '医疗', label: '医疗保险' },
+  '定期寿险': { expressTab: '保障', searchHint: '寿险', label: '定期寿险' },
+  '身故': { expressTab: '保障', searchHint: '', label: '身故保障' },
+  '疾病': { expressTab: '保障', searchHint: '如意', label: '重疾保障' },
+  '生存金': { expressTab: '财富', searchHint: '年金', label: '年金/生存金' },
+  '节税': { expressTab: '税优', searchHint: '养老', label: '税优规划' },
+  '一般医疗': { expressTab: '医疗意外', searchHint: '医疗', label: '一般医疗' },
+  '重疾医疗': { expressTab: '医疗意外', searchHint: '医疗', label: '重疾医疗' },
+  '恶性肿瘤医疗': { expressTab: '医疗意外', searchHint: '医疗', label: '恶性肿瘤医疗' },
+  '意外医疗': { expressTab: '医疗意外', searchHint: '意外', label: '意外医疗' },
+};
+
+window.buildQuickProposalPayload = function (planKey, planSource = 'dim', memberIdx = null) {
+  const m = state.model;
+  let targetModel = m;
+  let memberName = '';
+  if (m && m.is_family && Array.isArray(m.family_members) && memberIdx !== null && memberIdx !== undefined && memberIdx !== '') {
+    const idxNum = Number(memberIdx);
+    if (Number.isFinite(idxNum) && m.members_models && m.members_models[idxNum]) {
+      targetModel = m.members_models[idxNum];
+      memberName = m.family_members[idxNum]?.name || '';
+    }
+  }
+
+  const rawName = memberName || targetModel?.meta?.客户姓名 || targetModel?.person?.name || m?.meta?.客户姓名 || '';
+  const cleanName = (rawName && rawName !== '本人' && rawName !== '客户') ? String(rawName).trim() : '';
+
+  const targetBday = targetModel?.meta?.出生日期 || targetModel?.meta?.客户生日 || targetModel?.person?.birthday || targetModel?.person?.出生日期 || '';
+  let resolvedBday = targetBday || getClientBirthday() || '';
+  let resolvedAge = getClientAge();
+
+  if (targetBday) {
+    const ym = String(targetBday).match(/(\d{4})/);
+    if (ym) {
+      const memAge = new Date().getFullYear() - parseInt(ym[1], 10);
+      if (memAge >= 0 && memAge <= 105) resolvedAge = memAge;
+    }
+  }
+
+  const rawGender = targetModel?.meta?.性别 || targetModel?.person?.gender || m?.meta?.性别 || '';
+  let gender = '';
+  if (rawGender === '女' || rawGender === 'F' || rawGender === 'female') gender = 'F';
+  else if (rawGender === '男' || rawGender === 'M' || rawGender === 'male') gender = 'M';
+
+  const rule = POI_QUICK_PROPOSAL_MAP[planKey] || { expressTab: '保障', searchHint: '', label: planKey || '产品计划书' };
+  return {
+    type: 'ws_poi_quick_proposal',
+    version: 1,
+    timestamp: Date.now(),
+    source: planSource || 'dim',
+    planKey: String(planKey || ''),
+    planLabel: rule.label,
+    expressTab: rule.expressTab,
+    searchHint: rule.searchHint,
+    client: {
+      name: cleanName,
+      age: resolvedAge,
+      birthday: resolvedBday,
+      gender,
+    },
+  };
+};
+
+window.quickCreateProposalFromCard = function (planKey, planSource = 'dim', memberIdx = null) {
+  const payload = window.buildQuickProposalPayload(planKey, planSource, memberIdx);
+  try {
+    localStorage.setItem('ws_poi_quick_proposal', JSON.stringify(payload));
+  } catch (e) {
+    // Ignore storage errors
+  }
+  try {
+    if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+      chrome.storage.local.set({ ws_poi_quick_proposal: payload });
+    }
+  } catch (e) {
+    // Ignore extension storage errors
+  }
+
+  const isEmbedded = typeof window !== 'undefined' && window.parent && window.parent !== window;
+  if (isEmbedded) {
+    try {
+      window.parent.postMessage(payload, '*');
+      return payload;
+    } catch (e) {
+      // Fallback to standalone open below
+    }
+  }
+
+  const expressUrl = 'https://m.aia.com.cn/NewSIS/SIS/web/productModem/productModemIndex.html';
+  try {
+    window.open?.(expressUrl, '_blank');
+  } catch (e) {
+    // Ignore popup blocked errors
+  }
+  return payload;
+};
 
 function renderAll() {
   const m = state.model;
@@ -2334,6 +2516,7 @@ function generatePyramidHtml(allPolicies, memberIdx = null, ownerName = '') {
         <div class="pyr-box-bg-count" style="color:${numColor};opacity:${numOpacity};">${count}</div>
         <div class="box-header">
           <div class="cat-name">${item.icon} ${key}</div>
+          <button type="button" class="quick-plan-btn no-export" data-poi-click="quickCreateProposalFromCard" data-stop="1" data-plan-source="pyramid" data-arg="${esc(key)}"${memberAttr} title="前往产品直通车快捷配置 ${esc(key)} 计划书">⚡ 测算</button>
         </div>
         ${listHtml}
       </div>
@@ -4852,7 +5035,8 @@ function renderCoverageOverview() {
     return '暂无解读';
   };
 
-  const renderSinglePersonDimGrid = (targetModel) => {
+  const renderSinglePersonDimGrid = (targetModel, memberIdx = null) => {
+    const memberAttr = (memberIdx !== null && memberIdx !== undefined) ? ` data-idx="${memberIdx}"` : '';
     const dims = targetModel.person?.dimensions || {};
     const diseaseMin = (bm.disease_wan || 30) * 10000;
     const medicalMin = (bm.medical_wan || 100) * 10000;
@@ -5008,8 +5192,11 @@ function renderCoverageOverview() {
           <div class="dim-content-box">
             <div class="dim-top-row">
               <span class="dim-name-title">${d}</span>
-              <div class="dim-count-pill" title="个人保单 ${pCnt} 单 / 团体保单 ${gCnt} 单">
-                <span class="cnt-p">个 ${pCnt}</span> · <span class="cnt-g">团 ${gCnt}</span>
+              <div class="dim-top-actions">
+                <div class="dim-count-pill" title="个人保单 ${pCnt} 单 / 团体保单 ${gCnt} 单">
+                  <span class="cnt-p">个 ${pCnt}</span> · <span class="cnt-g">团 ${gCnt}</span>
+                </div>
+                <button type="button" class="quick-plan-btn no-export" data-poi-click="quickCreateProposalFromCard" data-stop="1" data-plan-source="dim" data-arg="${esc(d)}"${memberAttr} title="前往产品直通车快捷配置 ${esc(d)} 保障计划书">⚡ 测算</button>
               </div>
             </div>
             ${amountHtml}
@@ -5078,8 +5265,8 @@ function renderCoverageOverview() {
                   </div>
                 </div>
                 <div class="bento-coverage-grid">
-                  ${renderSinglePersonDimGrid(memModel)}
-                  ${generateMedicalResponsibilityBentoCardsHtml(memDetail['医疗责任'] || {}, medSum)}
+                  ${renderSinglePersonDimGrid(memModel, idx)}
+                  ${generateMedicalResponsibilityBentoCardsHtml(memDetail['医疗责任'] || {}, medSum, idx)}
                 </div>
               </div>
             </div>
@@ -5140,8 +5327,8 @@ function renderCoverageOverview() {
                 </div>
               </div>
               <div class="bento-coverage-grid">
-                ${renderSinglePersonDimGrid(m)}
-                ${generateMedicalResponsibilityBentoCardsHtml(detail['医疗责任'] || {}, medSum)}
+                ${renderSinglePersonDimGrid(m, null)}
+                ${generateMedicalResponsibilityBentoCardsHtml(detail['医疗责任'] || {}, medSum, null)}
               </div>
             </div>
           </div>
@@ -5195,7 +5382,8 @@ function formatMedicalCardItemTitle(catCls, rawName) {
   return stripped.trim() || name;
 }
 
-function generateMedicalResponsibilityBentoCardsHtml(medical, medicalSum) {
+function generateMedicalResponsibilityBentoCardsHtml(medical, medicalSum, memberIdx = null) {
+  const memberAttr = (memberIdx !== null && memberIdx !== undefined) ? ` data-idx="${memberIdx}"` : '';
   const entries = Object.entries(medical || {});
 
   // 按银保信标准二级医疗分类归类：一般医疗 / 重疾医疗 / 恶性肿瘤医疗（兼容显式意外医疗）
@@ -5303,6 +5491,9 @@ function generateMedicalResponsibilityBentoCardsHtml(medical, medicalSum) {
         ` : `
           <div style="font-size:11.5px;color:var(--gray);font-style:italic;padding:4px 0;">暂无在案${cat.name}责任</div>
         `}
+        <div class="med-cat-foot no-export">
+          <button type="button" class="quick-plan-btn" data-poi-click="quickCreateProposalFromCard" data-stop="1" data-plan-source="medical" data-arg="${esc(cat.name)}"${memberAttr} title="前往产品直通车快捷配置 ${esc(cat.name)} 计划书">⚡ 测算</button>
+        </div>
       </div>
     `;
   }).join('');
@@ -7172,11 +7363,21 @@ window.exportPage = function () {
           .footer-agent-qrcode-wrap.is-empty {
             display: none !important;
           }
-          .head-birthday-pill.is-empty {
+          .head-birthday-pill.is-empty,
+          .head-age-pill.is-empty {
             display: none !important;
           }
         `;
         clonedDoc.head.appendChild(overrideStyle);
+
+        const origAgeInp = document.getElementById('head-age-input');
+        const clonedAgeInp = clonedDoc.getElementById('head-age-input');
+        if (clonedAgeInp && origAgeInp && origAgeInp.value) {
+          const ageSpan = clonedDoc.createElement('span');
+          ageSpan.className = 'head-age-input';
+          ageSpan.textContent = origAgeInp.value;
+          clonedAgeInp.parentNode?.replaceChild(ageSpan, clonedAgeInp);
+        }
 
         // 2. 先同步复制 Canvas（避免后续移除折叠卡片造成 canvas 索引错位）
         const origCanvases = el.querySelectorAll('canvas');
@@ -9151,7 +9352,13 @@ function renderInsurersLibraryList() {
         break;
       case "quickTogglePolicyTax": window.quickTogglePolicyTax?.(idx, e); break;
       case "toggleMainRiderRows": window.toggleMainRiderRows?.(arg, e); break;
-      case "openPolicyDetailModal": window.openPolicyDetailModal?.(arg, idxStr !== null ? idx : null); break;
+      case "openPolicyDetailModal":
+        if (e.target && e.target.closest && e.target.closest('.quick-plan-btn')) break;
+        window.openPolicyDetailModal?.(arg, idxStr !== null ? idx : null);
+        break;
+      case "quickCreateProposalFromCard":
+        window.quickCreateProposalFromCard?.(arg, el.getAttribute("data-plan-source") || "dim", idxStr !== null ? idx : null);
+        break;
       case "toggleCompanyCard": window.toggleCompanyCard?.(idx); break;
       case "toggleCompMainRiders": window.toggleCompMainRiders?.(arg, e); break;
       case "focusTodoTitle": window.focusTodoTitle?.(idx); break;
@@ -9174,6 +9381,7 @@ function renderInsurersLibraryList() {
     else if (action === "toggleColumnVisibility") window.toggleColumnVisibility?.(el.getAttribute("data-arg") || "");
     else if (action === "onProductCategoryChange") window.onProductCategoryChange?.(Number(el.getAttribute("data-idx") || "0"), el.value);
     else if (action === "quickUpdatePolicyCategory") window.quickUpdatePolicyCategory?.(Number(el.getAttribute("data-idx") || "0"), el.value);
+    else if (action === "onHeaderAgeChange") window.setClientAge?.(el.value);
   });
 
   document.addEventListener("input", (e) => {
@@ -9193,6 +9401,7 @@ function renderInsurersLibraryList() {
     if (action === "submitPdfPassword") window.submitPdfPassword?.();
     else if (action === "searchJsonText") window.searchJsonText?.();
     else if (action === "saveClientBirthdayFromModal") window.saveClientBirthdayFromModal?.();
+    else if (action === "commitHeaderAge") { window.setClientAge?.(el.value); el.blur?.(); }
   });
 
   document.addEventListener("focusout", (e) => {
@@ -9204,4 +9413,6 @@ function renderInsurersLibraryList() {
 
     if (action === "updateTodoField") window.updateTodoField?.(idx, field, el);
   });
+
+  syncHeaderAgeDisplay();
 })();

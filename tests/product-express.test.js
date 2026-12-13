@@ -154,6 +154,14 @@ function createFakeElement(tagName, ownerDocument) {
       else el.children.splice(idx, 0, newNode);
       return newNode;
     },
+    removeChild(child) {
+      const idx = el.children.indexOf(child);
+      if (idx !== -1) {
+        el.children.splice(idx, 1);
+        child.parentNode = null;
+      }
+      return child;
+    },
     addEventListener(type, fn) {
       listeners[type] = listeners[type] || [];
       listeners[type].push(fn);
@@ -338,4 +346,63 @@ test('wondersis-theme.css defines product-express layout, segmented tabs, grid c
   assert.match(css, /\[data-ws-page="product-express"\]\s+\.contentProcess/);
   assert.match(css, /\[data-ws-page="product-express"\]\s+ul\.product_lists/);
   assert.match(css, /grid-template-columns:\s*repeat\(auto-fill,\s*minmax\(260px,\s*1fr\)\)/);
+});
+
+test('CreationEnhancer._enhanceProductExpress renders quick banner, auto-switches tab, and applies matching search hint', async () => {
+  const { doc, proc1, listsEl, li1, li2 } = setupProductExpressDom();
+  const prevLS = global.localStorage;
+
+  const tabWealth = doc.createElement('div');
+  tabWealth.textContent = '财富';
+  let wealthTabClicked = 0;
+  tabWealth.click = () => {
+    wealthTabClicked += 1;
+    proc1.querySelectorAll('div').forEach(d => d.classList.remove('processact'));
+    tabWealth.classList.add('processact');
+    li1.classList.remove('ws-card-hidden');
+    li2.classList.remove('ws-card-hidden');
+    CreationEnhancer._syncProductExpressState();
+  };
+  proc1.appendChild(tabWealth);
+
+  const lsMap = new Map([[
+    'ws_poi_quick_proposal',
+    JSON.stringify({
+      type: 'ws_poi_quick_proposal',
+      timestamp: Date.now(),
+      planKey: '养老年金',
+      planLabel: '养老年金',
+      expressTab: '财富',
+      searchHint: '养老',
+      client: { name: '王先生', age: 36, birthday: '1990-01-01', gender: 'M' }
+    })
+  ]]);
+
+  global.localStorage = {
+    getItem: (k) => (lsMap.has(k) ? lsMap.get(k) : null),
+    setItem: (k, v) => lsMap.set(k, String(v)),
+    removeItem: (k) => lsMap.delete(k)
+  };
+
+  try {
+    CreationEnhancer._enhanceProductExpress();
+    await new Promise((r) => setTimeout(r, 20));
+
+    const banner = doc.getElementById('wsExpressQuickBanner');
+    assert.ok(banner, 'quick proposal banner must be rendered');
+    assert.ok(banner.textContent.includes('王先生') && banner.textContent.includes('36岁'));
+    assert.equal(wealthTabClicked, 1, 'must auto-click matching 财富 tab');
+
+    const searchInp = doc.querySelector('#wsProductExpressToolbar .ws-product-search-input');
+    assert.equal(searchInp.value, '养老');
+    assert.equal(li1.classList.contains('ws-card-hidden'), false);
+    assert.equal(li2.classList.contains('ws-card-hidden'), true);
+
+    const cancelBtn = banner.querySelector('button');
+    cancelBtn.dispatchEvent({ type: 'click' });
+    assert.equal(lsMap.has('ws_poi_quick_proposal'), false);
+    assert.equal(doc.getElementById('wsExpressQuickBanner'), null);
+  } finally {
+    global.localStorage = prevLS;
+  }
 });

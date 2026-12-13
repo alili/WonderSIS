@@ -3841,3 +3841,176 @@ test('Policy Review todo list deduplicates insurer hotline within each todo item
 
   assert.equal((todo2Html.match(/400-820-5588/g) || []).length, 1, 'todo 2 independently shows its own phone once');
 });
+
+test('Policy Review header age input syncs with birthday and coverage cards launch quick proposal payload', () => {
+  const vm = require('node:vm');
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'src/poi/index.html'), 'utf8');
+  const appSrc = fs.readFileSync(path.join(ROOT, 'src/poi/static/app.js'), 'utf8');
+
+  assert.ok(indexHtml.includes('id="head-age-input"'), '#head-age-input must exist in header');
+  assert.ok(indexHtml.includes('data-poi-change="onHeaderAgeChange"'), '#head-age-input must bind change via data-poi-change');
+  assert.equal(/\son[a-z]+\s*=/i.test(indexHtml), false, 'index.html must satisfy MV3 CSP with no inline handlers');
+
+  const els = new Map();
+  const makeNode = (id = '') => {
+    const classSet = new Set();
+    return {
+      id,
+      value: '',
+      innerHTML: '',
+      textContent: '',
+      style: {},
+      classList: {
+        add: (...c) => c.forEach(x => classSet.add(x)),
+        remove: (...c) => c.forEach(x => classSet.delete(x)),
+        contains: (c) => classSet.has(c),
+        toggle: (c, f) => (f === undefined ? (classSet.has(c) ? (classSet.delete(c), false) : (classSet.add(c), true)) : (f ? (classSet.add(c), true) : (classSet.delete(c), false))),
+      },
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      appendChild() {},
+      addEventListener() {},
+    };
+  };
+  for (const id of [
+    'head-client-name', 'head-sub', 'head-age-wrap', 'head-age-input',
+    'head-birthday-btn', 'head-birthday-text', 'coverage-overview-container',
+  ]) {
+    els.set(id, makeNode(id));
+  }
+
+  const store = new Map();
+  const postedMessages = [];
+  const fakeDoc = {
+    documentElement: { style: { setProperty() {} } },
+    body: makeNode('body'),
+    title: '',
+    getElementById: (id) => {
+      if (!els.has(id)) els.set(id, makeNode(id));
+      return els.get(id);
+    },
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener() {},
+    createElement: (tag) => makeNode(tag),
+  };
+
+  const sandbox = {
+    console, Math, Date, Set, Map, Array, Object, String, Number, Boolean, JSON, RegExp,
+    parseInt, parseFloat, isNaN, encodeURIComponent, decodeURIComponent,
+    setTimeout: (fn) => { if (typeof fn === 'function') fn(); return 0; },
+    clearTimeout: () => {},
+    alert: () => {},
+    localStorage: {
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(k, String(v)),
+      removeItem: (k) => store.delete(k),
+    },
+    indexedDB: undefined,
+    document: fakeDoc,
+    navigator: { userAgent: 'node' },
+    location: { search: '', href: 'http://localhost/' },
+    getComputedStyle: () => ({ getPropertyValue: () => '' }),
+    addEventListener() {}, removeEventListener() {},
+    echarts: { init: () => ({ setOption() {}, resize() {}, dispose() {} }), graphic: { LinearGradient: function () {} } },
+    parent: { postMessage: (msg, origin) => postedMessages.push({ msg, origin }) },
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(appSrc, sandbox);
+  vm.runInContext(
+    'globalThis.state = state; globalThis.setClientBirthday = setClientBirthday; globalThis.renderCoverageOverview = renderCoverageOverview;',
+    sandbox
+  );
+
+  const curYear = new Date().getFullYear();
+  sandbox.state.model = {
+    meta: { 客户姓名: '王道含', 性别: '男', 生成日期: '2026-12-14' },
+    overview: {},
+    person: {
+      name: '王道含',
+      personal: [{ 保单号: 'P1', 公司: '友邦人寿', 保险条款名称: '友邦传世如意重疾', 险种类别: '健康-疾病保险', 团个: '个人', 主附险: '主险' }],
+      group: [],
+      applicant: [],
+      dimensions: {
+        身故: { amount: 500000, text: '50万', pure_amount: 500000, accident_amount: 500000, policies: ['P1'], group_policies: [], source: [] },
+        疾病: { amount: 500000, text: '50万', policies: ['P1'], group_policies: [], source: [] },
+        医疗: { amount: 0, text: '0元', policies: [], group_policies: [], source: [] },
+        生存金: { amount: 0, text: '0元', policies: [], group_policies: [], source: [] },
+        节税: { amount: 0, text: '0元', policies: [], group_policies: [], source: [] },
+      },
+    },
+    coverage_summary: { 医疗责任: {} },
+    coverage_detail: { 医疗责任: {} },
+    financials: { monthly: [], annual: { years: [], values: [], details: {} } },
+    company_catalog: {},
+  };
+
+  // 1. Inputting age 36 updates state.clientAge, poi_client_age, clientBirthday, and #head-birthday-text
+  sandbox.setClientAge('36');
+  assert.equal(sandbox.state.clientAge, 36);
+  assert.equal(store.get('poi_client_age'), '36');
+  assert.equal(sandbox.state.clientBirthday, String(curYear - 36));
+  assert.equal(els.get('head-age-input').value, '36');
+  assert.equal(els.get('head-age-wrap').classList.contains('is-empty'), false);
+  assert.ok(els.get('head-birthday-text').textContent.includes('36岁'));
+
+  // 2. Updating birthday backwards syncs age input
+  sandbox.setClientBirthday(`${curYear - 28}-05-12`);
+  assert.equal(sandbox.state.clientAge, 28);
+  assert.equal(els.get('head-age-input').value, '28');
+
+  // 3. Coverage cards render .quick-plan-btn.no-export in both pyramid and dims
+  sandbox.renderCoverageOverview();
+  const covHtml = els.get('coverage-overview-container').innerHTML;
+  assert.ok(covHtml.includes('class="quick-plan-btn no-export"'));
+  assert.ok(covHtml.includes('data-plan-source="pyramid"'));
+  assert.ok(covHtml.includes('data-plan-source="dim"'));
+
+  // 4. Launching quick proposal from card posts payload to parent window with unmasked client info
+  const payload = sandbox.quickCreateProposalFromCard('重疾/疾病', 'pyramid', null);
+  assert.equal(payload.type, 'ws_poi_quick_proposal');
+  assert.equal(payload.expressTab, '保障');
+  assert.equal(payload.client.name, '王道含');
+  assert.equal(payload.client.age, 28);
+  assert.equal(payload.client.gender, 'M');
+  assert.equal(postedMessages.length, 1);
+  assert.equal(postedMessages[0].msg.expressTab, '保障');
+
+  // 5. Host PolicyReviewEnhancer._handlePoiMessage stores payload, clears directData, closes, and navigates
+  const prevWin = global.window;
+  const prevDoc = global.document;
+  const prevLS = global.localStorage;
+  const hostLs = new Map([['directData', '{"optionalCode":"OLD"}']]);
+  global.localStorage = {
+    getItem: (k) => (hostLs.has(k) ? hostLs.get(k) : null),
+    setItem: (k, v) => hostLs.set(k, String(v)),
+    removeItem: (k) => hostLs.delete(k),
+  };
+  const mockFrame = { contentWindow: { id: 'poi-frame' } };
+  global.document = {
+    documentElement: { classList: { toggle() {} } },
+    getElementById: (id) => (id === 'wsPolicyReviewFrame' ? mockFrame : null),
+    querySelector: () => null,
+    querySelectorAll: () => [],
+  };
+  global.window = {
+    location: { pathname: '/NewSIS/SIS/web/home/home.html', href: '', origin: 'https://m.aia.com.cn' },
+  };
+  try {
+    const handled = PolicyReviewEnhancer._handlePoiMessage({
+      data: payload,
+      source: mockFrame.contentWindow,
+      origin: 'chrome-extension://test-id',
+    });
+    assert.equal(handled, true);
+    assert.equal(hostLs.has('directData'), false, 'must clear stale directData');
+    assert.equal(JSON.parse(hostLs.get('ws_poi_quick_proposal')).planKey, '重疾/疾病');
+    assert.equal(global.window.location.href, '../productModem/productModemIndex.html');
+  } finally {
+    global.window = prevWin;
+    global.document = prevDoc;
+    global.localStorage = prevLS;
+  }
+});
