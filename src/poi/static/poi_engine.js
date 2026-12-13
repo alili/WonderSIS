@@ -2852,6 +2852,52 @@ const _INSURERS_DATA = {
         "不断完善以太保家园为主体、配套多元化老年服务为补充的一站式养老生态体系。",
         "以高品质养老社区为基础资源，协同开发与养老社区入住及相关服务挂钩的保险产品，着力打造“保险产品+养老社区+专业服务”的新型业务模式。"
       ]
+    },
+    "中信保诚人寿": {
+      "full_name": "中信保诚人寿保险有限公司",
+      "short": "中信保诚人寿",
+      "category": "合资人身寿险",
+      "capital_type": "中外合资",
+      "founded": 2000,
+      "founded_date": "2000-10-13",
+      "hq": "北京",
+      "reg_capital": 73.6,
+      "hotline": "95558 / 4008-838-838",
+      "address": "北京市朝阳区东三环北路乙2号中信保诚人寿大厦A座",
+      "core_solvency": "124.00%（2025年末）；146.00%（2026Q2）",
+      "comp_solvency": "209.00%（2025年末）；219.00%（2026Q2）",
+      "rating": "AA（2025Q4-2026Q2 连续保持 A 类 AA 级）",
+      "dividend_ratio": "官方定期披露各款分红险红利实现率，老产品长期表现平稳，2025年增资至73.6亿元后资本实力进一步夯实",
+      "source": "中信保诚人寿官网偿付能力报告 / 公开信息披露专区",
+      "note": "由中国中信集团旗下中国中信金融控股与英国保诚集团各持股50%合资设立，原名信诚人寿。2025年增资至73.6亿元，偿付能力充足，风险综合评级持续保持AA级。",
+      "shareholders": [
+        {
+          "name": "中国中信金融控股有限公司",
+          "type": "特大型央企中信集团旗下金融控股平台",
+          "ratio": "50.00%"
+        },
+        {
+          "name": "保诚集团股份有限公司 (Prudential Corporation Holdings Limited)",
+          "type": "英国百年跨国保险金融集团",
+          "ratio": "50.00%"
+        }
+      ],
+      "solvency_history": [
+        {
+          "year": "2026",
+          "comp": "219.00%",
+          "core": "146.00%",
+          "rating": "AA",
+          "comp_roi": "-"
+        },
+        {
+          "year": "2025",
+          "comp": "209.00%",
+          "core": "124.00%",
+          "rating": "AA",
+          "comp_roi": "-"
+        }
+      ]
     }
   },
   "aliases": {
@@ -3116,7 +3162,13 @@ const _INSURERS_DATA = {
     "太保人寿": "太平洋人寿",
     "中国太保寿险": "太平洋人寿",
     "太平洋寿险": "太平洋人寿",
-    "太保": "太平洋人寿"
+    "太保": "太平洋人寿",
+    "中信保诚人寿": "中信保诚人寿",
+    "中信保诚": "中信保诚人寿",
+    "中信保诚人": "中信保诚人寿",
+    "信诚人寿": "中信保诚人寿",
+    "信诚": "中信保诚人寿",
+    "中信保诚人寿保险有限公司": "中信保诚人寿"
   }
 };
 const _DEFAULT_COMPANIES = _INSURERS_DATA.companies || {};
@@ -3131,10 +3183,28 @@ export function getSummary() {
   return _INSURERS_DATA.summary || _DEFAULT_SUMMARY;
 }
 
+export const ENGINE_VERSION = '2026.12.13';
+
+function stripControlChars(s) {
+  return String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\ufeff]/g, '');
+}
+
+export function isJunkCompanyName(name) {
+  const s = stripControlChars(name).trim();
+  if (!s || s.length <= 1) return true;
+  return /^(?:[寿险司保人有限股份责任公司]+|(?:人寿|寿险|财险|产险|财产|健康|养老|在线|相互|保险|公司|分公司|支公司|中心支公司)+)$/.test(s);
+}
+
+function isCompanyWrapSuffix(name) {
+  const s = stripControlChars(name).trim();
+  if (!s) return false;
+  return /^(?:[寿险司保人有限股份责任公司]+|(?:人寿|寿险|财险|产险|财产|健康|养老|在线|相互|保险|公司|分公司|支公司|中心支公司)+)$/.test(s);
+}
+
 export function lookupCompany(name) {
   if (!name) return null;
-  const str = String(name).trim();
-  if (!str) return null;
+  const str = stripControlChars(name).trim();
+  if (!str || isJunkCompanyName(str)) return null;
 
   const catalog = getCompaniesCatalog();
   const aliases = _INSURERS_DATA.aliases || {};
@@ -3148,37 +3218,66 @@ export function lookupCompany(name) {
 
   const cleanStr = str
     .replace(/（[^）]*）|\([^)]*\)/g, "")
-    .replace(/(?:人寿|财产|在线|相互)?(?:保险)?(?:股份)?(?:有限)?(?:责任)?公司.*$/, "")
+    .replace(/(?:人寿|寿险|财产|财险|产险|在线|相互)?(?:保险)?(?:股份)?(?:有限)?(?:责任)?公司.*$/, "")
     .replace(/分公司|支公司|中心支公司.*$/, "")
     .trim();
+
+  const trimmedTrunc = (cleanStr.length >= 3 && /[人保财产寿险健养]$/.test(cleanStr))
+    ? cleanStr.slice(0, -1)
+    : "";
 
   if (cleanStr) {
     if (aliases[cleanStr] && catalog[aliases[cleanStr]]) return { ...catalog[aliases[cleanStr]] };
     if (catalog[cleanStr]) return { ...catalog[cleanStr] };
+    if (trimmedTrunc) {
+      if (aliases[trimmedTrunc] && catalog[aliases[trimmedTrunc]]) return { ...catalog[aliases[trimmedTrunc]] };
+      if (catalog[trimmedTrunc]) return { ...catalog[trimmedTrunc] };
+    }
 
-    for (const [key, comp] of Object.entries(catalog)) {
-      const compShort = (comp.short || key).replace(/(?:人寿|财险|保险)$/, "");
-      if (compShort && (cleanStr.includes(compShort) || compShort.includes(cleanStr))) return { ...comp };
-      if (comp.full_name && comp.full_name.includes(cleanStr)) return { ...comp };
+    if (cleanStr.length >= 2 && !isJunkCompanyName(cleanStr) && cleanStr !== '中国' && cleanStr !== '中华') {
+      const sortedEntries = Object.entries(catalog).sort((a, b) => {
+        const aShort = (a[1].short || a[0]).replace(/(?:人寿|寿险|财险|产险|保险)$/, "");
+        const bShort = (b[1].short || b[0]).replace(/(?:人寿|寿险|财险|产险|保险)$/, "");
+        return bShort.length - aShort.length;
+      });
+      for (const [key, comp] of sortedEntries) {
+        const compShort = (comp.short || key).replace(/(?:人寿|寿险|财险|产险|保险)$/, "");
+        if (compShort && compShort.length >= 2 && compShort !== '中国' && compShort !== '中华') {
+          if (compShort === cleanStr || (trimmedTrunc && compShort === trimmedTrunc)) return { ...comp };
+        }
+      }
+      for (const [key, comp] of sortedEntries) {
+        const compShort = (comp.short || key).replace(/(?:人寿|寿险|财险|产险|保险)$/, "");
+        if (compShort && compShort.length >= 2 && compShort !== '中国' && compShort !== '中华') {
+          if (cleanStr.includes(compShort) || compShort.includes(cleanStr)) return { ...comp };
+          if (trimmedTrunc.length >= 2 && (trimmedTrunc.includes(compShort) || compShort.includes(trimmedTrunc))) {
+            return { ...comp };
+          }
+        }
+        if (comp.full_name && comp.full_name.includes(cleanStr)) return { ...comp };
+      }
     }
   }
   return null;
 }
 
 
-function cleanCompanyName(comp, termName = '', detailComp = '', parentComp = '') {
-  let s = String(comp || '').trim();
-  const d = String(detailComp || '').trim();
-  const p = String(parentComp || '').trim();
-  const name = String(termName || '').trim();
+export function cleanCompanyName(comp, termName = '', detailComp = '', parentComp = '') {
+  const cleanRaw = (v) => stripControlChars(v).trim();
+  const normalizeNoise = (v) => cleanRaw(v)
+    .replace(/[\d\s\-—_#*]+$/g, "")
+    .replace(/^[\d\s\-—_#*]+/g, "")
+    .replace(/[A-Za-z0-9]{2,}$/g, "")
+    .trim();
 
-  // 如果当前为空或仅为单个无意义字（如折行遗留的'寿'、'险'），优先使用明细保司或主险保司
-  const isJunk = !s || /^[寿险司保人]+$/.test(s) || s.length <= 1;
-  if (isJunk && d) s = d;
-  if (isJunk && p) s = p;
+  let s = normalizeNoise(comp);
+  const d = normalizeNoise(detailComp);
+  const p = cleanRaw(parentComp);
+  const name = cleanRaw(termName);
 
   const inferFromTerm = (term) => {
     if (!term) return '';
+    if (term.includes('中信保诚') || term.includes('信诚')) return '中信保诚人寿';
     if (term.includes('光大永明')) return '光大永明人寿';
     if (term.includes('复星联合')) return '复星联合健康';
     if (term.includes('复星保德信')) return '复星保德信人寿';
@@ -3207,6 +3306,20 @@ function cleanCompanyName(comp, termName = '', detailComp = '', parentComp = '')
     if (term.includes('富德生命') || term.includes('生命人寿')) return '富德生命人寿';
     if (term.includes('太平') && !term.includes('安盛天平') && !term.includes('太平洋')) return '太平人寿';
     if (term.includes('中邮')) return '中邮人寿';
+    if (term.includes('中宏')) return '中宏人寿';
+    if (term.includes('恒安标准')) return '恒安标准人寿';
+    if (term.includes('汇丰')) return '汇丰人寿';
+    if (term.includes('中德安联') || term.includes('安联')) return '安联人寿';
+    if (term.includes('建信')) return '建信人寿';
+    if (term.includes('农银')) return '农银人寿';
+    if (term.includes('交银')) return '交银人寿';
+    if (term.includes('大家')) return '大家人寿';
+    if (term.includes('瑞众') || term.includes('华夏人寿')) return '瑞众人寿';
+    if (term.includes('海港')) return '海港人寿';
+    if (term.includes('国富')) return '国富人寿';
+    if (term.includes('美亚') || term.includes('AIG')) return '美亚保险';
+    if (term.includes('紫金')) return '紫金财险';
+    if (term.includes('信美')) return '信美人寿';
     if (term.includes('百年')) return '百年人寿';
     if (term.includes('招商信诺')) return '招商信诺';
     if (term.includes('长城')) return '长城人寿';
@@ -3217,17 +3330,24 @@ function cleanCompanyName(comp, termName = '', detailComp = '', parentComp = '')
     return '';
   };
 
-  // 如果为空或无意义残字，优先根据条款名称推断
-  if (!s || /^[寿险司保人]+$/.test(s) || s.length <= 1) {
-    const inferred = inferFromTerm(name) || inferFromTerm(p);
-    if (inferred) s = inferred;
+  // 如果当前为空或仅为无意义残字（如折行遗留的'寿'、'险'），优先使用明细保司、主险保司或条款推断
+  if (isJunkCompanyName(s) && !isJunkCompanyName(d)) s = d;
+  if (isJunkCompanyName(s) && p) {
+    const inferredParent = inferFromTerm(p) || lookupCompany(p)?.short || '';
+    if (inferredParent) {
+      s = inferredParent;
+    } else if (!isJunkCompanyName(p) && p.length <= 14 && !/[（）()「」《》]/.test(p)) {
+      s = normalizeNoise(p);
+    }
   }
-
-  s = s.replace(/[\d\s\-—_#*]+$/g, "").trim();
-  s = s.replace(/^[\d\s\-—_#*]+/g, "").trim();
-  s = s.replace(/[A-Za-z0-9]{2,}$/g, "").trim();
+  if (isJunkCompanyName(s)) {
+    const inferred = inferFromTerm(name) || inferFromTerm(p) || lookupCompany(name)?.short || lookupCompany(p)?.short || '';
+    s = inferred;
+  }
+  if (isJunkCompanyName(s)) return '';
 
   const KNOWN_MAP = [
+    [/^中信保诚|^信诚/, '中信保诚人寿'],
     [/^友邦/, '友邦人寿'],
     [/^中意/, '中意人寿'],
     [/^中英/, '中英人寿'],
@@ -3254,6 +3374,20 @@ function cleanCompanyName(comp, termName = '', detailComp = '', parentComp = '')
     [/^富德生命/, '富德生命人寿'],
     [/^太平(?!洋)/, '太平人寿'],
     [/^中邮/, '中邮人寿'],
+    [/^中宏/, '中宏人寿'],
+    [/^恒安标准/, '恒安标准人寿'],
+    [/^汇丰/, '汇丰人寿'],
+    [/^安联|^中德安联/, '安联人寿'],
+    [/^建信/, '建信人寿'],
+    [/^农银/, '农银人寿'],
+    [/^交银/, '交银人寿'],
+    [/^大家/, '大家人寿'],
+    [/^瑞众|^华夏人寿/, '瑞众人寿'],
+    [/^海港/, '海港人寿'],
+    [/^国富/, '国富人寿'],
+    [/^美亚|^AIG/, '美亚保险'],
+    [/^紫金/, '紫金财险'],
+    [/^信美/, '信美人寿'],
     [/^百年/, '百年人寿'],
     [/^招商信诺/, '招商信诺'],
     [/^长城/, '长城人寿'],
@@ -3265,14 +3399,28 @@ function cleanCompanyName(comp, termName = '', detailComp = '', parentComp = '')
     [/^信泰/, '信泰人寿'],
   ];
 
+  // 处理折行导致的首字粘连残字（如“寿友邦人寿” -> “友邦人寿”）
+  if (/^[寿险司保人](?=[\u4e00-\u9fa5]{2,})/.test(s)
+    && !KNOWN_MAP.some(([regex]) => regex.test(s))
+    && !lookupCompany(s)) {
+    const stripped = s.slice(1);
+    if (KNOWN_MAP.some(([regex]) => regex.test(stripped)) || lookupCompany(stripped)) {
+      s = stripped;
+    }
+  }
+
   for (const [regex, stdName] of KNOWN_MAP) {
     if (regex.test(s)) return stdName;
   }
 
-  const inferred = inferFromTerm(name) || inferFromTerm(p);
+  const catalogMatch = lookupCompany(s);
+  if (catalogMatch) return catalogMatch.short || s;
+
+  const inferred = inferFromTerm(name) || inferFromTerm(p) || lookupCompany(name)?.short || lookupCompany(p)?.short || '';
   if (inferred) return inferred;
 
-  return s.replace(/\d+/g, "").replace(/[A-Za-z]+$/g, "").trim();
+  const finalS = s.replace(/\d+/g, "").replace(/[A-Za-z]+$/g, "").trim();
+  return isJunkCompanyName(finalS) ? '' : finalS;
 }
 
 // analysis.js
@@ -3605,8 +3753,11 @@ export function build(raw) {
       if (currentMainPolicy) {
         p.parent_main_name = currentMainPolicy.保险条款名称 || currentMainPolicy.条款名称;
         p.parent_main_no = currentMainPolicy.保单号;
-        if (!p.公司 && currentMainPolicy.公司) {
+        if ((!p.公司 || isJunkCompanyName(p.公司)) && currentMainPolicy.公司) {
           p.公司 = currentMainPolicy.公司;
+        }
+        if (!p.保单号 && currentMainPolicy.保单号) {
+          p.保单号 = currentMainPolicy.保单号;
         }
         if (!p.投保人 && currentMainPolicy.投保人) {
           p.投保人 = currentMainPolicy.投保人;
@@ -3661,18 +3812,37 @@ export function build(raw) {
   for (let i = 0; i < applicant.length; i++) {
     const r = applicant[i];
     const det = detail_map[r.保单号 || ''] || {};
-    const name = String(r.保险条款名称 || r.条款名称 || '').replace(/[\u0000-\u001f]/g, '').trim();
-    const pNo = String(r.保单号 || '').replace(/[\u0000-\u001f]/g, '').trim();
-    const explicitType = String(r.主附险 || '').trim();
+    const name = stripControlChars(r.保险条款名称 || r.条款名称 || '').trim();
+    const pNoRaw = stripControlChars(r.保单号 || '').trim();
+    const explicitType = stripControlChars(r.主附险 || '').trim();
     const isRider = explicitType === '附加险' || (explicitType !== '主险' && (name.includes('附加') || name.startsWith('附加')));
-    
-    let comp = cleanCompanyName(r.公司, name, det.公司);
-    if (!comp && isRider && currentApplicantMain) {
+
+    let rawComp = stripControlChars(r.公司 || '').trim();
+    // 兼容历史已持久化 raw 数据：主险保司折行截断 + 后续附加险带残字时先拼接修复
+    if (!isRider && rawComp) {
+      for (let j = i + 1; j < applicant.length; j++) {
+        const nextRow = applicant[j];
+        const nextName = stripControlChars(nextRow.保险条款名称 || nextRow.条款名称 || '').trim();
+        const nextExp = stripControlChars(nextRow.主附险 || '').trim();
+        const nextIsRider = nextExp === '附加险' || (nextExp !== '主险' && (nextName.includes('附加') || nextName.startsWith('附加')));
+        if (!nextIsRider) break;
+        const nextNo = stripControlChars(nextRow.保单号 || '').trim();
+        if (pNoRaw && nextNo && nextNo !== pNoRaw) break;
+        const nextComp = stripControlChars(nextRow.公司 || '').trim();
+        if (nextComp && isCompanyWrapSuffix(nextComp)) {
+          rawComp = `${rawComp}${nextComp}`;
+        }
+      }
+    }
+
+    let comp = cleanCompanyName(rawComp, name, det.公司);
+    if ((!comp || isJunkCompanyName(comp)) && isRider && currentApplicantMain) {
       comp = currentApplicantMain.公司;
     }
-    if (!comp) {
+    if (!comp || isJunkCompanyName(comp)) {
       comp = '在案保司';
     }
+    const pNo = pNoRaw || (isRider && currentApplicantMain?.保单号 ? currentApplicantMain.保单号 : '');
     
     // 身故受益人：主险层缺失时继承同一保单附加险受益人
     let appBen = det['身故受益人'] || det.属性?.['身故受益人'] || det.属性?.['受益人'] || r['身故受益人'] || '';
@@ -5092,7 +5262,7 @@ export async function words_of(page) {
   const rawItems = [];
 
   for (const item of textContent.items) {
-    const str = (item.str || '').normalize('NFKC');
+    const str = stripControlChars((item.str || '').normalize('NFKC'));
     if (!str) continue;
     const tx = item.transform[4];
     const ty = item.transform[5];
@@ -5298,8 +5468,9 @@ export async function parse_policy_list(page, headers, person_col_label = null) 
 
   // 1. 先对每一行独立提取保单号与公司名（分割「保单信息」为公司名与保单号两部分）
   for (const r of rows) {
-    let info = r['保单信息'] || '';
-    let name = r[name_key] || '';
+    let info = stripControlChars(r['保单信息'] || '');
+    let name = stripControlChars(r[name_key] || '');
+    r[name_key] = name;
     // 部分 PDF 把“保单号 + 条款名第二行”合并成同一文本项（如“P000**2108终身寿险(分红型)”），
     // 导致保单号被并入条款名。这里先从条款名中剥离出保单号。
     const nameNum = name.match(POLICY_NO_RE);
@@ -5309,9 +5480,10 @@ export async function parse_policy_list(page, headers, person_col_label = null) 
     }
     const mm = info.match(POLICY_NO_RE);
     const policyNo = mm ? mm[0] : (nameNum ? nameNum[0] : '');
+    const compPart = stripControlChars(mm ? info.slice(0, mm.index) : info).trim();
+    r._rawCompPart = compPart.replace(/[\d\s\-—_#*]+/g, '').trim();
     if (policyNo) {
       r['保单号'] = policyNo;
-      const compPart = mm ? info.slice(0, mm.index).trim() : info;
       r['公司'] = cleanCompanyName(r['公司'] || compPart, name);
       // 保单号原本粘连在条款名而非保单信息时，回填到保单信息，保持“公司 保单号”结构
       if (nameNum && !mm && info && !info.includes(policyNo)) {
@@ -5348,7 +5520,7 @@ export async function parse_policy_list(page, headers, person_col_label = null) 
     }
   }
 
-  // 2. 主险与附加险关联分组（合并单元格整合与多行继承）：
+  // 2. 主险与附加险关联分组（合并单元格整合、折行保司拼接与多行继承）：
   // 在保单检视清单中，一个主险与其后续附属的附加险构成同一张保单，共享同一保单号与保险公司
   let group = [];
   const flushGroup = (grp) => {
@@ -5357,20 +5529,59 @@ export async function parse_policy_list(page, headers, person_col_label = null) 
     let sharedCompany = '';
     for (const item of grp) {
       if (item['保单号'] && !sharedPolicyNo) sharedPolicyNo = item['保单号'];
-      if (item['公司'] && !sharedCompany) sharedCompany = item['公司'];
+    }
+
+    // 尝试拼接组内折行拆分的保司名称（如主险行“中信保诚人” + 附加险行“寿”）
+    let stitchedCompany = '';
+    const rawParts = grp.map(it => it._rawCompPart || '').filter(Boolean);
+    if (rawParts.length >= 2) {
+      let baseRaw = rawParts[0];
+      let hasSuffix = false;
+      for (let idx = 1; idx < rawParts.length; idx++) {
+        if (isCompanyWrapSuffix(rawParts[idx])) {
+          baseRaw += rawParts[idx];
+          hasSuffix = true;
+        } else {
+          break;
+        }
+      }
+      if (hasSuffix) {
+        const cleanedStitched = cleanCompanyName(baseRaw, grp[0]?.[name_key] || '');
+        if (cleanedStitched && !isJunkCompanyName(cleanedStitched)) {
+          stitchedCompany = cleanedStitched;
+        }
+      }
+    }
+
+    if (stitchedCompany) {
+      sharedCompany = stitchedCompany;
+    } else {
+      for (const item of grp) {
+        if (item['公司'] && !isJunkCompanyName(item['公司'])) {
+          sharedCompany = item['公司'];
+          break;
+        }
+      }
     }
     if (!sharedCompany) {
       for (const item of grp) {
         const inferred = cleanCompanyName('', item[name_key]);
-        if (inferred) {
+        if (inferred && !isJunkCompanyName(inferred)) {
           sharedCompany = inferred;
           break;
         }
       }
     }
+
     for (const item of grp) {
       if (!item['保单号'] && sharedPolicyNo) item['保单号'] = sharedPolicyNo;
-      if (!item['公司'] && sharedCompany) item['公司'] = sharedCompany;
+      const curComp = item['公司'] || '';
+      const isRiderRow = item['主附险'] === '附加险' || (!item['主附险'] && ((item[name_key] || '').includes('附加') || (item[name_key] || '').startsWith('附加')));
+      if (sharedCompany && (!curComp || isJunkCompanyName(curComp) || (sharedCompany !== curComp && (sharedCompany.startsWith(curComp) || isRiderRow)))) {
+        item['公司'] = sharedCompany;
+      } else if (isJunkCompanyName(curComp)) {
+        item['公司'] = '';
+      }
       if (item['公司'] && item['保单号']) {
         item['保单信息'] = `${item['公司']} ${item['保单号']}`;
       } else if (item['公司']) {
@@ -5378,6 +5589,7 @@ export async function parse_policy_list(page, headers, person_col_label = null) 
       } else if (item['保单号']) {
         item['保单信息'] = item['保单号'];
       }
+      delete item._rawCompPart;
     }
   };
 
@@ -5393,6 +5605,10 @@ export async function parse_policy_list(page, headers, person_col_label = null) 
   }
   if (group.length > 0) {
     flushGroup(group);
+  }
+
+  for (const r of rows) {
+    delete r._rawCompPart;
   }
 
   return rows.filter(r => {
@@ -5459,6 +5675,27 @@ export async function parse_overview(doc) {
   return {};
 }
 
+function backfillCrossPageRiders(rows) {
+  let lastMain = null;
+  for (const r of rows) {
+    const name = String(r['保险条款名称'] || r['条款名称'] || '').trim();
+    const isRider = r['主附险'] === '附加险' || (!r['主附险'] && (name.includes('附加') || name.startsWith('附加')));
+    if (!isRider) {
+      lastMain = r;
+      continue;
+    }
+    if (!lastMain) continue;
+    if (!r['保单号'] && lastMain['保单号']) r['保单号'] = lastMain['保单号'];
+    if ((!r['公司'] || isJunkCompanyName(r['公司'])) && lastMain['公司'] && !isJunkCompanyName(lastMain['公司'])) {
+      r['公司'] = lastMain['公司'];
+    }
+    if (r['公司'] && r['保单号']) {
+      r['保单信息'] = `${r['公司']} ${r['保单号']}`;
+    }
+  }
+  return rows;
+}
+
 export async function parse_insured_list(doc) {
   const headers = ['保单信息', '保险条款名称', '团个', '险种类别', '投保人', '生效日期', '满期日期', '主附险'];
   const pages = await find_pages(doc, '被保人视图');
@@ -5472,7 +5709,7 @@ export async function parse_insured_list(doc) {
       rows = rows.concat(pageRows);
       pi++;
     }
-    if (rows.length) return rows;
+    if (rows.length) return backfillCrossPageRiders(rows);
   }
   return [];
 }
@@ -5493,7 +5730,7 @@ export async function parse_applicant_list(doc) {
     }
     if (rows.length) break;
   }
-  return rows;
+  return backfillCrossPageRiders(rows);
 }
 
 export async function parse_monthly(doc) {
@@ -6386,22 +6623,31 @@ export async function parse_report(pdfPath, password = null, cache = null, origi
 export function enrichModel(m) {
   if (!m) return null;
   const clone = JSON.parse(JSON.stringify(m));
-  for (const sec of ["personal", "group"]) {
-    for (const p of clone?.person?.[sec] || []) {
+  const enrichPolicyList = (list) => {
+    for (const p of list || []) {
       let info = lookupCompany(p?.公司 || "");
       if (!info && p?.保险条款名称) {
         info = lookupCompany(p.保险条款名称);
       }
       if (info) {
-        if (!p.公司 || p.公司 === "在案保司") {
+        if (!p.公司 || p.公司 === "在案保司" || isJunkCompanyName(p.公司) || (info.short && p.公司 !== info.short && info.short.startsWith(p.公司))) {
           p.公司 = info.short || info.full_name;
         }
       }
       p["company_info"] = info ? { ...info } : null;
     }
+  };
+  enrichPolicyList(clone?.person?.personal);
+  enrichPolicyList(clone?.person?.group);
+  enrichPolicyList(clone?.person?.applicant);
+  enrichPolicyList(clone?.person?.insured_policies);
+  enrichPolicyList(clone?.applicant_view?.policies);
+  if (Array.isArray(clone?.members_models)) {
+    clone.members_models = clone.members_models.map(sub => enrichModel(sub));
   }
   clone["company_catalog"] = getCompaniesCatalog();
   clone["company_summary"] = getSummary();
+  clone["engine_version"] = ENGINE_VERSION;
   return clone;
 }
 

@@ -11,11 +11,17 @@ function parse_amount(v) {
 
 function cleanCompanyName(comp) {
   if (!comp) return "";
-  let s = String(comp).trim();
+  let s = String(comp)
+    .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\ufeff]/g, "")
+    .trim();
   s = s.replace(/[\d\s\-—_#*]+$/g, "").trim();
   s = s.replace(/^[\d\s\-—_#*]+/g, "").trim();
   s = s.replace(/[A-Za-z0-9]{2,}$/g, "").trim();
+  if (!s || s.length <= 1 || /^(?:[寿险司保人有限股份责任公司]+|(?:人寿|寿险|财险|产险|财产|健康|养老|在线|相互|保险|公司|分公司|支公司|中心支公司)+)$/.test(s)) {
+    return "";
+  }
   const KNOWN_MAP = [
+    [/^中信保诚|^信诚/, '中信保诚人寿'],
     [/^友邦/, '友邦人寿'],
     [/^中意/, '中意人寿'],
     [/^中英/, '中英人寿'],
@@ -42,6 +48,16 @@ function cleanCompanyName(comp) {
     [/^富德生命/, '富德生命人寿'],
     [/^太平(?!洋)/, '太平人寿'],
     [/^中邮/, '中邮人寿'],
+    [/^中宏/, '中宏人寿'],
+    [/^恒安标准/, '恒安标准人寿'],
+    [/^汇丰/, '汇丰人寿'],
+    [/^安联|^中德安联/, '安联人寿'],
+    [/^建信/, '建信人寿'],
+    [/^农银/, '农银人寿'],
+    [/^交银/, '交银人寿'],
+    [/^大家/, '大家人寿'],
+    [/^瑞众|^华夏人寿/, '瑞众人寿'],
+    [/^海港/, '海港人寿'],
     [/^百年/, '百年人寿'],
     [/^招商信诺/, '招商信诺'],
     [/^长城/, '长城人寿'],
@@ -49,17 +65,22 @@ function cleanCompanyName(comp) {
     [/^复星保德信/, '复星保德信人寿'],
     [/^众安/, '众安保险'],
     [/^国富/, '国富人寿'],
-    [/^紫金/, '紫金财产保险'],
+    [/^紫金/, '紫金财险'],
     [/^美亚|AIG/, '美亚保险'],
     [/^安盛天平|天平保险/, '安盛天平'],
     [/^陆家嘴国泰/, '陆家嘴国泰'],
     [/^弘康/, '弘康人寿'],
     [/^信泰/, '信泰人寿'],
+    [/^信美/, '信美人寿'],
   ];
   for (const [regex, stdName] of KNOWN_MAP) {
     if (regex.test(s)) return stdName;
   }
-  return s.replace(/\d+/g, "").replace(/[A-Za-z]+$/g, "").trim();
+  const finalS = s.replace(/\d+/g, "").replace(/[A-Za-z]+$/g, "").trim();
+  if (!finalS || finalS.length <= 1 || /^(?:[寿险司保人有限股份责任公司]+|(?:人寿|寿险|财险|产险|财产|健康|养老|在线|相互|保险|公司|分公司|支公司|中心支公司)+)$/.test(finalS)) {
+    return "";
+  }
+  return finalS;
 }
 
 
@@ -1834,7 +1855,18 @@ window.clearSavedReport = async function () {
 async function loadData() {
   try {
     const saved = await poiStore.load();
-    const m = saved && saved.model;
+    let m = saved && saved.model;
+    if (saved && saved.raw) {
+      try {
+        const engine = await (window.__loadPoiEngine ? window.__loadPoiEngine() : import("./static/poi_engine.js"));
+        if (!m || m.engine_version !== engine.ENGINE_VERSION) {
+          m = engine.enrichModel(engine.build(saved.raw));
+          await poiStore.save({ raw: saved.raw, model: m });
+        }
+      } catch (e) {
+        // Fallback to saved model if engine fails to load
+      }
+    }
     if (!m || (!m.person?.personal?.length && !m.person?.group?.length && !m.overview)) {
       showEmptyUploadHero();
       return;
@@ -2170,6 +2202,8 @@ function generatePyramidHtml(allPolicies) {
 function getInsurerLogoHtml(name) {
   const s = String(name || '');
   const brandLogos = {
+    '中信保诚': { bg: '#C8102E', text: '中信', color: '#FFFFFF' },
+    '信诚': { bg: '#C8102E', text: '中信', color: '#FFFFFF' },
     '友邦': { bg: '#D31145', text: 'AIA', color: '#FFFFFF' },
     '太平洋': { bg: '#004098', text: 'CPIC', color: '#FFFFFF' },
     '太保': { bg: '#004098', text: 'CPIC', color: '#FFFFFF' },
@@ -2227,7 +2261,7 @@ function getCapitalTypeBadgeHtml(info, name) {
     const n = String(info?.note || '');
     const c = String(info?.category || '');
     if (c.includes('外资独资') || n.includes('外资独资') || s.includes('友邦') || s.includes('汇丰') || s.includes('安联') || s.includes('美亚') || s.includes('AIG') || s.includes('安盛天平')) return '外资独资';
-    if (c.includes('合资') || n.includes('合资') || n.includes('外资') || s.includes('中意') || s.includes('中英') || s.includes('同方') || s.includes('中荷') || s.includes('工银安盛') || s.includes('建信') || s.includes('交银') || s.includes('招商信诺') || s.includes('中宏') || s.includes('恒安标准') || s.includes('德华安顾') || s.includes('光大永明') || s.includes('农银人寿') || s.includes('中邮人寿') || s.includes('复星保德信')) return '中外合资';
+    if (c.includes('合资') || n.includes('合资') || n.includes('外资') || s.includes('中信保诚') || s.includes('信诚') || s.includes('中意') || s.includes('中英') || s.includes('同方') || s.includes('中荷') || s.includes('工银安盛') || s.includes('建信') || s.includes('交银') || s.includes('招商信诺') || s.includes('中宏') || s.includes('恒安标准') || s.includes('德华安顾') || s.includes('光大永明') || s.includes('农银人寿') || s.includes('中邮人寿') || s.includes('复星保德信')) return '中外合资';
     if (n.includes('央企') || n.includes('财政部') || n.includes('汇金') || s.includes('中国人寿') || s.includes('人保') || s.includes('太平') || s.includes('新华') || s.includes('中汇') || s.includes('瑞众') || s.includes('太保') || s.includes('太平洋')) return '央企国资';
     if (n.includes('国资') || n.includes('财政厅') || n.includes('省属') || n.includes('市属') || s.includes('紫金') || s.includes('国富') || s.includes('长城') || s.includes('横琴') || s.includes('海港') || s.includes('华贵') || s.includes('信泰') || s.includes('东吴') || s.includes('国联') || s.includes('利安') || s.includes('财信吉祥') || s.includes('三峡人寿') || s.includes('北京人寿')) return '地方国资';
     if (c.includes('相互') || s.includes('信美')) return '相互保险';
@@ -2294,6 +2328,7 @@ function renderCompanyStructureView(allPolicies, m) {
 
   const inferCompFromTerm = (name) => {
     const s = String(name || '');
+    if (s.includes('中信保诚') || s.includes('信诚')) return '中信保诚人寿';
     if (s.includes('友邦')) return '友邦人寿';
     if (s.includes('中意')) return '中意人寿';
     if (s.includes('中英')) return '中英人寿';
@@ -2324,9 +2359,9 @@ function renderCompanyStructureView(allPolicies, m) {
   };
 
   allPolicies.forEach(p => {
-    let compName = (p.公司 || '').trim();
+    let compName = cleanCompanyName(p.公司 || '');
     if (!compName || compName === '在案保司' || compName === '其他保司') {
-      compName = p.详情?.公司 || inferCompFromTerm(p.保险条款名称) || inferCompFromTerm(p.parent_main_name) || '';
+      compName = cleanCompanyName(p.详情?.公司 || '') || inferCompFromTerm(p.保险条款名称) || inferCompFromTerm(p.parent_main_name) || '';
       if (!compName && p.company_info?.short) {
         compName = p.company_info.short;
       }
@@ -2334,14 +2369,20 @@ function renderCompanyStructureView(allPolicies, m) {
       p.公司 = compName;
     }
 
-    if (!companyGroups[compName]) {
-      let info = p.company_info || catalog[compName] || null;
-      if (!info) {
-        const entry = Object.entries(catalog).find(([k, v]) => k.includes(compName) || compName.includes(k) || (v.short && compName.includes(v.short)));
-        if (entry) info = entry[1];
-      }
-      companyGroups[compName] = {
-        name: compName,
+    let info = p.company_info || catalog[compName] || null;
+    if (!info && compName.length >= 2) {
+      const sortedCatalog = Object.entries(catalog).sort((a, b) => b[0].length - a[0].length);
+      const entry = sortedCatalog.find(([k, v]) => {
+        const kShort = (v.short || k).replace(/(?:人寿|寿险|财险|产险|保险)$/, '');
+        return k === compName || v.short === compName || (kShort.length >= 2 && compName.includes(kShort)) || (compName.length >= 2 && k.includes(compName));
+      });
+      if (entry) info = entry[1];
+    }
+
+    const groupKey = (info && info.short) ? info.short : compName;
+    if (!companyGroups[groupKey]) {
+      companyGroups[groupKey] = {
+        name: groupKey,
         info: info || {},
         policies: [],
         main_count: 0,   // 仅主险计入件数
@@ -2350,13 +2391,13 @@ function renderCompanyStructureView(allPolicies, m) {
         applicant_count: 0,
       };
     }
-    companyGroups[compName].policies.push(p);
+    companyGroups[groupKey].policies.push(p);
     const isRider = p.is_rider || p.主附险 === '附加险';
     if (!isRider) {
-      companyGroups[compName].main_count++;
-      if (p.role === 'applicant' || p.客户角色 === '投保人') companyGroups[compName].applicant_count++;
-      else if (p.团个 === '团体') companyGroups[compName].group_count++;
-      else companyGroups[compName].personal_count++;
+      companyGroups[groupKey].main_count++;
+      if (p.role === 'applicant' || p.客户角色 === '投保人') companyGroups[groupKey].applicant_count++;
+      else if (p.团个 === '团体') companyGroups[groupKey].group_count++;
+      else companyGroups[groupKey].personal_count++;
     }
   });
 

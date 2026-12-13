@@ -430,6 +430,193 @@ test('Extension version, manifest web_accessible_resources, popup, and iOS confi
   assert.ok(war.some((entry) => Array.isArray(entry.resources) && entry.resources.includes('src/poi/*')));
 });
 
+test('POI engine resolves CITIC-Prudential, rejects junk fragments, and avoids truncation shadowing', async () => {
+  const engineUrl = pathToFileURL(path.join(ROOT, 'src/poi/static/poi_engine.js')).href;
+  const engine = await import(engineUrl);
+
+  for (const name of ['中信保诚人寿', '中信保诚人', '中信保诚', '信诚人寿']) {
+    const info = engine.lookupCompany(name);
+    assert.ok(info, `${name} should resolve to 中信保诚人寿`);
+    assert.equal(info.short, '中信保诚人寿');
+    assert.equal(info.capital_type, '中外合资');
+    assert.equal(info.hq, '北京');
+    assert.ok(info.rating.startsWith('AA'));
+  }
+
+  const cpic = engine.lookupCompany('太平洋人');
+  assert.ok(cpic);
+  assert.equal(cpic.short, '太平洋人寿');
+
+  for (const junk of ['寿', '寿\x00', '险', '人寿', '有限公司', '']) {
+    assert.equal(engine.lookupCompany(junk), null, `junk "${junk}" must return null`);
+    assert.equal(engine.cleanCompanyName(junk), '', `cleanCompanyName("${junk}") must return empty`);
+  }
+
+  assert.equal(engine.cleanCompanyName('寿友邦人寿'), '友邦人寿');
+  assert.equal(engine.cleanCompanyName('中信保诚人\x00'), '中信保诚人寿');
+});
+
+test('POI parse_policy_list stitches wrapped insurer names across main and rider rows', async () => {
+  const engineUrl = pathToFileURL(path.join(ROOT, 'src/poi/static/poi_engine.js')).href;
+  const engine = await import(engineUrl);
+
+  const buildMockPage = (rowsSpec) => {
+    const pageHeight = 800;
+    const makeItem = (str, x, yTop) => ({
+      str,
+      width: str.length * 8,
+      height: 10,
+      transform: [1, 0, 0, 1, x, pageHeight - yTop - 10]
+    });
+
+    const items = [
+      makeItem('保单信息', 60, 40),
+      makeItem('保险条款名称', 200, 40),
+      makeItem('团个', 340, 40),
+      makeItem('险种类别', 400, 40),
+      makeItem('投保人', 470, 40),
+      makeItem('生效日期', 530, 40),
+      makeItem('满期日期', 600, 40),
+      makeItem('主附险', 670, 40)
+    ];
+
+    rowsSpec.forEach((r, idx) => {
+      const y = 70 + idx * 24;
+      if (r.info) items.push(makeItem(r.info, 60, y));
+      if (r.name) items.push(makeItem(r.name, 200, y));
+      if (r.group) items.push(makeItem(r.group, 340, y));
+      if (r.cat) items.push(makeItem(r.cat, 400, y));
+      if (r.applicant) items.push(makeItem(r.applicant, 470, y));
+      if (r.eff) items.push(makeItem(r.eff, 530, y));
+      if (r.mat) items.push(makeItem(r.mat, 600, y));
+      if (r.type) items.push(makeItem(r.type, 670, y));
+    });
+
+    return {
+      getViewport: () => ({ height: pageHeight }),
+      getTextContent: async () => ({ items })
+    };
+  };
+
+  const headers = ['保单信息', '保险条款名称', '团个', '险种类别', '投保人', '生效日期', '满期日期', '主附险'];
+  const page1 = buildMockPage([
+    {
+      info: '中信保诚人 CP00****88',
+      name: '惠康重大疾病保险',
+      group: '个人',
+      cat: '健康-疾病保险',
+      applicant: '张三',
+      eff: '2023-01-01',
+      mat: '终身',
+      type: '主险'
+    },
+    {
+      info: '寿\x00',
+      name: '附加住院医疗保险',
+      group: '个人',
+      cat: '健康-医疗保险',
+      applicant: '张三',
+      eff: '2023-01-01',
+      mat: '2024-01-01',
+      type: '附加险'
+    },
+    {
+      info: '恒星未来人 HX00****99',
+      name: '恒星未来终身寿险',
+      group: '个人',
+      cat: '人寿-定期寿险',
+      applicant: '张三',
+      eff: '2023-05-01',
+      mat: '终身',
+      type: '主险'
+    },
+    {
+      info: '寿',
+      name: '附加意外伤害保险',
+      group: '个人',
+      cat: '意外伤害保险',
+      applicant: '张三',
+      eff: '2023-05-01',
+      mat: '2024-05-01',
+      type: '附加险'
+    }
+  ]);
+
+  const parsed = await engine.parse_policy_list(page1, headers, '投保人');
+  assert.equal(parsed.length, 4);
+  assert.equal(parsed[0].公司, '中信保诚人寿');
+  assert.equal(parsed[1].公司, '中信保诚人寿');
+  assert.equal(parsed[1].保单号, 'CP00****88');
+  assert.equal(parsed[2].公司, '恒星未来人寿');
+  assert.equal(parsed[3].公司, '恒星未来人寿');
+  assert.equal(parsed[3].保单号, 'HX00****99');
+});
+
+test('POI build + enrichModel unifies wrapped applicant policies and keeps insurers_data.js in sync', async () => {
+  const engineUrl = pathToFileURL(path.join(ROOT, 'src/poi/static/poi_engine.js')).href;
+  const engine = await import(engineUrl);
+
+  const raw = {
+    meta: { 客户姓名: '测试客户', 生成日期: '2026-12-13' },
+    overview: {},
+    insured_policies: [
+      {
+        团个: '个人',
+        公司: '中信保诚人寿',
+        险种类别: '健康-疾病保险',
+        保险条款名称: '惠康重大疾病保险',
+        保单号: 'CP00****01',
+        主附险: '主险'
+      }
+    ],
+    applicant_policies: [
+      {
+        团个: '个人',
+        公司: '中信保诚人',
+        险种类别: '健康-疾病保险',
+        保险条款名称: '惠康重大疾病保险',
+        保单号: 'CP00****02',
+        被保人: '家人甲',
+        主附险: '主险'
+      },
+      {
+        团个: '个人',
+        公司: '寿\x00',
+        险种类别: '健康-医疗保险',
+        保险条款名称: '附加住院医疗保险',
+        保单号: '',
+        被保人: '家人甲',
+        主附险: '附加险'
+      }
+    ],
+    coverage_summary: [],
+    monthly: [],
+    annual: {},
+    policy_details: [],
+    family_list: {},
+    coverage_detail: {},
+    future_detail: {}
+  };
+
+  const model = engine.enrichModel(engine.build(raw));
+  assert.equal(model.engine_version, engine.ENGINE_VERSION);
+  assert.equal(model.person.personal[0].公司, '中信保诚人寿');
+  assert.equal(model.person.personal[0].company_info.short, '中信保诚人寿');
+  assert.equal(model.person.applicant.length, 2);
+  assert.equal(model.person.applicant[0].公司, '中信保诚人寿');
+  assert.equal(model.person.applicant[1].公司, '中信保诚人寿');
+  assert.equal(model.person.applicant[1].保单号, 'CP00****02');
+  assert.equal(model.person.applicant[0].company_info.capital_type, '中外合资');
+  assert.equal(model.applicant_view.policies[0].company_info.short, '中信保诚人寿');
+  assert.equal(model.applicant_view.policies[1].company_info.short, '中信保诚人寿');
+
+  const engSrc = fs.readFileSync(path.join(ROOT, 'src/poi/static/poi_engine.js'), 'utf8');
+  const dataSrc = fs.readFileSync(path.join(ROOT, 'src/poi/data/insurers_data.js'), 'utf8');
+  const d1 = JSON.parse(engSrc.match(/const _INSURERS_DATA = (\{[\s\S]*?\n\});/)[1]);
+  const d2 = JSON.parse(dataSrc.replace(/^export default\s*/, '').replace(/;\s*$/, ''));
+  assert.deepEqual(d1, d2);
+});
+
 test('Policy Review coverage amount policy list displays completely without scroll clipping or ellipsis', () => {
   const indexHtml = fs.readFileSync(path.join(ROOT, 'src/poi/index.html'), 'utf8');
   const appJs = fs.readFileSync(path.join(ROOT, 'src/poi/static/app.js'), 'utf8');

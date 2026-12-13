@@ -6,6 +6,8 @@ let searchQuery = '';
 
 // Brand Logos
 const BRAND_LOGOS = {
+  '中信保诚': { bg: '#C8102E', text: '中信', color: '#FFFFFF' },
+  '信诚': { bg: '#C8102E', text: '中信', color: '#FFFFFF' },
   '友邦': { bg: '#D31145', text: 'AIA', color: '#FFFFFF' },
   '太平洋': { bg: '#004098', text: 'CPIC', color: '#FFFFFF' },
   '太保': { bg: '#004098', text: 'CPIC', color: '#FFFFFF' },
@@ -74,7 +76,7 @@ function getCapitalTypeBadgeHtml(info, name) {
     const n = String(info?.note || '');
     const c = String(info?.category || '');
     if (c.includes('外资独资') || n.includes('外资独资') || s.includes('友邦') || s.includes('汇丰') || s.includes('安联')) return '外资独资';
-    if (c.includes('合资') || n.includes('合资') || n.includes('外资') || s.includes('中意') || s.includes('中英') || s.includes('同方') || s.includes('中荷') || s.includes('工银安盛') || s.includes('建信') || s.includes('交银') || s.includes('招商信诺') || s.includes('中宏') || s.includes('恒安标准') || s.includes('德华安顾') || s.includes('光大永明') || s.includes('农银人寿') || s.includes('中邮人寿') || s.includes('复星保德信')) return '中外合资';
+    if (c.includes('合资') || n.includes('合资') || n.includes('外资') || s.includes('中信保诚') || s.includes('信诚') || s.includes('中意') || s.includes('中英') || s.includes('同方') || s.includes('中荷') || s.includes('工银安盛') || s.includes('建信') || s.includes('交银') || s.includes('招商信诺') || s.includes('中宏') || s.includes('恒安标准') || s.includes('德华安顾') || s.includes('光大永明') || s.includes('农银人寿') || s.includes('中邮人寿') || s.includes('复星保德信')) return '中外合资';
     if (n.includes('央企') || n.includes('财政部') || n.includes('汇金') || s.includes('中国人寿') || s.includes('人保') || s.includes('太平') || s.includes('新华') || s.includes('中汇') || s.includes('瑞众') || s.includes('太保') || s.includes('太平洋')) return '央企国资';
     if (n.includes('国资') || n.includes('财政厅') || n.includes('省属') || n.includes('市属') || s.includes('紫金') || s.includes('国富') || s.includes('长城') || s.includes('横琴') || s.includes('海港') || s.includes('华贵') || s.includes('信泰') || s.includes('东吴') || s.includes('国联') || s.includes('利安') || s.includes('财信吉祥') || s.includes('三峡人寿') || s.includes('北京人寿')) return '地方国资';
     if (c.includes('相互') || s.includes('信美')) return '相互保险';
