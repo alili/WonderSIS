@@ -3,10 +3,10 @@
 
 
 const _INSURERS_DATA = {
-  "version": "2026.08",
-  "last_updated": "2026-08-31",
+  "version": "2026.12",
+  "last_updated": "2026-12-14",
   "description": "中国大陆主要在册保险公司基础信息、核心偿付能力、综合偿付能力、风险综合评级与分红实现率配置库",
-  "summary": "2024-2025年度分红实现率总体呈现回暖态势，各家险企分化明显。受监管指引与投资端回暖影响，2024-2025年新产品分红实现率多达100%或以上，老产品（演示利率较高者）受此前限高与利差影响多集中在30%-70%区间。偿付能力方面，绝大多数在册人身险与财险公司核心充足率保持在100%以上、综合充足率在160%以上，风险综合评级保持在B类及以上达标状态；极少数风险处置/重组机构处于过渡期豁免或特别监管期。",
+  "summary": "2024-2026年度分红实现率总体呈现回暖态势，各家险企分化明显。2026年最新季度偿付能力方面，绝大多数在册人身险与财险公司核心充足率保持在100%以上、综合充足率在160%以上，风险综合评级保持在B类及以上达标状态；极少数风险处置/重组机构处于过渡期豁免或特别监管期。",
   "regulatory_standard": {
     "core_solvency_threshold": "≥ 50%",
     "comp_solvency_threshold": "≥ 100%",
@@ -20,9 +20,9 @@ const _INSURERS_DATA = {
       "founded": 2003,
       "hq": "北京",
       "reg_capital": 282.65,
-      "core_solvency": "153.34%（2024年末）；156.87%（2026Q1）",
-      "comp_solvency": "207.76%（2024年末）；202.31%（2026Q1）",
-      "rating": "AAA（2026Q1；连续保持 A 类以上，最高评级 AAA）",
+      "core_solvency": "156.29%（2026Q3）",
+      "comp_solvency": "197.56%（2026Q3）",
+      "rating": "AA（2026Q3；持续保持 A 类以上高稳健水平）",
       "dividend_ratio": "2024年度 119 款平均 54.05%（在售新品如臻耀传家 138%；老产品多数低于 50%）",
       "source": "中国人寿官网偿付能力报告 / 2025Q1报告 / 联合资信评级报告 / 官方分红实现率披露",
       "note": "老保单（如1997年递增型终身养老保险）多为传统固定利率型（非分红），无分红实现率概念；国寿资本雄厚，偿付能力与风险管理处于行业领先水平。",
@@ -49,9 +49,9 @@ const _INSURERS_DATA = {
       "solvency_history": [
         {
           "year": "2026",
-          "comp": "202.31%",
-          "core": "156.87%",
-          "rating": "AAA",
+          "comp": "197.56%",
+          "core": "156.29%",
+          "rating": "AA",
           "comp_roi": "4.15%"
         },
         {
@@ -85,9 +85,9 @@ const _INSURERS_DATA = {
       "founded": 2002,
       "hq": "深圳",
       "reg_capital": 360,
-      "core_solvency": "116.40%（2024年末）；130.98%（2026Q1）",
-      "comp_solvency": "189.20%（2024年末）；183.27%（2026Q1）",
-      "rating": "AA（2026Q1；长期保持 AA 类稳健水平）",
+      "core_solvency": "137.70%（2026Q3）",
+      "comp_solvency": "187.60%（2026Q3）",
+      "rating": "AA（2026Q3；长期保持 AA 类稳健水平）",
       "dividend_ratio": "2024年度 136 款：2024-09后新品普遍达 100%~114.3%；老产品实现率逐步改善",
       "source": "中国平安年报 / 平安人寿官网偿付能力摘要及红利实现率披露",
       "note": "综合偿付能力和现金流稳定，集团综合金融实力突出。",
@@ -109,8 +109,8 @@ const _INSURERS_DATA = {
       "solvency_history": [
         {
           "year": "2026",
-          "comp": "183.27%",
-          "core": "130.98%",
+          "comp": "187.60%",
+          "core": "137.70%",
           "rating": "AA",
           "comp_roi": "4.30%"
         },
@@ -142,9 +142,9 @@ const _INSURERS_DATA = {
       "reg_capital": 86.28,
       "hotline": "95500",
       "address": "上海市黄浦区中山南路1号",
-      "core_solvency": "146.0%（2026Q1）；157.0%（2025年末）",
-      "comp_solvency": "214.0%（2026Q1）；228.0%（2025年末）",
-      "rating": "AA（2026Q1；连续保持 AA 类以上高稳健等级，2022年曾获 AAA 评级）",
+      "core_solvency": "144.00%（2026Q3）",
+      "comp_solvency": "207.00%（2026Q3）",
+      "rating": "AA（2026Q3；连续保持 AA 类以上高稳健等级）",
       "dividend_ratio": "2024-2025年分红险分红实现率稳步改善，主力红利年金与增额分红险分红实现率达100%以上",
       "source": "中国太平洋人寿 2026Q1 偿付能力季度报告 / 中国太保集团官网披露 / 金融监管总局信息披露",
       "note": "中国太平洋保险（集团）股份有限公司旗下专业寿险子公司，总部设在上海。母集团为中国首家A+H+G（上海、香港、伦敦）三地上市的保险集团。公司以“长航行动”为引领，全方位构建“财富、健康、养老”产品+服务金三角，倾力打造“太保家园”高品质养老社区生态。2026Q1综合偿付能力达214.0%，核心偿付率146.0%，SARMRA风险管理能力评分高达84.5分，稳居行业前列。",
@@ -168,12 +168,10 @@ const _INSURERS_DATA = {
       "solvency_history": [
         {
           "year": "2026",
-          "comp": "214.00%",
-          "core": "146.00%",
+          "comp": "207.00%",
+          "core": "144.00%",
           "rating": "AA",
-          "comp_roi": "0.59%",
-          "avg_roi_3y": "3.00%",
-          "comp_roi_3y": "6.19%"
+          "comp_roi": "0.59%"
         },
         {
           "year": "2025",
@@ -280,9 +278,9 @@ const _INSURERS_DATA = {
       "founded": 1996,
       "hq": "北京",
       "reg_capital": 31.2,
-      "core_solvency": "130.20%（2024年末）；135.60%（2025Q4）",
-      "comp_solvency": "223.10%（2024年末）；219.80%（2025Q4）",
-      "rating": "AA（长期保持 A 类评级）",
+      "core_solvency": "126.17%（2026Q3）",
+      "comp_solvency": "191.97%（2026Q3）",
+      "rating": "AA（2026Q3；长期保持 A 类评级）",
       "dividend_ratio": "2024年度超 60 款分红险产品实现率达到或超过 100%，整体表现回升强劲",
       "source": "新华保险官网信息披露平台 / 偿付能力报告",
       "note": "中央汇金控股，国资背景深厚，投资端在权益市场表现活跃。",
@@ -309,8 +307,8 @@ const _INSURERS_DATA = {
       "solvency_history": [
         {
           "year": "2026",
-          "comp": "219.80%",
-          "core": "135.60%",
+          "comp": "191.97%",
+          "core": "126.17%",
           "rating": "AA",
           "comp_roi": "4.45%"
         },
@@ -331,9 +329,9 @@ const _INSURERS_DATA = {
       "founded": 2016,
       "hq": "北京",
       "reg_capital": 30,
-      "core_solvency": "142.30%（2024年末）；146.10%（2025Q4）",
-      "comp_solvency": "245.80%（2024年末）；240.20%（2025Q4）",
-      "rating": "AAA（行业第一梯队评级）",
+      "core_solvency": "164.83%（2026Q3）",
+      "comp_solvency": "233.98%（2026Q3）",
+      "rating": "AA（2026Q3；资本充足率处于大型险企前列）",
       "dividend_ratio": "2024年度分红实现率改善明显，多款主打产品实现率达 70%-105%",
       "source": "泰康保险集团官网 / 泰康人寿偿付能力报告",
       "note": "泰康以大健康、养老社区医养协同为核心特色，偿付能力极其充裕。",
@@ -350,9 +348,9 @@ const _INSURERS_DATA = {
       "solvency_history": [
         {
           "year": "2026",
-          "comp": "240.20%",
-          "core": "146.10%",
-          "rating": "AAA",
+          "comp": "233.98%",
+          "core": "164.83%",
+          "rating": "AA",
           "comp_roi": "4.60%"
         },
         {
@@ -372,9 +370,9 @@ const _INSURERS_DATA = {
       "founded": 2020,
       "hq": "上海",
       "reg_capital": 37.77,
-      "core_solvency": "231.50%（2024年末）；226.30%（2025Q4）",
-      "comp_solvency": "382.40%（2024年末）；375.10%（2025Q4）",
-      "rating": "AAA（连续多季度最高评级 AAA）",
+      "core_solvency": "225.02%（2026Q3）",
+      "comp_solvency": "317.40%（2026Q3）",
+      "rating": "AAA（2026Q3；连续保持最高评级 AAA）",
       "dividend_ratio": "2024年度历史分红险产品实现率多在 90%-143% 高位区间，长期分红达成率稳健",
       "source": "友邦人寿官网偿付能力报告与红利实现率披露",
       "note": "中国首家外资独资人身保险公司，偿付能力充足率位居行业前列，产品设计与高净值服务见长。",
@@ -391,8 +389,8 @@ const _INSURERS_DATA = {
       "solvency_history": [
         {
           "year": "2026",
-          "comp": "375.10%",
-          "core": "226.30%",
+          "comp": "317.40%",
+          "core": "225.02%",
           "rating": "AAA",
           "comp_roi": "4.68%"
         },
@@ -413,9 +411,9 @@ const _INSURERS_DATA = {
       "founded": 2001,
       "hq": "上海",
       "reg_capital": 100.3,
-      "core_solvency": "128.90%（2024年末）；133.50%（2025Q4）",
-      "comp_solvency": "218.40%（2024年末）；214.20%（2025Q4）",
-      "rating": "AA（评级稳健优秀）",
+      "core_solvency": "127.77%（2026Q2）",
+      "comp_solvency": "215.14%（2026Q2）",
+      "rating": "AA（2026Q2；评级稳健优秀）",
       "dividend_ratio": "2024年度主要分红产品实现率在 55%-100% 之间，新品表现优异",
       "source": "中国太平官网 / 太平人寿偿付能力摘要",
       "note": "中管金融央企中国太平旗下的核心寿险子公司，品牌历史悠久。",
@@ -437,8 +435,8 @@ const _INSURERS_DATA = {
       "solvency_history": [
         {
           "year": "2026",
-          "comp": "218.40%",
-          "core": "136.20%",
+          "comp": "215.14%",
+          "core": "127.77%",
           "rating": "AA",
           "comp_roi": "4.20%"
         },
@@ -459,9 +457,9 @@ const _INSURERS_DATA = {
       "founded": 2005,
       "hq": "北京",
       "reg_capital": 257.61,
-      "core_solvency": "139.70%（2024年末）；142.10%（2025Q4）",
-      "comp_solvency": "211.30%（2024年末）；209.60%（2025Q4）",
-      "rating": "AA（连续保持 A 类）",
+      "core_solvency": "75.32%（2026Q3）",
+      "comp_solvency": "134.53%（2026Q3）",
+      "rating": "B（2026Q3；2026年8月发行100亿元永续债补充核心二级资本）",
       "dividend_ratio": "2024年度主流分红产品实现率区间在 50%-100%",
       "source": "中国人保官网 / 人保寿险偿付能力摘要",
       "note": "中国人保集团旗下人身险子公司，网点覆盖广泛，资本实力充裕。",
@@ -493,9 +491,9 @@ const _INSURERS_DATA = {
       "solvency_history": [
         {
           "year": "2026",
-          "comp": "189.50%",
-          "core": "120.30%",
-          "rating": "AA",
+          "comp": "134.53%",
+          "core": "75.32%",
+          "rating": "B",
           "comp_roi": "4.10%"
         },
         {
@@ -515,9 +513,9 @@ const _INSURERS_DATA = {
       "founded": 2002,
       "hq": "北京",
       "reg_capital": 37,
-      "core_solvency": "199.13%（2024Q4审计后）；127.77%（2026Q1）",
-      "comp_solvency": "239.56%（2024Q4审计后）；176.01%（2026Q1）",
-      "rating": "AAA（2025-2026 年连续，含 2026Q1 保持 AAA）",
+      "core_solvency": "124.09%（2026Q2）",
+      "comp_solvency": "174.43%（2026Q2）",
+      "rating": "AA（2026Q2；持续保持高稳健评级）",
       "dividend_ratio": "2024年度 61 款平均 88.82%（区间 37%-133%，22 款 ≥100%；一生中意系列 71%-100%）",
       "source": "中意人寿官网 2024Q4 偿付能力 / 官网红利实现率披露",
       "note": "中石油与意大利忠利保险合资，合资险企中分红达成与风控表现突出。",
@@ -539,9 +537,9 @@ const _INSURERS_DATA = {
       "solvency_history": [
         {
           "year": "2026",
-          "comp": "176.01%",
-          "core": "127.77%",
-          "rating": "AAA",
+          "comp": "174.43%",
+          "core": "124.09%",
+          "rating": "AA",
           "comp_roi": "4.35%"
         },
         {
@@ -561,9 +559,9 @@ const _INSURERS_DATA = {
       "founded": 2003,
       "hq": "深圳",
       "reg_capital": 26.3,
-      "core_solvency": "177.00%（2024Q4）；168.50%（2025Q4）",
-      "comp_solvency": "228.00%（2024Q4）；219.20%（2025Q4）",
-      "rating": "AA（2026Q1；2024-2025 曾评为 AAA）",
+      "core_solvency": "113.00%（2026Q2）",
+      "comp_solvency": "169.00%（2026Q2）",
+      "rating": "A（2026Q2；连续多年保持 A 类评级）",
       "dividend_ratio": "2024年度：现金红利 34 款平均约 60.9%，增额红利 13 款平均约 69.4%",
       "source": "同方全球人寿偿付能力报告 / 官网红利实现率披露页",
       "note": "由同方股份与荷兰全球人寿合资，健康险与分红寿险产品设计领先。",
@@ -585,9 +583,9 @@ const _INSURERS_DATA = {
       "solvency_history": [
         {
           "year": "2026",
-          "comp": "219.20%",
-          "core": "168.50%",
-          "rating": "AA",
+          "comp": "169.00%",
+          "core": "113.00%",
+          "rating": "A",
           "comp_roi": "4.42%"
         },
         {
@@ -607,9 +605,9 @@ const _INSURERS_DATA = {
       "founded": 2002,
       "hq": "大连",
       "reg_capital": 35.7,
-      "core_solvency": "234.43%（2024年末）；111.78%（2026Q1）",
-      "comp_solvency": "289.02%（2024年末）；161.20%（2026Q1）",
-      "rating": "AA（2026Q1；连续 10 季度 A 类）",
+      "core_solvency": "130.85%（2026Q3）",
+      "comp_solvency": "176.46%（2026Q3）",
+      "rating": "AA（2026Q3；连续保持 AA 级）",
       "dividend_ratio": "2024年度 71 款现金分红产品平均 68.67%（区间 40%-142.86%）",
       "source": "中荷人寿官网分红实现率披露 / 中证鹏元评级报告",
       "note": "北京银行与法国巴黎保险合资，护理险与增额寿险产品丰富。",
@@ -631,8 +629,8 @@ const _INSURERS_DATA = {
       "solvency_history": [
         {
           "year": "2026",
-          "comp": "161.20%",
-          "core": "111.78%",
+          "comp": "176.46%",
+          "core": "130.85%",
           "rating": "AA",
           "comp_roi": "4.28%"
         },
@@ -853,9 +851,9 @@ const _INSURERS_DATA = {
       "founded": 2007,
       "hq": "三亚/北京",
       "reg_capital": 183.42,
-      "core_solvency": "119.50%（2024年末）；122.30%（2025Q4）",
-      "comp_solvency": "173.80%（2024年末）；171.50%（2025Q4）",
-      "rating": "AA（保持 A 类）",
+      "core_solvency": "111.10%（2026Q2）",
+      "comp_solvency": "161.08%（2026Q2）",
+      "rating": "AA（2026Q2；保持 A 类稳健水平）",
       "dividend_ratio": "2024年度分红险综合实现率在 55%-95% 区间，新产品达成稳健",
       "source": "阳光保险官网信息披露 / 阳光人寿偿付能力报告",
       "note": "阳光保险集团核心寿险公司，港股上市集团背景，业务发展稳健。",
@@ -872,8 +870,8 @@ const _INSURERS_DATA = {
       "solvency_history": [
         {
           "year": "2026",
-          "comp": "198.50%",
-          "core": "128.30%",
+          "comp": "161.08%",
+          "core": "111.10%",
           "rating": "AA",
           "comp_roi": "4.32%"
         }
@@ -887,9 +885,9 @@ const _INSURERS_DATA = {
       "founded": 2009,
       "hq": "北京",
       "reg_capital": 286.63,
-      "core_solvency": "118.40%（2024年末）；125.10%（2025Q4）",
-      "comp_solvency": "204.60%（2024年末）；201.80%（2025Q4）",
-      "rating": "AA（保持 A 类）",
+      "core_solvency": "115.30%（2026Q2）",
+      "comp_solvency": "153.00%（2026Q2）",
+      "rating": "A（2026Q2风险综合评级跃升至 A 类）",
       "dividend_ratio": "2024年度银保分红产品实现率在 60%-100% 之间",
       "source": "中国邮政 / 中邮人寿官网偿付能力报告",
       "note": "中国邮政集团与友邦保险（战略参股24.99%）共同支持，银保渠道网络极其庞大。",
@@ -911,9 +909,9 @@ const _INSURERS_DATA = {
       "solvency_history": [
         {
           "year": "2026",
-          "comp": "201.80%",
-          "core": "125.10%",
-          "rating": "AA",
+          "comp": "153.00%",
+          "core": "115.30%",
+          "rating": "A",
           "comp_roi": "4.20%"
         }
       ],
@@ -1038,9 +1036,9 @@ const _INSURERS_DATA = {
       "founded": 2012,
       "hq": "上海",
       "reg_capital": 125.05,
-      "core_solvency": "148.60%（2024年末）；152.30%（2025Q4）",
-      "comp_solvency": "229.40%（2024年末）；224.80%（2025Q4）",
-      "rating": "AAA（合资第一梯队 AAA 评级）",
+      "core_solvency": "128.00%（2026Q1）",
+      "comp_solvency": "187.00%（2026Q1）",
+      "rating": "A（2026Q2风险综合评级优化至 A 类）",
       "dividend_ratio": "2024年度主要分红产品实现率多在 70%-105% 之间",
       "source": "工银安盛人寿官网公开信息披露",
       "note": "工商银行控股（60%），法国安盛集团与中国五矿参股，银行系头部寿险。",
@@ -1064,7 +1062,16 @@ const _INSURERS_DATA = {
           "ratio": "12.50%"
         }
       ],
-      "capital_type": "中外合资"
+      "capital_type": "中外合资",
+      "solvency_history": [
+        {
+          "year": "2026",
+          "comp": "187.00%",
+          "core": "128.00%",
+          "rating": "A",
+          "comp_roi": "4.10%"
+        }
+      ]
     },
     "建信人寿": {
       "full_name": "建信人寿保险股份有限公司",
@@ -1073,9 +1080,9 @@ const _INSURERS_DATA = {
       "founded": 1998,
       "hq": "上海",
       "reg_capital": 71.2,
-      "core_solvency": "128.20%（2024年末）；131.50%（2025Q4）",
-      "comp_solvency": "198.60%（2024年末）；195.20%（2025Q4）",
-      "rating": "AA（保持 A 类）",
+      "core_solvency": "76.00%（2026Q3）",
+      "comp_solvency": "126.00%（2026Q3）",
+      "rating": "B（2026Q3；高于监管红线）",
       "dividend_ratio": "2024年度分红实现率在 50%-95% 之间",
       "source": "建设银行 / 建信人寿偿付能力报告",
       "note": "建设银行控股，业务结构向期交与高价值保障持续转型。",
@@ -1099,7 +1106,16 @@ const _INSURERS_DATA = {
           "ratio": "14.27%"
         }
       ],
-      "capital_type": "中外合资"
+      "capital_type": "中外合资",
+      "solvency_history": [
+        {
+          "year": "2026",
+          "comp": "126.00%",
+          "core": "76.00%",
+          "rating": "B",
+          "comp_roi": "4.10%"
+        }
+      ]
     },
     "农银人寿": {
       "full_name": "农银人寿保险股份有限公司",
@@ -1108,9 +1124,9 @@ const _INSURERS_DATA = {
       "founded": 2005,
       "hq": "北京",
       "reg_capital": 29.5,
-      "core_solvency": "112.30%（2024年末）；116.80%（2025Q4）",
-      "comp_solvency": "178.40%（2024年末）；175.10%（2025Q4）",
-      "rating": "A（A类达标）",
+      "core_solvency": "107.79%（2026Q2）",
+      "comp_solvency": "171.12%（2026Q2）",
+      "rating": "A（2026Q2；A 类达标）",
       "dividend_ratio": "2024年度分红实现率在 45%-85% 区间",
       "source": "农业银行 / 农银人寿官网披露",
       "note": "农业银行控股寿险公司，服务城乡与多元客群。",
@@ -1129,7 +1145,16 @@ const _INSURERS_DATA = {
           "ratio": "14.97%"
         }
       ],
-      "capital_type": "中外合资"
+      "capital_type": "中外合资",
+      "solvency_history": [
+        {
+          "year": "2026",
+          "comp": "171.12%",
+          "core": "107.79%",
+          "rating": "A",
+          "comp_roi": "4.10%"
+        }
+      ]
     },
     "交银人寿": {
       "full_name": "交银人寿保险有限公司",
@@ -1138,9 +1163,9 @@ const _INSURERS_DATA = {
       "founded": 2010,
       "hq": "上海",
       "reg_capital": 51,
-      "core_solvency": "173.50%（2024年末）；178.20%（2025Q4）",
-      "comp_solvency": "252.10%（2024年末）；247.60%（2025Q4）",
-      "rating": "AAA（银行系合资优秀 AAA 评级）",
+      "core_solvency": "153.69%（2026Q1）",
+      "comp_solvency": "193.34%（2026Q1）",
+      "rating": "AA（2026年保持 A 类稳健）",
       "dividend_ratio": "2024年度主流分红产品实现率在 75%-105% 之间",
       "source": "交通银行 / 交银人寿官网披露",
       "note": "交通银行控股，资产质量优异，偿付能力常年居银行系前列。",
@@ -1159,7 +1184,16 @@ const _INSURERS_DATA = {
           "ratio": "35.00%"
         }
       ],
-      "capital_type": "中外合资"
+      "capital_type": "中外合资",
+      "solvency_history": [
+        {
+          "year": "2026",
+          "comp": "193.34%",
+          "core": "153.69%",
+          "rating": "AA",
+          "comp_roi": "4.10%"
+        }
+      ]
     },
     "招商信诺人寿": {
       "full_name": "招商信诺人寿保险有限公司",
@@ -1168,9 +1202,9 @@ const _INSURERS_DATA = {
       "founded": 2003,
       "hq": "深圳",
       "reg_capital": 28,
-      "core_solvency": "188.40%（2024年末）；192.10%（2025Q4）",
-      "comp_solvency": "256.70%（2024年末）；251.30%（2025Q4）",
-      "rating": "AAA（连续保持最高评级 AAA）",
+      "core_solvency": "132.54%（2026Q3）",
+      "comp_solvency": "210.34%（2026Q3）",
+      "rating": "AA（2026Q3；风险综合评级保持 AA 级）",
       "dividend_ratio": "2024年度分红实现率多在 80%-110% 区间，高端医疗与分红表现稳健",
       "source": "招商银行 / 招商信诺人寿官网",
       "note": "招商银行与美国信诺集团合资，高端医疗险与健康管理为行业标杆。",
@@ -1189,7 +1223,16 @@ const _INSURERS_DATA = {
           "ratio": "50.00%"
         }
       ],
-      "capital_type": "中外合资"
+      "capital_type": "中外合资",
+      "solvency_history": [
+        {
+          "year": "2026",
+          "comp": "210.34%",
+          "core": "132.54%",
+          "rating": "AA",
+          "comp_roi": "4.10%"
+        }
+      ]
     },
     "中英人寿": {
       "full_name": "中英人寿保险有限公司",
@@ -1198,9 +1241,9 @@ const _INSURERS_DATA = {
       "founded": 2003,
       "hq": "北京",
       "reg_capital": 29.5,
-      "core_solvency": "171.20%（2024年末）；175.40%（2025Q4）",
-      "comp_solvency": "269.80%（2024年末）；264.10%（2025Q4）",
-      "rating": "AAA（连续多年 A 类最高级 AAA 评级）",
+      "core_solvency": "167.13%（2026Q1）",
+      "comp_solvency": "250.77%（2026Q1）",
+      "rating": "AAA（2026年连续保持 AAA 最高评级）",
       "dividend_ratio": "2024年度分红险多款产品实现率在 70%-110%",
       "source": "中粮资本 / 中英人寿官网",
       "note": "中粮集团与英国英杰华集团合资，长期稳健经营，风控评级优异。",
@@ -1219,7 +1262,16 @@ const _INSURERS_DATA = {
           "ratio": "50.00%"
         }
       ],
-      "capital_type": "中外合资"
+      "capital_type": "中外合资",
+      "solvency_history": [
+        {
+          "year": "2026",
+          "comp": "250.77%",
+          "core": "167.13%",
+          "rating": "AAA",
+          "comp_roi": "4.10%"
+        }
+      ]
     },
     "中宏人寿": {
       "full_name": "中宏人寿保险有限公司",
@@ -1228,9 +1280,9 @@ const _INSURERS_DATA = {
       "founded": 1996,
       "hq": "上海",
       "reg_capital": 16,
-      "core_solvency": "165.80%（2024年末）；169.20%（2025Q4）",
-      "comp_solvency": "253.40%（2024年末）；248.60%（2025Q4）",
-      "rating": "AAA（外资第一梯队 AAA）",
+      "core_solvency": "167.50%（2026Q2）",
+      "comp_solvency": "220.27%（2026Q2）",
+      "rating": "A（2026Q2；风险综合评级保持 A 类）",
       "dividend_ratio": "2024年度主力分红产品实现率在 75%-105% 之间",
       "source": "中宏人寿官网信息披露",
       "note": "国内首家中外合资人寿保险公司（宏利金融与中化集团合资）。",
@@ -1249,7 +1301,16 @@ const _INSURERS_DATA = {
           "ratio": "49.00%"
         }
       ],
-      "capital_type": "中外合资"
+      "capital_type": "中外合资",
+      "solvency_history": [
+        {
+          "year": "2026",
+          "comp": "220.27%",
+          "core": "167.50%",
+          "rating": "A",
+          "comp_roi": "4.10%"
+        }
+      ]
     },
     "恒安标准人寿": {
       "full_name": "恒安标准人寿保险有限公司",
@@ -1313,9 +1374,9 @@ const _INSURERS_DATA = {
       "founded": 1999,
       "hq": "上海",
       "reg_capital": 20,
-      "core_solvency": "198.60%（2024年末）；204.20%（2025Q4）",
-      "comp_solvency": "285.30%（2024年末）；279.80%（2025Q4）",
-      "rating": "AAA（德国安联独资，AAA 评级）",
+      "core_solvency": "331.65%（2026Q3）",
+      "comp_solvency": "335.58%（2026Q3）",
+      "rating": "AAA（2026Q3；资本充足率行业领先）",
       "dividend_ratio": "2024年度分红实现率在 70%-105% 之间",
       "source": "安联人寿官网公开信息披露",
       "note": "中国首家合资转外资独资的人寿保险公司，德国安联保险集团全资控股。",
@@ -1329,7 +1390,16 @@ const _INSURERS_DATA = {
           "ratio": "100.00%"
         }
       ],
-      "capital_type": "外资独资"
+      "capital_type": "外资独资",
+      "solvency_history": [
+        {
+          "year": "2026",
+          "comp": "335.58%",
+          "core": "331.65%",
+          "rating": "AAA",
+          "comp_roi": "4.10%"
+        }
+      ]
     },
     "光大永明人寿": {
       "full_name": "光大永明人寿保险有限公司",
@@ -1416,9 +1486,9 @@ const _INSURERS_DATA = {
       "founded": 2005,
       "hq": "北京",
       "reg_capital": 62.19,
-      "core_solvency": "110.80%（2024年末）；114.60%（2025Q4）",
-      "comp_solvency": "172.50%（2024年末）；169.80%（2025Q4）",
-      "rating": "BBB（保持 B 类及以上达标）",
+      "core_solvency": "75.07%（2026Q3）",
+      "comp_solvency": "143.59%（2026Q3）",
+      "rating": "BB（2026Q3；已发行35亿元资本补充债）",
       "dividend_ratio": "2024年度分红实现率在 50%-85% 之间",
       "source": "北京金融街集团 / 长城人寿官网",
       "note": "北京金融街集团控股，在资本市场二级市场多频次举牌高股息上市公司。",
@@ -1440,9 +1510,9 @@ const _INSURERS_DATA = {
       "solvency_history": [
         {
           "year": "2026",
-          "comp": "162.30%",
-          "core": "110.80%",
-          "rating": "BBB",
+          "comp": "143.59%",
+          "core": "75.07%",
+          "rating": "BB",
           "comp_roi": "4.38%"
         }
       ],
@@ -1506,9 +1576,9 @@ const _INSURERS_DATA = {
       "founded": 2012,
       "hq": "上海",
       "reg_capital": 43.62,
-      "core_solvency": "142.10%（2024年末）；146.50%（2025Q4）",
-      "comp_solvency": "198.40%（2024年末）；194.20%（2025Q4）",
-      "rating": "AA（保持 A 类达标）",
+      "core_solvency": "109.50%（2026Q2）",
+      "comp_solvency": "165.59%（2026Q2）",
+      "rating": "A（2026Q2；偿付能力达标稳健）",
       "dividend_ratio": "2024年度分红险多款产品实现率在 70%-100% 之间",
       "source": "复星保德信官网信息披露",
       "note": "复星集团与美国保德信金融集团合资，养老与康养生态联动紧密。",
@@ -1527,7 +1597,16 @@ const _INSURERS_DATA = {
           "ratio": "50.00%"
         }
       ],
-      "capital_type": "中外合资"
+      "capital_type": "中外合资",
+      "solvency_history": [
+        {
+          "year": "2026",
+          "comp": "165.59%",
+          "core": "109.50%",
+          "rating": "A",
+          "comp_roi": "4.10%"
+        }
+      ]
     },
     "复星联合健康": {
       "full_name": "复星联合健康保险股份有限公司",
@@ -1536,9 +1615,9 @@ const _INSURERS_DATA = {
       "founded": 2017,
       "hq": "广州",
       "reg_capital": 7.02,
-      "core_solvency": "115.60%（2024年末）；120.30%（2025Q4）",
-      "comp_solvency": "158.40%（2024年末）；155.80%（2025Q4）",
-      "rating": "B（B类达标）",
+      "core_solvency": "111.84%（2026Q2）",
+      "comp_solvency": "153.94%（2026Q2）",
+      "rating": "BB（2026Q2；满足监管达标线）",
       "dividend_ratio": "主营健康险与医疗保障（非分红型为主）",
       "source": "复星联合健康官网公开信息披露",
       "note": "专业健康险公司，创新型医疗险（如超越保、达尔文系列重疾险）知名度高。",
@@ -1557,7 +1636,16 @@ const _INSURERS_DATA = {
           "ratio": "14.00%"
         }
       ],
-      "capital_type": "民营资本"
+      "capital_type": "民营资本",
+      "solvency_history": [
+        {
+          "year": "2026",
+          "comp": "153.94%",
+          "core": "111.84%",
+          "rating": "BB",
+          "comp_roi": "4.10%"
+        }
+      ]
     },
     "人保健康": {
       "full_name": "中国人民健康保险股份有限公司",
@@ -1566,9 +1654,9 @@ const _INSURERS_DATA = {
       "founded": 2005,
       "hq": "北京",
       "reg_capital": 85.32,
-      "core_solvency": "168.40%（2024年末）；173.20%（2025Q4）",
-      "comp_solvency": "265.10%（2024年末）；261.50%（2025Q4）",
-      "rating": "AAA（专业健康险第一梯队 AAA 评级）",
+      "core_solvency": "130.31%（2026Q3）",
+      "comp_solvency": "258.40%（2026Q3）",
+      "rating": "AA（2026Q3；稳健达标）",
       "dividend_ratio": "专业健康险以医疗/重疾/护理为主（非分红型）",
       "source": "中国人民健康保险官网 / 偿付能力报告",
       "note": "国内首家专业健康险公司，好医保等互联网医疗险核心承保方。",
@@ -1587,7 +1675,16 @@ const _INSURERS_DATA = {
           "ratio": "24.73%"
         }
       ],
-      "capital_type": "央企国资"
+      "capital_type": "央企国资",
+      "solvency_history": [
+        {
+          "year": "2026",
+          "comp": "258.40%",
+          "core": "130.31%",
+          "rating": "AA",
+          "comp_roi": "4.10%"
+        }
+      ]
     },
     "平安健康": {
       "full_name": "平安健康保险股份有限公司",
@@ -1596,9 +1693,9 @@ const _INSURERS_DATA = {
       "founded": 2005,
       "hq": "上海",
       "reg_capital": 46.17,
-      "core_solvency": "246.80%（2024年末）；252.10%（2025Q4）",
-      "comp_solvency": "288.40%（2024年末）；284.60%（2025Q4）",
-      "rating": "AAA（专业健康险 AAA 最高级）",
+      "core_solvency": "238.30%（2026Q3）",
+      "comp_solvency": "280.20%（2026Q3）",
+      "rating": "AAA（2026Q3；连续保持最高评级）",
       "dividend_ratio": "专业健康险（非分红型）",
       "source": "平安健康险官网信息披露",
       "note": "平安集团旗下专业健康险公司，平安 e 生保百万医疗险行业知名。",
@@ -1617,7 +1714,16 @@ const _INSURERS_DATA = {
           "ratio": "25.00%"
         }
       ],
-      "capital_type": "民营资本"
+      "capital_type": "民营资本",
+      "solvency_history": [
+        {
+          "year": "2026",
+          "comp": "280.20%",
+          "core": "238.30%",
+          "rating": "AAA",
+          "comp_roi": "4.10%"
+        }
+      ]
     },
     "太平洋健康": {
       "full_name": "太平洋健康保险股份有限公司",
@@ -1688,15 +1794,24 @@ const _INSURERS_DATA = {
       "founded": 2005,
       "hq": "上海",
       "reg_capital": 30,
-      "core_solvency": "178.60%（2024年末）；184.20%（2025Q4）",
-      "comp_solvency": "246.50%（2024年末）；241.80%（2025Q4）",
-      "rating": "AAA（连续多季度评为 AAA）",
+      "core_solvency": "102.03%（2026Q2）",
+      "comp_solvency": "140.78%（2026Q2）",
+      "rating": "B（2026Q2；启动20亿元增资计划）",
       "dividend_ratio": "2024年度分红实现率在 65%-100% 之间",
       "source": "陆家嘴国泰人寿官网信息披露",
       "note": "上海陆家嘴金融贸易区开发股份与台湾国泰人寿合资，偿付能力与资本质量优良。",
       "hotline": "400 官方客服热线",
       "founded_date": "2005 年",
-      "capital_type": "中外合资"
+      "capital_type": "中外合资",
+      "solvency_history": [
+        {
+          "year": "2026",
+          "comp": "140.78%",
+          "core": "102.03%",
+          "rating": "B",
+          "comp_roi": "4.10%"
+        }
+      ]
     },
     "横琴人寿": {
       "full_name": "横琴人寿保险有限公司",
@@ -1975,15 +2090,24 @@ const _INSURERS_DATA = {
       "founded": 2005,
       "hq": "北京",
       "reg_capital": 43.8,
-      "core_solvency": "152.40%（2024年末）；156.80%（2025Q4）",
-      "comp_solvency": "218.60%（2024年末）；214.50%（2025Q4）",
-      "rating": "AA（安达控股，A 类稳健）",
+      "core_solvency": "148.74%（2026Q2）",
+      "comp_solvency": "169.42%（2026Q2）",
+      "rating": "A（2026Q2；2026年9月增资至52.83亿元）",
       "dividend_ratio": "2024年度分红实现率在 60%-95% 之间",
       "source": "华泰保险集团 / 安达保险 / 华泰人寿官网",
       "note": "全球保险巨头安达集团（Chubb）控股，资产管理与内涵价值稳健。",
       "hotline": "400 官方客服热线",
       "founded_date": "2005 年",
-      "capital_type": "中外合资"
+      "capital_type": "中外合资",
+      "solvency_history": [
+        {
+          "year": "2026",
+          "comp": "169.42%",
+          "core": "148.74%",
+          "rating": "A",
+          "comp_roi": "4.10%"
+        }
+      ]
     },
     "前海人寿": {
       "full_name": "前海人寿保险股份有限公司",
@@ -2077,9 +2201,9 @@ const _INSURERS_DATA = {
       "founded": 2017,
       "hq": "北京",
       "reg_capital": 11.76,
-      "core_solvency": "164.20%（2024年末）；168.60%（2025Q4）",
-      "comp_solvency": "224.80%（2024年末）；219.50%（2025Q4）",
-      "rating": "AA（保持 A 类达标）",
+      "core_solvency": "95.88%（2026Q3）",
+      "comp_solvency": "123.13%（2026Q3）",
+      "rating": "BBB（2026Q3；保持监管达标）",
       "dividend_ratio": "2024年度分红险与相互制盈余返还实现率在 65%-98%",
       "source": "信美人寿相互保险社官网信息披露",
       "note": "国内首家相互制寿险组织，蚂蚁集团参股发起，专注会员权益与数字化运营。",
@@ -2103,7 +2227,16 @@ const _INSURERS_DATA = {
           "ratio": "14.65%"
         }
       ],
-      "capital_type": "相互保险"
+      "capital_type": "相互保险",
+      "solvency_history": [
+        {
+          "year": "2026",
+          "comp": "123.13%",
+          "core": "95.88%",
+          "rating": "BBB",
+          "comp_roi": "4.10%"
+        }
+      ]
     },
     "人保财险": {
       "full_name": "中国人民财产保险股份有限公司",
@@ -2112,9 +2245,9 @@ const _INSURERS_DATA = {
       "founded": 2003,
       "hq": "北京",
       "reg_capital": 222.43,
-      "core_solvency": "205.80%（2024年末）；210.40%（2025Q4）",
-      "comp_solvency": "238.60%（2024年末）；235.20%（2025Q4）",
-      "rating": "AAA（财险行业第一梯队最高 AAA 评级）",
+      "core_solvency": "204.21%（2026Q3）",
+      "comp_solvency": "228.27%（2026Q3）",
+      "rating": "AA（2026Q3；财险龙头经营韧性强）",
       "dividend_ratio": "财产保险公司（非分红型）",
       "source": "中国人民保险集团 / 人保财险偿付能力报告",
       "note": "亚洲第一大财产保险公司，保费规模与网点覆盖稳居全国首位。",
@@ -2133,7 +2266,16 @@ const _INSURERS_DATA = {
           "ratio": "30.82%"
         }
       ],
-      "capital_type": "央企国资"
+      "capital_type": "央企国资",
+      "solvency_history": [
+        {
+          "year": "2026",
+          "comp": "228.27%",
+          "core": "204.21%",
+          "rating": "AA",
+          "comp_roi": "4.10%"
+        }
+      ]
     },
     "平安产险": {
       "full_name": "中国平安财产保险股份有限公司",
@@ -2142,9 +2284,9 @@ const _INSURERS_DATA = {
       "founded": 2002,
       "hq": "深圳",
       "reg_capital": 210,
-      "core_solvency": "178.40%（2024年末）；182.60%（2025Q4）",
-      "comp_solvency": "221.80%（2024年末）；218.40%（2025Q4）",
-      "rating": "AAA（AAA 级最高评级）",
+      "core_solvency": "163.90%（2026Q3）",
+      "comp_solvency": "216.90%（2026Q3）",
+      "rating": "AA（2026Q3；稳健达标）",
       "dividend_ratio": "财产保险公司（非分红型）",
       "source": "平安产险官网公开信息披露",
       "note": "中国第二大财险公司，车险、企财险与科技风控水平领先。",
@@ -2158,7 +2300,16 @@ const _INSURERS_DATA = {
           "ratio": "99.51%"
         }
       ],
-      "capital_type": "民营资本"
+      "capital_type": "民营资本",
+      "solvency_history": [
+        {
+          "year": "2026",
+          "comp": "216.90%",
+          "core": "163.90%",
+          "rating": "AA",
+          "comp_roi": "4.10%"
+        }
+      ]
     },
     "太保产险": {
       "full_name": "中国太平洋财产保险股份有限公司",
@@ -2167,9 +2318,9 @@ const _INSURERS_DATA = {
       "founded": 2001,
       "hq": "上海",
       "reg_capital": 199.48,
-      "core_solvency": "184.20%（2024年末）；188.50%（2025Q4）",
-      "comp_solvency": "236.40%（2024年末）；232.80%（2025Q4）",
-      "rating": "AAA（评级优异 AAA 级）",
+      "core_solvency": "195.60%（2026Q3）",
+      "comp_solvency": "235.00%（2026Q3）",
+      "rating": "AA（2026Q3；资本充足稳健）",
       "dividend_ratio": "财产保险公司（非分红型）",
       "source": "中国太保 / 太保产险官网披露",
       "note": "全国性大型财产保险公司，农险与重大工程保险优势显著。",
@@ -2183,7 +2334,16 @@ const _INSURERS_DATA = {
           "ratio": "98.50%"
         }
       ],
-      "capital_type": "央企国资"
+      "capital_type": "央企国资",
+      "solvency_history": [
+        {
+          "year": "2026",
+          "comp": "235.00%",
+          "core": "195.60%",
+          "rating": "AA",
+          "comp_roi": "4.10%"
+        }
+      ]
     },
     "国寿财险": {
       "full_name": "中国人寿财产保险股份有限公司",
@@ -2222,9 +2382,9 @@ const _INSURERS_DATA = {
       "founded": 2013,
       "hq": "上海",
       "reg_capital": 14.7,
-      "core_solvency": "228.60%（2024年末）；234.50%（2025Q4）",
-      "comp_solvency": "235.40%（2024年末）；238.20%（2025Q4）",
-      "rating": "AAA（互联网保险第一股，AAA 评级）",
+      "core_solvency": "279.30%（2026Q2）",
+      "comp_solvency": "290.35%（2026Q3）",
+      "rating": "AA（2026Q3；互联网财险资本充裕）",
       "dividend_ratio": "互联网财产险（非分红型）",
       "source": "众安保险官网 / 港交所信息披露",
       "note": "中国首家互联网保险公司，尊享 e 生系列与退货运费险知名。",
@@ -2251,9 +2411,9 @@ const _INSURERS_DATA = {
       "solvency_history": [
         {
           "year": "2026",
-          "comp": "245.80%",
-          "core": "245.80%",
-          "rating": "AAA",
+          "comp": "290.35%",
+          "core": "279.30%",
+          "rating": "AA",
           "comp_roi": "4.85%"
         }
       ],
@@ -2298,14 +2458,23 @@ const _INSURERS_DATA = {
       "founded": 2003,
       "hq": "上海",
       "reg_capital": 151.16,
-      "core_solvency": "238.50%（2024年末）；244.20%（2025Q4）",
-      "comp_solvency": "268.40%（2024年末）；264.10%（2025Q4）",
-      "rating": "AAA（中再集团控股，AAA 评级）",
+      "core_solvency": "244.20%（2026Q2）",
+      "comp_solvency": "278.00%（2026Q2）",
+      "rating": "AA（2026Q2；保持稳健高位）",
       "dividend_ratio": "财产保险公司（非分红型）",
       "source": "中国再保险集团 / 大地保险官网披露",
       "note": "中再集团旗下全国性财险直保公司，资本充足率与风控优秀。",
       "founded_date": "2003 年",
-      "capital_type": "央企国资"
+      "capital_type": "央企国资",
+      "solvency_history": [
+        {
+          "year": "2026",
+          "comp": "278.00%",
+          "core": "244.20%",
+          "rating": "AA",
+          "comp_roi": "4.10%"
+        }
+      ]
     },
     "太平财险": {
       "full_name": "太平财产保险有限公司",
@@ -2424,9 +2593,9 @@ const _INSURERS_DATA = {
       "founded": 2004,
       "hq": "上海",
       "reg_capital": 48.6,
-      "core_solvency": "178.60%（2024年末）；184.20%（2025Q4）",
-      "comp_solvency": "236.40%（2024年末）；231.80%（2025Q4）",
-      "rating": "AAA（专业养老险龙头 AAA 评级）",
+      "core_solvency": "318.90%（2026Q2）",
+      "comp_solvency": "409.50%（2026Q3）",
+      "rating": "AAA（2026Q3；资本实力雄厚）",
       "dividend_ratio": "年金与养老金管理（按企业年金/职业年金业绩计）",
       "source": "平安集团 / 平安养老官网披露",
       "note": "首家专业养老险公司，年金受托与投资管理规模处于行业前列。",
@@ -2440,7 +2609,16 @@ const _INSURERS_DATA = {
           "ratio": "98.66%"
         }
       ],
-      "capital_type": "民营资本"
+      "capital_type": "民营资本",
+      "solvency_history": [
+        {
+          "year": "2026",
+          "comp": "409.50%",
+          "core": "318.90%",
+          "rating": "AAA",
+          "comp_roi": "4.10%"
+        }
+      ]
     },
     "国寿养老": {
       "full_name": "中国人寿养老保险股份有限公司",
@@ -2449,9 +2627,9 @@ const _INSURERS_DATA = {
       "founded": 2007,
       "hq": "北京",
       "reg_capital": 34.38,
-      "core_solvency": "218.40%（2024年末）；224.50%（2025Q4）",
-      "comp_solvency": "242.60%（2024年末）；238.10%（2025Q4）",
-      "rating": "AAA（国寿养老 AAA 最高级）",
+      "core_solvency": "980.00%（2026Q3）",
+      "comp_solvency": "1041.46%（2026Q3）",
+      "rating": "AAA（2026Q3；行业前列）",
       "dividend_ratio": "养老金与年金信托（非普通分红险）",
       "source": "中国人寿集团 / 国寿养老官网披露",
       "note": "中国人寿旗下专业养老金管理机构，年金管理规模破万亿。",
@@ -2475,7 +2653,16 @@ const _INSURERS_DATA = {
           "ratio": "32.00%"
         }
       ],
-      "capital_type": "央企国资"
+      "capital_type": "央企国资",
+      "solvency_history": [
+        {
+          "year": "2026",
+          "comp": "1041.46%",
+          "core": "980.00%",
+          "rating": "AAA",
+          "comp_roi": "4.10%"
+        }
+      ]
     },
     "太平养老": {
       "full_name": "太平养老保险股份有限公司",
@@ -2722,9 +2909,9 @@ const _INSURERS_DATA = {
       "reg_capital": 86.28,
       "hotline": "95500",
       "address": "上海市黄浦区中山南路1号",
-      "core_solvency": "146.0%（2026Q1）；157.0%（2025年末）",
-      "comp_solvency": "214.0%（2026Q1）；228.0%（2025年末）",
-      "rating": "AA（2026Q1；连续保持 AA 类以上高稳健等级，2022年曾获 AAA 评级）",
+      "core_solvency": "144.00%（2026Q3）",
+      "comp_solvency": "207.00%（2026Q3）",
+      "rating": "AA（2026Q3；连续保持 AA 类以上高稳健等级）",
       "dividend_ratio": "2024-2025年分红险分红实现率稳步改善，主力红利年金与增额分红险分红实现率达100%以上",
       "source": "中国太平洋人寿 2026Q1 偿付能力季度报告 / 中国太保集团官网披露 / 金融监管总局信息披露",
       "note": "中国太平洋保险（集团）股份有限公司旗下专业寿险子公司，总部设在上海。母集团为中国首家A+H+G（上海、香港、伦敦）三地上市的保险集团。公司以“长航行动”为引领，全方位构建“财富、健康、养老”产品+服务金三角，倾力打造“太保家园”高品质养老社区生态。2026Q1综合偿付能力达214.0%，核心偿付率146.0%，SARMRA风险管理能力评分高达84.5分，稳居行业前列。",
@@ -2748,12 +2935,10 @@ const _INSURERS_DATA = {
       "solvency_history": [
         {
           "year": "2026",
-          "comp": "214.00%",
-          "core": "146.00%",
+          "comp": "207.00%",
+          "core": "144.00%",
           "rating": "AA",
-          "comp_roi": "0.59%",
-          "avg_roi_3y": "3.00%",
-          "comp_roi_3y": "6.19%"
+          "comp_roi": "0.59%"
         },
         {
           "year": "2025",
@@ -2864,9 +3049,9 @@ const _INSURERS_DATA = {
       "reg_capital": 73.6,
       "hotline": "95558 / 4008-838-838",
       "address": "北京市朝阳区东三环北路乙2号中信保诚人寿大厦A座",
-      "core_solvency": "124.00%（2025年末）；146.00%（2026Q2）",
-      "comp_solvency": "209.00%（2025年末）；219.00%（2026Q2）",
-      "rating": "AA（2025Q4-2026Q2 连续保持 A 类 AA 级）",
+      "core_solvency": "146.00%（2026Q3）",
+      "comp_solvency": "215.00%（2026Q3）",
+      "rating": "AA（2026Q3；连续保持 A 类 AA 级）",
       "dividend_ratio": "官方定期披露各款分红险红利实现率，老产品长期表现平稳，2025年增资至73.6亿元后资本实力进一步夯实",
       "source": "中信保诚人寿官网偿付能力报告 / 公开信息披露专区",
       "note": "由中国中信集团旗下中国中信金融控股与英国保诚集团各持股50%合资设立，原名信诚人寿。2025年增资至73.6亿元，偿付能力充足，风险综合评级持续保持AA级。",
@@ -2885,7 +3070,7 @@ const _INSURERS_DATA = {
       "solvency_history": [
         {
           "year": "2026",
-          "comp": "219.00%",
+          "comp": "215.00%",
           "core": "146.00%",
           "rating": "AA",
           "comp_roi": "-"
@@ -3183,7 +3368,7 @@ export function getSummary() {
   return _INSURERS_DATA.summary || _DEFAULT_SUMMARY;
 }
 
-export const ENGINE_VERSION = '2026.12.14-1';
+export const ENGINE_VERSION = '2026.12.14-2';
 export const CONFIG_SCHEMA = 'wondersis.poi.config';
 export const CONFIG_SCHEMA_VERSION = '1.0.0';
 

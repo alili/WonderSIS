@@ -2677,6 +2677,46 @@ window.toggleCompanyCard = function (idx) {
 };
 
 /* ---------- 保单构成 · 保司聚合视图渲染 ---------- */
+function formatCompactSolvency(rawStr) {
+  const s = String(rawStr || '').trim();
+  if (!s || s === '—' || s === '-') return { value: '—', period: '', full: '' };
+  const parts = s.split(/[；;]+/).map(x => x.trim()).filter(Boolean);
+  let best = null;
+  let bestScore = -1;
+  for (const part of parts) {
+    const pctMatch = part.match(/(\d+(?:\.\d+)?%)/);
+    if (!pctMatch) continue;
+    const periodMatch = part.match(/(20\d{2})\s*(?:Q([1-4])|年([一二三四])季度|年末|Q4)?/i);
+    let score = 0;
+    let period = '';
+    if (periodMatch) {
+      const yr = parseInt(periodMatch[1], 10);
+      let q = 0;
+      if (periodMatch[2]) {
+        q = parseInt(periodMatch[2], 10);
+        period = `${yr}Q${q}`;
+      } else if (periodMatch[3]) {
+        const qMap = { '一': 1, '二': 2, '三': 3, '四': 4 };
+        q = qMap[periodMatch[3]] || 0;
+        period = q ? `${yr}Q${q}` : `${yr}`;
+      } else if (/年末/.test(part)) {
+        q = 4;
+        period = `${yr}Q4`;
+      } else {
+        period = `${yr}`;
+      }
+      score = yr * 10 + q;
+    }
+    if (score >= bestScore) {
+      bestScore = score;
+      best = { value: pctMatch[1], period, full: s };
+    }
+  }
+  if (best) return best;
+  if (/过渡期|豁免|监管/.test(s)) return { value: '过渡期', period: '', full: s };
+  return { value: s.length > 10 ? `${s.slice(0, 10)}…` : s, period: '', full: s };
+}
+
 function renderCompanyStructureView(allPolicies, m) {
   const compView = document.getElementById('company-structure-view');
   if (!compView) return;
@@ -2779,7 +2819,10 @@ function renderCompanyStructureView(allPolicies, m) {
     const ratingLetter = extractRatingLetter(rating);
     const core = info.core_solvency || '—';
     const comp = info.comp_solvency || '—';
-    const regCap = info.reg_capital ? `${info.reg_capital} 亿元` : '—';
+    const coreCompact = formatCompactSolvency(core);
+    const compCompact = formatCompactSolvency(comp);
+    const solvencyPeriod = coreCompact.period || compCompact.period || '';
+    const regCap = info.reg_capital ? `${info.reg_capital}亿` : '—';
     const dividend = info.dividend_ratio || '官方披露分红水平稳定';
     const note = info.note || '';
 
@@ -2820,9 +2863,9 @@ function renderCompanyStructureView(allPolicies, m) {
             <div class="comp-watermark-rating ${ratingCls}">${esc(ratingLetter)}</div>
 
             <div class="company-card-inner">
-              <!-- 头部：直接点击切换展开/折叠，无额外 icon 按钮 -->
-              <div class="company-struct-head" style="display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:12px;cursor:pointer;" data-poi-click="toggleCompanyCard" data-idx="${idx}" title="点击收起/展开保司详情">
-                <div class="company-title-wrap" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0;">
+              <!-- 头部：直接点击切换展开/折叠，上方精炼展示核心/综合偿付能力等关键指标 -->
+              <div class="company-struct-head" style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:8px 14px;cursor:pointer;" data-poi-click="toggleCompanyCard" data-idx="${idx}" title="点击收起/展开保司详情">
+                <div class="company-title-wrap" style="display:flex;flex-direction:column;gap:4px;min-width:0;flex:1 1 320px;">
                   <div class="company-name-main" style="display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px;">
                     ${getInsurerLogoHtml(shortName || cg.name)}
                     <span style="font-size:16px;font-weight:800;color:var(--deep);">${esc(shortName)}</span>
@@ -2831,33 +2874,19 @@ function renderCompanyStructureView(allPolicies, m) {
                       主险 ${cg.main_count} 份 (${countsDesc})
                     </span>
                   </div>
-                  ${fullName ? `<div class="company-name-sub" style="margin-left:4px;">${esc(fullName)} · 总部：${esc(hq)}</div>` : `<div class="company-name-sub" style="margin-left:4px;">总部：${esc(hq)}</div>`}
+                  ${fullName ? `<div class="company-name-sub">${esc(fullName)} · 总部：${esc(hq)}</div>` : `<div class="company-name-sub">总部：${esc(hq)}</div>`}
+                </div>
+                <div class="company-head-metrics" title="最新披露偿付能力与监管资质（点击卡片展开详情）">
+                  ${solvencyPeriod ? `<span class="comp-metric-period">${esc(solvencyPeriod)}</span>` : ''}
+                  <span class="comp-metric-chip" title="核心偿付能力充足率：${esc(core)}"><span class="comp-metric-k">核心</span><b class="comp-metric-v">${esc(coreCompact.value)}</b></span>
+                  <span class="comp-metric-chip" title="综合偿付能力充足率：${esc(comp)}"><span class="comp-metric-k">综合</span><b class="comp-metric-v">${esc(compCompact.value)}</b></span>
+                  <span class="comp-metric-chip" title="监管风险综合评级：${esc(rating)}"><span class="comp-metric-k">评级</span><span class="tag ${tagCls}" style="padding:0 6px;font-size:11px;font-weight:800;line-height:1.5;">${esc(ratingLetter)}</span></span>
+                  <span class="comp-metric-chip"><span class="comp-metric-k">注册资本</span><b class="comp-metric-v">${esc(regCap)}</b></span>
                 </div>
               </div>
 
-              <!-- 保司可折叠主体部分（含指标、险种分布、分红评价及旗下产品明细） -->
-              <div class="company-struct-body" id="comp-body-${idx}" style="margin-top:12px;">
-                <!-- 偿付能力与资质指标 -->
-                <div class="company-kpi-grid">
-                  <div class="company-kpi-item">
-                    <span class="company-kpi-label">核心偿付能力充足率</span>
-                    <span class="company-kpi-value" style="color:var(--deep);">${esc(core)}</span>
-                  </div>
-                  <div class="company-kpi-item">
-                    <span class="company-kpi-label">综合偿付能力充足率</span>
-                    <span class="company-kpi-value" style="color:var(--deep);">${esc(comp)}</span>
-                  </div>
-                  <div class="company-kpi-item">
-                    <span class="company-kpi-label">监管风险评级</span>
-                    <span class="company-kpi-value">
-                      <span class="tag ${tagCls}" style="padding:1px 8px;font-size:11.5px;font-weight:800;">${esc(ratingLetter)}</span>
-                    </span>
-                  </div>
-                  <div class="company-kpi-item">
-                    <span class="company-kpi-label">注册资本</span>
-                    <span class="company-kpi-value" style="color:var(--ink);">${esc(regCap)}</span>
-                  </div>
-                </div>
+              <!-- 保司可折叠主体部分（险种分布及旗下产品明细） -->
+              <div class="company-struct-body" id="comp-body-${idx}" style="margin-top:10px;">
 
                 <!-- 险种产品类别分布 -->
                 <div class="company-cat-dist-row">

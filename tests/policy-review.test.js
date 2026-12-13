@@ -4177,3 +4177,89 @@ test('PolicyReviewEnhancer gives Policy Review an independent #ws-policy-review 
     global.MutationObserver = prevMut;
   }
 });
+
+test('Policy Review updates 2026 solvency metrics and displays compact metrics in company card header', async () => {
+  const vm = require('node:vm');
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'src/poi/index.html'), 'utf8');
+  const appSrc = fs.readFileSync(path.join(ROOT, 'src/poi/static/app.js'), 'utf8');
+  const engineUrl = pathToFileURL(path.join(ROOT, 'src/poi/static/poi_engine.js')).href;
+  const engine = await import(engineUrl);
+
+  assert.ok(indexHtml.includes('.company-head-metrics') && indexHtml.includes('.comp-metric-chip'), 'index.html must style header solvency chips');
+
+  const catalog = engine.getCompaniesCatalog();
+  assert.ok(catalog['友邦人寿'].core_solvency.includes('225.02%') && catalog['友邦人寿'].comp_solvency.includes('317.40%'));
+  assert.ok(catalog['招商信诺人寿'].core_solvency.includes('132.54%') && catalog['招商信诺人寿'].comp_solvency.includes('210.34%'));
+  assert.ok(catalog['平安人寿'].core_solvency.includes('137.70%') && catalog['平安人寿'].comp_solvency.includes('187.60%'));
+  assert.ok(catalog['中国人寿'].core_solvency.includes('156.29%') && catalog['中国人寿'].comp_solvency.includes('197.56%'));
+
+  const els = new Map();
+  const makeNode = (id = '') => ({
+    id,
+    innerHTML: '',
+    textContent: '',
+    style: {},
+    classList: { add() {}, remove() {}, contains: () => false, toggle() {} },
+    getAttribute: () => null,
+    setAttribute() {},
+    removeAttribute() {},
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    appendChild() {},
+    addEventListener() {},
+  });
+  els.set('company-structure-view', makeNode('company-structure-view'));
+
+  const fakeDoc = {
+    documentElement: { style: { setProperty() {} } },
+    body: makeNode('body'),
+    title: '',
+    getElementById: (id) => els.get(id) || null,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener() {},
+    createElement: (tag) => makeNode(tag),
+  };
+
+  const sandbox = {
+    console, Math, Date, Set, Map, Array, Object, String, Number, Boolean, JSON, RegExp,
+    parseInt, parseFloat, isNaN, encodeURIComponent, decodeURIComponent,
+    setTimeout: (fn) => { if (typeof fn === 'function') fn(); return 0; },
+    clearTimeout: () => {},
+    alert: () => {},
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    indexedDB: undefined,
+    document: fakeDoc,
+    navigator: { userAgent: 'node' },
+    location: { search: '', href: 'http://localhost/' },
+    getComputedStyle: () => ({ getPropertyValue: () => '' }),
+    addEventListener() {}, removeEventListener() {},
+    echarts: { init: () => ({ setOption() {}, resize() {}, dispose() {} }), graphic: { LinearGradient: function () {} } },
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(appSrc, sandbox);
+  vm.runInContext('globalThis.renderCompanyStructureView = renderCompanyStructureView;', sandbox);
+
+  const model = engine.enrichModel(engine.build({
+    meta: { 客户姓名: '王道含', 生成日期: '2026-12-14' },
+    overview: {},
+    insured_policies: [
+      { 保单号: 'A100**01', 公司: '友邦人寿', 保险条款名称: '友邦传世无忧医疗保险', 险种类别: '健康-医疗保险', 团个: '个人', 主附险: '主险' },
+      { 保单号: 'C200**01', 公司: '招商信诺', 保险条款名称: '招商信诺和瑞五号终身寿险', 险种类别: '人寿-终身寿险', 团个: '个人', 主附险: '主险' },
+    ],
+    applicant_policies: [],
+    policy_details: [],
+  }));
+
+  sandbox.renderCompanyStructureView(model.person.personal, model);
+  const html = els.get('company-structure-view').innerHTML;
+
+  assert.equal(html.includes('company-kpi-grid'), false, 'large 4-box company-kpi-grid must be removed from body');
+  assert.ok(html.includes('company-head-metrics'), 'compact metrics must render in header');
+
+  const headPart = html.split('class="company-struct-body"')[0];
+  assert.ok(headPart.includes('2026Q3') && headPart.includes('225.02%') && headPart.includes('317.40%'), 'AIA header must show compact 2026Q3 solvency');
+  assert.ok(headPart.includes('核心') && headPart.includes('综合') && headPart.includes('评级') && headPart.includes('注册资本'));
+});
