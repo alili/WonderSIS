@@ -732,6 +732,7 @@ test('Policy Review app.js unifies policy buckets, pyramid counts, scope pills, 
     querySelector: () => null,
     querySelectorAll: () => [],
     addEventListener() {},
+    appendChild() {},
     setAttribute() {},
     getAttribute: () => null
   });
@@ -740,6 +741,8 @@ test('Policy Review app.js unifies policy buckets, pyramid counts, scope pills, 
   }
 
   const fakeDoc = {
+    documentElement: { style: { setProperty() {} } },
+    body: makeFakeNode('body'),
     getElementById: (id) => els.get(id) || null,
     querySelector: () => null,
     querySelectorAll: () => [],
@@ -771,6 +774,9 @@ test('Policy Review app.js unifies policy buckets, pyramid counts, scope pills, 
     indexedDB: undefined,
     document: fakeDoc,
     navigator: { userAgent: 'node' },
+    location: { search: '', href: 'http://localhost/' },
+    addEventListener() {},
+    removeEventListener() {},
     echarts: { init: () => ({ setOption() {}, resize() {}, dispose() {} }), graphic: { LinearGradient: function () {} } }
   };
   sandbox.window = sandbox;
@@ -778,6 +784,7 @@ test('Policy Review app.js unifies policy buckets, pyramid counts, scope pills, 
 
   vm.createContext(sandbox);
   vm.runInContext(appSrc, sandbox);
+  vm.runInContext('globalThis.state = state;', sandbox);
 
   // 1. 单被保人 + 含家人保单 + 重复保单 + 显式主险含"附加" + 附加险
   const singleModel = {

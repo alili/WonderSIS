@@ -3183,7 +3183,7 @@ export function getSummary() {
   return _INSURERS_DATA.summary || _DEFAULT_SUMMARY;
 }
 
-export const ENGINE_VERSION = '2026.12.13';
+export const ENGINE_VERSION = '2026.12.13-2';
 
 function stripControlChars(s) {
   return String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\ufeff]/g, '');
@@ -3706,7 +3706,7 @@ export function build(raw) {
         '待交保费': null,
         '现金价值': null,
         '被保人': '本人',
-        '主附险': det.主附险 || '主险',
+        '主附险': det.主附险 || '',
       });
       seen.add(det.保单号);
     }
@@ -3803,7 +3803,7 @@ export function build(raw) {
     }
   }
 
-  const personal = policies.filter(p => p.团个 === '个人');
+  const personal = policies.filter(p => p.团个 !== '团体');
   const group = policies.filter(p => p.团个 === '团体');
 
   // ---------- 投保人保单集合（客户作为投保人为他人/家属投保） ----------
@@ -4968,15 +4968,22 @@ export function build(raw) {
 
 export function mergeFamilyRawReports(rawList) {
   if (!rawList || rawList.length === 0) return null;
+  const isRawRiderPolicy = (p) => {
+    if (!p) return false;
+    if (p.is_rider === true || p.主附险 === '附加险') return true;
+    if (p.is_rider === false || p.主附险 === '主险') return false;
+    const name = String(p.保险条款名称 || p.条款名称 || '').trim();
+    return name.startsWith('附加') || name.includes('附加');
+  };
   if (rawList.length === 1) {
     const single = rawList[0];
     single.is_family = false;
     single.family_members = [{
       name: single.meta?.["客户姓名"] || "本人",
       file: single.source_file,
-      policies_count: (single.insured_policies || []).filter(p => !p.is_rider && p.主附险 !== '附加险').length,
-      personal_count: (single.insured_policies || []).filter(p => !p.is_rider && p.主附险 !== '附加险' && p.团个 !== "团体").length,
-      group_count: (single.insured_policies || []).filter(p => !p.is_rider && p.主附险 !== '附加险' && p.团个 === "团体").length,
+      policies_count: (single.insured_policies || []).filter(p => !isRawRiderPolicy(p)).length,
+      personal_count: (single.insured_policies || []).filter(p => !isRawRiderPolicy(p) && p.团个 !== "团体").length,
+      group_count: (single.insured_policies || []).filter(p => !isRawRiderPolicy(p) && p.团个 === "团体").length,
     }];
     return single;
   }
@@ -4996,9 +5003,9 @@ export function mergeFamilyRawReports(rawList) {
     id: `member_${i + 1}`,
     name: r.meta?.["客户姓名"] || `成员${i + 1}`,
     file: (() => { try { return decodeURIComponent(r.source_file); } catch { return r.source_file; } })() || `报告${i + 1}.pdf`,
-    policies_count: (r.insured_policies || []).filter(p => !p.is_rider && p.主附险 !== '附加险').length,
-    personal_count: (r.insured_policies || []).filter(p => !p.is_rider && p.主附险 !== '附加险' && p.团个 !== "团体").length,
-    group_count: (r.insured_policies || []).filter(p => !p.is_rider && p.主附险 !== '附加险' && p.团个 === "团体").length,
+    policies_count: (r.insured_policies || []).filter(p => !isRawRiderPolicy(p)).length,
+    personal_count: (r.insured_policies || []).filter(p => !isRawRiderPolicy(p) && p.团个 !== "团体").length,
+    group_count: (r.insured_policies || []).filter(p => !isRawRiderPolicy(p) && p.团个 === "团体").length,
   }));
 
   // 合并保单列表并打上所属成员标签
@@ -5115,7 +5122,7 @@ export function mergeFamilyRawReports(rawList) {
   });
 
   const combinedOverview = {
-    "有效保单件数": String(allInsuredPolicies.filter(p => !p.is_rider && p.主附险 !== '附加险').length),
+    "有效保单件数": String(allInsuredPolicies.filter(p => !isRawRiderPolicy(p)).length),
     "累计已交保费万元": totalPaid.toFixed(2),
     "现金价值万元": totalCv.toFixed(2),
     "作为投保人和被保人": String(rawList.reduce((s, r) => s + (parseInt(r.overview?.作为投保人和被保人 || "0", 10) || 0), 0)),
