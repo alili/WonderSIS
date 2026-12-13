@@ -120,6 +120,7 @@ function clearAllExistingContent() {
       <div class="kpi"><div class="k">累计已缴保费</div><div class="v">-</div><div class="s">正在解析新数据...</div></div>
       <div class="kpi"><div class="k">保单现金价值</div><div class="v">-</div><div class="s">正在解析新数据...</div></div>
       <div class="kpi"><div class="k">未来待缴保费</div><div class="v">-</div><div class="s">正在解析新数据...</div></div>
+      <div class="kpi"><div class="k">待领取年金总额</div><div class="v">-</div><div class="s">正在解析新数据...</div></div>
     `;
   }
 
@@ -2911,6 +2912,80 @@ function updateAllCompRidersButtonText() {
 }
 
 /* ---------- 总览 ---------- */
+function parseSurvivalAmountYuan(val) {
+  if (val === undefined || val === null || val === '') return 0;
+  if (typeof val === 'number') return Number.isFinite(val) ? Math.max(0, val) : 0;
+  const s = String(val).replace(/,/g, '').trim();
+  const m = s.match(/[\d.]+/);
+  if (!m) return 0;
+  const num = parseFloat(m[0]);
+  if (!Number.isFinite(num) || num <= 0) return 0;
+  return s.includes('万') ? num * 10000 : num;
+}
+
+function calcPendingAnnuitySummary(model) {
+  if (!model) return { totalYuan: 0, yearCount: 0, trendWan: [] };
+  const targetModels = (model.is_family && Array.isArray(model.members_models) && model.members_models.length > 1)
+    ? model.members_models
+    : [model];
+
+  const yearMap = new Map();
+  let totalYuan = 0;
+
+  for (const tm of targetModels) {
+    const survDetail = tm?.coverage_detail?.['生存金责任'] || {};
+    const survSum = tm?.coverage_summary?.['生存金责任'] || {};
+    const tl = survDetail['未来年金明细'] || tm?.future_detail?.['未来年金明细'] || {};
+    const tlYears = Array.isArray(tl?.年度) ? tl.年度 : [];
+    const tlAmts = Array.isArray(tl?.金额) ? tl.金额 : [];
+
+    let tlSum = 0;
+    tlYears.forEach((yr, idx) => {
+      const amt = parseSurvivalAmountYuan(tlAmts[idx]);
+      if (amt <= 0) return;
+      tlSum += amt;
+      const ym = String(yr || '').match(/\d{4}/);
+      const yearNum = ym ? parseInt(ym[0], 10) : NaN;
+      if (!Number.isNaN(yearNum)) {
+        yearMap.set(yearNum, (yearMap.get(yearNum) || 0) + amt);
+      }
+    });
+
+    const summaryVal = parseSurvivalAmountYuan(
+      survDetail['年金']?.['金额'] || survSum['二级']?.['年金'] || tm?.payouts?.['年金'] || ''
+    );
+    totalYuan += summaryVal > 0 ? summaryVal : tlSum;
+  }
+
+  const sortedYears = Array.from(yearMap.keys()).sort((a, b) => a - b);
+  let trendWan = [];
+  if (sortedYears.length >= 2) {
+    let running = 0;
+    trendWan = sortedYears.map(y => {
+      running += yearMap.get(y) || 0;
+      return +(running / 10000).toFixed(2);
+    });
+  } else if (totalYuan > 0) {
+    trendWan = [0, +(totalYuan / 10000).toFixed(2)];
+  }
+
+  return {
+    totalYuan,
+    yearCount: sortedYears.length,
+    trendWan,
+  };
+}
+
+function formatKpiAnnuityValueHtml(totalYuan) {
+  if (!Number.isFinite(totalYuan) || totalYuan <= 0) {
+    return '0<span class="unit">元</span>';
+  }
+  if (totalYuan >= 10000) {
+    return `${(totalYuan / 10000).toFixed(2)}<span class="unit">万元</span>`;
+  }
+  return `${totalYuan.toLocaleString('en-US', { maximumFractionDigits: 2 })}<span class="unit">元</span>`;
+}
+
 function renderOverview() {
   const m = state.model, ov = m.overview, fin = m.financials;
   const pal = getPalette();
@@ -2954,6 +3029,7 @@ function renderOverview() {
   const cvVal = ov?.现金价值万元 ?? '-';
   const paidVal = ov?.累计已交保费万元 ?? ov?.累计已缴保费万元 ?? '-';
   const dueTotalNum = fin?.待交保费合计 || fin?.待缴保费合计;
+  const annuitySummary = calcPendingAnnuitySummary(m);
 
   document.getElementById('kpi-row').innerHTML = `
     <div class="kpi" style="position:relative;overflow:hidden;">
@@ -2999,11 +3075,26 @@ function renderOverview() {
         <div class="kpi-sparkline" id="kpi-spark-due"></div>
       </div>
     </div>
+    <div class="kpi" data-kpi="pending-annuity">
+      <div class="kpi-with-spark">
+        <div class="kpi-text-wrap">
+          <div class="k">待领取年金总额</div>
+          <div class="v">${formatKpiAnnuityValueHtml(annuitySummary.totalYuan)}</div>
+        </div>
+        ${annuitySummary.trendWan.length >= 2 ? '<div class="kpi-sparkline" id="kpi-spark-annuity"></div>' : ''}
+      </div>
+    </div>
   `;
 
   setTimeout(() => {
     mkSparkline("kpi-spark-cv", cvTrend, pal.barPrimary || "#D31145");
     mkSparkline("kpi-spark-due", dueTrend, "#E63946");
+    if (annuitySummary.trendWan.length >= 2) {
+      mkSparkline("kpi-spark-annuity", annuitySummary.trendWan, "#10B981");
+    } else if (state.charts["kpi-spark-annuity"]) {
+      try { state.charts["kpi-spark-annuity"].dispose(); } catch { }
+      delete state.charts["kpi-spark-annuity"];
+    }
   }, 40);
 
   // 渲染清单表格

@@ -3244,3 +3244,179 @@ test('Policy Review health card deduplicates insurer hotline per event category 
   const survSection = html.split('💰 年金领取 / 满期金 / 保全')[1];
   assert.equal((survSection.match(/400-820-5588/g) || []).length, 1, 'survival category independently shows its own hotline once');
 });
+
+test('Policy Review header KPI row renders 5-column layout with pending annuity total card and trend sparkline', () => {
+  const vm = require('node:vm');
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'src/poi/index.html'), 'utf8');
+  const appSrc = fs.readFileSync(path.join(ROOT, 'src/poi/static/app.js'), 'utf8');
+
+  assert.ok(indexHtml.includes('grid-template-columns: repeat(5, minmax(0, 1fr));'), 'wide KPI row must use 5 columns');
+  assert.match(indexHtml, /#page\.page-compact\s+\.kpi-row\s*\{[\s\S]*?grid-template-columns:\s*repeat\(5,\s*minmax\(0,\s*1fr\)\)/);
+  assert.equal(/\son[a-z]+\s*=/i.test(indexHtml), false, 'index.html must not contain inline event handlers');
+
+  const els = new Map();
+  const makeNode = (id = '') => {
+    const classSet = new Set();
+    return {
+      id,
+      innerHTML: '',
+      textContent: '',
+      style: {},
+      classList: {
+        add: (...c) => c.forEach(x => classSet.add(x)),
+        remove: (...c) => c.forEach(x => classSet.delete(x)),
+        contains: (c) => classSet.has(c),
+        toggle: (c, f) => (f === undefined ? (classSet.has(c) ? (classSet.delete(c), false) : (classSet.add(c), true)) : (f ? (classSet.add(c), true) : (classSet.delete(c), false))),
+      },
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      appendChild: () => {},
+      addEventListener: () => {},
+    };
+  };
+  for (const id of [
+    'kpi-row', 'kpi-spark-cv', 'kpi-spark-due', 'kpi-spark-annuity',
+    'family-members-bar', 'family-members-chips', 'family-members-stats',
+    'tbl-list', 'coverage-overview-container', 'lifecycle-timeline-card',
+    'medical-responsibility-container', 'survival-responsibility-container',
+    'company-grid', 'monthly-timeline-container', 'annual-timeline-container',
+    'insights-grid',
+  ]) {
+    els.set(id, makeNode(id));
+  }
+
+  const sparkCalls = [];
+  const fakeDoc = {
+    documentElement: { style: { setProperty() {} } },
+    body: makeNode('body'),
+    getElementById: (id) => els.get(id) || null,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener: () => {},
+    createElement: (tag) => makeNode(tag),
+  };
+
+  const sandbox = {
+    console, Math, Date, Set, Map, Array, Object, String, Number, Boolean, JSON, RegExp,
+    parseInt, parseFloat, isNaN,
+    setTimeout: (fn) => { if (typeof fn === 'function') fn(); return 0; },
+    clearTimeout: () => {},
+    alert: () => {},
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    indexedDB: undefined,
+    document: fakeDoc,
+    navigator: { userAgent: 'node' },
+    location: { search: '', href: 'http://localhost/' },
+    getComputedStyle: () => ({ getPropertyValue: () => '' }),
+    addEventListener() {}, removeEventListener() {},
+    echarts: {
+      init: (el) => ({
+        setOption: (opt) => { sparkCalls.push({ id: el.id, opt }); },
+        resize() {},
+        dispose() {},
+      }),
+      graphic: { LinearGradient: function () {} },
+    },
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(appSrc, sandbox);
+  vm.runInContext(
+    'globalThis.state = state; globalThis.clearAllExistingContent = clearAllExistingContent; globalThis.renderOverview = renderOverview; globalThis.calcPendingAnnuitySummary = calcPendingAnnuitySummary;',
+    sandbox
+  );
+
+  // 1. clearAllExistingContent() skeleton has 5 cards including 待领取年金总额
+  sandbox.clearAllExistingContent();
+  const skeletonHtml = els.get('kpi-row').innerHTML;
+  assert.equal((skeletonHtml.match(/class="kpi"/g) || []).length, 5);
+  assert.ok(skeletonHtml.includes('待领取年金总额'));
+
+  const baseModel = (overrides = {}) => ({
+    meta: { 客户姓名: '王测试', 生成日期: '2026-12-13' },
+    overview: { 有效保单件数: '2', 累计已交保费万元: '12.00', 现金价值万元: '15.00' },
+    person: { name: '王测试', insured_policies: [], personal: [], group: [], applicant: [], dimensions: {} },
+    coverage_summary: { 生存金责任: {} },
+    coverage_detail: { 生存金责任: {} },
+    financials: { 待交保费合计: 50000, monthly: [], annual: { years: [], values: [], details: {} } },
+    company_catalog: {},
+    ...overrides,
+  });
+
+  // 2. Single report with summary 2,485,327.06 and timeline
+  sparkCalls.length = 0;
+  sandbox.state.model = baseModel({
+    coverage_detail: {
+      生存金责任: {
+        年金: { 金额: '2,485,327.06' },
+        未来年金明细: { 年度: ['2035年', '2036年', '2037年'], 金额: [100000, 100000, 100000] },
+      },
+    },
+  });
+  sandbox.renderOverview();
+  const html1 = els.get('kpi-row').innerHTML;
+  assert.ok(html1.includes('data-kpi="pending-annuity"'));
+  assert.ok(html1.includes('待领取年金总额'));
+  assert.ok(html1.includes('248.53<span class="unit">万元</span>'));
+  assert.ok(html1.includes('id="kpi-spark-annuity"'));
+  const annSpark1 = sparkCalls.find(c => c.id === 'kpi-spark-annuity');
+  assert.ok(annSpark1, 'kpi-spark-annuity chart must be rendered');
+  assert.deepEqual(annSpark1.opt.series[0].data, [10, 20, 30]);
+
+  // 3. Fallback to 未来年金明细 sum when summary is absent (small amount 8,500元)
+  sparkCalls.length = 0;
+  sandbox.state.model = baseModel({
+    coverage_detail: {
+      生存金责任: {
+        未来年金明细: { 年度: ['2030年', '2031年'], 金额: [3500, 5000] },
+      },
+    },
+  });
+  sandbox.renderOverview();
+  const html2 = els.get('kpi-row').innerHTML;
+  assert.ok(html2.includes('8,500<span class="unit">元</span>'));
+  assert.ok(html2.includes('id="kpi-spark-annuity"'));
+
+  // 4. Zero annuity -> 0元 and no sparkline container
+  sparkCalls.length = 0;
+  sandbox.state.model = baseModel();
+  sandbox.renderOverview();
+  const html3 = els.get('kpi-row').innerHTML;
+  assert.ok(html3.includes('0<span class="unit">元</span>'));
+  assert.equal(html3.includes('id="kpi-spark-annuity"'), false);
+  assert.equal(sparkCalls.some(c => c.id === 'kpi-spark-annuity'), false);
+
+  // 5. Family merged model aggregates all members' annuities and cross-member years
+  sparkCalls.length = 0;
+  sandbox.state.model = baseModel({
+    is_family: true,
+    family_members: [
+      { name: '王测试', policies_count: 1, personal_count: 1, group_count: 0 },
+      { name: '李配偶', policies_count: 1, personal_count: 1, group_count: 0 },
+    ],
+    members_models: [
+      baseModel({
+        coverage_detail: {
+          生存金责任: {
+            年金: { 金额: '120,000.00' },
+            未来年金明细: { 年度: ['2035年', '2036年'], 金额: [60000, 60000] },
+          },
+        },
+      }),
+      baseModel({
+        coverage_detail: {
+          生存金责任: {
+            未来年金明细: { 年度: ['2036年', '2037年'], 金额: [40000, 40000] },
+          },
+        },
+      }),
+    ],
+  });
+  sandbox.renderOverview();
+  const html4 = els.get('kpi-row').innerHTML;
+  assert.ok(html4.includes('20.00<span class="unit">万元</span>'), 'family model must sum 12万 + 8万 = 20.00万元');
+  const annSpark4 = sparkCalls.find(c => c.id === 'kpi-spark-annuity');
+  assert.ok(annSpark4);
+  assert.deepEqual(annSpark4.opt.series[0].data, [6, 16, 20]);
+});
