@@ -4871,8 +4871,7 @@
     if (!li.classList.contains('ws-rail-switch-item')) {
       li.classList.add('ws-rail-switch-item');
     }
-    var isPreOpen = li.classList.contains('preOpen');
-    var labelText = isPreOpen ? '提前开放' : '开门红';
+    var labelText = '开门红';
     var isOn = isRailSwitchOn(li);
     var nextVal = isOn ? '1' : '0';
 
@@ -4920,13 +4919,12 @@
       var li = items[i];
       if (!li || !li.classList) continue;
       var isBottom = li.classList.contains('goodStart') ||
-        li.classList.contains('preOpen') ||
         li.classList.contains('ws-account-rail-tab');
       if (!isBottom) continue;
       var styleDisp = li.style && li.style.display;
       var attrStyle = li.getAttribute ? String(li.getAttribute('style') || '') : '';
       if (styleDisp === 'none' || /display\s*:\s*none/i.test(attrStyle)) continue;
-      var ord = li.classList.contains('ws-account-rail-tab') ? 95 : (li.classList.contains('preOpen') ? 91 : 90);
+      var ord = li.classList.contains('ws-account-rail-tab') ? 95 : 90;
       if (ord < bestOrder) {
         bestOrder = ord;
         firstBottom = li;
@@ -4963,8 +4961,10 @@
           if (li.classList.contains('logoArea')) {
             continue;
           }
-          if (li.classList.contains('goodStart') ||
-              li.classList.contains('preOpen')) {
+          if (li.classList.contains('preOpen')) {
+            continue;
+          }
+          if (li.classList.contains('goodStart')) {
             enhanceGoodStartSwitch(li);
             continue;
           }
@@ -4992,6 +4992,13 @@
       var cancelBtn = typeof document.getElementById === 'function'
         ? document.getElementById('cancelAction')
         : document.querySelector('#cancelAction');
+      if (leftHeader && leftHeader.classList) {
+        var hasFixedLogout = !!(cancelBtn && cancelBtn.parentNode !== leftHeader.parentNode);
+        if (leftHeader.classList.contains('ws-has-fixed-logout') !== hasFixedLogout) {
+          if (hasFixedLogout) leftHeader.classList.add('ws-has-fixed-logout');
+          else leftHeader.classList.remove('ws-has-fixed-logout');
+        }
+      }
       if (cancelBtn) {
         var cancelImgs = cancelBtn.querySelectorAll('img, i, svg:not(.ws-rail-logout-svg)');
         for (var k = 0; k < cancelImgs.length; k++) {

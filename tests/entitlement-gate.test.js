@@ -49,6 +49,10 @@ test('Left rail places 用户权益 and 开门红 toggle switch at bottom, and �
   assert.ok(themeCss.includes('.ws-rail-bottom-first') && themeCss.includes('margin-top: auto !important'), 'CSS must push bottom rail group down');
   assert.ok(themeCss.includes('.ws-rail-switch-track') && themeCss.includes('.ws-switch-on .ws-rail-switch-thumb'), 'CSS must style goodStart toggle switch');
   assert.ok(themeCss.includes('order: 95 !important'), 'CSS must place 用户权益 at the very bottom');
+  assert.ok(/ul\.left-header\s*>\s*li\.preOpen\s*\{[^}]*display:\s*none\s*!important/s.test(themeCss), 'CSS must hide preOpen item');
+  assert.ok(themeCss.includes('ul.left-header.ws-has-fixed-logout') && themeCss.includes('padding-bottom: 52px !important'), 'CSS must reserve space for fixed logout button');
+  assert.ok(themeCss.includes('.left_bar a#cancelAction') && themeCss.includes('position: static !important'), 'CSS must keep in-rail cancelAction in flex flow');
+  assert.ok(themeCss.includes(':not(.ws-rail-switch-track):not(.ws-rail-switch-thumb)'), 'CSS must not override switch track/thumb background');
 
   const matchSel = (el, sel) => {
     if (!el || !sel) return false;
@@ -161,11 +165,27 @@ test('Left rail places 用户权益 and 开门红 toggle switch at bottom, and �
     assert.equal(goodStartLi.getAttribute('data-ws-switch-on'), '1');
     assert.equal(goodStartLi.classList.contains('ws-switch-on'), true);
 
-    assert.ok(preOpenLi.querySelector('.ws-rail-switch-ui'), 'preOpen must render toggle switch UI');
-    assert.equal(preOpenLi.getAttribute('data-ws-switch-on'), '0');
-    assert.equal(preOpenLi.classList.contains('ws-switch-on'), false);
+    assert.equal(preOpenLi.querySelectorAll('.ws-rail-icon').length, 0, 'preOpen must not get standard rail icon');
+    assert.equal(preOpenLi.querySelector('.ws-rail-switch-ui'), null, 'preOpen must not render toggle switch UI');
+    assert.equal(preOpenLi.classList.contains('ws-rail-bottom-first'), false, 'preOpen must not carry ws-rail-bottom-first');
 
     assert.equal(goodStartLi.classList.contains('ws-rail-bottom-first'), true, 'first bottom item must carry ws-rail-bottom-first');
+
+    // 当 #cancelAction 挂在 body 下（非 ul.left-header 同级兄弟）时，自动标记 ws-has-fixed-logout 预留底部空间
+    const fixedCancel = makeEl('a', { id: 'cancelAction', textContent: '注销' });
+    const leftBarLef = makeEl('div', { classes: ['left_bar_lef'] });
+    doc.body.removeChild(ul);
+    leftBarLef.appendChild(ul);
+    doc.body.appendChild(leftBarLef);
+    doc.body.appendChild(fixedCancel);
+    CreationEnhancer.enhanceLeftRail();
+    assert.equal(ul.classList.contains('ws-has-fixed-logout'), true, 'fixed logout under body must set ws-has-fixed-logout');
+
+    // 当 #cancelAction 与 ul.left-header 在同一父容器中作为 flex 兄弟时，不标记 ws-has-fixed-logout
+    doc.body.removeChild(fixedCancel);
+    leftBarLef.appendChild(fixedCancel);
+    CreationEnhancer.enhanceLeftRail();
+    assert.equal(ul.classList.contains('ws-has-fixed-logout'), false, 'in-rail sibling logout must not set ws-has-fixed-logout');
 
     AccountCenter.open('profile');
     const modal = doc.getElementById('wsAccountCenterModal');

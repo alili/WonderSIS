@@ -896,13 +896,12 @@
       var item = items[i];
       if (!item || !item.classList) continue;
       var isBottom = item.classList.contains('goodStart') ||
-        item.classList.contains('preOpen') ||
         item.classList.contains(RAIL_ITEM_CLASS);
       if (!isBottom) continue;
       var styleDisp = item.style && item.style.display;
       var attrStyle = item.getAttribute ? String(item.getAttribute('style') || '') : '';
       if (styleDisp === 'none' || /display\s*:\s*none/i.test(attrStyle)) continue;
-      var ord = item.classList.contains(RAIL_ITEM_CLASS) ? 95 : (item.classList.contains('preOpen') ? 91 : 90);
+      var ord = item.classList.contains(RAIL_ITEM_CLASS) ? 95 : 90;
       if (ord < bestOrder) {
         bestOrder = ord;
         firstBottom = item;
@@ -917,6 +916,16 @@
     }
     if (firstBottom && firstBottom.classList && !firstBottom.classList.contains('ws-rail-bottom-first')) {
       firstBottom.classList.add('ws-rail-bottom-first');
+    }
+    if (ul.classList && typeof document !== 'undefined') {
+      var cancelBtn = typeof document.getElementById === 'function'
+        ? document.getElementById('cancelAction')
+        : (document.querySelector ? document.querySelector('#cancelAction') : null);
+      var hasFixedLogout = !!(cancelBtn && cancelBtn.parentNode !== ul.parentNode);
+      if (ul.classList.contains('ws-has-fixed-logout') !== hasFixedLogout) {
+        if (hasFixedLogout) ul.classList.add('ws-has-fixed-logout');
+        else ul.classList.remove('ws-has-fixed-logout');
+      }
     }
   }
 

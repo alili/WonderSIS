@@ -712,6 +712,15 @@ html.ws-enabled.ws-theme-on ul.left-header {
   gap: 6px !important;
   list-style: none !important;
   flex: 1 1 auto !important;
+  height: auto !important;
+  min-height: 0 !important;
+  box-sizing: border-box !important;
+  overflow-y: auto !important;
+}
+
+html.ws-enabled.ws-theme-on:has(body > a#cancelAction) ul.left-header,
+html.ws-enabled.ws-theme-on ul.left-header.ws-has-fixed-logout {
+  padding-bottom: 52px !important;
 }
 
 html.ws-enabled.ws-theme-on ul.left-header > li {
@@ -734,8 +743,7 @@ html.ws-enabled.ws-theme-on ul.left-header > li:not([style*="display: none"]):no
   display: flex !important;
 }
 
-html.ws-enabled.ws-theme-on ul.left-header > li.goodStart:not([style*="display: none"]):not([style*="display:none"]),
-html.ws-enabled.ws-theme-on ul.left-header > li.preOpen:not([style*="display: none"]):not([style*="display:none"]) {
+html.ws-enabled.ws-theme-on ul.left-header > li.goodStart:not([style*="display: none"]):not([style*="display:none"]) {
   display: flex !important;
   position: static !important;
   height: auto !important;
@@ -744,8 +752,8 @@ html.ws-enabled.ws-theme-on ul.left-header > li.preOpen:not([style*="display: no
   padding: 8px 6px !important;
 }
 
-html.ws-enabled.ws-theme-on ul.left-header > li.preOpen:not([style*="display: none"]):not([style*="display:none"]) {
-  order: 91 !important;
+html.ws-enabled.ws-theme-on ul.left-header > li.preOpen {
+  display: none !important;
 }
 
 html.ws-enabled.ws-theme-on ul.left-header > li.ws-account-rail-tab:not([style*="display: none"]):not([style*="display:none"]) {
@@ -948,7 +956,7 @@ html.ws-enabled.ws-theme-on ul.left-header > li.active img:not(.ws-rail-native-i
 }
 
 html.ws-enabled.ws-theme-on ul.left-header > li p,
-html.ws-enabled.ws-theme-on ul.left-header > li span:not(.ws-rail-icon),
+html.ws-enabled.ws-theme-on ul.left-header > li span:not(.ws-rail-icon):not(.ws-rail-switch-track):not(.ws-rail-switch-thumb):not(.ws-rail-switch-label),
 html.ws-enabled.ws-theme-on ul.left-header > li a,
 html.ws-enabled.ws-theme-on ul.left-header > li h6 {
   color: inherit !important;
@@ -990,6 +998,12 @@ html.ws-enabled.ws-theme-on body > a#cancelAction {
   text-decoration: none !important;
   box-sizing: border-box !important;
   transition: background-color 0.16s ease, color 0.16s ease !important;
+}
+
+html.ws-enabled.ws-theme-on .left_bar a#cancelAction {
+  position: static !important;
+  flex-shrink: 0 !important;
+  width: 100% !important;
 }
 
 html.ws-enabled.ws-theme-on body > a#cancelAction {
