@@ -2266,7 +2266,227 @@ const POI_QUICK_PROPOSAL_MAP = {
   '意外医疗': { expressTab: '医疗意外', searchHint: '意外', label: '意外医疗' },
 };
 
-window.buildQuickProposalPayload = function (planKey, planSource = 'dim', memberIdx = null) {
+const POI_PRODUCT_CATALOG = {
+  '终身寿险': [
+    { name: '友邦传世经典系列终身寿险', tag: '财富传承', desc: '高净值家族资产隔离、指定受益人定向传承', expressTab: '财富', searchHint: '传世' },
+    { name: '友邦传世如意终身寿险', tag: '稳健增值', desc: '兼顾身故杠杆与长期现价增长', expressTab: '财富', searchHint: '传世如意' },
+    { name: '友邦盈御多元/添益终身寿险', tag: '长期储备', desc: '中长期现金流规划与灵活减保', expressTab: '财富', searchHint: '寿险' },
+  ],
+  '养老年金': [
+    { name: '友邦自在未来养老年金保险', tag: '养老现金流', desc: '锁定终身领取现金流，对冲长寿风险', expressTab: '财富', searchHint: '自在未来' },
+    { name: '友邦个人养老金 / 税优年金', tag: '税优养老', desc: '享受个人所得税税前扣除优惠', expressTab: '税优', searchHint: '养老' },
+    { name: '友邦充裕未来年金规划', tag: '品质养老', desc: '稳健积累养老储备，多阶段领取灵活', expressTab: '财富', searchHint: '年金' },
+  ],
+  '教育金/年金': [
+    { name: '友邦优享未来教育年金', tag: '专款专用', desc: '精准匹配升学、深造阶段教育金领取', expressTab: '财富', searchHint: '年金' },
+    { name: '友邦增富/创富年金保险', tag: '中短期储备', desc: '定期返还生存金，兼顾灵活性', expressTab: '财富', searchHint: '年金' },
+  ],
+  '意外伤害': [
+    { name: '友邦畅行无忧综合意外险', tag: '交通+综合', desc: '覆盖一般意外身故伤残及海陆空交通额外给付', expressTab: '医疗意外', searchHint: '意外' },
+    { name: '友邦安益长期意外伤害保险', tag: '长期杠杆', desc: '高性价比意外伤残与身故杠杆保障', expressTab: '医疗意外', searchHint: '意外' },
+  ],
+  '重疾/疾病': [
+    { name: '友邦友如意星享/顺心版重疾险', tag: '旗舰重疾', desc: '轻/中/重疾全覆盖，可选核心或重度额外多次赔付', expressTab: '保障', searchHint: '友如意' },
+    { name: '友邦如意悠享重疾保障计划', tag: '高性价比', desc: '灵活选择保障期限与缴费期，夯实重疾防线', expressTab: '保障', searchHint: '如意' },
+    { name: '友邦安康/防癌疾病保障', tag: '专项补充', desc: '针对恶性肿瘤或特定高发疾病加强保额', expressTab: '保障', searchHint: '重疾' },
+  ],
+  '医疗保险': [
+    { name: '友邦康惠医疗保险（百万医疗）', tag: '住院报销', desc: '高额住院及门诊手术医疗报销，衔接医保', expressTab: '医疗意外', searchHint: '康惠' },
+    { name: '友邦智选康逸中端/特需医疗', tag: '特需/国际部', desc: '覆盖公立特需部、国际部及私立医院就医', expressTab: '医疗意外', searchHint: '医疗' },
+    { name: '友邦防癌特药医疗保险', tag: '院外特药', desc: '重点报销院外抗癌靶向药与质子重离子', expressTab: '医疗意外', searchHint: '医疗' },
+  ],
+  '定期寿险': [
+    { name: '友邦护身符/擎天柱定期寿险', tag: '家庭支柱', desc: '低保费撬动高身故保额，覆盖房贷与家庭责任期', expressTab: '保障', searchHint: '寿险' },
+    { name: '友邦优选定期寿险', tag: '高保额杠杆', desc: '聚焦责任高峰期早亡风险防御', expressTab: '保障', searchHint: '定期' },
+  ],
+  '一般医疗': [
+    { name: '友邦康惠百万医疗保险', tag: '一般住院', desc: '补充百万级住院医疗及特殊门诊保障', expressTab: '医疗意外', searchHint: '康惠' },
+    { name: '友邦智选康逸中端医疗', tag: '升级就医体验', desc: '扩展特需/国际部床位费与住院医疗', expressTab: '医疗意外', searchHint: '医疗' },
+  ],
+  '重疾医疗': [
+    { name: '友邦重大疾病住院津贴/医疗', tag: '重疾医疗', desc: '专门应对重大疾病高额住院与手术费用', expressTab: '医疗意外', searchHint: '医疗' },
+    { name: '友邦康惠特需重疾医疗扩展', tag: '特需直付', desc: '确诊重疾享特需就医通道及高额报销', expressTab: '医疗意外', searchHint: '医疗' },
+  ],
+  '恶性肿瘤医疗': [
+    { name: '友邦恶性肿瘤院外特药医疗', tag: '特药直付', desc: '覆盖高价抗癌特药、CAR-T 及质子重离子', expressTab: '医疗意外', searchHint: '医疗' },
+    { name: '友邦防癌医疗保险', tag: '慢病/长辈可投', desc: '投保门槛宽松，专注恶性肿瘤医疗报销', expressTab: '医疗意外', searchHint: '医疗' },
+  ],
+  '意外医疗': [
+    { name: '友邦意外门急诊及住院医疗', tag: '低免赔报销', desc: '覆盖猫抓狗咬、跌打扭伤门急诊与住院费用', expressTab: '医疗意外', searchHint: '意外' },
+  ],
+};
+
+let quickPickerContext = {
+  planKey: '',
+  planSource: 'pyramid',
+  memberIdx: null,
+  mode: 'config',
+  products: [],
+  filteredProducts: [],
+};
+
+function readExpressProductsCache() {
+  try {
+    const raw = localStorage.getItem('ws_express_products_cache_v1');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') return parsed;
+    }
+  } catch (e) {
+    // ignore
+  }
+  return null;
+}
+
+window.getQuickProposalProducts = function (planKey) {
+  const rule = POI_QUICK_PROPOSAL_MAP[planKey] || { expressTab: '保障', searchHint: '', label: planKey || '产品计划书' };
+  const presets = (POI_PRODUCT_CATALOG[planKey] || []).slice();
+  const cache = readExpressProductsCache();
+  const results = [];
+  const seenNames = new Set();
+
+  if (cache && typeof cache === 'object') {
+    const tabEntries = Object.entries(cache);
+    for (const [tabName, list] of tabEntries) {
+      if (!Array.isArray(list)) continue;
+      if (rule.expressTab && !tabName.includes(rule.expressTab)) continue;
+      for (const item of list) {
+        if (!item || !item.name) continue;
+        const hint = String(rule.searchHint || '').toLowerCase();
+        const text = (String(item.name) + ' ' + String(item.code || '')).toLowerCase();
+        if (!hint || text.includes(hint)) {
+          if (!seenNames.has(item.name)) {
+            seenNames.add(item.name);
+            results.push({
+              name: item.name,
+              code: item.code || '',
+              tag: item.code ? `直通车 ${item.code}` : '在售组合',
+              desc: `来自 AIA 产品直通车（${tabName}）`,
+              expressTab: rule.expressTab,
+              searchHint: item.code || item.name,
+            });
+          }
+        }
+      }
+    }
+  }
+
+  for (const p of presets) {
+    if (!seenNames.has(p.name)) {
+      seenNames.add(p.name);
+      results.push(p);
+    }
+  }
+
+  if (results.length === 0) {
+    results.push({
+      name: `${rule.label}标准测算方案`,
+      tag: rule.expressTab,
+      desc: `前往产品直通车「${rule.expressTab}」分类浏览并选择产品`,
+      expressTab: rule.expressTab,
+      searchHint: rule.searchHint,
+    });
+  }
+  return results;
+};
+
+function renderQuickPickerList() {
+  const listEl = document.getElementById('quickPickerList');
+  if (!listEl) return;
+  const items = quickPickerContext.filteredProducts || [];
+  if (items.length === 0) {
+    listEl.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:24px;color:var(--gray);font-size:12.5px;">未找到匹配的产品，可点击右下角前往产品直通车浏览全部</div>`;
+    return;
+  }
+  listEl.innerHTML = items.map((p, idx) => `
+    <button type="button" class="quick-picker-card" data-poi-click="selectQuickProposalProduct" data-idx="${idx}">
+      <div class="quick-picker-card-top">
+        <span class="quick-picker-card-name">${esc(p.name)}</span>
+        ${p.tag ? `<span class="quick-picker-card-tag">${esc(p.tag)}</span>` : ''}
+      </div>
+      ${p.desc ? `<div class="quick-picker-card-desc">${esc(p.desc)}</div>` : ''}
+      <div class="quick-picker-card-foot">
+        <span>${p.code ? `代码: ${esc(p.code)}` : `分类: ${esc(p.expressTab || '')}`}</span>
+        <span>选择并测算 →</span>
+      </div>
+    </button>
+  `).join('');
+}
+
+window.openQuickProposalPicker = function (planKey, planSource = 'pyramid', memberIdx = null, mode = 'config') {
+  const modal = document.getElementById('quickProductPickerModal');
+  const products = window.getQuickProposalProducts(planKey);
+  quickPickerContext = {
+    planKey,
+    planSource,
+    memberIdx,
+    mode: mode === 'supplement' ? 'supplement' : 'config',
+    products,
+    filteredProducts: products,
+  };
+
+  if (!modal) {
+    return window.quickCreateProposalFromCard(planKey, planSource, memberIdx, products[0] || null);
+  }
+
+  const rule = POI_QUICK_PROPOSAL_MAP[planKey] || { label: planKey || '保障方案', expressTab: '保障' };
+  const titleEl = document.getElementById('quickPickerTitle');
+  const clientBarEl = document.getElementById('quickPickerClientBar');
+  const searchEl = document.getElementById('quickPickerSearchInput');
+  const previewPayload = window.buildQuickProposalPayload(planKey, planSource, memberIdx);
+
+  if (titleEl) {
+    titleEl.textContent = `${quickPickerContext.mode === 'supplement' ? '⚡ 补充' : '＋ 配置'}【${rule.label}】产品`;
+  }
+  if (clientBarEl) {
+    const c = previewPayload.client || {};
+    const nameStr = c.name || '当前客户';
+    const ageStr = (c.age !== null && c.age !== undefined) ? `${c.age} 岁` : '未设年龄';
+    const genderStr = c.gender === 'F' ? '女' : (c.gender === 'M' ? '男' : '未识别性别');
+    clientBarEl.innerHTML = `<span>👤 目标被保人：<b>${esc(nameStr)}</b>（${esc(genderStr)} · ${esc(ageStr)}）</span><span style="color:var(--primary);font-weight:700;">直通车分类：${esc(rule.expressTab)}</span>`;
+  }
+  if (searchEl) searchEl.value = '';
+  renderQuickPickerList();
+  modal.style.display = 'flex';
+};
+
+window.filterQuickProposalProducts = function (query) {
+  const q = String(query || '').trim().toLowerCase();
+  const all = quickPickerContext.products || [];
+  quickPickerContext.filteredProducts = !q
+    ? all
+    : all.filter((p) => `${p.name || ''} ${p.code || ''} ${p.tag || ''} ${p.desc || ''}`.toLowerCase().includes(q));
+  renderQuickPickerList();
+};
+
+window.selectQuickProposalProduct = function (idx) {
+  const items = quickPickerContext.filteredProducts || [];
+  const selected = items[Number(idx)] || null;
+  window.closeQuickProposalPicker();
+  return window.quickCreateProposalFromCard(
+    quickPickerContext.planKey,
+    quickPickerContext.planSource,
+    quickPickerContext.memberIdx,
+    selected
+  );
+};
+
+window.launchAllExpressProducts = function () {
+  window.closeQuickProposalPicker();
+  return window.quickCreateProposalFromCard(
+    quickPickerContext.planKey,
+    quickPickerContext.planSource,
+    quickPickerContext.memberIdx,
+    null
+  );
+};
+
+window.closeQuickProposalPicker = function () {
+  const modal = document.getElementById('quickProductPickerModal');
+  if (modal) modal.style.display = 'none';
+};
+
+window.buildQuickProposalPayload = function (planKey, planSource = 'dim', memberIdx = null, selectedProduct = null) {
   const m = state.model;
   let targetModel = m;
   let memberName = '';
@@ -2299,15 +2519,18 @@ window.buildQuickProposalPayload = function (planKey, planSource = 'dim', member
   else if (rawGender === '男' || rawGender === 'M' || rawGender === 'male') gender = 'M';
 
   const rule = POI_QUICK_PROPOSAL_MAP[planKey] || { expressTab: '保障', searchHint: '', label: planKey || '产品计划书' };
+  const prod = selectedProduct && typeof selectedProduct === 'object' ? selectedProduct : null;
   return {
     type: 'ws_poi_quick_proposal',
     version: 1,
     timestamp: Date.now(),
     source: planSource || 'dim',
     planKey: String(planKey || ''),
-    planLabel: rule.label,
-    expressTab: rule.expressTab,
-    searchHint: rule.searchHint,
+    planLabel: prod?.name || rule.label,
+    productName: prod?.name || '',
+    productCode: prod?.code || '',
+    expressTab: prod?.expressTab || rule.expressTab,
+    searchHint: prod ? (prod.searchHint || prod.code || prod.name || rule.searchHint) : rule.searchHint,
     client: {
       name: cleanName,
       age: resolvedAge,
@@ -2317,8 +2540,8 @@ window.buildQuickProposalPayload = function (planKey, planSource = 'dim', member
   };
 };
 
-window.quickCreateProposalFromCard = function (planKey, planSource = 'dim', memberIdx = null) {
-  const payload = window.buildQuickProposalPayload(planKey, planSource, memberIdx);
+window.quickCreateProposalFromCard = function (planKey, planSource = 'dim', memberIdx = null, selectedProduct = null) {
+  const payload = window.buildQuickProposalPayload(planKey, planSource, memberIdx, selectedProduct);
   try {
     localStorage.setItem('ws_poi_quick_proposal', JSON.stringify(payload));
   } catch (e) {
@@ -2516,7 +2739,7 @@ function generatePyramidHtml(allPolicies, memberIdx = null, ownerName = '') {
         <div class="pyr-box-bg-count" style="color:${numColor};opacity:${numOpacity};">${count}</div>
         <div class="box-header">
           <div class="cat-name">${item.icon} ${key}</div>
-          <button type="button" class="quick-plan-btn no-export" data-poi-click="quickCreateProposalFromCard" data-stop="1" data-plan-source="pyramid" data-arg="${esc(key)}"${memberAttr} title="前往产品直通车快捷配置 ${esc(key)} 计划书">⚡ 测算</button>
+          <button type="button" class="quick-plan-btn ${isActive ? 'is-supplement' : 'is-config'} no-export" data-poi-click="openQuickProposalPicker" data-stop="1" data-plan-source="pyramid" data-plan-mode="${isActive ? 'supplement' : 'config'}" data-arg="${esc(key)}"${memberAttr} title="${isActive ? `选择产品补充 ${esc(key)} 保障` : `选择产品配置 ${esc(key)} 保障`}">${isActive ? '⚡ 补充' : '＋ 配置'}</button>
         </div>
         ${listHtml}
       </div>
@@ -5225,7 +5448,6 @@ function renderCoverageOverview() {
                 <div class="dim-count-pill" title="个人保单 ${pCnt} 单 / 团体保单 ${gCnt} 单">
                   <span class="cnt-p">个 ${pCnt}</span> · <span class="cnt-g">团 ${gCnt}</span>
                 </div>
-                <button type="button" class="quick-plan-btn no-export" data-poi-click="quickCreateProposalFromCard" data-stop="1" data-plan-source="dim" data-arg="${esc(d)}"${memberAttr} title="前往产品直通车快捷配置 ${esc(d)} 保障计划书">⚡ 测算</button>
               </div>
             </div>
             ${amountHtml}
@@ -5521,7 +5743,7 @@ function generateMedicalResponsibilityBentoCardsHtml(medical, medicalSum, member
           <div style="font-size:11.5px;color:var(--gray);font-style:italic;padding:4px 0;">暂无在案${cat.name}责任</div>
         `}
         <div class="med-cat-foot no-export">
-          <button type="button" class="quick-plan-btn" data-poi-click="quickCreateProposalFromCard" data-stop="1" data-plan-source="medical" data-arg="${esc(cat.name)}"${memberAttr} title="前往产品直通车快捷配置 ${esc(cat.name)} 计划书">⚡ 测算</button>
+          <button type="button" class="quick-plan-btn ${hasItems ? 'is-supplement' : 'is-config'}" data-poi-click="openQuickProposalPicker" data-stop="1" data-plan-source="medical" data-plan-mode="${hasItems ? 'supplement' : 'config'}" data-arg="${esc(cat.name)}"${memberAttr} title="${hasItems ? `选择产品补充 ${esc(cat.name)} 保障` : `选择产品配置 ${esc(cat.name)} 保障`}">${hasItems ? '⚡ 补充' : '＋ 配置'}</button>
         </div>
       </div>
     `;
@@ -9551,6 +9773,18 @@ function renderInsurersLibraryList() {
         if (e.target && e.target.closest && e.target.closest('.quick-plan-btn')) break;
         window.openPolicyDetailModal?.(arg, idxStr !== null ? idx : null);
         break;
+      case "openQuickProposalPicker":
+        window.openQuickProposalPicker?.(arg, el.getAttribute("data-plan-source") || "pyramid", idxStr !== null ? idx : null, el.getAttribute("data-plan-mode") || "config");
+        break;
+      case "selectQuickProposalProduct":
+        window.selectQuickProposalProduct?.(idx);
+        break;
+      case "launchAllExpressProducts":
+        window.launchAllExpressProducts?.();
+        break;
+      case "closeQuickProposalPicker":
+        window.closeQuickProposalPicker?.();
+        break;
       case "quickCreateProposalFromCard":
         window.quickCreateProposalFromCard?.(arg, el.getAttribute("data-plan-source") || "dim", idxStr !== null ? idx : null);
         break;
@@ -9586,6 +9820,7 @@ function renderInsurersLibraryList() {
     if (action === "filterInsurersLibrary") window.filterInsurersLibrary?.(el.value);
     else if (action === "renderProductTagList") window.renderProductTagList?.();
     else if (action === "previewModalBirthdayAge") window.previewModalBirthdayAge?.(el.value);
+    else if (action === "filterQuickProposalProducts") window.filterQuickProposalProducts?.(el.value);
   });
 
   document.addEventListener("keyup", (e) => {

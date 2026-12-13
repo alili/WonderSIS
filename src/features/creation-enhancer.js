@@ -2559,8 +2559,9 @@
           return el.tagName === 'LI';
         });
 
-        if (expressQuickPayload && !rsjd._wsExpressHintApplied && expressQuickPayload.searchHint && searchInp && !searchInp.value && items.length > 0) {
-          var hintLow = String(expressQuickPayload.searchHint).toLowerCase();
+        var preferredSearch = expressQuickPayload && (expressQuickPayload.productCode || expressQuickPayload.searchHint);
+        if (expressQuickPayload && !rsjd._wsExpressHintApplied && preferredSearch && searchInp && !searchInp.value && items.length > 0) {
+          var hintLow = String(preferredSearch).toLowerCase();
           var anyHit = items.some(function (li) {
             var c = String(li.getAttribute('data-code') || '').trim();
             var tEl = li.querySelector('.product_txt');
@@ -2569,11 +2570,15 @@
           });
           rsjd._wsExpressHintApplied = true;
           if (anyHit) {
-            searchInp.value = expressQuickPayload.searchHint;
+            searchInp.value = preferredSearch;
             query = hintLow;
             if (resetBtn) resetBtn.disabled = false;
           }
         }
+
+        var activeTabEl = rsjd ? rsjd.querySelector('.contentProcess > div.processact') : null;
+        var activeTabName = activeTabEl ? String(activeTabEl.textContent || '').replace(/\s+/g, '').trim() : '';
+        var cachedProductsForTab = [];
 
         items.forEach(function (li) {
           var code = String(li.getAttribute('data-code') || '').trim();
@@ -2585,6 +2590,10 @@
           if (isEmpty) {
             li.classList.remove('ws-card-hidden');
             return;
+          }
+
+          if (activeTabName && titleText) {
+            cachedProductsForTab.push({ code: code, name: titleText });
           }
 
           li.classList.add('ws-express-card');
@@ -2611,6 +2620,18 @@
           li.classList.toggle('ws-card-hidden', !matched);
           if (matched) visibleCount += 1;
         });
+
+        if (activeTabName && cachedProductsForTab.length > 0 && typeof localStorage !== 'undefined' && localStorage) {
+          try {
+            var prevRaw = localStorage.getItem('ws_express_products_cache_v1');
+            var cacheMap = prevRaw ? JSON.parse(prevRaw) : {};
+            if (!cacheMap || typeof cacheMap !== 'object') cacheMap = {};
+            cacheMap[activeTabName] = cachedProductsForTab;
+            localStorage.setItem('ws_express_products_cache_v1', JSON.stringify(cacheMap));
+          } catch (e) {
+            // Ignore storage errors
+          }
+        }
       }
 
       var countText = query

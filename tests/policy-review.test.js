@@ -3961,22 +3961,33 @@ test('Policy Review header age input syncs with birthday and coverage cards laun
   assert.equal(sandbox.state.clientAge, 28);
   assert.equal(els.get('head-age-input').value, '28');
 
-  // 3. Coverage cards render .quick-plan-btn.no-export in both pyramid and dims
+  // 3. Coverage cards render dynamic 配置/补充 buttons on pyramid (not on .dim), and open product picker
   sandbox.renderCoverageOverview();
   const covHtml = els.get('coverage-overview-container').innerHTML;
-  assert.ok(covHtml.includes('class="quick-plan-btn no-export"'));
+  assert.equal(covHtml.includes('data-plan-source="dim"'), false, '.dim cards must not have quick-plan-btn');
   assert.ok(covHtml.includes('data-plan-source="pyramid"'));
-  assert.ok(covHtml.includes('data-plan-source="dim"'));
+  assert.ok(covHtml.includes('is-config'));
+  assert.ok(covHtml.includes('＋ 配置'));
+  assert.ok(covHtml.includes('is-supplement'));
+  assert.ok(covHtml.includes('⚡ 补充'));
+  assert.ok(covHtml.includes('data-poi-click="openQuickProposalPicker"'));
 
-  // 4. Launching quick proposal from card posts payload to parent window with unmasked client info
-  const payload = sandbox.quickCreateProposalFromCard('重疾/疾病', 'pyramid', null);
+  // 3b. Product picker lists products and selecting one sends productName & searchHint
+  const pickerProducts = sandbox.getQuickProposalProducts('重疾/疾病');
+  assert.ok(Array.isArray(pickerProducts) && pickerProducts.length >= 2);
+  const picked = pickerProducts[0];
+
+  // 4. Launching quick proposal from picked product posts payload to parent window with unmasked client info
+  const payload = sandbox.quickCreateProposalFromCard('重疾/疾病', 'pyramid', null, picked);
   assert.equal(payload.type, 'ws_poi_quick_proposal');
-  assert.equal(payload.expressTab, '保障');
+  assert.equal(payload.expressTab, picked.expressTab);
+  assert.equal(payload.productName, picked.name);
+  assert.equal(payload.searchHint, picked.searchHint);
   assert.equal(payload.client.name, '王道含');
   assert.equal(payload.client.age, 28);
   assert.equal(payload.client.gender, 'M');
   assert.equal(postedMessages.length, 1);
-  assert.equal(postedMessages[0].msg.expressTab, '保障');
+  assert.equal(postedMessages[0].msg.expressTab, picked.expressTab);
 
   // 5. Host PolicyReviewEnhancer._handlePoiMessage stores payload, clears directData, closes, and navigates
   const prevWin = global.window;
