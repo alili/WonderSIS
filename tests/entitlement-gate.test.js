@@ -390,3 +390,170 @@ test('Left rail MutationObserver converges cleanly without infinite loop when ws
     global.window = prevWin;
   }
 });
+
+test('AccountCenter switches all tabs immediately even if getCatalog hangs, and executes login button cleanly', async () => {
+  const AccountCenter = require('../src/features/account-center');
+
+  const matchSel = (el, sel) => {
+    if (!el || !sel) return false;
+    return sel.split(',').some(s => {
+      s = s.trim();
+      if (s.startsWith('#')) return el.id === s.slice(1);
+      if (s.startsWith('.')) return el.classList.contains(s.slice(1));
+      return el.tagName === s.toUpperCase();
+    });
+  };
+  const makeEl = (tag, opts = {}) => {
+    const cls = new Set(opts.classes || []);
+    const attrs = Object.assign({}, opts.attrs || {});
+    const listeners = {};
+    const el = {
+      tagName: String(tag || 'div').toUpperCase(),
+      id: opts.id || '',
+      value: opts.value || '',
+      disabled: false,
+      _html: '',
+      textContent: opts.textContent || '',
+      style: {},
+      dataset: {},
+      children: [],
+      parentNode: null,
+      get className() { return Array.from(cls).join(' '); },
+      set className(v) { cls.clear(); String(v || '').split(/\s+/).filter(Boolean).forEach(x => cls.add(x)); },
+      get innerHTML() { return this._html; },
+      set innerHTML(v) {
+        this._html = String(v || '');
+        if (this.id === 'wsAccountCenterModal') {
+          this.children = [];
+          const tabRe = /data-tab="([^"]+)"/g;
+          let m;
+          while ((m = tabRe.exec(this._html)) !== null) {
+            const tabId = m[1];
+            const classes = ['ws-ac-tab'];
+            if (this._html.includes(`ws-ac-tab active" data-tab="${tabId}"`)) classes.push('active');
+            this.children.push(makeEl('button', { classes, attrs: { 'data-tab': tabId } }));
+          }
+          if (this._html.includes('id="wsAcDoLoginBtn"')) {
+            this.children.push(makeEl('input', { id: 'wsAcLoginAgentCode' }));
+            this.children.push(makeEl('input', { id: 'wsAcLoginCompanyCode' }));
+            this.children.push(makeEl('input', { id: 'wsAcLoginInviteCode' }));
+            this.children.push(makeEl('input', { id: 'wsAcApiBaseInput', value: 'https://wondersis-api.nemo611.workers.dev' }));
+            this.children.push(makeEl('button', { id: 'wsAcDoLoginBtn', textContent: '立即连接并同步工号' }));
+            this.children.push(makeEl('span', { id: 'wsAcLoginStatus' }));
+          }
+        }
+      },
+      contains: (node) => {
+        let cur = node;
+        while (cur) {
+          if (cur === el) return true;
+          cur = cur.parentNode;
+        }
+        return false;
+      },
+      classList: {
+        add: (...c) => c.forEach(x => cls.add(x)),
+        remove: (...c) => c.forEach(x => cls.delete(x)),
+        contains: (c) => cls.has(c),
+        toggle: (c, f) => (f === undefined ? (cls.has(c) ? (cls.delete(c), false) : (cls.add(c), true)) : (f ? (cls.add(c), true) : (cls.delete(c), false))),
+      },
+      getAttribute: (k) => (k in attrs ? attrs[k] : null),
+      setAttribute: (k, v) => { attrs[k] = String(v); },
+      appendChild: (c) => { c.parentNode = el; el.children.push(c); return c; },
+      removeChild: (c) => { const idx = el.children.indexOf(c); if (idx >= 0) el.children.splice(idx, 1); },
+      addEventListener: (ev, fn) => { listeners[ev] = listeners[ev] || []; listeners[ev].push(fn); },
+      click: () => { (listeners.click || []).forEach(fn => fn({ preventDefault() {}, stopPropagation() {}, target: el })); },
+      querySelectorAll: (sel) => {
+        const res = [];
+        const walk = (n) => { for (const c of n.children || []) { if (matchSel(c, sel)) res.push(c); walk(c); } };
+        walk(el);
+        return res;
+      },
+      querySelector: (sel) => el.querySelectorAll(sel)[0] || null,
+    };
+    return el;
+  };
+
+  const doc = {
+    head: makeEl('head'),
+    body: makeEl('body'),
+    activeElement: null,
+    createElement: (tag) => makeEl(tag),
+    getElementById: (id) => doc.body.querySelector('#' + id) || doc.head.querySelector('#' + id),
+    querySelectorAll: (sel) => doc.body.querySelectorAll(sel),
+    querySelector: (sel) => doc.body.querySelector(sel),
+  };
+
+  let cachedSess = null;
+  const mockClient = {
+    PRIVACY_NOTICE_TEXT: PRIVACY_TEXT,
+    getCachedSnapshot: () => (cachedSess ? cachedSess.snapshot : null),
+    getCachedSessionSync: () => cachedSess,
+    loadSession: () => Promise.resolve(cachedSess),
+    getCatalog: () => new Promise(() => {}), // deliberately hangs
+    detectAiaAgentIdentity: () => ({ agentCode: '', companyCode: '' }),
+    getApiBase: () => 'https://wondersis-api.nemo611.workers.dev',
+    setApiBase: (u) => Promise.resolve(u),
+    ensureSession: (opts) => {
+      if (!opts || !opts.agentCode || opts.agentCode.length < 3) return Promise.resolve(null);
+      cachedSess = {
+        agentCode: opts.agentCode,
+        token: 'tok_123',
+        snapshot: {
+          user: { agentCode: opts.agentCode, pointsBalance: 1000 },
+          entitlements: { trialActive: true, trialDaysLeft: 7 },
+          poiQuota: { total: 3, freeRemaining: 3 },
+          referral: { inviteCode: 'WS-TEST01', invitedCount: 0, totalEarnedPoints: 0 },
+        },
+      };
+      return Promise.resolve(cachedSess);
+    },
+    refreshMe: () => Promise.resolve(cachedSess),
+    getPointsLedger: () => Promise.resolve({ items: [] }),
+    getMyPacks: () => Promise.resolve({ owned: [], joined: [] }),
+    getReferralSummary: () => Promise.resolve({ records: [], rewardConfig: { inviter: 1000, invitee: 1000 } }),
+  };
+
+  const prevDoc = global.document;
+  const prevWin = global.window;
+  const prevWS = global.WonderSIS;
+  global.document = doc;
+  global.window = global;
+  global.WonderSIS = { AccountClient: mockClient };
+
+  try {
+    AccountCenter.open('profile');
+    const modal = doc.getElementById('wsAccountCenterModal');
+    assert.ok(modal, 'modal must render');
+
+    // Even when getCatalog hangs, all 4 subsequent tabs must switch immediately
+    for (const tabId of ['subscription', 'wallet', 'packs', 'referral']) {
+      const tabBtn = modal.querySelectorAll('.ws-ac-tab').find(b => b.getAttribute('data-tab') === tabId);
+      assert.ok(tabBtn, `tab ${tabId} must exist`);
+      tabBtn.click();
+      const activeBtn = modal.querySelectorAll('.ws-ac-tab').find(b => b.classList.contains('active'));
+      assert.equal(activeBtn && activeBtn.getAttribute('data-tab'), tabId, `tab ${tabId} must become active immediately`);
+      assert.ok(modal.querySelector('#wsAcDoLoginBtn'), `tab ${tabId} must render login card when offline`);
+    }
+
+    // Empty agentCode shows inline error and re-enables button
+    modal.querySelector('#wsAcLoginAgentCode').value = '';
+    modal.querySelector('#wsAcDoLoginBtn').click();
+    await new Promise(r => setTimeout(r, 20));
+    assert.equal(modal.querySelector('#wsAcDoLoginBtn').disabled, false);
+    assert.ok(modal.querySelector('#wsAcLoginStatus').textContent.includes('工号'));
+
+    // Valid agentCode connects and renders authenticated referral tab
+    modal.querySelector('#wsAcLoginAgentCode').value = 'CN888888';
+    modal.querySelector('#wsAcDoLoginBtn').click();
+    await new Promise(r => setTimeout(r, 30));
+    assert.equal(modal.querySelector('#wsAcDoLoginBtn'), null, 'login form must be replaced by authenticated referral content');
+    assert.ok(modal.innerHTML.includes('WS-TEST01'), 'referral invite code must render after login');
+
+    AccountCenter.close();
+  } finally {
+    global.document = prevDoc;
+    global.window = prevWin;
+    global.WonderSIS = prevWS;
+  }
+});

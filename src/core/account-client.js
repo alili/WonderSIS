@@ -346,6 +346,13 @@
 
       if (shouldProxyViaBackground()) {
         return new Promise(function (resolve, reject) {
+          var settled = false;
+          var timeoutMs = typeof options.timeoutMs === 'number' ? options.timeoutMs : 15000;
+          var timer = setTimeout(function () {
+            if (settled) return;
+            settled = true;
+            directFetch(url, method, headers, payload, options.timeoutMs).then(resolve, reject);
+          }, timeoutMs);
           try {
             chrome.runtime.sendMessage(
               {
@@ -356,13 +363,16 @@
                 body: payload
               },
               function (resp) {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
                 if (chrome.runtime && chrome.runtime.lastError) {
                   // 降级直连 fetch
-                  directFetch(url, method, headers, payload).then(resolve, reject);
+                  directFetch(url, method, headers, payload, options.timeoutMs).then(resolve, reject);
                   return;
                 }
                 if (!resp) {
-                  reject(new Error('网络代理无响应'));
+                  directFetch(url, method, headers, payload, options.timeoutMs).then(resolve, reject);
                   return;
                 }
                 if (resp.networkError) {
@@ -373,24 +383,35 @@
               }
             );
           } catch (err) {
-            directFetch(url, method, headers, payload).then(resolve, reject);
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            directFetch(url, method, headers, payload, options.timeoutMs).then(resolve, reject);
           }
         });
       }
 
-      return directFetch(url, method, headers, payload);
+      return directFetch(url, method, headers, payload, options.timeoutMs);
     });
   }
 
-  function directFetch(url, method, headers, body) {
+  function directFetch(url, method, headers, body, timeoutMs) {
     if (typeof fetch !== 'function') {
       return Promise.reject(new Error('当前环境不支持 fetch'));
     }
-    return fetch(url, {
+    var ms = typeof timeoutMs === 'number' ? timeoutMs : 12000;
+    var controller = typeof AbortController === 'function' ? new AbortController() : null;
+    var timer = controller ? setTimeout(function () {
+      try { controller.abort(); } catch (e) {}
+    }, ms) : null;
+    var fetchOpts = {
       method: method,
       headers: headers,
       body: body
-    }).then(function (res) {
+    };
+    if (controller) fetchOpts.signal = controller.signal;
+    return fetch(url, fetchOpts).then(function (res) {
+      if (timer) clearTimeout(timer);
       return res.text().then(function (txt) {
         var data = safeJsonParse(txt);
         return {
@@ -399,6 +420,12 @@
           data: data !== null ? data : { raw: txt }
         };
       });
+    }, function (err) {
+      if (timer) clearTimeout(timer);
+      if (err && err.name === 'AbortError') {
+        throw new Error('请求超时，请检查网络或云端服务地址');
+      }
+      throw err;
     });
   }
 

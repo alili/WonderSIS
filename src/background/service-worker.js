@@ -587,12 +587,19 @@
           sendResponse({ ok: false, status: 400, networkError: true, error: '非法 API 地址' });
           return false;
         }
-        fetch(reqUrl, {
+        var controller = typeof AbortController === 'function' ? new AbortController() : null;
+        var timeoutId = controller ? setTimeout(function () {
+          try { controller.abort(); } catch (e) {}
+        }, 12000) : null;
+        var fetchInit = {
           method: message.method || 'GET',
           headers: message.headers || {},
           body: message.body
-        })
+        };
+        if (controller) fetchInit.signal = controller.signal;
+        fetch(reqUrl, fetchInit)
           .then(function (resp) {
+            if (timeoutId) clearTimeout(timeoutId);
             return resp.text().then(function (txt) {
               var parsed = null;
               try {
@@ -604,11 +611,13 @@
             });
           })
           .catch(function (err) {
+            if (timeoutId) clearTimeout(timeoutId);
+            var isAbort = err && err.name === 'AbortError';
             sendResponse({
               ok: false,
               status: 0,
               networkError: true,
-              error: err && err.message ? err.message : '网络请求失败'
+              error: isAbort ? '请求超时，请检查网络连接' : (err && err.message ? err.message : '网络请求失败')
             });
           });
         return true;

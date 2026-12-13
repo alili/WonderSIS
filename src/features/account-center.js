@@ -15,7 +15,10 @@
     referrals: null,
     selectedPackUsage: null,
     activeWechatOrder: null,
-    pollTimer: null
+    pollTimer: null,
+    loggingIn: false,
+    loginStatus: null,
+    loadSeq: 0
   };
 
   function getClient() {
@@ -127,36 +130,56 @@
     if (el && el.parentNode) el.parentNode.removeChild(el);
   }
 
+  function shouldDeferBackgroundRerender(overlay) {
+    if (uiState.loggingIn) return true;
+    if (!overlay || typeof document === 'undefined') return false;
+    var active = document.activeElement;
+    if (!active || active === document.body) return false;
+    var tag = String(active.tagName || '').toUpperCase();
+    if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') return false;
+    return typeof overlay.contains === 'function' ? overlay.contains(active) : false;
+  }
+
   function ensureLoadedData() {
     var client = getClient();
     if (!client) return Promise.resolve();
     uiState.snapshot = client.getCachedSnapshot();
-    var tasks = [];
-    tasks.push(
-      client.getCatalog().then(function (cat) { uiState.catalog = cat; }).catch(function () {})
-    );
-    var sess = client.getCachedSessionSync();
-    if (sess && sess.token) {
+    var sessionPrep = typeof client.loadSession === 'function'
+      ? client.loadSession().then(function (loaded) {
+          if (loaded && loaded.snapshot) uiState.snapshot = loaded.snapshot;
+          return loaded;
+        }).catch(function () { return client.getCachedSessionSync(); })
+      : Promise.resolve(client.getCachedSessionSync());
+
+    return sessionPrep.then(function (sess) {
+      var tasks = [];
       tasks.push(
-        client.refreshMe().then(function (nextSess) {
-          if (nextSess && nextSess.snapshot) uiState.snapshot = nextSess.snapshot;
-        }).catch(function () {})
+        client.getCatalog().then(function (cat) { uiState.catalog = cat; }).catch(function () {})
       );
-      if (uiState.activeTab === 'wallet') {
-        tasks.push(client.getPointsLedger(30).then(function (r) { uiState.ledger = r.items || []; }).catch(function () {}));
-      } else if (uiState.activeTab === 'packs') {
-        tasks.push(client.getMyPacks().then(function (r) { uiState.packs = r; }).catch(function () {}));
-      } else if (uiState.activeTab === 'referral') {
-        tasks.push(client.getReferralSummary().then(function (r) { uiState.referrals = r; }).catch(function () {}));
+      if (sess && sess.token) {
+        tasks.push(
+          client.refreshMe().then(function (nextSess) {
+            if (nextSess && nextSess.snapshot) uiState.snapshot = nextSess.snapshot;
+          }).catch(function () {})
+        );
+        if (uiState.activeTab === 'wallet') {
+          tasks.push(client.getPointsLedger(30).then(function (r) { uiState.ledger = r.items || []; }).catch(function () {}));
+        } else if (uiState.activeTab === 'packs') {
+          tasks.push(client.getMyPacks().then(function (r) { uiState.packs = r; }).catch(function () {}));
+        } else if (uiState.activeTab === 'referral') {
+          tasks.push(client.getReferralSummary().then(function (r) { uiState.referrals = r; }).catch(function () {}));
+        }
       }
-    }
-    return Promise.all(tasks);
+      return Promise.all(tasks);
+    });
   }
 
   function renderLoginRequiredHtml() {
     var client = getClient();
     var detected = client ? client.detectAiaAgentIdentity() : { agentCode: '', companyCode: '' };
     var apiBase = client ? client.getApiBase() : '';
+    var st = uiState.loginStatus;
+    var stColor = st && st.type === 'error' ? '#dc2626' : (st && st.type === 'success' ? '#059669' : '#475569');
     return [
       '<div class="ws-ac-card">',
       '<div class="ws-ac-card-title">工号登录与云端同步</div>',
@@ -169,7 +192,10 @@
       '<div class="ws-ac-field"><label class="ws-ac-label">邀请码（新工号选填，双方各获 1,000 积分）</label><input id="wsAcLoginInviteCode" class="ws-ac-input" placeholder="好友邀请码"></div>',
       '<div class="ws-ac-field"><label class="ws-ac-label">云端服务地址</label><input id="wsAcApiBaseInput" class="ws-ac-input" value="' + esc(apiBase) + '"></div>',
       '</div>',
-      '<button type="button" id="wsAcDoLoginBtn" class="ws-ac-btn ws-ac-btn-primary">立即连接并同步工号</button>',
+      '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">',
+      '<button type="button" id="wsAcDoLoginBtn" class="ws-ac-btn ws-ac-btn-primary"' + (uiState.loggingIn ? ' disabled' : '') + '>' + (uiState.loggingIn ? '正在连接...' : '立即连接并同步工号') + '</button>',
+      '<span id="wsAcLoginStatus" class="ws-ac-muted" style="color:' + stColor + ';font-weight:600;">' + esc(st ? st.message : '') + '</span>',
+      '</div>',
       '</div>'
     ].join('');
   }
@@ -564,36 +590,78 @@
     var client = getClient();
     var closeBtn = overlay.querySelector('#wsAcCloseBtn');
     if (closeBtn) closeBtn.addEventListener('click', close);
-    overlay.addEventListener('click', function (e) {
-      if (e.target === overlay) close();
-    });
+    if (!overlay.dataset || !overlay.dataset.wsBackdropBound) {
+      if (overlay.dataset) overlay.dataset.wsBackdropBound = '1';
+      overlay.addEventListener('click', function (e) {
+        if (e.target === overlay) close();
+      });
+    }
 
     overlay.querySelectorAll('.ws-ac-tab').forEach(function (btn) {
       btn.addEventListener('click', function () {
         stopOrderPolling();
-        uiState.activeTab = btn.getAttribute('data-tab') || 'profile';
-        ensureLoadedData().then(renderModal);
+        var nextTab = btn.getAttribute('data-tab') || 'profile';
+        if (nextTab === uiState.activeTab) return;
+        uiState.activeTab = nextTab;
+        uiState.loginStatus = null;
+        renderModal();
+        var seq = ++uiState.loadSeq;
+        ensureLoadedData().then(function () {
+          if (!uiState.open || seq !== uiState.loadSeq) return;
+          if (shouldDeferBackgroundRerender(document.getElementById(MODAL_ID))) return;
+          renderModal();
+        });
       });
     });
 
     var doLoginBtn = overlay.querySelector('#wsAcDoLoginBtn');
     if (doLoginBtn && client) {
       doLoginBtn.addEventListener('click', function () {
+        if (uiState.loggingIn) return;
         var agentCode = (overlay.querySelector('#wsAcLoginAgentCode') || {}).value || '';
         var companyCode = (overlay.querySelector('#wsAcLoginCompanyCode') || {}).value || '';
         var inviteCode = (overlay.querySelector('#wsAcLoginInviteCode') || {}).value || '';
         var apiBase = (overlay.querySelector('#wsAcApiBaseInput') || {}).value || '';
+        uiState.loggingIn = true;
+        uiState.loginStatus = { type: 'info', message: '正在连接云端并同步工号...' };
         doLoginBtn.disabled = true;
+        doLoginBtn.textContent = '正在连接...';
+        var statusEl = overlay.querySelector('#wsAcLoginStatus');
+        if (statusEl) {
+          statusEl.style.color = '#475569';
+          statusEl.textContent = uiState.loginStatus.message;
+        }
         client.setApiBase(apiBase).then(function () {
           return client.ensureSession({ agentCode: agentCode, companyCode: companyCode, inviteCode: inviteCode, force: true });
         }).then(function (sess) {
           if (!sess) throw new Error('请输入有效的 3-32 位工号');
           uiState.snapshot = sess.snapshot;
+          uiState.loginStatus = null;
+          uiState.loggingIn = false;
           toast('工号同步成功', 'success');
-          return ensureLoadedData();
-        }).then(renderModal).catch(function (err) {
-          doLoginBtn.disabled = false;
-          toast(err.message || '连接失败', 'error');
+          if (uiState.open) renderModal();
+          var seq = ++uiState.loadSeq;
+          ensureLoadedData().then(function () {
+            if (!uiState.open || seq !== uiState.loadSeq) return;
+            if (shouldDeferBackgroundRerender(document.getElementById(MODAL_ID))) return;
+            renderModal();
+          });
+        }).catch(function (err) {
+          uiState.loggingIn = false;
+          var msg = (err && err.message) ? err.message : '连接失败';
+          uiState.loginStatus = { type: 'error', message: msg };
+          var modalEl = document.getElementById(MODAL_ID);
+          var btnNow = modalEl ? modalEl.querySelector('#wsAcDoLoginBtn') : doLoginBtn;
+          if (btnNow) {
+            btnNow.disabled = false;
+            btnNow.textContent = '立即连接并同步工号';
+          }
+          var stNow = modalEl ? modalEl.querySelector('#wsAcLoginStatus') : statusEl;
+          if (stNow) {
+            stNow.style.color = '#dc2626';
+            stNow.textContent = msg;
+          }
+          toast(msg, 'error');
         });
       });
     }
@@ -876,8 +944,14 @@
   function open(defaultTab) {
     uiState.activeTab = defaultTab || 'profile';
     uiState.open = true;
+    uiState.loginStatus = null;
     renderModal();
-    ensureLoadedData().then(renderModal);
+    var seq = ++uiState.loadSeq;
+    ensureLoadedData().then(function () {
+      if (!uiState.open || seq !== uiState.loadSeq) return;
+      if (shouldDeferBackgroundRerender(document.getElementById(MODAL_ID))) return;
+      renderModal();
+    });
   }
 
   function makeUserRightsSvg() {
