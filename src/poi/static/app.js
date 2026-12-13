@@ -502,6 +502,105 @@ window.resetAllColorsAndBenchmarks = function () {
 
 
 // 模态弹窗控制
+function parsePolicyMoneyVal(raw) {
+  if (raw === null || raw === undefined || raw === '') return 0;
+  const n = typeof raw === 'number' ? raw : parseFloat(String(raw).replace(/,/g, '').trim());
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+function fmtPolicyValueDisplay(yuan) {
+  const n = Number(yuan) || 0;
+  if (n >= 10000) {
+    const w = n / 10000;
+    return `${w % 1 === 0 ? w : w.toFixed(2).replace(/\.?0+$/, '')} 万元`;
+  }
+  const hasFrac = Math.abs(n % 1) > 1e-6;
+  return `${n.toLocaleString('en-US', { minimumFractionDigits: hasFrac ? 2 : 0, maximumFractionDigits: 2 })} 元`;
+}
+
+function isValueFocusedPolicy(p) {
+  if (!p || isRiderPolicy(p)) return false;
+  const text = `${p.保险条款名称 || p.条款名称 || ''}${p.险种类别 || ''}`;
+  return /(终身寿|增额|寿险|两全|年金|养老|分红|万能)/.test(text);
+}
+
+function renderPolicyValueStripHtml(p) {
+  if (!p) return '';
+  const rawCv = p.现金价值 ?? p.详情?.属性?.现金价值;
+  const hasExplicitCv = rawCv !== null && rawCv !== undefined && String(rawCv).trim() !== '' && String(rawCv).trim() !== '-';
+  const cvNum = parsePolicyMoneyVal(rawCv);
+  const paidNum = parsePolicyMoneyVal(p.已交保费 ?? p.累计交费 ?? p.详情?.已交保费合计 ?? p.详情?.属性?.已交保费);
+  const divNum = parsePolicyMoneyVal(p.累计红利 ?? p.详情?.属性?.累计红利);
+  const accNum = parsePolicyMoneyVal(p.账户价值 ?? p.详情?.属性?.账户价值);
+
+  if (!(cvNum > 0 || divNum > 0 || accNum > 0 || isValueFocusedPolicy(p))) {
+    return '';
+  }
+
+  const metrics = [];
+  const cvText = cvNum > 0 ? fmtPolicyValueDisplay(cvNum) : (hasExplicitCv ? '0 元' : '未披露');
+  const cvTitle = cvNum > 0 ? `${cvNum.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} 元` : '';
+  metrics.push({
+    label: '当前现金价值',
+    value: cvText,
+    title: cvTitle,
+    cls: 'is-primary',
+  });
+
+  if (paidNum > 0) {
+    metrics.push({
+      label: '累计已交保费',
+      value: fmtPolicyValueDisplay(paidNum),
+      title: `${paidNum.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} 元`,
+      cls: '',
+    });
+  }
+
+  if (cvNum > 0 && paidNum > 0) {
+    const ratioPct = ((cvNum / paidNum) * 100).toFixed(1);
+    metrics.push({
+      label: '现价 / 已交比',
+      value: `${ratioPct}%`,
+      title: `当前现金价值占累计已交保费 ${ratioPct}%`,
+      cls: cvNum >= paidNum ? 'is-ratio-ok' : '',
+    });
+  }
+
+  if (divNum > 0 || /分红/.test(p.保险条款名称 || p.条款名称 || '')) {
+    metrics.push({
+      label: '累计红利',
+      value: divNum > 0 ? fmtPolicyValueDisplay(divNum) : '0 元',
+      title: divNum > 0 ? `${divNum.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} 元` : '',
+      cls: '',
+    });
+  }
+
+  if (accNum > 0 || /万能/.test(p.保险条款名称 || p.条款名称 || '')) {
+    metrics.push({
+      label: '账户价值',
+      value: accNum > 0 ? fmtPolicyValueDisplay(accNum) : '0 元',
+      title: accNum > 0 ? `${accNum.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} 元` : '',
+      cls: '',
+    });
+  }
+
+  return `
+    <div class="policy-value-strip">
+      <div class="policy-value-head">
+        <span class="policy-value-title">💎 保单价值概览</span>
+      </div>
+      <div class="policy-value-grid">
+        ${metrics.map(m => `
+          <div class="policy-value-item ${m.cls === 'is-primary' ? 'is-primary' : ''}"${m.title ? ` title="${esc(m.title)}"` : ''}>
+            <div class="policy-value-label">${esc(m.label)}</div>
+            <div class="policy-value-num ${m.cls === 'is-ratio-ok' ? 'is-ratio-ok' : ''}">${esc(m.value)}</div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
 function openPolicyDetailModal(categoryKey, memberIdx = null) {
   const m = state.model;
   if (!m) return;
@@ -540,6 +639,7 @@ function openPolicyDetailModal(categoryKey, memberIdx = null) {
               <th style="white-space:nowrap;">保险公司</th>
               <th style="min-width:180px;">保险条款</th>
               <th style="white-space:nowrap;">险种类别</th>
+              <th style="white-space:nowrap;">现金价值</th>
               <th style="white-space:nowrap;">身故受益人</th>
               <th style="white-space:nowrap;">团/个</th>
               <th style="white-space:nowrap;">生效日期</th>
@@ -547,16 +647,21 @@ function openPolicyDetailModal(categoryKey, memberIdx = null) {
             </tr>
           </thead>
           <tbody>
-            ${filtered.map((p, idx) => `<tr class="policy-modal-row${idx === 0 ? ' is-active' : ''}" data-poi-click="switchPolicyDetailTab" data-idx="${idx}">
+            ${filtered.map((p, idx) => {
+              const rowCv = parsePolicyMoneyVal(p.现金价值 ?? p.详情?.属性?.现金价值);
+              const rowCvTitle = rowCv > 0 ? `${rowCv.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} 元` : '';
+              return `<tr class="policy-modal-row${idx === 0 ? ' is-active' : ''}" data-poi-click="switchPolicyDetailTab" data-idx="${idx}">
               ${m.is_family ? `<td><span class="tag tag-mid member-tag" style="white-space:nowrap;">${esc(p.member_name || "本人")}</span></td>` : ""}
               <td style="white-space:nowrap;"><b>${esc(p.公司)}</b></td>
               <td><span style="font-weight:700;color:var(--deep);">${esc(p.保险条款名称)}</span></td>
               <td>${getCategoryBadgeHtml(p.险种类别)}</td>
+              <td style="white-space:nowrap;font-weight:700;color:${rowCv > 0 ? '#047857' : 'var(--gray)'};"${rowCvTitle ? ` title="${esc(rowCvTitle)}"` : ''}>${rowCv > 0 ? esc(fmtPolicyValueDisplay(rowCv)) : '—'}</td>
               <td>${getBeneficiaryBadgeHtml(p.身故受益人, p)}</td>
               <td>${p.团个 === "团体" ? "<span class='tag tag-mid tag-nowrap'>团体</span>" : "<span class='tag tag-ok tag-nowrap'>个人</span>"}</td>
               <td style="white-space:nowrap;font-size:11.5px;color:var(--gray);">${esc(p.生效日期)}</td>
               <td style="white-space:nowrap;font-size:11.5px;color:var(--gray);">${esc(p.满期日期)}</td>
-            </tr>`).join("")}
+            </tr>`;
+            }).join("")}
           </tbody>
         </table>
       </div>
@@ -603,6 +708,10 @@ function openPolicyDetailModal(categoryKey, memberIdx = null) {
           if (p.保单号) metaParts.push(`<span>保单号：<b>${esc(p.保单号)}</b></span>`);
           if (p.生效日期) metaParts.push(`<span>生效：<b>${esc(p.生效日期)}</b></span>`);
           if (p.满期日期) metaParts.push(`<span>满期：<b>${esc(p.满期日期)}</b></span>`);
+          const payFreq = p.详情?.属性?.交费频率;
+          const payTerm = p.详情?.属性?.交费期间;
+          const payParts = [payFreq, payTerm].filter(v => v && v !== '-' && v !== '—');
+          if (payParts.length > 0) metaParts.push(`<span>交费：<b>${esc(payParts.join(' · '))}</b></span>`);
 
           return `
             <div
@@ -874,6 +983,7 @@ function getPolicySingleFeatureHtml(p, ai, idx) {
 
   return `
     <div class="policy-single-feature">
+      ${renderPolicyValueStripHtml(p)}
       ${renderCoreCoverageHtml(p, ai)}
       ${notes.length > 0 ? `<div class="policy-detail-notes">${notes.join("")}</div>` : ''}
     </div>

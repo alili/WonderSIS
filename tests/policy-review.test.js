@@ -2323,3 +2323,134 @@ test('Policy Review detail modal omits holistic banner, separates policies into 
   assert.equal(rowNodes[0].classList.contains('is-active'), false);
   assert.equal(rowNodes[1].classList.contains('is-active'), true);
 });
+
+test('Policy Review engine populates 已交保费 fallback and detail modal displays cash value & value strip for whole-life policies', async () => {
+  const vm = require('node:vm');
+  const engineUrl = pathToFileURL(path.join(ROOT, 'src/poi/static/poi_engine.js')).href;
+  const engine = await import(engineUrl);
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'src/poi/index.html'), 'utf8');
+  const appSrc = fs.readFileSync(path.join(ROOT, 'src/poi/static/app.js'), 'utf8');
+
+  assert.ok(indexHtml.includes('.policy-value-strip {'), 'index.html must style .policy-value-strip');
+
+  const raw = {
+    meta: { 客户姓名: '王道含', 生成日期: '2026-07-29' },
+    overview: {},
+    insured_policies: [
+      {
+        保单号: 'P000**2108',
+        公司: '招商信诺',
+        保险条款名称: '招商信诺和瑞五号终身寿险(分红型)',
+        团个: '个人',
+        险种类别: '人寿-终身寿险',
+        投保人: '本人',
+        生效日期: '2023-08-26',
+        满期日期: '终身',
+        主附险: '主险',
+        可解读: true
+      },
+      {
+        保单号: 'H209**5566',
+        公司: '友邦人寿',
+        保险条款名称: '友邦传世无忧(2022)高端医疗保险',
+        团个: '个人',
+        险种类别: '健康-医疗保险',
+        投保人: '本人',
+        生效日期: '2025-09-04',
+        满期日期: '2026-09-04',
+        主附险: '主险',
+        可解读: true
+      }
+    ],
+    applicant_policies: [],
+    coverage_summary: {},
+    monthly: [],
+    annual: {},
+    policy_details: [
+      {
+        保单号: 'P000**2108',
+        条款名称: '招商信诺和瑞五号终身寿险(分红型)',
+        属性: {
+          交费频率: '年交',
+          交费期间: '交3年',
+          已交保费: '600,000.00',
+          现金价值: '518,390.89',
+          账户价值: '0.00',
+          累计红利: '4,960.71'
+        },
+        已交保费合计: null,
+        保障责任: [
+          { 序号: '01', 责任: '身故-疾病/非意外', 金额: '964,960.71' }
+        ]
+      },
+      {
+        保单号: 'H209**5566',
+        条款名称: '友邦传世无忧(2022)高端医疗保险',
+        属性: {
+          已交保费: '16,318.00',
+          现金价值: '0.00'
+        },
+        保障责任: [
+          { 序号: '01', 责任: '一般医疗-住院', 金额: '8,000,000.00' }
+        ]
+      }
+    ],
+    family_list: {},
+    coverage_detail: {},
+    future_detail: {}
+  };
+
+  const built = engine.build(raw);
+  const lifePolicy = built.person.personal.find(p => p.保单号 === 'P000**2108');
+  assert.equal(lifePolicy.已交保费, '600,000.00', 'build() must fall back to det.属性.已交保费 when 已交保费合计 is null');
+  assert.equal(lifePolicy.现金价值, '518,390.89');
+  assert.equal(lifePolicy.累计红利, '4,960.71');
+
+  const els = new Map();
+  const makeNode = (id = '') => ({
+    id, innerHTML: '', textContent: '', style: {},
+    classList: { add() {}, remove() {}, contains: () => false, toggle() {} },
+    querySelector: () => null, querySelectorAll: () => [],
+    addEventListener() {}, appendChild() {}, setAttribute() {}, getAttribute: () => null
+  });
+  for (const id of ['policyModal', 'modalTitle', 'modalBody']) els.set(id, makeNode(id));
+  const fakeDoc = {
+    documentElement: { style: { setProperty() {} } },
+    body: makeNode('body'),
+    getElementById: (id) => els.get(id) || null,
+    querySelector: () => null, querySelectorAll: () => [],
+    addEventListener() {}, createElement: () => makeNode()
+  };
+  const sandbox = {
+    console, Math, Date, Set, Map, Array, Object, String, Number, Boolean, JSON, RegExp,
+    parseInt, parseFloat, isNaN, encodeURIComponent, decodeURIComponent,
+    setTimeout: () => 0, clearTimeout: () => {},
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    indexedDB: undefined,
+    document: fakeDoc,
+    navigator: { userAgent: 'node' },
+    location: { search: '', href: 'http://localhost/' },
+    addEventListener() {}, removeEventListener() {},
+    echarts: { init: () => ({ setOption() {}, resize() {}, dispose() {} }), graphic: { LinearGradient: function () {} } }
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(appSrc, sandbox);
+  vm.runInContext('globalThis.state = state;', sandbox);
+  sandbox.state.model = built;
+
+  sandbox.openPolicyDetailModal('终身寿险');
+  const lifeHtml = els.get('modalBody').innerHTML;
+  assert.ok(lifeHtml.includes('<th style="white-space:nowrap;">现金价值</th>'), 'modal table must include 现金价值 column');
+  assert.ok(lifeHtml.includes('51.84 万元'), 'modal must format 518,390.89 as 51.84 万元');
+  assert.ok(lifeHtml.includes('class="policy-value-strip"'), 'whole-life policy must render .policy-value-strip');
+  assert.ok(lifeHtml.includes('当前现金价值') && lifeHtml.includes('累计已交保费') && lifeHtml.includes('60 万元'));
+  assert.ok(lifeHtml.includes('现价 / 已交比') && lifeHtml.includes('86.4%'));
+  assert.ok(lifeHtml.includes('累计红利') && lifeHtml.includes('4,960.71 元'));
+  assert.ok(lifeHtml.includes('年交 · 交3年'));
+
+  sandbox.openPolicyDetailModal('医疗保险');
+  const medHtml = els.get('modalBody').innerHTML;
+  assert.equal(medHtml.includes('class="policy-value-strip"'), false, 'pure medical policy with 0 cash value must not render .policy-value-strip');
+});

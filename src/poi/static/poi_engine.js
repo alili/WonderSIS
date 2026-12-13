@@ -4103,7 +4103,9 @@ export function build(raw) {
     p['可解读'] = Boolean(det.可解读 !== undefined ? det.可解读 : p.可解读);
     p['保障责任'] = det.保障责任 || [];
     p['年度保费'] = det.年度保费 || {};
-    p['已交保费'] = det.已交保费合计 !== undefined ? det.已交保费合计 : null;
+    p['已交保费'] = (det.已交保费合计 !== undefined && det.已交保费合计 !== null)
+      ? det.已交保费合计
+      : (det.属性?.已交保费 ?? (r.累计交费 ? parse_amount(r.累计交费) : null));
     p['待交保费'] = det.待交保费合计 !== undefined ? det.待交保费合计 : null;
     p['现金价值'] = det.属性?.现金价值 || null;
     p['账户价值'] = det.属性?.账户价值 || null;
@@ -4408,7 +4410,9 @@ export function build(raw) {
       可解读: Boolean(det.可解读 !== undefined ? det.可解读 : r.可解读),
       保障责任: det.保障责任 || [],
       年度保费: det.年度保费 || {},
-      已交保费: det.已交保费合计 !== undefined ? det.已交保费合计 : (r.累计交费 ? parse_amount(r.累计交费) : null),
+      已交保费: (det.已交保费合计 !== undefined && det.已交保费合计 !== null)
+        ? det.已交保费合计
+        : (det.属性?.已交保费 ?? (r.累计交费 ? parse_amount(r.累计交费) : null)),
       待交保费: det.待交保费合计 !== undefined ? det.待交保费合计 : null,
       现金价值: det.属性?.现金价值 || null,
       身故受益人: appBen,
