@@ -832,7 +832,8 @@ test('Policy Review app.js unifies policy buckets, pyramid counts, scope pills, 
 
   sandbox.renderCoverageOverview();
   const overviewHtml = els.get('coverage-overview-container').innerHTML;
-  assert.ok(overviewHtml.includes('本人被保 3 件 · 不含家人 1 件'), 'single mode with family policies must show scope pill');
+  assert.ok(overviewHtml.includes('本人被保 3 件'), 'single mode with family policies must show 本人被保 3 件 scope pill');
+  assert.equal(overviewHtml.includes('不含家人'), false, 'scope pill must not include 不含家人');
   assert.ok(overviewHtml.includes('为家人投保 1 份'), 'single mode with family policies must show family badge');
   assert.equal(overviewHtml.includes('不含为家人投保'), false);
 
@@ -1235,7 +1236,7 @@ test('Policy Review app.js renders 5 coverage cards with dual 身故 amounts and
   assert.ok(html.includes('意外身故'));
   assert.ok(html.includes('50万'));
   assert.ok(html.includes('150万'));
-  assert.ok(html.includes('<div class="dim ok" data-dim="疾病">'), '疾病 10~50万 must evaluate upper bound 50万 as ok');
+  assert.ok(html.includes('<div class="dim ok" data-dim="疾病"'), '疾病 10~50万 must evaluate upper bound 50万 as ok');
 });
 
 test('POI parse_future_annuity_maturity captures early-year payouts, care/special金, split tokens, and avoids payment tables', async () => {
@@ -1357,4 +1358,112 @@ test('Policy Review app.js renders early care/special金 and annuity payouts in 
   const idx2028 = html.indexOf('2028年');
   const idx2055 = html.indexOf('2055年');
   assert.ok(idx2027 > -1 && idx2028 > idx2027 && idx2055 > idx2028, 'earliest payout year 2027 must render first');
+});
+
+test('Policy Review Bento Grid, side-by-side survival/payment layout, and 产品名 ellipsis column', () => {
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'src/poi/index.html'), 'utf8');
+  const appJs = fs.readFileSync(path.join(ROOT, 'src/poi/static/app.js'), 'utf8');
+
+  // 1. HTML & CSS structure: Bento Grid & side-by-side survival + payment
+  assert.ok(indexHtml.includes('.bento-coverage-grid {'), 'index.html must style .bento-coverage-grid');
+  assert.ok(indexHtml.includes('class="survival-payment-row"'), 'index.html must place survival and payment side-by-side');
+  assert.ok(indexHtml.includes('id="survival-responsibility-container"'), 'index.html must have survival-responsibility-container');
+  assert.ok(indexHtml.includes('id="block-payment-plans"'), 'index.html must have block-payment-plans');
+
+  const nameTextCss = indexHtml.match(/\.policy-name-cell\s+\.policy-list-name-text\s*\{[\s\S]*?\}/);
+  assert.ok(nameTextCss, 'index.html must define .policy-name-cell .policy-list-name-text');
+  assert.ok(nameTextCss[0].includes('text-overflow: ellipsis'));
+  assert.ok(nameTextCss[0].includes('white-space: nowrap'));
+  assert.ok(nameTextCss[0].includes('overflow: hidden'));
+
+  // 2. Runtime rendering checks
+  const vm = require('node:vm');
+  const els = new Map();
+  const makeFakeNode = (id = '') => ({
+    id,
+    innerHTML: '',
+    textContent: '',
+    style: {},
+    classList: { add() {}, remove() {}, contains: () => false, toggle() {} },
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener() {},
+    appendChild() {},
+    setAttribute() {},
+    getAttribute: () => null
+  });
+  for (const id of ['coverage-overview-container', 'survival-responsibility-container', 'survival-summary-badges', 'tbl-list']) {
+    els.set(id, makeFakeNode(id));
+  }
+  const fakeDoc = {
+    documentElement: { style: { setProperty() {} } },
+    body: makeFakeNode('body'),
+    getElementById: (id) => els.get(id) || null,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener() {},
+    createElement: () => makeFakeNode()
+  };
+  const sandbox = {
+    console, Math, Date, Set, Map, Array, Object, String, Number, Boolean, JSON, RegExp,
+    parseInt, parseFloat, isNaN, encodeURIComponent, decodeURIComponent,
+    setTimeout: () => 0, clearTimeout: () => {},
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    indexedDB: undefined,
+    document: fakeDoc,
+    addEventListener() {},
+    window: { location: { href: 'http://localhost/' }, addEventListener() {} },
+    echarts: { init: () => ({ setOption() {}, resize() {}, on() {} }) }
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(appJs, sandbox);
+  vm.runInContext('globalThis.state = state;', sandbox);
+
+  sandbox.state.model = {
+    meta: { 客户姓名: '张三' },
+    person: {
+      name: '张三',
+      personal: [
+        { 保单号: 'P1', 公司: '友邦人寿', 保险条款名称: '友邦友如意顺心佳重大疾病保险超长产品名称测试截断效果', 险种类别: '健康-疾病保险', 团个: '个人', 被保人: '本人', 主附险: '主险', 已交保费: '10000', 待交保费: '190000' }
+      ],
+      group: [],
+      applicant: [],
+      dimensions: {
+        身故: { status: '已覆盖', text: '100万', pure_text: '100万', accident_text: '100万', policies: ['P1'], source: [{ 名称: '友邦定寿', 公司: '友邦人寿', 金额: 1000000 }] },
+        疾病: { status: '已覆盖', text: '50万', policies: ['P1'], source: [{ 名称: '友邦重疾', 公司: '友邦人寿', 金额: 500000 }] }
+      }
+    },
+    coverage_summary: { 医疗责任: { 金额: '2000000.00' }, 生存金责任: {} },
+    coverage_detail: {
+      医疗责任: {
+        '一般住院医疗': { 金额: '2000000.00', 三级: {} },
+        '意外医疗': { 金额: '20000.00', 三级: {} }
+      },
+      生存金责任: {
+        '年金': { 金额: '10000.00' },
+        '未来年金明细': { 年度: ['2035'], 金额: [10000] }
+      }
+    }
+  };
+
+  sandbox.renderCoverageOverview();
+  const overviewHtml = els.get('coverage-overview-container').innerHTML;
+  assert.ok(overviewHtml.includes('class="bento-coverage-grid"'), 'coverage overview must render Bento Grid');
+  assert.ok(overviewHtml.includes('class="med-cat-card cat-general"'), 'Bento Grid must mix in medical responsibility cards');
+  assert.equal(overviewHtml.includes('class="dim-products-list"'), false, 'coverage quota cards must not show product list details');
+  assert.equal(overviewHtml.includes('class="dim-detail-adv"'), false, 'coverage quota cards must not show advice detail text');
+  assert.equal(overviewHtml.includes('💰 生存责任'), false, 'survival responsibility must be moved out of coverage overview');
+
+  sandbox.renderSurvivalResponsibility(sandbox.state.model.coverage_detail['生存金责任'], sandbox.state.model.coverage_summary['生存金责任']);
+  assert.ok(els.get('survival-responsibility-container').innerHTML.includes('2035'), 'survival container must render timeline');
+  assert.ok(els.get('survival-summary-badges').innerHTML.includes('年金'), 'survival summary badges must render');
+
+  sandbox.renderPolicyListTable();
+  const tblHtml = els.get('tbl-list').innerHTML;
+  assert.ok(tblHtml.includes('<th>产品名</th>'), 'policy list header must use 产品名');
+  assert.equal(tblHtml.includes('<th>保险条款</th>'), false, 'policy list header must not use 保险条款');
+  assert.ok(tblHtml.includes('class="policy-list-name-text"'), 'policy list name cell must use ellipsis class');
+  assert.ok(appJs.includes("{ id: 'name', name: '产品名'"), 'POLICY_COLUMNS must rename name column to 产品名');
 });

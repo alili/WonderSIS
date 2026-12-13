@@ -89,7 +89,12 @@
 
     #page.page-compact .payment-plans-grid {
       grid-template-columns: 1fr 1fr;
-      gap: 12px;
+      gap: 10px;
+    }
+
+    #page.page-compact .survival-payment-row {
+      grid-template-columns: minmax(280px, 1fr) minmax(480px, 1.85fr);
+      gap: 10px;
     }
 
     #page.page-compact .payment-timeline-wrapper,
@@ -547,6 +552,7 @@
     #tbl-list td {
       white-space: nowrap !important;
       vertical-align: middle;
+      padding: 9px 8px;
     }
 
     #tbl-list .tag {
@@ -850,6 +856,27 @@
       color: var(--gray);
       margin-top: 3px;
       font-style: italic;
+    }
+
+    /* 生存责任与缴费计划并列显示 */
+    .survival-payment-row {
+      display: grid;
+      grid-template-columns: minmax(320px, 1fr) minmax(560px, 2fr);
+      gap: 12px;
+      align-items: stretch;
+    }
+
+    .survival-plan-card,
+    .payment-plan-card {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    @media (max-width: 992px) {
+      .survival-payment-row {
+        grid-template-columns: 1fr;
+      }
     }
 
     /* 缴费计划合并 Block 左右两列布局（纯白底色，重点色点缀） */
@@ -3137,6 +3164,75 @@
       grid-column: span 3;
     }
 
+    /* 保障额度与医疗责任混排 Bento Grid 布局 */
+    .bento-coverage-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 10px;
+      flex: 1;
+      width: 100%;
+      align-content: start;
+    }
+
+    .bento-coverage-grid .dim[data-dim="身故"],
+    .bento-coverage-grid .dim[data-dim="疾病"],
+    .bento-coverage-grid .dim[data-dim="医疗"] {
+      grid-column: span 2;
+    }
+
+    .bento-coverage-grid .dim[data-dim="生存金"],
+    .bento-coverage-grid .dim[data-dim="节税"] {
+      grid-column: span 3;
+    }
+
+    .bento-coverage-grid .med-cat-card {
+      grid-column: span 2;
+      min-width: 0;
+    }
+
+    .bento-coverage-grid .bento-med-empty {
+      grid-column: 1 / -1;
+      background: #F8FAFC;
+      border: 1px dashed var(--line);
+      border-radius: 10px;
+      padding: 16px;
+      text-align: center;
+      color: var(--gray);
+      font-size: 12px;
+    }
+
+    .bento-coverage-grid .dim {
+      padding: 10px 12px;
+      min-height: 80px;
+    }
+
+    @media (max-width: 768px) {
+      .bento-coverage-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+      }
+      .bento-coverage-grid .dim[data-dim="身故"],
+      .bento-coverage-grid .med-cat-card {
+        grid-column: 1 / -1;
+      }
+      .bento-coverage-grid .dim[data-dim="疾病"],
+      .bento-coverage-grid .dim[data-dim="医疗"],
+      .bento-coverage-grid .dim[data-dim="生存金"],
+      .bento-coverage-grid .dim[data-dim="节税"] {
+        grid-column: span 1;
+      }
+    }
+
+    @media (max-width: 520px) {
+      .bento-coverage-grid {
+        grid-template-columns: 1fr;
+      }
+      .bento-coverage-grid .dim,
+      .bento-coverage-grid .med-cat-card {
+        grid-column: auto !important;
+      }
+    }
+
     /* 中等桌面视口左右并排时切换为 2 列，身故双额度卡片占满首行 */
     @media (min-width: 992px) and (max-width: 1279px) {
       #page:not(.page-compact) .coverage-gap-subblock .dim-grid {
@@ -4534,6 +4630,24 @@
       gap: 6px;
     }
 
+    .policy-name-cell .policy-list-name-text {
+      display: inline-block;
+      max-width: 175px;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      vertical-align: middle;
+    }
+
+    #page.page-compact .policy-name-cell .policy-list-name-text {
+      max-width: 135px;
+    }
+
+    .policy-name-cell .rider-toggle-pill {
+      flex-shrink: 0;
+    }
+
     .parent-main-desc {
       font-size: 11px;
       color: var(--gray);
@@ -4787,35 +4901,53 @@
         <!-- 顶部横排 4 个 KPI 卡片 -->
         <div class="kpi-row" id="kpi-row" style="margin-bottom:12px;"></div>
 
-        <!-- 1. 保障概览（整合 保障维度金字塔、保障额度覆盖、医疗责任、生存责任，按被保人动态聚合渲染四个子模块） -->
+        <!-- 1. 保障概览（整合 保障维度金字塔 与 保障额度·医疗责任 Bento Grid） -->
         <div id="coverage-overview-container"></div>
 
-        <!-- 2. 缴费计划（月度缴费计划 与 年度缴费计划 左右合并排版） -->
-        <div class="card" style="margin-bottom:12px;">
-          <div class="card-header-row">
-            <div class="card-title-wrap"
-              data-poi-click="toggleBlockCollapse" data-arg="block-payment-plans">
-              <button class="block-collapse-btn" title="收起/展开"><span class="collapse-icon">▾</span></button>
-              <h3>缴费计划</h3>
-            </div>
-            <div id="annual-summary-badges" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
-          </div>
-          <div id="block-payment-plans" class="collapsible-block-content">
-            <div class="payment-plans-grid">
-              <!-- 左侧：月度缴费计划（未来12个月） -->
-              <div class="payment-plan-col">
-                <div class="payment-plan-subhead">
-                  <span class="subhead-title">📅 月度缴费计划</span>
-                </div>
-                <div id="monthly-timeline-container" class="payment-timeline-wrapper"></div>
+        <!-- 2. 生存责任与缴费计划（并列显示） -->
+        <div class="survival-payment-row" style="margin-bottom:12px;">
+          <!-- 左侧：生存责任 -->
+          <div class="card survival-plan-card" style="margin-bottom:0;">
+            <div class="card-header-row">
+              <div class="card-title-wrap"
+                data-poi-click="toggleBlockCollapse" data-arg="block-survival-plan">
+                <button class="block-collapse-btn" title="收起/展开"><span class="collapse-icon">▾</span></button>
+                <h3>生存责任</h3>
               </div>
+              <div id="survival-summary-badges" class="subhead-badges" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+            </div>
+            <div id="block-survival-plan" class="collapsible-block-content">
+              <div id="survival-responsibility-container" class="detail-scroll-body"></div>
+            </div>
+          </div>
 
-              <!-- 右侧：年度缴费计划（未来十年） -->
-              <div class="payment-plan-col">
-                <div class="payment-plan-subhead">
-                  <span class="subhead-title">📈 年度缴费计划</span>
+          <!-- 右侧：缴费计划（月度缴费计划 与 年度缴费计划 左右合并排版） -->
+          <div class="card payment-plan-card" style="margin-bottom:0;">
+            <div class="card-header-row">
+              <div class="card-title-wrap"
+                data-poi-click="toggleBlockCollapse" data-arg="block-payment-plans">
+                <button class="block-collapse-btn" title="收起/展开"><span class="collapse-icon">▾</span></button>
+                <h3>缴费计划</h3>
+              </div>
+              <div id="annual-summary-badges" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
+            </div>
+            <div id="block-payment-plans" class="collapsible-block-content">
+              <div class="payment-plans-grid">
+                <!-- 左侧：月度缴费计划（未来12个月） -->
+                <div class="payment-plan-col">
+                  <div class="payment-plan-subhead">
+                    <span class="subhead-title">📅 月度缴费计划</span>
+                  </div>
+                  <div id="monthly-timeline-container" class="payment-timeline-wrapper"></div>
                 </div>
-                <div id="annual-timeline-container" class="payment-timeline-wrapper"></div>
+
+                <!-- 右侧：年度缴费计划（未来十年） -->
+                <div class="payment-plan-col">
+                  <div class="payment-plan-subhead">
+                    <span class="subhead-title">📈 年度缴费计划</span>
+                  </div>
+                  <div id="annual-timeline-container" class="payment-timeline-wrapper"></div>
+                </div>
               </div>
             </div>
           </div>

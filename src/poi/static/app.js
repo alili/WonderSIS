@@ -1159,7 +1159,7 @@ function getPolicyDimsHtml(p) {
 const POLICY_COLUMNS = [
   { id: 'member', name: '所属成员', isFamilyOnly: true, default: true },
   { id: 'company', name: '保险公司', default: true },
-  { id: 'name', name: '保险条款', locked: true, default: true },
+  { id: 'name', name: '产品名', locked: true, default: true },
   { id: 'applicant', name: '投保人', default: true },
   { id: 'insured', name: '被保人', default: true },
   { id: 'beneficiary', name: '受益人', default: true },
@@ -1477,7 +1477,7 @@ function renderPolicyListTable() {
   let tableHtml = `<tr>
     ${isVis('member') ? `<th class="sortable-th ${isMemberSorted ? 'sorted' : ''}" data-poi-click="setPolicySort" data-arg="member" style="white-space:nowrap;" title="点击按成员排序">所属成员${isMemberSorted ? arrow : ''}</th>` : ""}
     ${isVis('company') ? `<th>保险公司</th>` : ""}
-    ${isVis('name') ? `<th>保险条款</th>` : ""}
+    ${isVis('name') ? `<th>产品名</th>` : ""}
     ${isVis('applicant') ? `<th style="white-space:nowrap;">投保人</th>` : ""}
     ${isVis('insured') ? `<th>被保人</th>` : ""}
     ${isVis('beneficiary') ? `<th style="white-space:nowrap;">受益人</th>` : ""}
@@ -1534,7 +1534,7 @@ function renderPolicyListTable() {
             <td>
               <div class="policy-name-cell" style="${isRider ? 'padding-left:10px;' : ''}">
                 ${isRider ? '<span class="tree-connector">└──</span><span class="tag-rider">附</span>' : ''}
-                <span style="${isRider ? 'color:var(--ink);font-size:12.5px;' : 'font-weight:700;color:var(--deep);'}">${esc(p.保险条款名称 || p.条款名称 || '')}</span>
+                <span class="policy-list-name-text" style="${isRider ? 'color:var(--ink);font-size:12.5px;' : 'font-weight:700;color:var(--deep);'}" title="${esc(p.保险条款名称 || p.条款名称 || '')}">${esc(p.保险条款名称 || p.条款名称 || '')}</span>
                 ${!isRider && riderCount > 0 ? `
                   <span class="rider-toggle-pill ${isRiderExpanded ? 'expanded' : ''}" data-main-id="${p._mainId}" data-poi-click="toggleMainRiderRows" data-arg="${p._mainId}" title="点击展开/收起附加险">
                     附 ${riderCount} <span class="rider-pill-arrow">${isRiderExpanded ? '▾' : '▸'}</span>
@@ -3645,7 +3645,7 @@ function renderCoverageOverview() {
         : `<div class="dim-val-text">${esc(v.text || '0 元')}</div>`;
 
       return `
-        <div class="dim ${statusCls}" data-dim="${d}">
+        <div class="dim ${statusCls}" data-dim="${d}" data-tooltip="${esc(adviceText)}" title="${esc(adviceText)}">
           <div class="dim-bg-watermark ${statusCls}">${statusText}</div>
           <div class="dim-content-box">
             <div class="dim-top-row">
@@ -3655,8 +3655,6 @@ function renderCoverageOverview() {
               </div>
             </div>
             ${amountHtml}
-            ${productsListHtml}
-            <div class="dim-detail-adv">${adviceText}</div>
           </div>
         </div>
       `;
@@ -3676,26 +3674,11 @@ function renderCoverageOverview() {
       const memPersonalCnt = memBuckets.personalMain.length;
       const memGroupCnt = memBuckets.groupMain.length;
       const memFamilyCnt = memBuckets.familyMain.length;
-      const memScopeText = memFamilyCnt > 0
-        ? `本人被保 ${memInsuredCnt} 件 · 不含家人 ${memFamilyCnt} 件`
-        : `本人被保 ${memInsuredCnt} 件`;
+      const memScopeText = `本人被保 ${memInsuredCnt} 件`;
       const displayName = getMaskedName(mem.name);
       const memDetail = memModel.coverage_detail || {};
       const memSummary = memModel.coverage_summary || {};
       const medSum = memSummary['医疗责任'] || {};
-      const survDetail = memDetail['生存金责任'] || {};
-      const survSum = memSummary['生存金责任'] || {};
-      const sumTimelineAmt = (tl) => (tl?.金额 || []).reduce((s, v) => s + (parseFloat(v) || 0), 0);
-      const tlMatAmt = sumTimelineAmt(survDetail['未来满期保险金明细']);
-      const tlAnnAmt = sumTimelineAmt(survDetail['未来年金明细']);
-      const tlCareAmt = sumTimelineAmt(survDetail['未来关爱金/特别保险金明细'] || survDetail['未来特别保险金明细'] || survDetail['未来关爱金明细'] || survDetail['未来生存金明细']);
-      const rawMat = survDetail['满期保险金']?.['金额'] || survSum?.['二级']?.['满期保险金'] || '0.00';
-      const rawAnn = survDetail['年金']?.['金额'] || survSum?.['二级']?.['年金'] || '0.00';
-      const rawCare = survDetail['关爱金/特别保险金']?.['金额'] || survSum?.['二级']?.['关爱金/特别保险金'] || '0.00';
-      const matureAmt = parseAmtNum(rawMat) > 0 ? rawMat : (tlMatAmt > 0 ? String(tlMatAmt) : '0.00');
-      const annuityAmt = parseAmtNum(rawAnn) > 0 ? rawAnn : (tlAnnAmt > 0 ? String(tlAnnAmt) : '0.00');
-      const careAmt = parseAmtNum(rawCare) > 0 ? rawCare : (tlCareAmt > 0 ? String(tlCareAmt) : '0.00');
-      const memBirthday = memModel.meta?.出生日期 || memModel.person?.birthday || '';
 
       return `
         <div class="card member-coverage-card" style="margin-bottom:12px;">
@@ -3712,55 +3695,28 @@ function renderCoverageOverview() {
             </div>
           </div>
           <div id="block-coverage-overview-${idx}" class="collapsible-block-content">
-            <!-- 模块 1 & 模块 2：保障维度 (金字塔) + 保障额度 (3*2 网格) -->
-            <div class="coverage-overview-row" style="margin-bottom:12px;">
+            <!-- 模块 1 & 模块 2：保障维度 (金字塔) + 保障额度·医疗责任 Bento Grid -->
+            <div class="coverage-overview-row">
               <!-- 模块 1：保障维度 (金字塔) -->
               <div class="coverage-sub-block coverage-dim-subblock">
                 <div class="coverage-sub-header">
                   <span class="sub-title">🏛️ 保障维度</span>
-                  <span class="coverage-scope-pill" title="仅统计本人作为被保人的主险保单（与右侧保障额度同口径）">${memScopeText}</span>
+                  <span class="coverage-scope-pill" title="仅统计本人作为被保人的主险保单">${memScopeText}</span>
                 </div>
                 ${generatePyramidHtml(memBuckets.insuredMain, idx, mem.name)}
               </div>
 
-              <!-- 模块 2：保障额度 -->
-              <div class="coverage-sub-block coverage-gap-subblock">
+              <!-- 模块 2：保障额度与医疗责任混排 Bento Grid -->
+              <div class="coverage-sub-block coverage-gap-subblock coverage-bento-subblock">
                 <div class="coverage-sub-header">
-                  <span class="sub-title">📊 保障额度</span>
+                  <span class="sub-title">📊 保障额度 · 🏥 医疗责任</span>
+                  <div class="subhead-badges">
+                    ${medSum['金额'] ? `<span class="detail-badge-pill">医疗合计 <b>${respFmtAmt(medSum['金额'])}</b></span>` : ''}
+                  </div>
                 </div>
-                <div class="dim-grid">
+                <div class="bento-coverage-grid">
                   ${renderSinglePersonDimGrid(memModel)}
-                </div>
-              </div>
-            </div>
-
-            <!-- 模块 3 & 模块 4：医疗责任 + 生存责任 -->
-            <div class="coverage-detail-grid">
-              <!-- 模块 3：医疗责任 -->
-              <div class="detail-plan-col">
-                <div class="detail-plan-subhead">
-                  <span class="subhead-title">🏥 医疗责任</span>
-                  <div class="subhead-badges">
-                    ${medSum['金额'] ? `<span class="detail-badge-pill">合计 <b>${respFmtAmt(medSum['金额'])}</b></span>` : ''}
-                  </div>
-                </div>
-                <div class="detail-scroll-body">
-                  ${generateMedicalResponsibilityHtml(memDetail['医疗责任'] || {}, medSum)}
-                </div>
-              </div>
-
-              <!-- 模块 4：生存责任 -->
-              <div class="detail-plan-col">
-                <div class="detail-plan-subhead">
-                  <span class="subhead-title">💰 生存责任</span>
-                  <div class="subhead-badges">
-                    <span class="detail-badge-pill">满期 <b>${respFmtAmt(matureAmt)}</b></span>
-                    <span class="detail-badge-pill">年金 <b>${respFmtAmt(annuityAmt)}</b></span>
-                    ${parseAmtNum(careAmt) > 0 ? `<span class="detail-badge-pill">关爱/特别金 <b>${respFmtAmt(careAmt)}</b></span>` : ''}
-                  </div>
-                </div>
-                <div class="detail-scroll-body">
-                  ${generateSurvivalResponsibilityHtml(memDetail['生存金责任'] || {}, survSum, memBirthday)}
+                  ${generateMedicalResponsibilityBentoCardsHtml(memDetail['医疗责任'] || {}, medSum)}
                 </div>
               </div>
             </div>
@@ -3769,33 +3725,18 @@ function renderCoverageOverview() {
       `;
     }).join('');
   } else {
-    // 单被保人模式：保障概览聚合展示 4 个模块
+    // 单被保人模式：保障概览展示 保障维度 + 保障额度·医疗责任 Bento Grid
     const rawClient = m.meta?.客户姓名 || m.person?.name || '本人';
     const buckets = getModelPolicyBuckets(m, rawClient);
     const insuredCnt = buckets.insuredMain.length;
     const personalCnt = buckets.personalMain.length;
     const groupCnt = buckets.groupMain.length;
     const familyCnt = buckets.familyMain.length;
-    const scopeText = familyCnt > 0
-      ? `本人被保 ${insuredCnt} 件 · 不含家人 ${familyCnt} 件`
-      : `本人被保 ${insuredCnt} 件`;
+    const scopeText = `本人被保 ${insuredCnt} 件`;
     const displayName = getMaskedName(rawClient);
     const detail = m.coverage_detail || {};
     const summary = m.coverage_summary || {};
     const medSum = summary['医疗责任'] || {};
-    const survDetail = detail['生存金责任'] || {};
-    const survSum = summary['生存金责任'] || {};
-    const sumTimelineAmt = (tl) => (tl?.金额 || []).reduce((s, v) => s + (parseFloat(v) || 0), 0);
-    const tlMatAmt = sumTimelineAmt(survDetail['未来满期保险金明细']);
-    const tlAnnAmt = sumTimelineAmt(survDetail['未来年金明细']);
-    const tlCareAmt = sumTimelineAmt(survDetail['未来关爱金/特别保险金明细'] || survDetail['未来特别保险金明细'] || survDetail['未来关爱金明细'] || survDetail['未来生存金明细']);
-    const rawMat = survDetail['满期保险金']?.['金额'] || survSum?.['二级']?.['满期保险金'] || '0.00';
-    const rawAnn = survDetail['年金']?.['金额'] || survSum?.['二级']?.['年金'] || '0.00';
-    const rawCare = survDetail['关爱金/特别保险金']?.['金额'] || survSum?.['二级']?.['关爱金/特别保险金'] || '0.00';
-    const matureAmt = parseAmtNum(rawMat) > 0 ? rawMat : (tlMatAmt > 0 ? String(tlMatAmt) : '0.00');
-    const annuityAmt = parseAmtNum(rawAnn) > 0 ? rawAnn : (tlAnnAmt > 0 ? String(tlAnnAmt) : '0.00');
-    const careAmt = parseAmtNum(rawCare) > 0 ? rawCare : (tlCareAmt > 0 ? String(tlCareAmt) : '0.00');
-    const clientBirthday = getClientBirthday(m);
 
     container.innerHTML = `
       <div class="card" style="margin-bottom:12px;">
@@ -3812,55 +3753,28 @@ function renderCoverageOverview() {
           </div>
         </div>
         <div id="block-coverage-overview" class="collapsible-block-content">
-          <!-- 模块 1 & 模块 2：保障维度 (金字塔) + 保障额度 (3*2 网格) -->
-          <div class="coverage-overview-row" style="margin-bottom:12px;">
+          <!-- 模块 1 & 模块 2：保障维度 (金字塔) + 保障额度·医疗责任 Bento Grid -->
+          <div class="coverage-overview-row">
             <!-- 模块 1：保障维度 (金字塔) -->
             <div class="coverage-sub-block coverage-dim-subblock">
               <div class="coverage-sub-header">
                 <span class="sub-title">🏛️ 保障维度</span>
-                <span class="coverage-scope-pill" title="仅统计本人作为被保人的主险保单（与右侧保障额度同口径）">${scopeText}</span>
+                <span class="coverage-scope-pill" title="仅统计本人作为被保人的主险保单">${scopeText}</span>
               </div>
               ${generatePyramidHtml(buckets.insuredMain, null, rawClient)}
             </div>
 
-            <!-- 模块 2：保障额度 -->
-            <div class="coverage-sub-block coverage-gap-subblock">
+            <!-- 模块 2：保障额度与医疗责任混排 Bento Grid -->
+            <div class="coverage-sub-block coverage-gap-subblock coverage-bento-subblock">
               <div class="coverage-sub-header">
-                <span class="sub-title">📊 保障额度</span>
+                <span class="sub-title">📊 保障额度 · 🏥 医疗责任</span>
+                <div class="subhead-badges">
+                  ${medSum['金额'] ? `<span class="detail-badge-pill">医疗合计 <b>${respFmtAmt(medSum['金额'])}</b></span>` : ''}
+                </div>
               </div>
-              <div class="dim-grid">
+              <div class="bento-coverage-grid">
                 ${renderSinglePersonDimGrid(m)}
-              </div>
-            </div>
-          </div>
-
-          <!-- 模块 3 & 模块 4：医疗责任 + 生存责任 -->
-          <div class="coverage-detail-grid">
-            <!-- 模块 3：医疗责任 -->
-            <div class="detail-plan-col">
-              <div class="detail-plan-subhead">
-                <span class="subhead-title">🏥 医疗责任</span>
-                <div class="subhead-badges">
-                  ${medSum['金额'] ? `<span class="detail-badge-pill">合计 <b>${respFmtAmt(medSum['金额'])}</b></span>` : ''}
-                </div>
-              </div>
-              <div class="detail-scroll-body">
-                ${generateMedicalResponsibilityHtml(detail['医疗责任'] || {}, medSum)}
-              </div>
-            </div>
-
-            <!-- 模块 4：生存责任 -->
-            <div class="detail-plan-col">
-              <div class="detail-plan-subhead">
-                <span class="subhead-title">💰 生存责任</span>
-                <div class="subhead-badges">
-                  <span class="detail-badge-pill">满期 <b>${respFmtAmt(matureAmt)}</b></span>
-                  <span class="detail-badge-pill">年金 <b>${respFmtAmt(annuityAmt)}</b></span>
-                  ${parseAmtNum(careAmt) > 0 ? `<span class="detail-badge-pill">关爱/特别金 <b>${respFmtAmt(careAmt)}</b></span>` : ''}
-                </div>
-              </div>
-              <div class="detail-scroll-body">
-                ${generateSurvivalResponsibilityHtml(detail['生存金责任'] || {}, survSum, clientBirthday)}
+                ${generateMedicalResponsibilityBentoCardsHtml(detail['医疗责任'] || {}, medSum)}
               </div>
             </div>
           </div>
@@ -3898,10 +3812,10 @@ function parseAmtNum(amt) {
   return m ? parseFloat(m[0]) : 0;
 }
 
-function generateMedicalResponsibilityHtml(medical, medicalSum) {
+function generateMedicalResponsibilityBentoCardsHtml(medical, medicalSum) {
   const entries = Object.entries(medical || {});
   if (entries.length === 0) {
-    return `<div class="cat-empty-tip" style="padding:24px;text-align:center;">暂无医疗责任明细</div>`;
+    return `<div class="bento-med-empty">暂无医疗责任明细</div>`;
   }
 
   // 按 一般医疗 / 意外医疗 / 其他医疗 分栏归类
@@ -3945,50 +3859,58 @@ function generateMedicalResponsibilityHtml(medical, medicalSum) {
 
   const catList = [cats.general, cats.accident, cats.other];
 
-  return `
-    <div class="med-categories-wrap">
-      ${catList.map(cat => {
+  return catList.map(cat => {
     const hasItems = cat.items.length > 0;
     return `
-          <div class="med-cat-card ${cat.cls}">
-            <div class="med-cat-head">
-              <div class="med-cat-name">
-                <span>${cat.icon}</span>
-                <span>${esc(cat.name)}</span>
-              </div>
-              <div class="med-cat-total">
-                ${cat.sum > 0 ? respFmtAmt(cat.sum) : (hasItems ? '在案保障' : '未配置')}
-              </div>
-            </div>
-            ${hasItems ? `
-              <div class="med-items-list">
-                ${cat.items.map(item => `
-                  <div class="med-item-row">
-                    <div class="med-item-top">
-                      <span class="med-item-title">${esc(item.name)}</span>
-                      <span class="med-item-amt">${respFmtAmt(item.金额)}</span>
-                    </div>
-                    ${item.subs && item.subs.length > 0 ? `
-                      <div class="med-sub-tags">
-                        ${item.subs.map(([sn, sa]) => {
+      <div class="med-cat-card ${cat.cls}">
+        <div class="med-cat-head">
+          <div class="med-cat-name">
+            <span>${cat.icon}</span>
+            <span>${esc(cat.name)}</span>
+          </div>
+          <div class="med-cat-total">
+            ${cat.sum > 0 ? respFmtAmt(cat.sum) : (hasItems ? '在案保障' : '未配置')}
+          </div>
+        </div>
+        ${hasItems ? `
+          <div class="med-items-list">
+            ${cat.items.map(item => `
+              <div class="med-item-row">
+                <div class="med-item-top">
+                  <span class="med-item-title">${esc(item.name)}</span>
+                  <span class="med-item-amt">${respFmtAmt(item.金额)}</span>
+                </div>
+                ${item.subs && item.subs.length > 0 ? `
+                  <div class="med-sub-tags">
+                    ${item.subs.map(([sn, sa]) => {
       const cleanName = sn.replace(/^.*?-/, '');
       return `
-                            <span class="med-sub-tag">
-                              ${esc(cleanName)} <b>${respFmtAmt(sa)}</b>
-                            </span>
-                          `;
+                        <span class="med-sub-tag">
+                          ${esc(cleanName)} <b>${respFmtAmt(sa)}</b>
+                        </span>
+                      `;
     }).join('')}
-                      </div>
-                    ` : ''}
                   </div>
-                `).join('')}
+                ` : ''}
               </div>
-            ` : `
-              <div style="font-size:11.5px;color:var(--gray);font-style:italic;padding:4px 0;">暂无在案${cat.name}责任</div>
-            `}
+            `).join('')}
           </div>
-        `;
-  }).join('')}
+        ` : `
+          <div style="font-size:11.5px;color:var(--gray);font-style:italic;padding:4px 0;">暂无在案${cat.name}责任</div>
+        `}
+      </div>
+    `;
+  }).join('');
+}
+
+function generateMedicalResponsibilityHtml(medical, medicalSum) {
+  const entries = Object.entries(medical || {});
+  if (entries.length === 0) {
+    return `<div class="cat-empty-tip" style="padding:24px;text-align:center;">暂无医疗责任明细</div>`;
+  }
+  return `
+    <div class="med-categories-wrap">
+      ${generateMedicalResponsibilityBentoCardsHtml(medical, medicalSum)}
     </div>
   `;
 }
@@ -4234,21 +4156,63 @@ function renderMedicalResponsibility(medical, medicalSum) {
 
 function renderSurvivalResponsibility(survival, survivalSum) {
   const container = document.getElementById('survival-responsibility-container');
-  const badgesEl = document.getElementById('survival-subhead-badges');
+  const badgesEl = document.getElementById('survival-summary-badges') || document.getElementById('survival-subhead-badges');
   if (!container) return;
-  const matureItem = (survival || {})['满期保险金'] || {};
-  const annuityItem = (survival || {})['年金'] || {};
-  const careItem = (survival || {})['关爱金/特别保险金'] || {};
+
+  const m = state.model;
+  const isFamily = !!(m && m.is_family && m.family_members && m.family_members.length > 1);
   const sumTl = (tl) => (tl?.金额 || []).reduce((s, v) => s + (parseFloat(v) || 0), 0);
-  const tlMat = sumTl((survival || {})['未来满期保险金明细']);
-  const tlAnn = sumTl((survival || {})['未来年金明细']);
-  const tlCare = sumTl((survival || {})['未来关爱金/特别保险金明细'] || (survival || {})['未来特别保险金明细'] || (survival || {})['未来关爱金明细'] || (survival || {})['未来生存金明细']);
-  const rawMat = matureItem['金额'] || survivalSum?.['二级']?.['满期保险金'] || '0.00';
-  const rawAnn = annuityItem['金额'] || survivalSum?.['二级']?.['年金'] || '0.00';
-  const rawCare = careItem['金额'] || survivalSum?.['二级']?.['关爱金/特别保险金'] || '0.00';
-  const matureAmt = parseAmtNum(rawMat) > 0 ? rawMat : (tlMat > 0 ? String(tlMat) : '0.00');
-  const annuityAmt = parseAmtNum(rawAnn) > 0 ? rawAnn : (tlAnn > 0 ? String(tlAnn) : '0.00');
-  const careAmt = parseAmtNum(rawCare) > 0 ? rawCare : (tlCare > 0 ? String(tlCare) : '0.00');
+
+  const calcSurvivalMetrics = (survDetail, survSum) => {
+    const matureItem = (survDetail || {})['满期保险金'] || {};
+    const annuityItem = (survDetail || {})['年金'] || {};
+    const careItem = (survDetail || {})['关爱金/特别保险金'] || {};
+    const tlMat = sumTl((survDetail || {})['未来满期保险金明细']);
+    const tlAnn = sumTl((survDetail || {})['未来年金明细']);
+    const tlCare = sumTl((survDetail || {})['未来关爱金/特别保险金明细'] || (survDetail || {})['未来特别保险金明细'] || (survDetail || {})['未来关爱金明细'] || (survDetail || {})['未来生存金明细']);
+    const rawMat = matureItem['金额'] || survSum?.['二级']?.['满期保险金'] || '0.00';
+    const rawAnn = annuityItem['金额'] || survSum?.['二级']?.['年金'] || '0.00';
+    const rawCare = careItem['金额'] || survSum?.['二级']?.['关爱金/特别保险金'] || '0.00';
+    return {
+      matureAmt: parseAmtNum(rawMat) > 0 ? rawMat : (tlMat > 0 ? String(tlMat) : '0.00'),
+      annuityAmt: parseAmtNum(rawAnn) > 0 ? rawAnn : (tlAnn > 0 ? String(tlAnn) : '0.00'),
+      careAmt: parseAmtNum(rawCare) > 0 ? rawCare : (tlCare > 0 ? String(tlCare) : '0.00'),
+    };
+  };
+
+  if (isFamily) {
+    const members = m.family_members || [];
+    if (badgesEl) {
+      badgesEl.innerHTML = `<span class="detail-badge-pill">家庭成员 <b>${members.length} 位</b></span>`;
+    }
+    container.innerHTML = members.map((mem, idx) => {
+      const memModel = (m.members_models && m.members_models[idx]) ? m.members_models[idx] : m;
+      const memStyle = getMemberStyle(mem.name);
+      const displayName = getMaskedName(mem.name);
+      const memDetail = memModel.coverage_detail || {};
+      const memSummary = memModel.coverage_summary || {};
+      const survDetail = memDetail['生存金责任'] || {};
+      const survSum = memSummary['生存金责任'] || {};
+      const { matureAmt, annuityAmt, careAmt } = calcSurvivalMetrics(survDetail, survSum);
+      const memBirthday = memModel.meta?.出生日期 || memModel.person?.birthday || '';
+      return `
+        <div class="family-survival-member-block" style="${idx > 0 ? 'margin-top:14px;padding-top:12px;border-top:1px dashed var(--line);' : ''}">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+            <span class="tag" style="background:${memStyle.bg};color:${memStyle.color};border:1px solid ${memStyle.border};font-size:11.5px;">${esc(displayName)}</span>
+            <div class="subhead-badges" style="display:inline-flex;gap:6px;flex-wrap:wrap;">
+              <span class="detail-badge-pill">满期 <b>${respFmtAmt(matureAmt)}</b></span>
+              <span class="detail-badge-pill">年金 <b>${respFmtAmt(annuityAmt)}</b></span>
+              ${parseAmtNum(careAmt) > 0 ? `<span class="detail-badge-pill">关爱/特别金 <b>${respFmtAmt(careAmt)}</b></span>` : ''}
+            </div>
+          </div>
+          ${generateSurvivalResponsibilityHtml(survDetail, survSum, memBirthday)}
+        </div>
+      `;
+    }).join('');
+    return;
+  }
+
+  const { matureAmt, annuityAmt, careAmt } = calcSurvivalMetrics(survival, survivalSum);
   if (badgesEl) {
     badgesEl.innerHTML = `
       <span class="detail-badge-pill">满期 <b>${respFmtAmt(matureAmt)}</b></span>
