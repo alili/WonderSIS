@@ -745,7 +745,11 @@ html.ws-enabled.ws-theme-on ul.left-header > li:not([style*="display: none"]):no
 
 html.ws-enabled.ws-theme-on ul.left-header > li.goodStart:not([style*="display: none"]):not([style*="display:none"]) {
   display: flex !important;
-  position: static !important;
+  position: relative !important;
+  top: auto !important;
+  bottom: auto !important;
+  left: auto !important;
+  right: auto !important;
   height: auto !important;
   line-height: 1.3 !important;
   order: 90 !important;
@@ -767,7 +771,18 @@ html.ws-enabled.ws-theme-on ul.left-header > li.ws-rail-bottom-first {
 }
 
 html.ws-enabled.ws-theme-on ul.left-header > li .ws-rail-switch-native-hidden {
-  display: none !important;
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  clip-path: inset(50%) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
 }
 
 html.ws-enabled.ws-theme-on ul.left-header > li .ws-rail-switch-ui {
@@ -854,18 +869,18 @@ html.ws-enabled.ws-theme-on ul.left-header > li:not(.logoArea):hover {
   color: #F8FAFC !important;
 }
 
-html.ws-enabled.ws-theme-on ul.left-header > li.bg_orange,
-html.ws-enabled.ws-theme-on ul.left-header > li.bg_low_blue,
-html.ws-enabled.ws-theme-on ul.left-header > li.active {
+html.ws-enabled.ws-theme-on ul.left-header > li.bg_orange:not(.goodStart),
+html.ws-enabled.ws-theme-on ul.left-header > li.bg_low_blue:not(.goodStart),
+html.ws-enabled.ws-theme-on ul.left-header > li.active:not(.goodStart) {
   background: linear-gradient(135deg, rgba(200, 16, 46, 0.24) 0%, rgba(200, 16, 46, 0.14) 100%) !important;
   box-shadow: inset 0 0 0 1px rgba(200, 16, 46, 0.35) !important;
   color: #FFFFFF !important;
   border-radius: 10px !important;
 }
 
-html.ws-enabled.ws-theme-on ul.left-header > li.bg_orange::before,
-html.ws-enabled.ws-theme-on ul.left-header > li.bg_low_blue::before,
-html.ws-enabled.ws-theme-on ul.left-header > li.active::before {
+html.ws-enabled.ws-theme-on ul.left-header > li.bg_orange:not(.goodStart)::before,
+html.ws-enabled.ws-theme-on ul.left-header > li.bg_low_blue:not(.goodStart)::before,
+html.ws-enabled.ws-theme-on ul.left-header > li.active:not(.goodStart)::before {
   content: "";
   position: absolute;
   left: -8px;
@@ -938,7 +953,7 @@ html.ws-enabled.ws-theme-on .ws-rail-native-icon-hidden {
   display: none !important;
 }
 
-html.ws-enabled.ws-theme-on ul.left-header > li:not(.logoArea) img:not(.ws-rail-native-icon-hidden):not([hidden]) {
+html.ws-enabled.ws-theme-on ul.left-header > li:not(.logoArea):not(.goodStart) img:not(.ws-rail-native-icon-hidden):not([hidden]) {
   width: 20px !important;
   height: 20px !important;
   object-fit: contain !important;
@@ -948,10 +963,10 @@ html.ws-enabled.ws-theme-on ul.left-header > li:not(.logoArea) img:not(.ws-rail-
   transition: opacity 0.16s ease;
 }
 
-html.ws-enabled.ws-theme-on ul.left-header > li:not(.logoArea):hover img:not(.ws-rail-native-icon-hidden):not([hidden]),
-html.ws-enabled.ws-theme-on ul.left-header > li.bg_orange img:not(.ws-rail-native-icon-hidden):not([hidden]),
-html.ws-enabled.ws-theme-on ul.left-header > li.bg_low_blue img:not(.ws-rail-native-icon-hidden):not([hidden]),
-html.ws-enabled.ws-theme-on ul.left-header > li.active img:not(.ws-rail-native-icon-hidden):not([hidden]) {
+html.ws-enabled.ws-theme-on ul.left-header > li:not(.logoArea):not(.goodStart):hover img:not(.ws-rail-native-icon-hidden):not([hidden]),
+html.ws-enabled.ws-theme-on ul.left-header > li.bg_orange:not(.goodStart) img:not(.ws-rail-native-icon-hidden):not([hidden]),
+html.ws-enabled.ws-theme-on ul.left-header > li.bg_low_blue:not(.goodStart) img:not(.ws-rail-native-icon-hidden):not([hidden]),
+html.ws-enabled.ws-theme-on ul.left-header > li.active:not(.goodStart) img:not(.ws-rail-native-icon-hidden):not([hidden]) {
   opacity: 1;
 }
 

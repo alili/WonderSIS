@@ -4847,23 +4847,311 @@
     return 'grid';
   }
 
-  function isRailSwitchOn(li) {
-    if (!li) return false;
-    var chk = li.querySelector ? li.querySelector('input[type="checkbox"]') : null;
-    if (chk && typeof chk.checked === 'boolean') return chk.checked;
-    var rawText = '';
+  function isNativeElementHidden(el) {
+    if (!el) return false;
+    if (el.hidden === true) return true;
+    if (el.getAttribute && el.getAttribute('hidden') !== null) return true;
+    if (el.style && (el.style.display === 'none' || el.style.visibility === 'hidden')) return true;
+    var attrStyle = el.getAttribute ? String(el.getAttribute('style') || '') : '';
+    if (attrStyle && /(?:display\s*:\s*none|visibility\s*:\s*hidden)/i.test(attrStyle)) return true;
+    if (el.classList) {
+      if (el.classList.contains('hide') || el.classList.contains('hidden') ||
+          el.classList.contains('none') || el.classList.contains('dn') ||
+          el.classList.contains('d-none')) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function parseSwitchToken(text, stripLabel) {
+    if (text == null) return null;
+    var norm = String(text).replace(/\s+/g, '');
+    if (stripLabel) {
+      norm = norm.replace(/开门红|提前开放/g, '');
+    }
+    norm = norm.replace(/^[:：\-_/|]+|[:：\-_/|]+$/g, '');
+    if (!norm) return null;
+    if (/关闭|未开|未启|已关|禁用|停用|不开启|关|否|off|false|close|closed|disable|disabled|inactive|unchecked|unselect|unselected/i.test(norm)) {
+      return false;
+    }
+    if (/开启|已开|已启|启用|打开|开|是|on|true|open|opened|enable|enabled|active|checked|select|selected/i.test(norm)) {
+      return true;
+    }
+    return null;
+  }
+
+  function parseImgSrcSwitchState(src) {
+    if (!src) return null;
+    var clean = String(src).split(/[?#]/)[0];
+    var file = clean.split('/').pop() || clean;
+    var stripped = file.replace(/goodstart|preopen/gi, '');
+    if (!stripped) return null;
+    if (/(?:^|[_\-.])(off|close|closed|uncheck|unchecked|unselect|unselected|disable|disabled|inactive|gray|grey|no|false|0)(?:[_\-.]|$)|关|未/i.test(stripped)) {
+      return false;
+    }
+    if (/(?:^|[_\-.])(on|open|opened|check|checked|select|selected|enable|enabled|active|red|orange|yes|true|1)(?:[_\-.]|$)|开/i.test(stripped)) {
+      return true;
+    }
+    return null;
+  }
+
+  function parseClassSwitchState(clsStr) {
+    if (!clsStr) return null;
+    var tokens = String(clsStr).trim().split(/\s+/);
+    var filtered = [];
+    for (var i = 0; i < tokens.length; i++) {
+      var tk = tokens[i];
+      if (!tk) continue;
+      if (/^ws-/i.test(tk)) continue;
+      if (tk === 'goodStart' || tk === 'preOpen' || tk === 'left-header' || tk === 'bg_low_blue') continue;
+      filtered.push(tk);
+    }
+    if (!filtered.length) return null;
+    var joined = filtered.join(' ');
+    if (/(?:^|[\s_\-])(off|close|closed|inactive|uncheck|unchecked|unselect|unselected|disable|disabled)(?:$|[\s_\-])/i.test(joined) ||
+        /(?:Off|Close|Closed|Inactive|Uncheck|Unchecked|Unselect|Unselected|Disable|Disabled)$/.test(joined)) {
+      return false;
+    }
+    if (/(?:^|[\s_\-])(active|on|open|opened|check|checked|select|selected|cur|current|bg_orange|enable|enabled)(?:$|[\s_\-])/i.test(joined) ||
+        /(?:Active|On|Open|Opened|Check|Checked|Select|Selected|Enable|Enabled)$/.test(joined)) {
+      return true;
+    }
+    return null;
+  }
+
+  function readStorageSwitchValue(storage) {
+    if (!storage || typeof storage.getItem !== 'function') return null;
+    var keys = ['goodStart', 'isGoodStart', 'goodStartFlag', 'goodStartStatus', 'goodStartOpen', 'goodstart'];
+    for (var i = 0; i < keys.length; i++) {
+      var val = storage.getItem(keys[i]);
+      if (val != null && val !== '') {
+        var parsed = parseSwitchToken(val, true);
+        if (parsed !== null) return parsed;
+        if (val === '0' || /^n$/i.test(val)) return false;
+        if (val === '1' || /^y$/i.test(val)) return true;
+      }
+    }
+    if (typeof storage.length === 'number' && typeof storage.key === 'function') {
+      for (var j = 0; j < storage.length; j++) {
+        var k = storage.key(j);
+        if (!k || /^ws_/i.test(k)) continue;
+        if (!/goodstart/i.test(k)) continue;
+        var v = storage.getItem(k);
+        if (v != null && v !== '') {
+          var p = parseSwitchToken(v, true);
+          if (p !== null) return p;
+          if (v === '0' || /^n$/i.test(v)) return false;
+          if (v === '1' || /^y$/i.test(v)) return true;
+        }
+      }
+    }
+    return null;
+  }
+
+  function parseStorageSwitchState() {
+    try {
+      if (typeof sessionStorage !== 'undefined' && sessionStorage) {
+        var sVal = readStorageSwitchValue(sessionStorage);
+        if (sVal !== null) return sVal;
+      }
+    } catch (_) {}
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage) {
+        var lVal = readStorageSwitchValue(localStorage);
+        if (lVal !== null) return lVal;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function stripWsClasses(clsStr) {
+    return String(clsStr || '')
+      .split(/\s+/)
+      .filter(function (tk) { return tk && !/^ws-/i.test(tk); })
+      .sort()
+      .join(' ');
+  }
+
+  function buildGoodStartDomSignature(li) {
+    if (!li) return '';
+    var parts = ['cls:' + stripWsClasses(li.className)];
+    if (li.style && li.style.cssText) parts.push('sty:' + li.style.cssText);
     var ch = li.children || [];
     for (var i = 0; i < ch.length; i++) {
       var node = ch[i];
       if (!node || (node.classList && node.classList.contains('ws-rail-switch-ui'))) continue;
+      var sub = [node.tagName || ''];
+      sub.push('c=' + stripWsClasses(node.className));
+      var src = node.getAttribute ? node.getAttribute('src') : (node.src || '');
+      if (src) sub.push('src=' + src);
+      if (node.style) {
+        if (node.style.display) sub.push('d=' + node.style.display);
+        if (node.style.background) sub.push('bg=' + node.style.background);
+        if (node.style.backgroundImage) sub.push('bgi=' + node.style.backgroundImage);
+      }
+      if (node.hidden) sub.push('hid=1');
+      var txt = (node.textContent || '').replace(/\s+/g, '');
+      if (txt) sub.push('t=' + txt);
+      if (node.querySelectorAll) {
+        var imgs = node.querySelectorAll('img');
+        for (var j = 0; j < imgs.length; j++) {
+          var im = imgs[j];
+          var imSrc = im.getAttribute ? im.getAttribute('src') : (im.src || '');
+          sub.push('img[' + j + ']=' + imSrc + ':' + stripWsClasses(im.className) + ':' + (isNativeElementHidden(im) ? 'H' : 'V'));
+        }
+      }
+      parts.push(sub.join('|'));
+    }
+    try {
+      if (typeof sessionStorage !== 'undefined' && sessionStorage && typeof sessionStorage.getItem === 'function') {
+        var gs = sessionStorage.getItem('goodStart');
+        if (gs != null) parts.push('ss:' + gs);
+      }
+    } catch (_) {}
+    return parts.join(';;');
+  }
+
+  function detectRailSwitchState(li) {
+    if (!li) return { known: true, on: false, signature: '' };
+    var sig = buildGoodStartDomSignature(li);
+
+    // P1: 原生 checkbox / radio
+    var chk = li.querySelector ? li.querySelector('input[type="checkbox"], input[type="radio"]') : null;
+    if (chk && typeof chk.checked === 'boolean') {
+      return { known: true, on: !!chk.checked, signature: sig };
+    }
+
+    // P2: aria-checked / data-* 状态属性（跳过 data-ws-*）
+    var stateAttrs = ['aria-checked', 'data-checked', 'data-open', 'data-status', 'data-state', 'data-flag', 'data-on', 'data-switch'];
+    var attrTargets = [li];
+    var chAll = li.children || [];
+    for (var a0 = 0; a0 < chAll.length; a0++) {
+      var nd = chAll[a0];
+      if (!nd || (nd.classList && nd.classList.contains('ws-rail-switch-ui'))) continue;
+      if (isNativeElementHidden(nd)) continue;
+      attrTargets.push(nd);
+    }
+    for (var t = 0; t < attrTargets.length; t++) {
+      var target = attrTargets[t];
+      if (!target || typeof target.getAttribute !== 'function') continue;
+      for (var k = 0; k < stateAttrs.length; k++) {
+        var attrVal = target.getAttribute(stateAttrs[k]);
+        if (attrVal != null && attrVal !== '') {
+          var attrParsed = parseSwitchToken(attrVal, false);
+          if (attrParsed !== null) {
+            return { known: true, on: attrParsed, signature: sig };
+          }
+        }
+      }
+    }
+
+    // P3: 仅采集原生可见子节点文本，且先剥离「开门红」「提前开放」标签词
+    var rawText = '';
+    var hasNativeChild = false;
+    for (var i = 0; i < chAll.length; i++) {
+      var node = chAll[i];
+      if (!node || (node.classList && node.classList.contains('ws-rail-switch-ui'))) continue;
+      hasNativeChild = true;
+      if (isNativeElementHidden(node)) continue;
       rawText += ' ' + (node.textContent || '');
     }
-    if (!rawText.trim()) rawText = li.textContent || '';
-    var norm = rawText.replace(/\s+/g, '');
-    if (/关|关闭|未开|off/i.test(norm)) return false;
-    if (/开|开启|on/i.test(norm)) return true;
-    var cls = String(li.className || '');
-    return /\b(active|on|bg_orange)\b/.test(cls);
+    if (!hasNativeChild) {
+      rawText = li.textContent || '';
+    }
+    var textParsed = parseSwitchToken(rawText, true);
+    if (textParsed !== null) {
+      return { known: true, on: textParsed, signature: sig };
+    }
+
+    // P4: 原生可见 <img> 的 src / alt / title / className
+    if (li.querySelectorAll) {
+      var imgs = li.querySelectorAll('img');
+      for (var m = 0; m < imgs.length; m++) {
+        var img = imgs[m];
+        if (!img || isNativeElementHidden(img)) continue;
+        if (img.parentNode && img.parentNode !== li && isNativeElementHidden(img.parentNode)) continue;
+        var imgSrc = img.getAttribute ? (img.getAttribute('src') || img.src || '') : (img.src || '');
+        var imgSrcParsed = parseImgSrcSwitchState(imgSrc);
+        if (imgSrcParsed !== null) {
+          return { known: true, on: imgSrcParsed, signature: sig };
+        }
+        var imgAltTitle = '';
+        if (img.getAttribute) {
+          imgAltTitle = (img.getAttribute('alt') || '') + ' ' + (img.getAttribute('title') || '');
+        }
+        var imgAltParsed = parseSwitchToken(imgAltTitle, true);
+        if (imgAltParsed !== null) {
+          return { known: true, on: imgAltParsed, signature: sig };
+        }
+        var imgClsParsed = parseClassSwitchState(img.className);
+        if (imgClsParsed !== null) {
+          return { known: true, on: imgClsParsed, signature: sig };
+        }
+      }
+    }
+
+    // P5: li 自身及原生可见子节点的 className
+    var liClsParsed = parseClassSwitchState(li.className);
+    if (liClsParsed !== null) {
+      return { known: true, on: liClsParsed, signature: sig };
+    }
+    for (var c = 0; c < chAll.length; c++) {
+      var cNode = chAll[c];
+      if (!cNode || (cNode.classList && cNode.classList.contains('ws-rail-switch-ui'))) continue;
+      if (isNativeElementHidden(cNode)) continue;
+      var cClsParsed = parseClassSwitchState(cNode.className);
+      if (cClsParsed !== null) {
+        return { known: true, on: cClsParsed, signature: sig };
+      }
+    }
+
+    // P6: sessionStorage / localStorage 标志
+    var storageParsed = parseStorageSwitchState();
+    if (storageParsed !== null) {
+      return { known: true, on: storageParsed, signature: sig };
+    }
+
+    // P7: 无语义签名映射兜底（纯「开门红」默认 false，点击后若 DOM 签名变化则翻转并记忆）
+    if (!li._wsSwitchSigMap) li._wsSwitchSigMap = Object.create(null);
+    if (Object.prototype.hasOwnProperty.call(li._wsSwitchSigMap, sig)) {
+      return { known: false, on: !!li._wsSwitchSigMap[sig], signature: sig };
+    }
+    if (li._wsPendingClickUntil && Date.now() <= li._wsPendingClickUntil &&
+        li._wsLastSig !== undefined && sig !== li._wsLastSig) {
+      var flipped = !li._wsLastOn;
+      li._wsSwitchSigMap[sig] = flipped;
+      return { known: false, on: flipped, signature: sig };
+    }
+    li._wsSwitchSigMap[sig] = false;
+    return { known: false, on: false, signature: sig };
+  }
+
+  function isRailSwitchOn(li) {
+    return detectRailSwitchState(li).on;
+  }
+
+  function clearGoodStartResyncTimers(li) {
+    if (!li || !li._wsResyncTimers) return;
+    for (var i = 0; i < li._wsResyncTimers.length; i++) {
+      clearTimeout(li._wsResyncTimers[i]);
+    }
+    li._wsResyncTimers = [];
+  }
+
+  function scheduleGoodStartResync(li) {
+    if (!li) return;
+    clearGoodStartResyncTimers(li);
+    var delays = [0, 80, 250];
+    li._wsResyncTimers = [];
+    for (var i = 0; i < delays.length; i++) {
+      (function (delay) {
+        var timer = setTimeout(function () {
+          syncLeftRailDom();
+        }, delay);
+        li._wsResyncTimers.push(timer);
+      })(delays[i]);
+    }
   }
 
   function enhanceGoodStartSwitch(li) {
@@ -4871,9 +5159,30 @@
     if (!li.classList.contains('ws-rail-switch-item')) {
       li.classList.add('ws-rail-switch-item');
     }
+    if (!li._wsGoodStartClickBound && typeof li.addEventListener === 'function') {
+      li._wsGoodStartClickBound = true;
+      li.addEventListener('click', function () {
+        li._wsPendingClickUntil = Date.now() + 800;
+        scheduleGoodStartResync(li);
+      });
+    }
+
     var labelText = '开门红';
-    var isOn = isRailSwitchOn(li);
+    var state = detectRailSwitchState(li);
+    var isOn = !!state.on;
     var nextVal = isOn ? '1' : '0';
+
+    if (!li._wsSwitchSigMap) li._wsSwitchSigMap = Object.create(null);
+    if (state.known && state.signature) {
+      li._wsSwitchSigMap[state.signature] = isOn;
+    }
+    var prevKnownOn = li._wsLastOn;
+    li._wsLastSig = state.signature;
+    li._wsLastOn = isOn;
+    if (prevKnownOn !== undefined && prevKnownOn !== isOn) {
+      li._wsPendingClickUntil = 0;
+      clearGoodStartResyncTimers(li);
+    }
 
     var children = li.children || [];
     for (var i = 0; i < children.length; i++) {
@@ -5057,7 +5366,7 @@
           subtree: true,
           characterData: true,
           attributes: true,
-          attributeFilter: ['class', 'style']
+          attributeFilter: ['class', 'style', 'src', 'hidden', 'checked', 'aria-checked', 'data-status', 'data-state', 'data-open', 'data-checked', 'data-flag']
         });
       }
     }

@@ -557,3 +557,203 @@ test('AccountCenter switches all tabs immediately even if getCatalog hangs, and 
     global.WonderSIS = prevWS;
   }
 });
+
+test('Left rail goodStart toggle switch accurately reflects ON/OFF across text, hidden children, img src, classes, storage, and click fallback', async () => {
+  const CreationEnhancer = require('../src/features/creation-enhancer');
+  const themeCss = fs.readFileSync(path.join(ROOT, 'src/styles/wondersis-theme.css'), 'utf8');
+
+  // CSS 回归断言：.goodStart 排除导航高亮与强制 img display:block，且 .ws-rail-switch-native-hidden 不再用 display:none
+  assert.ok(themeCss.includes('li.bg_orange:not(.goodStart)'), 'CSS must exclude .goodStart from nav bg_orange active highlight');
+  assert.ok(themeCss.includes('li.active:not(.goodStart)'), 'CSS must exclude .goodStart from nav active highlight');
+  assert.ok(themeCss.includes('li:not(.logoArea):not(.goodStart) img:not(.ws-rail-native-icon-hidden):not([hidden])'), 'CSS must exclude .goodStart from generic rail img rules');
+  const nativeHiddenMatch = themeCss.match(/\.ws-rail-switch-native-hidden\s*\{([^}]*)\}/);
+  assert.ok(nativeHiddenMatch && !/display\s*:\s*none/i.test(nativeHiddenMatch[1]), '.ws-rail-switch-native-hidden must use sr-only hiding instead of display:none');
+
+  const matchSel = (el, sel) => {
+    if (!el || !sel) return false;
+    return sel.split(',').some(s => {
+      s = s.trim();
+      if (s.startsWith('#')) return el.id === s.slice(1);
+      if (s.startsWith('.')) return el.classList.contains(s.slice(1));
+      if (s === 'ul.left-header') return el.tagName === 'UL' && el.classList.contains('left-header');
+      return el.tagName === s.toUpperCase();
+    });
+  };
+  const makeEl = (tag, opts = {}) => {
+    const cls = new Set(opts.classes || []);
+    const attrs = Object.assign({}, opts.attrs || {});
+    const listeners = {};
+    const el = {
+      tagName: String(tag || 'div').toUpperCase(),
+      id: opts.id || '',
+      textContent: opts.textContent || '',
+      style: Object.assign({}, opts.style || {}),
+      dataset: {},
+      children: [],
+      parentNode: null,
+      get src() { return attrs.src || ''; },
+      set src(v) { attrs.src = String(v); },
+      get className() { return Array.from(cls).join(' '); },
+      set className(v) { cls.clear(); String(v || '').split(/\s+/).filter(Boolean).forEach(x => cls.add(x)); },
+      classList: {
+        add: (...c) => c.forEach(x => cls.add(x)),
+        remove: (...c) => c.forEach(x => cls.delete(x)),
+        contains: (c) => cls.has(c),
+        toggle: (c, f) => (f === undefined ? (cls.has(c) ? (cls.delete(c), false) : (cls.add(c), true)) : (f ? (cls.add(c), true) : (cls.delete(c), false))),
+      },
+      getAttribute: (k) => (k in attrs ? attrs[k] : null),
+      setAttribute: (k, v) => { attrs[k] = String(v); },
+      appendChild: (c) => { c.parentNode = el; el.children.push(c); return c; },
+      insertBefore: (c, ref) => { c.parentNode = el; const idx = el.children.indexOf(ref); if (idx >= 0) el.children.splice(idx, 0, c); else el.children.push(c); return c; },
+      removeChild: (c) => { const idx = el.children.indexOf(c); if (idx >= 0) el.children.splice(idx, 1); },
+      addEventListener: (ev, fn) => { listeners[ev] = listeners[ev] || []; listeners[ev].push(fn); },
+      click: () => { (listeners.click || []).forEach(fn => fn({ preventDefault() {}, stopPropagation() {}, target: el })); },
+      querySelectorAll: (sel) => {
+        const res = [];
+        const walk = (n) => { for (const c of n.children || []) { if (matchSel(c, sel)) res.push(c); walk(c); } };
+        walk(el);
+        return res;
+      },
+      querySelector: (sel) => el.querySelectorAll(sel)[0] || null,
+    };
+    return el;
+  };
+
+  const doc = {
+    head: makeEl('head'),
+    body: makeEl('body'),
+    createElement: (tag) => makeEl(tag),
+    getElementById: (id) => doc.body.querySelector('#' + id) || doc.head.querySelector('#' + id),
+    querySelectorAll: (sel) => doc.body.querySelectorAll(sel),
+    querySelector: (sel) => doc.body.querySelector(sel),
+  };
+
+  const ssMap = new Map();
+  const prevDoc = global.document;
+  const prevWin = global.window;
+  const prevSS = global.sessionStorage;
+  global.document = doc;
+  global.window = global;
+  global.sessionStorage = {
+    getItem: (k) => (ssMap.has(k) ? ssMap.get(k) : null),
+    setItem: (k, v) => ssMap.set(k, String(v)),
+    removeItem: (k) => ssMap.delete(k),
+  };
+
+  try {
+    const ul = makeEl('ul', { classes: ['left-header'] });
+    doc.body.appendChild(ul);
+
+    // 1. 纯文本 <h6>开门红</h6> 必须默认 OFF（绝不误匹配「开门红」中的「开」）
+    const gs1 = makeEl('li', { classes: ['goodStart', 'left-header'] });
+    const h6_1 = makeEl('h6', { textContent: '开门红' });
+    gs1.appendChild(h6_1);
+    ul.appendChild(gs1);
+    CreationEnhancer.enhanceLeftRail();
+    assert.equal(gs1.getAttribute('data-ws-switch-on'), '0', 'plain 开门红 must default to OFF');
+    assert.equal(gs1.classList.contains('ws-switch-on'), false);
+
+    // 2. 文本显式切换：开门红:开 -> ON，开门红:关 / 开门红：关闭 / 开门红未开启 -> OFF
+    h6_1.textContent = '开门红:开';
+    CreationEnhancer.enhanceLeftRail();
+    assert.equal(gs1.getAttribute('data-ws-switch-on'), '1');
+    assert.equal(gs1.classList.contains('ws-switch-on'), true);
+
+    h6_1.textContent = '开门红:关';
+    CreationEnhancer.enhanceLeftRail();
+    assert.equal(gs1.getAttribute('data-ws-switch-on'), '0');
+    assert.equal(gs1.classList.contains('ws-switch-on'), false);
+
+    h6_1.textContent = '开门红未开启';
+    CreationEnhancer.enhanceLeftRail();
+    assert.equal(gs1.getAttribute('data-ws-switch-on'), '0');
+
+    // 3. 双子节点 style.display 切换
+    ul.removeChild(gs1);
+    const gs2 = makeEl('li', { classes: ['goodStart', 'left-header'] });
+    const spOn = makeEl('span', { textContent: '开门红:开', style: { display: 'none' } });
+    const spOff = makeEl('span', { textContent: '开门红:关', style: { display: 'inline' } });
+    gs2.appendChild(spOn);
+    gs2.appendChild(spOff);
+    ul.appendChild(gs2);
+    CreationEnhancer.enhanceLeftRail();
+    assert.equal(gs2.getAttribute('data-ws-switch-on'), '0');
+
+    spOn.style.display = 'inline';
+    spOff.style.display = 'none';
+    CreationEnhancer.enhanceLeftRail();
+    assert.equal(gs2.getAttribute('data-ws-switch-on'), '1');
+
+    // 4. 图片 src 切换
+    ul.removeChild(gs2);
+    const gs3 = makeEl('li', { classes: ['goodStart', 'left-header'] });
+    const img3 = makeEl('img', { attrs: { src: 'images/goodStart_off.png' } });
+    gs3.appendChild(img3);
+    gs3.appendChild(makeEl('h6', { textContent: '开门红' }));
+    ul.appendChild(gs3);
+    CreationEnhancer.enhanceLeftRail();
+    assert.equal(gs3.getAttribute('data-ws-switch-on'), '0');
+
+    img3.setAttribute('src', 'images/goodStart_on.png');
+    CreationEnhancer.enhanceLeftRail();
+    assert.equal(gs3.getAttribute('data-ws-switch-on'), '1');
+
+    img3.setAttribute('src', 'images/goodStart_off.png');
+    CreationEnhancer.enhanceLeftRail();
+    assert.equal(gs3.getAttribute('data-ws-switch-on'), '0');
+
+    // 5. CSS class 切换
+    ul.removeChild(gs3);
+    const gs4 = makeEl('li', { classes: ['goodStart', 'left-header'] });
+    gs4.appendChild(makeEl('h6', { textContent: '开门红' }));
+    ul.appendChild(gs4);
+    CreationEnhancer.enhanceLeftRail();
+    assert.equal(gs4.getAttribute('data-ws-switch-on'), '0');
+
+    gs4.classList.add('active');
+    CreationEnhancer.enhanceLeftRail();
+    assert.equal(gs4.getAttribute('data-ws-switch-on'), '1');
+
+    gs4.classList.remove('active');
+    CreationEnhancer.enhanceLeftRail();
+    assert.equal(gs4.getAttribute('data-ws-switch-on'), '0');
+
+    // 6. 无语义图片切换 + click 签名兜底翻转
+    ul.removeChild(gs4);
+    const gs5 = makeEl('li', { classes: ['goodStart', 'left-header'] });
+    const img5 = makeEl('img', { attrs: { src: 'a.png' } });
+    gs5.appendChild(img5);
+    gs5.appendChild(makeEl('h6', { textContent: '开门红' }));
+    ul.appendChild(gs5);
+    gs5.addEventListener('click', () => {
+      img5.setAttribute('src', img5.getAttribute('src') === 'a.png' ? 'b.png' : 'a.png');
+    });
+    CreationEnhancer.enhanceLeftRail();
+    assert.equal(gs5.getAttribute('data-ws-switch-on'), '0');
+
+    gs5.click();
+    await new Promise(r => setTimeout(r, 20));
+    assert.equal(gs5.getAttribute('data-ws-switch-on'), '1', 'click changing a.png -> b.png must flip switch ON');
+
+    gs5.click();
+    await new Promise(r => setTimeout(r, 20));
+    assert.equal(gs5.getAttribute('data-ws-switch-on'), '0', 'second click changing b.png -> a.png must flip switch OFF');
+
+    // 7. sessionStorage 标志读取
+    ul.removeChild(gs5);
+    const gs6 = makeEl('li', { classes: ['goodStart', 'left-header'] });
+    gs6.appendChild(makeEl('h6', { textContent: '开门红' }));
+    ul.appendChild(gs6);
+    ssMap.set('goodStart', '1');
+    CreationEnhancer.enhanceLeftRail();
+    assert.equal(gs6.getAttribute('data-ws-switch-on'), '1');
+
+    ssMap.set('goodStart', '0');
+    CreationEnhancer.enhanceLeftRail();
+    assert.equal(gs6.getAttribute('data-ws-switch-on'), '0');
+  } finally {
+    global.sessionStorage = prevSS;
+    global.document = prevDoc;
+    global.window = prevWin;
+  }
+});
