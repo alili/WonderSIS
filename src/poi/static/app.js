@@ -6479,11 +6479,43 @@ function renderInsights() {
     `;
   };
 
-  // 涉及保单明细微表（用于退保精简、修改受益人）
+  // 涉及保单明细微表（用于退保精简、修改受益人；同一个待办内同保司电话合并展示一次）
   const renderAffectedPolicies = (list, actionType) => {
     if (!Array.isArray(list) || list.length === 0) return '';
     const isBen = actionType === 'fix_beneficiary';
     const isTrim = actionType === 'trim_duplicate';
+
+    const groupMap = new Map();
+    const groups = [];
+    for (const p of list) {
+      const comp = String(p?.公司 || '在案保司').trim() || '在案保司';
+      const rawHotline = String(p?.客服热线 || '').trim();
+      const normTel = rawHotline.replace(/[\s\-()（）]/g, '');
+      const hasValidTel = /\d{4,}/.test(normTel) && !rawHotline.includes('官方客服热线');
+      const groupKey = hasValidTel ? `tel:${normTel}` : `comp:${comp}`;
+      let grp = groupMap.get(groupKey);
+      if (!grp) {
+        grp = {
+          key: groupKey,
+          hotline: rawHotline,
+          companies: [],
+          company: comp,
+          items: [],
+        };
+        groupMap.set(groupKey, grp);
+        groups.push(grp);
+      }
+      const coveredIdx = grp.companies.findIndex(c => c === comp || c.startsWith(comp) || comp.startsWith(c));
+      if (coveredIdx === -1) {
+        grp.companies.push(comp);
+      } else if (comp.length > grp.companies[coveredIdx].length) {
+        grp.companies[coveredIdx] = comp;
+      }
+      grp.company = grp.companies.join(' / ');
+      if (!grp.hotline && rawHotline) grp.hotline = rawHotline;
+      grp.items.push(p);
+    }
+
     return `
       <div class="todo-policy-table-wrap">
         <table class="todo-policy-mini-table">
@@ -6498,13 +6530,14 @@ function renderInsights() {
             </tr>
           </thead>
           <tbody>
-            ${list.map(p => `
+            ${groups.map(grp => grp.items.map((p, itemIdx) => `
               <tr>
                 <td>${esc(p.被保人 || '本人')}</td>
-                <td>
-                  <div>${esc(p.公司 || '在案保司')}</div>
-                  ${p.客服热线 ? `<div class="todo-hotline-txt">📞 ${esc(p.客服热线)}</div>` : ''}
-                </td>
+                ${itemIdx === 0 ? `
+                <td${grp.items.length > 1 ? ` rowspan="${grp.items.length}" class="todo-insurer-merged-cell"` : ''}>
+                  <div>${esc(grp.company || '在案保司')}</div>
+                  ${grp.hotline ? `<div class="todo-hotline-txt">📞 ${esc(grp.hotline)}</div>` : ''}
+                </td>` : ''}
                 <td>
                   <div style="font-weight:600;color:var(--ink);">${esc(p.条款名称 || '—')}</div>
                   <div class="todo-policy-no">${esc(p.保单号 || '—')}</div>
@@ -6518,7 +6551,7 @@ function renderInsights() {
                 ` : ''}
                 <td><span class="todo-disp-pill ${esc(p.disposition || '')}">${esc(p.处置建议 || '核查')}</span></td>
               </tr>
-            `).join('')}
+            `).join('')).join('')}
           </tbody>
         </table>
       </div>

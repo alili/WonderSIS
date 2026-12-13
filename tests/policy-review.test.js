@@ -3743,3 +3743,101 @@ test('Policy Review footer advisor description is editable, persisted, synced wi
   assert.equal(store.has('poi_agent_desc'), false);
   assert.equal(els.get('footer-agent-desc').textContent, '专注家庭重疾、医疗防线与年金财富传承规划，提供独立客观中立的保单检视咨询');
 });
+
+test('Policy Review todo list deduplicates insurer hotline within each todo item via rowspan', () => {
+  const vm = require('node:vm');
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'src/poi/index.html'), 'utf8');
+  const appSrc = fs.readFileSync(path.join(ROOT, 'src/poi/static/app.js'), 'utf8');
+
+  assert.ok(indexHtml.includes('.todo-insurer-merged-cell'), 'index.html must style merged insurer cell');
+
+  const els = new Map();
+  const makeNode = (id = '') => ({
+    id,
+    innerHTML: '',
+    textContent: '',
+    style: {},
+    classList: { add() {}, remove() {}, contains: () => false, toggle() {} },
+    getAttribute: () => null,
+    setAttribute() {},
+    removeAttribute() {},
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    appendChild() {},
+    addEventListener() {},
+  });
+  for (const id of ['insights', 'todo-stats-badge', 'todo-action-filters', 'todo-export-toggle-btn', 'todo-restore-btn']) {
+    els.set(id, makeNode(id));
+  }
+
+  const fakeDoc = {
+    documentElement: { style: { setProperty() {} } },
+    body: makeNode('body'),
+    title: '',
+    getElementById: (id) => els.get(id) || null,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener() {},
+    createElement: (tag) => makeNode(tag),
+  };
+
+  const sandbox = {
+    console, Math, Date, Set, Map, Array, Object, String, Number, Boolean, JSON, RegExp,
+    parseInt, parseFloat, isNaN, encodeURIComponent, decodeURIComponent,
+    setTimeout: (fn) => { if (typeof fn === 'function') fn(); return 0; },
+    clearTimeout: () => {},
+    alert: () => {},
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    indexedDB: undefined,
+    document: fakeDoc,
+    navigator: { userAgent: 'node' },
+    location: { search: '', href: 'http://localhost/' },
+    getComputedStyle: () => ({ getPropertyValue: () => '' }),
+    addEventListener() {}, removeEventListener() {},
+    echarts: { init: () => ({ setOption() {}, resize() {}, dispose() {} }), graphic: { LinearGradient: function () {} } },
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(appSrc, sandbox);
+  vm.runInContext('globalThis.state = state; globalThis.renderInsights = renderInsights;', sandbox);
+
+  sandbox.state.model = {
+    meta: { 客户姓名: '王道含', 生成日期: '2026-12-14' },
+    insights: [
+      {
+        title: '待办一：指定身故受益人',
+        level: 'danger',
+        action_type: 'fix_beneficiary',
+        desc: '存在法定受益人保单',
+        affected_policies: [
+          { 被保人: '王道含', 公司: '友邦', 客服热线: '400-820-5588', 条款名称: '友邦传世无忧医疗', 保单号: 'P001**01', 当前受益人: '法定', 处置建议: '指定受益人' },
+          { 被保人: '王道含', 公司: '招商信诺', 客服热线: '400-888-8288', 条款名称: '和瑞五号终身寿', 保单号: 'P002**01', 当前受益人: '法定', 处置建议: '指定受益人' },
+          { 被保人: '王道含', 公司: '友邦人寿', 客服热线: '4008205588', 条款名称: '友邦优享年年年金', 保单号: 'P003**01', 当前受益人: '法定', 处置建议: '指定受益人' },
+        ],
+      },
+      {
+        title: '待办二：核查续期保单',
+        level: 'warn',
+        action_type: 'trim_duplicate',
+        desc: '核查重复保障',
+        affected_policies: [
+          { 被保人: '王道含', 公司: '友邦人寿', 客服热线: '400-820-5588', 条款名称: '友邦全佑惠享', 保单号: 'P004**01', 已交保费: 50000, 现金价值: 12000, 年缴保费: 10000, 处置建议: '保留' },
+        ],
+      },
+    ],
+  };
+
+  sandbox.renderInsights();
+  const html = els.get('insights').innerHTML;
+  const todo1Html = html.split('待办一：指定身故受益人')[1].split('待办二：核查续期保单')[0];
+  const todo2Html = html.split('待办二：核查续期保单')[1];
+
+  assert.equal((todo1Html.match(/400-820-5588/g) || []).length, 1, 'same phone must appear only once in todo 1');
+  assert.equal((todo1Html.match(/4008205588/g) || []).length, 0, 'normalized duplicate phone must be merged');
+  assert.ok(todo1Html.includes('rowspan="2"') && todo1Html.includes('todo-insurer-merged-cell'), 'todo 1 must merge 2 AIA rows');
+  assert.ok(todo1Html.includes('友邦传世无忧医疗') && todo1Html.includes('友邦优享年年年金'), 'all AIA policies must remain visible');
+  assert.equal((todo1Html.match(/400-888-8288/g) || []).length, 1);
+
+  assert.equal((todo2Html.match(/400-820-5588/g) || []).length, 1, 'todo 2 independently shows its own phone once');
+});
