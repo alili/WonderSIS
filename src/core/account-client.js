@@ -3,7 +3,6 @@
 
   var PRIVACY_NOTICE_TEXT = '本系统不上传任何客户隐私信息到服务器，所有计算均在本地 iPad 完成';
   var DEFAULT_API_BASE = 'https://wonder-sis.defu.wang';
-  var LEGACY_API_BASE = 'https://wondersis-api.nemo611.workers.dev';
   var SESSION_STORAGE_KEY = 'ws_account_session_v1';
   var PROFILE_CACHE_KEY = 'ws_advisor_profile_v1';
   var PREFERRED_PACK_KEY = 'ws_preferred_poi_pack_v1';
@@ -137,7 +136,9 @@
 
   function normalizeApiBase(url) {
     var clean = String(url || '').trim().replace(/\/+$/, '');
-    if (!clean || clean === LEGACY_API_BASE) return DEFAULT_API_BASE;
+    if (!clean || /^https?:\/\/wondersis-api(?:\.[^.\/]+)?\.workers\.dev$/i.test(clean)) {
+      return DEFAULT_API_BASE;
+    }
     if (/^http:\/\/wonder-sis\.defu\.wang$/i.test(clean)) return DEFAULT_API_BASE;
     return clean;
   }
@@ -145,7 +146,13 @@
   function getApiBase() {
     var stored = kvGetSync(API_BASE_KEY, '');
     if (stored && typeof stored === 'string') {
-      return normalizeApiBase(stored);
+      var normalized = normalizeApiBase(stored);
+      if (normalized !== stored) {
+        try {
+          if (typeof localStorage !== 'undefined') localStorage.setItem(API_BASE_KEY, normalized);
+        } catch (e) {}
+      }
+      return normalized;
     }
     if (root && root.__wsApiBaseUrl) {
       return normalizeApiBase(root.__wsApiBaseUrl);

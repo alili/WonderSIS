@@ -113,3 +113,25 @@ test('AccountClient.encodeQrMatrix and renderQrSvg generate valid QR matrix with
   assert.ok(svg.includes('width="180"'));
   assert.ok(svg.includes('<path d="M'));
 });
+
+test('AccountClient migrates legacy workers.dev and http wonder-sis.defu.wang URLs to https://wonder-sis.defu.wang', async () => {
+  const prevLS = global.localStorage;
+  const store = new Map();
+  global.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k)
+  };
+  try {
+    store.set('ws_api_base_url', 'https://wondersis-api.workers.dev');
+    assert.equal(AccountClient.getApiBase(), 'https://wonder-sis.defu.wang');
+    assert.equal(store.get('ws_api_base_url'), 'https://wonder-sis.defu.wang');
+
+    store.set('ws_api_base_url', 'https://wondersis-api.nemo611.workers.dev/');
+    assert.equal(AccountClient.getApiBase(), 'https://wonder-sis.defu.wang');
+
+    assert.equal(await AccountClient.setApiBase('http://wonder-sis.defu.wang/'), 'https://wonder-sis.defu.wang');
+  } finally {
+    global.localStorage = prevLS;
+  }
+});
