@@ -5067,6 +5067,22 @@ function parseAmtNum(amt) {
   return m ? parseFloat(m[0]) : 0;
 }
 
+function formatMedicalCardItemTitle(catCls, rawName) {
+  const name = String(rawName || '').trim();
+  if (!name) return '';
+  let stripped = name;
+  if (catCls === 'cat-general') {
+    stripped = name.replace(/^一般医疗(?:\s*[-－—–·\/]\s*|\s+)?/, '');
+  } else if (catCls === 'cat-critical') {
+    stripped = name.replace(/^(?:重大疾病医疗|重疾医疗)(?:\s*[-－—–·\/]\s*|\s+)?/, '');
+  } else if (catCls === 'cat-cancer') {
+    stripped = name.replace(/^恶性肿瘤医疗(?:\s*[-－—–·\/]\s*|\s+)?/, '');
+  } else if (catCls === 'cat-accident') {
+    stripped = name.replace(/^意外医疗(?:\s*[-－—–·\/]\s*|\s+)?/, '');
+  }
+  return stripped.trim() || name;
+}
+
 function generateMedicalResponsibilityBentoCardsHtml(medical, medicalSum) {
   const entries = Object.entries(medical || {});
 
@@ -5147,10 +5163,13 @@ function generateMedicalResponsibilityBentoCardsHtml(medical, medicalSum) {
         ${generalHint}
         ${hasItems ? `
           <div class="med-items-list">
-            ${cat.items.map(item => `
+            ${cat.items.map(item => {
+              const displayTitle = formatMedicalCardItemTitle(cat.cls, item.name);
+              const titleAttr = displayTitle !== item.name ? ` title="${esc(item.name)}"` : '';
+              return `
               <div class="med-item-row">
                 <div class="med-item-top">
-                  <span class="med-item-title">${esc(item.name)}</span>
+                  <span class="med-item-title"${titleAttr}>${esc(displayTitle)}</span>
                   <span class="med-item-amt">${respFmtAmt(item.金额)}</span>
                 </div>
                 ${item.subs && item.subs.length > 0 ? `
@@ -5166,7 +5185,8 @@ function generateMedicalResponsibilityBentoCardsHtml(medical, medicalSum) {
                   </div>
                 ` : ''}
               </div>
-            `).join('')}
+            `;
+            }).join('')}
           </div>
         ` : `
           <div style="font-size:11.5px;color:var(--gray);font-style:italic;padding:4px 0;">暂无在案${cat.name}责任</div>

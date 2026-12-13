@@ -1792,9 +1792,27 @@ test('Policy Review Bento Grid, side-by-side survival/payment layout, and 产品
   sandbox.renderCoverageOverview();
   const stdHtml = els.get('coverage-overview-container').innerHTML;
   assert.ok(stdHtml.includes('class="med-cat-card cat-general"') && stdHtml.includes('含疾病及意外一般医疗'));
+  assert.ok(stdHtml.includes('<span class="med-item-title" title="一般医疗-费用补偿">费用补偿</span>'), 'general medical card should strip 一般医疗- prefix');
+  assert.equal(stdHtml.includes('>一般医疗-费用补偿<'), false, 'general medical card item title should not repeat 一般医疗-');
   assert.ok(stdHtml.includes('class="med-cat-card cat-critical"') && stdHtml.includes('重疾医疗'));
   assert.ok(stdHtml.includes('class="med-cat-card cat-cancer"') && stdHtml.includes('恶性肿瘤医疗'));
   assert.equal(stdHtml.includes('暂无在案意外医疗责任'), false);
+
+  // 各医疗分类卡片均省略与所属分类重复的前缀，同时保留完整 title 提示及边界情况兜底
+  sandbox.state.model.coverage_detail['医疗责任'] = {
+    '一般医疗': { 金额: '1000000.00', 三级: {} },
+    '重大疾病医疗-费用补偿': { 金额: '2000000.00', 三级: {} },
+    '特定疾病医疗-费用补偿': { 金额: '500000.00', 三级: {} },
+    '恶性肿瘤医疗-费用补偿': { 金额: '3000000.00', 三级: {} },
+    '意外医疗-费用补偿': { 金额: '20000.00', 三级: {} }
+  };
+  sandbox.renderCoverageOverview();
+  const prefixHtml = els.get('coverage-overview-container').innerHTML;
+  assert.ok(prefixHtml.includes('<span class="med-item-title">一般医疗</span>'), 'standalone 一般医疗 must fall back to 一般医疗');
+  assert.ok(prefixHtml.includes('<span class="med-item-title" title="重大疾病医疗-费用补偿">费用补偿</span>'), 'critical medical card should strip 重大疾病医疗- prefix');
+  assert.ok(prefixHtml.includes('<span class="med-item-title">特定疾病医疗-费用补偿</span>'), 'specific disease item in critical card must preserve full title');
+  assert.ok(prefixHtml.includes('<span class="med-item-title" title="恶性肿瘤医疗-费用补偿">费用补偿</span>'), 'cancer medical card should strip 恶性肿瘤医疗- prefix');
+  assert.ok(prefixHtml.includes('<span class="med-item-title" title="意外医疗-费用补偿">费用补偿</span>'), 'accident medical card should strip 意外医疗- prefix');
   assert.equal(overviewHtml.includes('class="dim-products-list"'), false, 'coverage quota cards must not show product list details');
   assert.equal(overviewHtml.includes('class="dim-detail-adv"'), false, 'coverage quota cards must not show advice detail text');
   assert.equal(overviewHtml.includes('💰 生存责任'), false, 'survival responsibility must be moved out of coverage overview');
@@ -2960,4 +2978,171 @@ test('Policy Review app.js renders strictly via renderFromConfig and supports co
   await new Promise(r => setTimeout(r, 0));
   assert.ok(els.get('json-editor').value.includes('"schema": "wondersis.poi.config"'));
   assert.equal(els.get('btn-save-json').textContent, '💾 保存配置并重新渲染');
+});
+
+test('POI engine attributes multi-policy survival payouts to products and app.js renders product names on timeline', async () => {
+  const vm = require('node:vm');
+  const engineUrl = pathToFileURL(path.join(ROOT, 'src/poi/static/poi_engine.js')).href;
+  const engine = await import(engineUrl);
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'src/poi/index.html'), 'utf8');
+  const appSrc = fs.readFileSync(path.join(ROOT, 'src/poi/static/app.js'), 'utf8');
+
+  assert.ok(indexHtml.includes('.survival-prod-name'), 'index.html must define .survival-prod-name');
+  assert.ok(indexHtml.includes('.survival-type-tag'), 'index.html must define .survival-type-tag');
+
+  // 1. 测试 engine.attributeSurvivalPayoutProducts 与 engine.build 多保单重叠归因
+  const policies = [
+    {
+      保单号: '0070**6008',
+      公司: '太平人寿',
+      保险条款名称: '太平财富安赢年金保险',
+      生效日期: '2019-01-26',
+      满期日期: '2034-01-25',
+      详情: {
+        保障项: [
+          {
+            主附险: '主险',
+            条款名称: '太平富贵钻账户2017年金保险(万能型)',
+            属性: { 生效日期: '2019-01-26', 满期日期: '终身' },
+            保障责任: [{ 序号: '10', 责任: '普通年金', 金额: '13.06' }]
+          },
+          {
+            主附险: '主险',
+            条款名称: '太平财富安赢年金保险',
+            属性: { 生效日期: '2019-01-26', 满期日期: '2034-01-25' },
+            保障责任: [
+              { 序号: '10', 责任: '满期保险金', 金额: '73,660.00' },
+              { 序号: '11', 责任: '普通年金', 金额: '168,000.00' }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      保单号: '2019**4388',
+      公司: '瑞众人寿',
+      保险条款名称: '华夏喜临门养老年金保险',
+      生效日期: '2019-06-12',
+      满期日期: '终身',
+      保障责任: [{ 序号: '11', 责任: '养老年金', 金额: '1,852,650.00' }]
+    },
+    {
+      保单号: 'C331**1258',
+      公司: '友邦人寿',
+      保险条款名称: '友邦安行无忧荣耀(2023)两全保险',
+      生效日期: '2023-09-04',
+      满期日期: '2063-09-04',
+      保障责任: [{ 序号: '19', 责任: '满期保险金', 金额: '4,125.00' }]
+    },
+    {
+      保单号: 'C302**3801',
+      公司: '友邦人寿',
+      保险条款名称: '友邦优享年年年金保险',
+      生效日期: '2024-05-31',
+      满期日期: '2066-05-31',
+      保障责任: [
+        { 序号: '09', 责任: '满期保险金', 金额: '2,323.32' },
+        { 序号: '10', 责任: '普通年金', 金额: '464,664.00' }
+      ]
+    }
+  ];
+
+  // 构造 2026, 2027..2033 (7年), 2046..2049 (4年), 2050..2065 (16年), 2066..2094 (29年)
+  const annYears = ['2026年'];
+  const annAmts = [13.06];
+  for (let y = 2027; y <= 2033; y++) { annYears.push(`${y}年`); annAmts.push(24000); }
+  for (let y = 2046; y <= 2049; y++) { annYears.push(`${y}年`); annAmts.push(23233.2); }
+  for (let y = 2050; y <= 2065; y++) { annYears.push(`${y}年`); annAmts.push(64403.2); }
+  for (let y = 2066; y <= 2094; y++) { annYears.push(`${y}年`); annAmts.push(41170); }
+
+  const attributed = engine.attributeSurvivalPayoutProducts({
+    未来年金明细: { 年度: annYears, 金额: annAmts, 年数: annYears.length },
+    未来满期保险金明细: { 年度: ['2034年', '2063年', '2066年'], 金额: [73660, 4125, 2323.32], 年数: 3 }
+  }, policies);
+
+  const srcByYear = new Map(attributed['未来年金明细'].年度.map((y, i) => [y, attributed['未来年金明细'].来源[i]]));
+  assert.deepEqual(srcByYear.get('2026年'), [{ company: '太平人寿', name: '太平富贵钻账户2017年金保险(万能型)', amount: 13.06 }]);
+  assert.deepEqual(srcByYear.get('2027年'), [{ company: '太平人寿', name: '太平财富安赢年金保险', amount: 24000 }]);
+  assert.deepEqual(srcByYear.get('2046年'), [{ company: '友邦人寿', name: '友邦优享年年年金保险', amount: 23233.2 }]);
+  const overlap2050 = srcByYear.get('2050年');
+  assert.equal(overlap2050.length, 2);
+  assert.ok(overlap2050.some(x => x.name === '友邦优享年年年金保险' && x.amount === 23233.2));
+  assert.ok(overlap2050.some(x => x.name === '华夏喜临门养老年金保险' && x.amount === 41170));
+  assert.deepEqual(srcByYear.get('2066年'), [{ company: '瑞众人寿', name: '华夏喜临门养老年金保险', amount: 41170 }]);
+
+  const matSrc = attributed['未来满期保险金明细'].来源;
+  assert.equal(matSrc[0][0].name, '太平财富安赢年金保险');
+  assert.equal(matSrc[1][0].name, '友邦安行无忧荣耀(2023)两全保险');
+  assert.equal(matSrc[2][0].name, '友邦优享年年年金保险');
+
+  // 2. 验证 app.js 渲染产品名（含历史缓存无 来源 字段的运行期兜底）
+  const els = new Map();
+  const makeFakeNode = (id = '') => ({
+    id, innerHTML: '', textContent: '', style: {},
+    classList: { add() {}, remove() {}, contains: () => false, toggle() {} },
+    querySelector: () => null, querySelectorAll: () => [],
+    addEventListener() {}, appendChild() {}, setAttribute() {}, getAttribute: () => null
+  });
+  for (const id of ['survival-responsibility-container', 'survival-summary-badges']) {
+    els.set(id, makeFakeNode(id));
+  }
+  const fakeDoc = {
+    documentElement: { style: { setProperty() {} } },
+    body: makeFakeNode('body'),
+    getElementById: (id) => els.get(id) || null,
+    querySelector: () => null, querySelectorAll: () => [],
+    addEventListener() {}, createElement: () => makeFakeNode()
+  };
+  const sandbox = {
+    console, Math, Date, Set, Map, Array, Object, String, Number, Boolean, JSON, RegExp,
+    parseInt, parseFloat, isNaN, encodeURIComponent, decodeURIComponent,
+    setTimeout: () => 0, clearTimeout: () => {},
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    indexedDB: undefined,
+    document: fakeDoc,
+    navigator: { userAgent: 'node' },
+    location: { search: '', href: 'http://localhost/' },
+    addEventListener() {}, removeEventListener() {},
+    echarts: { init: () => ({ setOption() {}, resize() {}, dispose() {} }), graphic: { LinearGradient: function () {} } }
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(appSrc, sandbox);
+  vm.runInContext('globalThis.state = state;', sandbox);
+
+  // 故意传入未预计算 来源 的历史模型，校验运行期兜底归因 + 产品名渲染
+  sandbox.state.model = {
+    meta: { 客户姓名: '王道含' },
+    is_family: false,
+    person: { name: '王道含', insured_policies: policies, personal: policies, group: [], applicant: [] },
+    coverage_detail: {
+      生存金责任: {
+        满期保险金: { 金额: '80,108.32' },
+        年金: { 金额: '2,485,327.06' },
+        未来年金明细: { 年度: annYears, 金额: annAmts },
+        未来满期保险金明细: { 年度: ['2034年', '2063年', '2066年'], 金额: [73660, 4125, 2323.32] }
+      }
+    },
+    coverage_summary: {}
+  };
+
+  sandbox.renderSurvivalResponsibility(sandbox.state.model.coverage_detail['生存金责任'], {});
+  const survHtml = els.get('survival-responsibility-container').innerHTML;
+  assert.ok(survHtml.includes('class="survival-prod-name"'), 'timeline must render .survival-prod-name');
+  assert.ok(survHtml.includes('class="survival-type-tag is-annuity"'), 'timeline must render annuity type tag');
+  assert.ok(survHtml.includes('class="survival-type-tag is-mature"'), 'timeline must render maturity type tag');
+  assert.ok(survHtml.includes('太平富贵钻账户2017年金保险(万能型)'));
+  assert.ok(survHtml.includes('太平财富安赢年金保险'));
+  assert.ok(survHtml.includes('友邦优享年年年金保险'));
+  assert.ok(survHtml.includes('华夏喜临门养老年金保险'));
+  assert.ok(survHtml.includes('友邦安行无忧荣耀(2023)两全保险'));
+
+  // 3. 无保单数据时优雅降级为通用文案
+  sandbox.state.model.person = { name: '王道含', insured_policies: [], personal: [], group: [], applicant: [] };
+  sandbox.renderSurvivalResponsibility({
+    未来年金明细: { 年度: ['2035年'], 金额: [10000] }
+  }, {});
+  const fallbackHtml = els.get('survival-responsibility-container').innerHTML;
+  assert.ok(fallbackHtml.includes('年金领取 (确定性现金流)'), 'without policies, should fall back cleanly');
 });
