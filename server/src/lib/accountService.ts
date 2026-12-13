@@ -320,15 +320,15 @@ export async function bindReferralInternal(
   }
 
   const inviter = await db
-    .prepare('SELECT id, invite_code FROM users WHERE invite_code = ?')
-    .bind(cleanCode)
+    .prepare('SELECT id, invite_code FROM users WHERE id = ? OR invite_code = ?')
+    .bind(cleanCode, cleanCode)
     .first<{ id: string; invite_code: string }>();
 
   if (!inviter) {
-    return { ok: false, error: '邀请码不存在，请核对后重试' };
+    return { ok: false, error: '邀请人工号不存在，请核对后重试' };
   }
   if (inviter.id === invitee.id) {
-    return { ok: false, error: '不能使用自己的邀请码' };
+    return { ok: false, error: '不能填写自己的工号' };
   }
 
   const rewardCfg = getReferralPoints(env);
@@ -537,7 +537,7 @@ export async function buildUserSnapshot(
       availablePacks,
     },
     referral: {
-      inviteCode: String(user.invite_code || ''),
+      inviteCode: String(user.id),
       invitedBy: user.invited_by ? String(user.invited_by) : null,
       invitedCount: Number(refCountRow?.cnt || 0),
       totalEarnedPoints: Number(refCountRow?.total_pts || 0),

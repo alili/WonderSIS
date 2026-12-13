@@ -383,6 +383,7 @@ test('6. 双边邀请奖励（禁止自邀、禁止重复绑定，双方均入�
   const { req } = createTestHarness();
   const inviter = await req('POST', '/api/v1/auth/session', { body: { agentCode: 'INVITER1' } });
   const inviteCode = inviter.data.snapshot.referral.inviteCode;
+  assert.equal(inviteCode, 'INVITER1');
 
   // 自邀被拒
   const selfBind = await req('POST', '/api/v1/referrals/bind', {
@@ -402,6 +403,7 @@ test('6. 双边邀请奖励（禁止自邀、禁止重复绑定，双方均入�
   // 邀请人到账 +1000 且有明细
   const inviterSummary = await req('GET', '/api/v1/referrals/summary', { token: inviter.data.token });
   assert.equal(inviterSummary.status, 200);
+  assert.equal(inviterSummary.data.inviteCode, 'INVITER1');
   assert.equal(inviterSummary.data.records.length, 1);
   assert.equal(inviterSummary.data.records[0].inviteeUserId, 'INVITEE1');
 

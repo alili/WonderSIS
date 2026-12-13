@@ -511,7 +511,7 @@ test('AccountCenter switches all tabs immediately even if getCatalog hangs, and 
           user: { agentCode: code, pointsBalance: 1000 },
           entitlements: { trialActive: true, trialDaysLeft: 7 },
           poiQuota: { total: 3, freeRemaining: 3 },
-          referral: { inviteCode: 'WS-TEST01', invitedCount: 0, totalEarnedPoints: 0 },
+          referral: { inviteCode: code, invitedCount: 0, totalEarnedPoints: 0 },
         },
       };
       return Promise.resolve(cachedSess);
@@ -538,8 +538,8 @@ test('AccountCenter switches all tabs immediately even if getCatalog hangs, and 
     assert.ok(modal.innerHTML.includes('id="wsAcLoginAgentCode"') && modal.innerHTML.includes('readonly disabled'), 'agentCode input must be readonly and disabled');
     assert.ok(modal.innerHTML.includes('value="CN888888"'), 'agentCode must default to detected login identity');
 
-    // When cloud sync fails/is pending, the 4 subsequent tabs must switch immediately AND must NOT show the login form
-    for (const tabId of ['subscription', 'wallet', 'packs', 'referral']) {
+    // When cloud sync fails/is pending, the 3 subsequent tabs must switch immediately AND must NOT show the login form
+    for (const tabId of ['subscription', 'packs', 'referral']) {
       const tabBtn = modal.querySelectorAll('.ws-ac-tab').find(b => b.getAttribute('data-tab') === tabId);
       assert.ok(tabBtn, `tab ${tabId} must exist`);
       tabBtn.click();
@@ -555,7 +555,7 @@ test('AccountCenter switches all tabs immediately even if getCatalog hangs, and 
     modal.querySelector('#wsAcRetrySyncBtn').click();
     await new Promise(r => setTimeout(r, 30));
     assert.equal(modal.querySelector('#wsAcRetrySyncBtn'), null, 'sync prompt must be replaced by authenticated referral content');
-    assert.ok(modal.innerHTML.includes('WS-TEST01'), 'referral invite code must render after sync');
+    assert.ok(modal.innerHTML.includes('CN888888'), 'referral invite code (agentCode) must render after sync');
 
     AccountCenter.close();
   } finally {
@@ -762,5 +762,178 @@ test('Left rail goodStart toggle switch accurately reflects ON/OFF across text, 
     global.sessionStorage = prevSS;
     global.document = prevDoc;
     global.window = prevWin;
+  }
+});
+
+test('AccountCenter shows inline & toast feedback on profile save, merges subscribe/purchase with monthly/yearly toggle, and uses agentCode as invite code', async () => {
+  const AccountCenter = require('../src/features/account-center');
+
+  const matchSel = (el, sel) => {
+    if (!el || !sel) return false;
+    return sel.split(',').some(s => {
+      s = s.trim();
+      if (s.startsWith('#')) return el.id === s.slice(1);
+      if (s.startsWith('.')) return el.classList.contains(s.slice(1));
+      return el.tagName === s.toUpperCase();
+    });
+  };
+  const makeEl = (tag, opts = {}) => {
+    const cls = new Set(opts.classes || []);
+    const attrs = Object.assign({}, opts.attrs || {});
+    const listeners = {};
+    const el = {
+      tagName: String(tag || 'div').toUpperCase(),
+      id: opts.id || '',
+      value: opts.value || '',
+      disabled: false,
+      _html: '',
+      textContent: opts.textContent || '',
+      style: {},
+      dataset: {},
+      children: [],
+      parentNode: null,
+      get className() { return Array.from(cls).join(' '); },
+      set className(v) { cls.clear(); String(v || '').split(/\s+/).filter(Boolean).forEach(x => cls.add(x)); },
+      get innerHTML() { return this._html; },
+      set innerHTML(v) {
+        this._html = String(v || '');
+        if (this.id === 'wsAccountCenterModal') {
+          this.children = [];
+          const tabRe = /data-tab="([^"]+)"/g;
+          let m;
+          while ((m = tabRe.exec(this._html)) !== null) {
+            const tabId = m[1];
+            const classes = ['ws-ac-tab'];
+            if (this._html.includes(`ws-ac-tab active" data-tab="${tabId}"`)) classes.push('active');
+            this.children.push(makeEl('button', { classes, attrs: { 'data-tab': tabId } }));
+          }
+          if (this._html.includes('id="wsAcSaveProfileBtn"')) {
+            this.children.push(makeEl('input', { id: 'wsAcProfName', value: '陈顾问' }));
+            this.children.push(makeEl('input', { id: 'wsAcProfTitle', value: 'MDRT' }));
+            this.children.push(makeEl('input', { id: 'wsAcProfContact', value: '13900001111' }));
+            this.children.push(makeEl('textarea', { id: 'wsAcProfBio', value: '专业规划' }));
+            this.children.push(makeEl('button', { id: 'wsAcSaveProfileBtn' }));
+            this.children.push(makeEl('span', { id: 'wsAcProfileStatus' }));
+          }
+          const cycleRe = /class="ws-ac-cycle-btn[^"]*"\s+data-cycle="([^"]+)"/g;
+          while ((m = cycleRe.exec(this._html)) !== null) {
+            this.children.push(makeEl('button', { classes: ['ws-ac-cycle-btn'], attrs: { 'data-cycle': m[1] } }));
+          }
+        }
+      },
+      contains: (node) => {
+        let cur = node;
+        while (cur) {
+          if (cur === el) return true;
+          cur = cur.parentNode;
+        }
+        return false;
+      },
+      classList: {
+        add: (...c) => c.forEach(x => cls.add(x)),
+        remove: (...c) => c.forEach(x => cls.delete(x)),
+        contains: (c) => cls.has(c),
+        toggle: (c, f) => (f === undefined ? (cls.has(c) ? (cls.delete(c), false) : (cls.add(c), true)) : (f ? (cls.add(c), true) : (cls.delete(c), false))),
+      },
+      getAttribute: (k) => (k in attrs ? attrs[k] : null),
+      setAttribute: (k, v) => { attrs[k] = String(v); },
+      appendChild: (c) => { c.parentNode = el; el.children.push(c); return c; },
+      removeChild: (c) => { const idx = el.children.indexOf(c); if (idx >= 0) el.children.splice(idx, 1); },
+      addEventListener: (ev, fn) => { listeners[ev] = listeners[ev] || []; listeners[ev].push(fn); },
+      click: () => { (listeners.click || []).forEach(fn => fn({ preventDefault() {}, stopPropagation() {}, target: el })); },
+      querySelectorAll: (sel) => {
+        const res = [];
+        const walk = (n) => { for (const c of n.children || []) { if (matchSel(c, sel)) res.push(c); walk(c); } };
+        walk(el);
+        return res;
+      },
+      querySelector: (sel) => el.querySelectorAll(sel)[0] || null,
+    };
+    return el;
+  };
+
+  const doc = {
+    head: makeEl('head'),
+    body: makeEl('body'),
+    activeElement: null,
+    createElement: (tag) => makeEl(tag),
+    getElementById: (id) => doc.body.querySelector('#' + id) || doc.head.querySelector('#' + id),
+    querySelectorAll: (sel) => doc.body.querySelectorAll(sel),
+    querySelector: (sel) => doc.body.querySelector(sel),
+  };
+
+  const catalog = {
+    items: [
+      { code: 'basic_monthly', category: 'subscription', name: '基础订阅（月付）', description: '月付基础', pointsPrice: 2900, durationDays: 30, tier: 'basic', badge: '' },
+      { code: 'basic_yearly', category: 'subscription', name: '基础订阅（年付）', description: '年付基础', pointsPrice: 29000, durationDays: 365, tier: 'basic', badge: '省 17%' },
+      { code: 'pro_monthly', category: 'subscription', name: '进阶订阅（月付）', description: '月付进阶', pointsPrice: 6900, durationDays: 30, tier: 'pro', badge: '热门' },
+      { code: 'pro_yearly', category: 'subscription', name: '进阶订阅（年付）', description: '年付进阶', pointsPrice: 69000, durationDays: 365, tier: 'pro', badge: '省 17%' },
+      { code: 'pack_10', category: 'pack', name: '检视补充包 · 10 次', description: '10 次共享包', pointsPrice: 4900, poiCredits: 10 },
+      { code: 'recharge_30', category: 'recharge', name: '3,200 积分充值包', description: '¥30 充值', amountFen: 3000, pointsGrant: 3200 },
+    ],
+  };
+
+  const snap = {
+    user: { agentCode: 'CN99001', pointsBalance: 8000 },
+    profile: { displayName: '陈顾问', title: 'MDRT', contact: '13900001111', bio: '专业规划' },
+    entitlements: { trialActive: true, trialDaysLeft: 7, proposalProActive: true },
+    poiQuota: { total: 3, freeRemaining: 3, subscriptionRemaining: 0, ownPacksRemaining: 0, sharedPacksRemaining: 0 },
+    referral: { inviteCode: 'CN99001', invitedCount: 0, totalEarnedPoints: 0 },
+  };
+
+  const sess = { agentCode: 'CN99001', token: 'tok_ok', snapshot: snap };
+  const mockClient = {
+    PRIVACY_NOTICE_TEXT: PRIVACY_TEXT,
+    getCachedSnapshot: () => snap,
+    getCachedSessionSync: () => sess,
+    loadSession: () => Promise.resolve(sess),
+    getCatalog: () => Promise.resolve(catalog),
+    refreshMe: () => Promise.resolve(sess),
+    getPointsLedger: () => Promise.resolve({ items: [] }),
+    getMyPacks: () => Promise.resolve({ owned: [], joined: [] }),
+    getReferralSummary: () => Promise.resolve({ records: [], rewardConfig: { inviter: 1000, invitee: 1000 } }),
+    updateProfile: (patch) => Promise.resolve({ snapshot: Object.assign({}, snap, { profile: Object.assign({}, snap.profile, patch) }) }),
+  };
+
+  const prevDoc = global.document;
+  const prevWin = global.window;
+  const prevWS = global.WonderSIS;
+  global.document = doc;
+  global.window = global;
+  global.WonderSIS = { AccountClient: mockClient };
+
+  try {
+    // 1. 保存用户信息配置显示内联成功提示与顶部 Toast
+    AccountCenter.open('profile');
+    await new Promise(r => setTimeout(r, 20));
+    const modal = doc.getElementById('wsAccountCenterModal');
+    modal.querySelector('#wsAcSaveProfileBtn').click();
+    await new Promise(r => setTimeout(r, 20));
+    assert.ok(modal.innerHTML.includes('用户信息配置已保存并同步云端'), 'must render persistent inline save success status');
+    const toastEl = doc.getElementById('wsAcToast');
+    assert.ok(toastEl && toastEl.textContent.includes('用户信息配置已保存并同步云端'), 'must display visible floating toast');
+
+    // 2. 订阅与购买合并到同一页，并支持月付 / 年付切换；open("wallet") 自动兼容到 subscription
+    AccountCenter.open('wallet');
+    await new Promise(r => setTimeout(r, 20));
+    assert.equal(modal.querySelectorAll('.ws-ac-tab').length, 4, 'tabs must be consolidated to 4');
+    assert.ok(modal.innerHTML.includes('basic_monthly') && modal.innerHTML.includes('pro_monthly'), 'monthly plans visible by default');
+    assert.equal(modal.innerHTML.includes('basic_yearly'), false, 'yearly plans hidden when monthly is selected');
+    assert.ok(modal.innerHTML.includes('ws-ac-buy-pack') && modal.innerHTML.includes('ws-ac-wechat-buy') && modal.innerHTML.includes('wsAcRedeemCardBtn'), 'pack purchase, wechat recharge, and card redeem must be on the same page');
+
+    modal.querySelectorAll('.ws-ac-cycle-btn').find(b => b.getAttribute('data-cycle') === 'yearly').click();
+    assert.ok(modal.innerHTML.includes('basic_yearly') && modal.innerHTML.includes('pro_yearly'), 'yearly plans must show after toggle');
+    assert.equal(modal.innerHTML.includes('basic_monthly'), false, 'monthly plans hidden when yearly is selected');
+
+    // 3. 邀请有礼展示工号作为邀请码
+    modal.querySelectorAll('.ws-ac-tab').find(b => b.getAttribute('data-tab') === 'referral').click();
+    await new Promise(r => setTimeout(r, 20));
+    assert.ok(modal.innerHTML.includes('我的邀请码（即登录工号）') && modal.innerHTML.includes('CN99001'));
+
+    AccountCenter.close();
+  } finally {
+    global.document = prevDoc;
+    global.window = prevWin;
+    global.WonderSIS = prevWS;
   }
 });

@@ -9,7 +9,6 @@ import {
   buildUserSnapshot,
   creditPaymentOrderAtomic,
   deductPointsAtomic,
-  generateUniqueInviteCode,
   generateUniqueShareCode,
   getFreePoiCredits,
   getReferralPoints,
@@ -168,7 +167,7 @@ export function createApp() {
       isNewUser = true;
       const trialDays = getTrialDays(c.env);
       const freePoi = getFreePoiCredits(c.env);
-      const inviteCode = await generateUniqueInviteCode(db);
+      const inviteCode = agentCode;
       await db
         .prepare(
           `INSERT INTO users (
@@ -1442,7 +1441,7 @@ export function createApp() {
     const rewardCfg = getReferralPoints(c.env);
     return c.json({
       ok: true,
-      inviteCode: user.invite_code,
+      inviteCode: userId,
       invitedBy: user.invited_by,
       rewardConfig: rewardCfg,
       records: (results || []).map((r) => ({
