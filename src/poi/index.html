@@ -1,44 +1,14 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="yellow">
+<html lang="zh-CN" data-theme="red">
 
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>不太保险 · 保单检视分析仪表盘</title>
+  <title>保单检视分析仪表盘</title>
   <style>
     .poi-hover-row:hover { background: var(--light); }
-    /* ==================== 多套主题变量 ==================== */
-
-    /* 1. 默认：不太保险 (警示黄黑 NONINSURANCE) */
+    /* ==================== 友邦红统一主题 (AIA Heritage Red) ==================== */
     :root,
-    [data-theme="yellow"] {
-      --theme-id: "yellow";
-      --deep: #18191C;
-      --mid: #F5B800;
-      --light: #FFF6D6;
-      --primary: #FFCB26;
-      --primary-hover: #EBB512;
-      --primary-text: #18191C;
-      --gold: #D99B00;
-      --red: #E63946;
-      --green: #2A9D8F;
-      --amber: #F4A261;
-      --bg: #EEF2F6;
-      --card: #FFFFFF;
-      --ink: #18191C;
-      --gray: #5A6A80;
-      --line: #DCE3EB;
-      --header-bg: linear-gradient(135deg, #18191C 0%, #2A2D34 100%);
-      --header-text: #FFFFFF;
-      --header-sub: #FFDC73;
-      --kpi-border: #FFCB26;
-      --brand-tag-bg: #FFCB26;
-      --brand-tag-text: #18191C;
-      --active-nav-bg: #18191C;
-      --active-nav-text: #FFCB26;
-    }
-
-    /* 2. 友邦红 (AIA Heritage Red) */
     [data-theme="red"] {
       --theme-id: "red";
       --deep: #D31145;
@@ -64,62 +34,6 @@
       --brand-tag-text: #D31145;
       --active-nav-bg: #D31145;
       --active-nav-text: #FFFFFF;
-    }
-
-    /* 3. 经典海蓝 (Classic Deep Ocean) */
-    [data-theme="blue"] {
-      --theme-id: "blue";
-      --deep: #12456E;
-      --mid: #2E6DA4;
-      --light: #A8CBE4;
-      --primary: #2E6DA4;
-      --primary-hover: #12456E;
-      --primary-text: #FFFFFF;
-      --gold: #C8A15C;
-      --red: #C0504D;
-      --green: #4C8C5C;
-      --amber: #C8922E;
-      --bg: #F3F6FA;
-      --card: #FFFFFF;
-      --ink: #1F2D3D;
-      --gray: #6B7A8C;
-      --line: #D9E2EC;
-      --header-bg: linear-gradient(135deg, #0F3A5F 0%, #1D5A8F 100%);
-      --header-text: #FFFFFF;
-      --header-sub: #C9DDF0;
-      --kpi-border: #C8A15C;
-      --brand-tag-bg: #C8A15C;
-      --brand-tag-text: #FFFFFF;
-      --active-nav-bg: #12456E;
-      --active-nav-text: #FFFFFF;
-    }
-
-    /* 4. 暗夜黑金 (Dark Obsidian) */
-    [data-theme="dark"] {
-      --theme-id: "dark";
-      --deep: #FFCB26;
-      --mid: #D9A300;
-      --light: #2A2E38;
-      --primary: #FFCB26;
-      --primary-hover: #FFD659;
-      --primary-text: #111111;
-      --gold: #FFCB26;
-      --red: #FF5A5F;
-      --green: #38B000;
-      --amber: #FFB703;
-      --bg: #111317;
-      --card: #1B1E24;
-      --ink: #F0F2F5;
-      --gray: #9BA3AF;
-      --line: #2C313C;
-      --header-bg: linear-gradient(135deg, #0D0F12 0%, #1B1E26 100%);
-      --header-text: #FFFFFF;
-      --header-sub: #FFDC73;
-      --kpi-border: #FFCB26;
-      --brand-tag-bg: #FFCB26;
-      --brand-tag-text: #111111;
-      --active-nav-bg: #FFCB26;
-      --active-nav-text: #111111;
     }
 
     * {
@@ -217,10 +131,6 @@
       gap: 10px;
     }
 
-    #page.page-compact .footer-divider-v {
-      display: none;
-    }
-
     #page.page-compact .footer-grid {
       flex-direction: row;
       align-items: center;
@@ -228,7 +138,8 @@
       gap: 20px;
     }
 
-    #page.page-compact .footer-qrcode-img {
+    #page.page-compact .footer-qrcode-img,
+    #page.page-compact .footer-qrcode-placeholder {
       width: 96px;
       height: 96px;
       border-radius: 10px;
@@ -263,20 +174,23 @@
       gap: 14px;
     }
 
-    .brand-logo {
-      display: flex;
+    .brand-badge {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      background: var(--header-bg);
+      color: #FFFFFF;
+      display: inline-flex;
       align-items: center;
       justify-content: center;
-      background: var(--brand-tag-bg);
-      color: var(--brand-tag-text);
-      font-weight: 900;
-      font-size: 15px;
-      letter-spacing: 0.5px;
-      padding: 7px 12px;
-      border-radius: 8px;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, .2);
-      line-height: 1;
-      transform: rotate(-1deg);
+      box-shadow: 0 3px 10px rgba(211, 17, 69, 0.24);
+      flex: none;
+    }
+
+    .brand-badge svg {
+      width: 22px;
+      height: 22px;
+      display: block;
     }
 
     header .t1 {
@@ -328,42 +242,9 @@
 
     .width-btn.active {
       background: var(--primary) !important;
-      color: var(--deep) !important;
-      box-shadow: 0 1px 6px rgba(255, 203, 38, 0.35) !important;
+      color: var(--primary-text) !important;
+      box-shadow: 0 1px 6px rgba(211, 17, 69, 0.28) !important;
       font-weight: 800;
-    }
-
-    /* 主题切换器 */
-    .theme-selector {
-      display: flex;
-      align-items: center;
-      background: rgba(255, 255, 255, .14);
-      border: 1px solid rgba(255, 255, 255, .3);
-      border-radius: 8px;
-      padding: 3px 6px;
-      gap: 4px;
-    }
-
-    .theme-selector span {
-      font-size: 11.5px;
-      color: rgba(255, 255, 255, .85);
-      margin-left: 4px;
-    }
-
-    .theme-select {
-      background: transparent;
-      color: #fff;
-      border: none;
-      outline: none;
-      font-size: 12.5px;
-      font-weight: 600;
-      cursor: pointer;
-      padding: 4px 2px;
-    }
-
-    .theme-select option {
-      background: #222;
-      color: #fff;
     }
 
     .btn {
@@ -422,9 +303,9 @@
 
     nav button.active {
       background: var(--primary);
-      color: var(--deep);
+      color: var(--primary-text);
       border-color: var(--primary);
-      box-shadow: 0 2px 8px rgba(255, 203, 38, .3);
+      box-shadow: 0 2px 8px rgba(211, 17, 69, .28);
       font-weight: 800;
     }
 
@@ -580,7 +461,7 @@
 
     .card-title-wrap:hover .block-collapse-btn,
     .block-collapse-btn:hover {
-      color: var(--primary-text, #18191C);
+      color: var(--primary);
       background: transparent !important;
     }
 
@@ -741,7 +622,7 @@
 
     .monthly-timeline-item.has-fee .monthly-timeline-dot {
       background: var(--primary);
-      box-shadow: 0 0 0 2px rgba(255, 203, 38, 0.45);
+      box-shadow: 0 0 0 2px rgba(211, 17, 69, 0.28);
     }
 
     /* 显著高于均值的高峰月份高亮样式 */
@@ -846,7 +727,7 @@
       border-radius: 50%;
       background: var(--primary);
       border: 2px solid var(--card);
-      box-shadow: 0 0 0 2px rgba(255, 203, 38, 0.45);
+      box-shadow: 0 0 0 2px rgba(211, 17, 69, 0.28);
     }
 
     .annual-timeline-item.first-year .annual-timeline-dot {
@@ -883,7 +764,7 @@
     .annual-timeline-tag.tag-current {
       background: var(--primary);
       border-color: var(--primary);
-      color: #18191C;
+      color: var(--primary-text);
     }
 
     .annual-timeline-amount {
@@ -1737,11 +1618,6 @@
       gap: 4px;
     }
 
-    [data-theme="dark"] .insight-guide-box {
-      background: rgba(30, 34, 42, 0.85);
-      border-color: rgba(255, 255, 255, 0.12);
-    }
-
     .insight.positive .insight-guide-box {
       border-left: 3px solid #10B981;
       background: rgba(16, 185, 129, 0.04);
@@ -1801,11 +1677,6 @@
       border-radius: 4px;
     }
 
-    [data-theme="dark"] .guide-goal-tag {
-      background: rgba(255, 255, 255, 0.1);
-      color: #E2E8F0;
-    }
-
     .guide-action-text {
       color: var(--ink);
       line-height: 1.45;
@@ -1847,12 +1718,6 @@
       line-height: 1.3;
     }
 
-    [data-theme="dark"] .todo-action-btn {
-      background: rgba(30, 34, 42, 0.9);
-      border-color: rgba(255, 255, 255, 0.15);
-      color: #E2E8F0;
-    }
-
     .todo-action-btn:hover {
       background: var(--ink);
       color: var(--primary);
@@ -1874,8 +1739,8 @@
     }
 
     .todo-editable:hover {
-      background: rgba(255, 203, 38, 0.14);
-      box-shadow: 0 0 0 1px dashed rgba(217, 119, 6, 0.45);
+      background: rgba(211, 17, 69, 0.08);
+      box-shadow: 0 0 0 1px dashed rgba(211, 17, 69, 0.4);
     }
 
     .todo-editable:focus {
@@ -1884,11 +1749,6 @@
       color: #111827 !important;
       box-shadow: 0 0 0 2px var(--primary);
       padding: 1px 4px;
-    }
-
-    [data-theme="dark"] .todo-editable:focus {
-      background: #1E293B;
-      color: #F8FAFC !important;
     }
 
     .card.todo-card-muted {
@@ -1944,11 +1804,6 @@
       align-items: center;
     }
 
-    [data-theme="dark"] .health-overview-container {
-      background: linear-gradient(145deg, rgba(25, 28, 36, 0.92), rgba(20, 23, 30, 0.98));
-      border-color: rgba(255, 255, 255, 0.08);
-    }
-
     @media (max-width: 860px) {
       .health-overview-container {
         grid-template-columns: 1fr;
@@ -1966,11 +1821,6 @@
       padding: 16px 18px;
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02);
       align-items: center;
-    }
-
-    [data-theme="dark"] .health-overview-container {
-      background: linear-gradient(145deg, rgba(25, 28, 36, 0.92), rgba(20, 23, 30, 0.98));
-      border-color: rgba(255, 255, 255, 0.08);
     }
 
     @media (max-width: 860px) {
@@ -2040,11 +1890,6 @@
       border-left: 3.5px solid var(--primary);
       padding: 8px 12px;
       border-radius: 0 6px 6px 0;
-    }
-
-    [data-theme="dark"] .score-summary-desc {
-      background: rgba(255, 255, 255, 0.04);
-      color: #E2E8F0;
     }
 
     .radar-dim-chips {
@@ -2159,9 +2004,7 @@
     }
 
     .dim-eval-point.str { color: #065F46; }
-    [data-theme="dark"] .dim-eval-point.str { color: #34D399; }
     .dim-eval-point.wk { color: #991B1B; }
-    [data-theme="dark"] .dim-eval-point.wk { color: #F87171; }
 
     .dim-eval-comment {
       font-size: 11.5px;
@@ -2174,10 +2017,6 @@
       line-height: 1.5;
     }
 
-    [data-theme="dark"] .dim-eval-comment {
-      background: rgba(255, 255, 255, 0.03);
-    }
-
     /* Nav 更多设置中的 Skill 策略项样式 */
     .dropdown-item.skill-dropdown-item {
       display: flex;
@@ -2187,7 +2026,7 @@
     }
 
     .dropdown-item.skill-dropdown-item.active {
-      background: rgba(255, 203, 38, 0.2) !important;
+      background: rgba(211, 17, 69, 0.12) !important;
       font-weight: 800;
       color: var(--deep) !important;
       border-left: 3px solid var(--primary);
@@ -2294,17 +2133,17 @@
     }
 
     .dim-chip-toggle.active {
-      background: #FEF08A;
-      color: #854D0E;
-      border-color: #EAB308;
+      background: var(--light);
+      color: var(--deep);
+      border-color: var(--primary);
       font-weight: 800;
-      box-shadow: 0 1px 4px rgba(234, 179, 8, 0.35);
+      box-shadow: 0 1px 4px rgba(211, 17, 69, 0.22);
     }
 
     .dim-chip-toggle.active:hover {
-      background: #FDE047;
-      border-color: #CA8A04;
-      color: #713F12;
+      background: #FAD2DE;
+      border-color: var(--primary-hover);
+      color: #8A0A2E;
     }
 
     /* 默认未上传时的居中上传引导卡片 */
@@ -2322,9 +2161,9 @@
 
     .hero-upload-card:hover {
       border-color: var(--primary);
-      background: rgba(255, 203, 38, 0.04);
+      background: rgba(211, 17, 69, 0.04);
       transform: translateY(-2px);
-      box-shadow: 0 8px 28px rgba(255, 203, 38, 0.15);
+      box-shadow: 0 8px 28px rgba(211, 17, 69, 0.14);
     }
 
     .hero-upload-inner {
@@ -2378,7 +2217,7 @@
       font-size: 14px;
       font-weight: 800;
       border-radius: 10px;
-      box-shadow: 0 4px 14px rgba(255, 203, 38, 0.4);
+      box-shadow: 0 4px 14px rgba(211, 17, 69, 0.32);
       margin-top: 6px;
     }
 
@@ -2399,11 +2238,11 @@
     }
 
     .drop-zone:hover {
-      background: rgba(255, 203, 38, .2);
+      background: rgba(211, 17, 69, .12);
       border-color: var(--primary);
     }
 
-    /* Footer 专属代理人名片与不太保险 */
+    /* Footer 专属顾问名片 */
     .report-footer-card {
       background: var(--card);
       border: 1px solid var(--line);
@@ -2558,46 +2397,42 @@
       object-fit: contain;
     }
 
+    .footer-qrcode-placeholder {
+      width: 80px;
+      height: 80px;
+      border-radius: 8px;
+      border: 1.5px dashed var(--line);
+      background: var(--light);
+      color: var(--gray);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      font-size: 10px;
+      font-weight: 600;
+      transition: border-color 0.2s, color 0.2s, background 0.2s;
+    }
+
+    .footer-agent-qrcode-wrap:hover .footer-qrcode-placeholder {
+      border-color: var(--primary);
+      color: var(--deep);
+    }
+
+    .footer-qrcode-placeholder svg {
+      width: 22px;
+      height: 22px;
+      display: block;
+    }
+
+    .footer-agent-qrcode-wrap.is-empty .qr-edit-badge {
+      display: none;
+    }
+
     .footer-qrcode-label {
       font-size: 11px;
       color: var(--gray);
       font-weight: 600;
-    }
-
-    .footer-divider-v {
-      width: 1px;
-      height: 70px;
-      background: var(--line);
-    }
-
-    .footer-brand-box {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      flex-shrink: 0;
-    }
-
-    .footer-brand-header {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .footer-brand-logo {
-      height: 38px;
-      object-fit: contain;
-    }
-
-    .footer-brand-title {
-      font-size: 13.5px;
-      font-weight: 800;
-      color: var(--deep);
-    }
-
-    .footer-brand-sub {
-      font-size: 11.5px;
-      color: var(--gray);
-      margin-top: 2px;
     }
 
     .footer-bottom-disclaimer {
@@ -2755,18 +2590,6 @@
       .pyramid-row-grid-4 {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
-    }
-
-
-    /* Brand Logo 图片 */
-    .brand-logo-img {
-      height: 42px;
-      width: 42px;
-      border-radius: 8px;
-      object-fit: cover;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, .2);
-      flex: none;
-      border: 1px solid rgba(255, 255, 255, .2);
     }
 
 
@@ -3019,8 +2842,8 @@
       border-radius: 6px;
       font-size: 11px;
       font-weight: 800;
-      background: #18191C;
-      color: #FFCB26;
+      background: var(--primary);
+      color: var(--primary-text);
       flex: none;
     }
 
@@ -3233,6 +3056,8 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
       margin-bottom: 10px;
       padding-bottom: 6px;
       border-bottom: 1px solid var(--line);
@@ -3245,6 +3070,20 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
+    }
+
+    .coverage-scope-pill {
+      display: inline-flex;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--gray);
+      background: #f8fafc;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 2px 8px;
+      line-height: 1.4;
+      white-space: nowrap;
     }
 
     .member-coverage-section {
@@ -3961,7 +3800,7 @@
       width: 44px;
       height: 44px;
       border: 4px solid #E2E8F0;
-      border-top-color: #FFCB26;
+      border-top-color: var(--primary);
       border-radius: 50%;
       margin: 0 auto 16px auto;
       animation: maskSpin 0.8s linear infinite;
@@ -3995,7 +3834,7 @@
 
     .mask-progress-bar-fill {
       height: 100%;
-      background: linear-gradient(90deg, #FFCB26 0%, #F59E0B 100%);
+      background: linear-gradient(90deg, var(--primary) 0%, var(--mid) 100%);
       border-radius: 5px;
       transition: width 0.35s ease;
     }
@@ -4070,8 +3909,8 @@
 
     /* 顶部 drop-zone 拖拽高亮 */
     .drop-zone.drag-over {
-      border-color: #FFCB26 !important;
-      background: rgba(255, 203, 38, 0.28) !important;
+      border-color: var(--primary) !important;
+      background: rgba(211, 17, 69, 0.16) !important;
       transform: scale(1.03);
     }
 
@@ -4097,7 +3936,7 @@
     }
 
     .dropdown-btn:hover {
-      background: rgba(255, 203, 38, .2);
+      background: rgba(211, 17, 69, .12);
       border-color: var(--primary);
       color: var(--deep);
     }
@@ -4209,13 +4048,6 @@
       gap: 2px;
       z-index: 10001;
       animation: fadeIn .15s ease;
-    }
-
-    .theme-dot {
-      width: 12px;
-      height: 12px;
-      border-radius: 50%;
-      flex: none;
     }
 
     .color-pair {
@@ -4752,7 +4584,12 @@
     <div id="report-export-wrap">
       <header>
         <div class="brand-box">
-          <img src="./static/logo.png" alt="不太保险 NONINSURANCE" class="brand-logo-img">
+          <div class="brand-badge" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+              <polyline points="9 12 11 14 15 10"></polyline>
+            </svg>
+          </div>
           <div id="head-client-wrap">
             <div class="t1">
               <span id="head-client-name"
@@ -5024,7 +4861,7 @@
 
       </section>
 
-      <!-- 专属顾问名片与不太保险 Footer -->
+      <!-- 专属顾问名片 Footer -->
       <footer id="report-footer" class="report-footer-card">
         <div class="footer-grid">
           <!-- 代理人 / 规划顾问名片 -->
@@ -5045,25 +4882,22 @@
                   title="点击直接修改联系方式">138-0000-0000</span></div>
               <div class="footer-agent-desc">专注家庭重疾、医疗防线与年金财富传承规划，提供独立客观中立的保单检视咨询</div>
             </div>
-            <div class="footer-qrcode-box footer-agent-qrcode-wrap" data-poi-click="triggerQrUpload" title="点击更换个人微信二维码">
-              <img src="./static/agent_qrcode.png" id="footer-agent-qrcode-img" alt="代理人二维码" class="footer-qrcode-img">
+            <div class="footer-qrcode-box footer-agent-qrcode-wrap is-empty" id="footer-agent-qrcode-wrap" data-poi-click="triggerQrUpload" title="点击上传个人微信二维码">
+              <img id="footer-agent-qrcode-img" alt="代理人二维码" class="footer-qrcode-img" style="display:none;">
+              <div id="footer-agent-qrcode-placeholder" class="footer-qrcode-placeholder" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+                  <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+                  <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+                  <path d="M14 17h6"></path>
+                  <path d="M17 14v6"></path>
+                </svg>
+                <span>上传二维码</span>
+              </div>
               <span class="qr-edit-badge">📷 换二维码</span>
-              <div class="footer-qrcode-label">扫码添加微信</div>
+              <div class="footer-qrcode-label" id="footer-agent-qrcode-label">点击上传微信</div>
               <input type="file" id="input-agent-qr" accept="image/*" style="display:none;"
                 data-poi-change="handleAgentQrUpload">
-            </div>
-          </div>
-
-          <div class="footer-divider-v"></div>
-
-          <!-- 不太保险 品牌标示（无需二维码） -->
-          <div class="footer-brand-box">
-            <div class="footer-brand-header">
-              <img src="./static/logo.png" alt="不太保险" class="footer-brand-logo">
-              <div>
-                <div class="footer-brand-title">Powered by 不太保险</div>
-                <div class="footer-brand-sub">通俗看懂保单 · 科学规划保障</div>
-              </div>
             </div>
           </div>
         </div>
@@ -5527,7 +5361,7 @@
           <span style="font-size:22px;">🎨</span>
           <div>
             <div class="modal-title" style="font-size:17px;font-weight:800;color:var(--deep);">配色与保障额度区间配置</div>
-            <div style="font-size:11.5px;color:var(--gray);margin-top:2px;">自定义系统主题、险种标签色彩以及保障额度达标与三色呈现区间</div>
+            <div style="font-size:11.5px;color:var(--gray);margin-top:2px;">自定义险种标签色彩以及保障额度达标与三色呈现区间</div>
           </div>
         </div>
         <button class="modal-close" data-poi-click="closeColorModal">✕</button>
@@ -5535,49 +5369,13 @@
 
       <!-- Tab 切换头 -->
       <div style="display:flex;gap:8px;margin-bottom:16px;border-bottom:1px solid var(--line);padding-bottom:8px;">
-        <button class="mini-btn active" id="btn-colortab-theme" data-poi-click="switchColorModalTab" data-arg="theme" style="padding:6px 14px;font-size:12.5px;font-weight:700;">🎨 险种与主题配色</button>
+        <button class="mini-btn active" id="btn-colortab-theme" data-poi-click="switchColorModalTab" data-arg="theme" style="padding:6px 14px;font-size:12.5px;font-weight:700;">🏷️ 险种标签配色</button>
         <button class="mini-btn" id="btn-colortab-gap" data-poi-click="switchColorModalTab" data-arg="gap" style="padding:6px 14px;font-size:12.5px;font-weight:700;">📊 保障额度区间与三色配色</button>
       </div>
 
-      <!-- Tab 1: 险种与主题配色 -->
+      <!-- Tab 1: 险种标签配色 -->
       <div id="panel-colortab-theme">
-        <!-- 1. 全局系统主题切换 -->
-        <div
-          style="margin-bottom:16px;background:var(--light);padding:12px 16px;border-radius:10px;border:1px solid var(--line);">
-          <div
-            style="font-size:12.5px;font-weight:800;color:var(--deep);margin-bottom:8px;display:flex;align-items:center;gap:6px;">
-            <span>🖥️ 系统整体主题风格</span>
-          </div>
-          <div style="display:grid;grid-template-columns:repeat(4, 1fr);gap:8px;" id="theme-selector-group">
-            <button class="theme-btn" id="theme-card-yellow"
-              data-poi-click="selectTheme" data-arg="yellow"
-              style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 6px;border-radius:8px;border:1.5px solid var(--line);background:var(--card);cursor:pointer;transition:all .15s;">
-              <span
-                style="display:inline-block;width:16px;height:16px;border-radius:50%;background:#FFCB26;border:1px solid rgba(0,0,0,0.1);"></span>
-              <span style="font-size:12px;font-weight:700;color:var(--ink);">暖阳黄</span>
-            </button>
-            <button class="theme-btn" id="theme-card-red" data-poi-click="selectTheme" data-arg="red"
-              style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 6px;border-radius:8px;border:1.5px solid var(--line);background:var(--card);cursor:pointer;transition:all .15s;">
-              <span
-                style="display:inline-block;width:16px;height:16px;border-radius:50%;background:#D31145;border:1px solid rgba(0,0,0,0.1);"></span>
-              <span style="font-size:12px;font-weight:700;color:var(--ink);">珊瑚红</span>
-            </button>
-            <button class="theme-btn" id="theme-card-blue" data-poi-click="selectTheme" data-arg="blue"
-              style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 6px;border-radius:8px;border:1.5px solid var(--line);background:var(--card);cursor:pointer;transition:all .15s;">
-              <span
-                style="display:inline-block;width:16px;height:16px;border-radius:50%;background:#2E6DA4;border:1px solid rgba(0,0,0,0.1);"></span>
-              <span style="font-size:12px;font-weight:700;color:var(--ink);">商务蓝</span>
-            </button>
-            <button class="theme-btn" id="theme-card-dark" data-poi-click="selectTheme" data-arg="dark"
-              style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 6px;border-radius:8px;border:1.5px solid var(--line);background:var(--card);cursor:pointer;transition:all .15s;">
-              <span
-                style="display:inline-block;width:16px;height:16px;border-radius:50%;background:#1E222B;border:1px solid rgba(255,255,255,0.2);"></span>
-              <span style="font-size:12px;font-weight:700;color:var(--ink);">极客黑</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- 2. 险种颜色微调与预设方案 -->
+        <!-- 险种颜色微调与预设方案 -->
         <div style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;">
           <span style="font-size:12.5px;font-weight:800;color:var(--deep);">🏷️ 险种类别标签配色</span>
           <div style="display:flex;gap:6px;">

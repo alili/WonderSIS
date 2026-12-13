@@ -640,3 +640,293 @@ test('Policy Review coverage amount policy list displays completely without scro
   assert.ok(exportBlock[1].includes('.dim-products-list') && exportBlock[1].includes('max-height: none !important'));
   assert.ok(exportBlock[1].includes('.dim-prod-name') && exportBlock[1].includes('white-space: normal !important'));
 });
+
+test('POI engine retains policies with missing 团个, respects explicit 主附险, and filters riders in mergeFamilyRawReports', async () => {
+  const engineUrl = pathToFileURL(path.join(ROOT, 'src/poi/static/poi_engine.js')).href;
+  const engine = await import(engineUrl);
+
+  const raw = {
+    meta: { 客户姓名: '张三', 生成日期: '2026-12-13' },
+    overview: {},
+    insured_policies: [
+      {
+        团个: '',
+        公司: '友邦人寿',
+        险种类别: '健康-疾病保险',
+        保险条款名称: '友邦传世附加重疾（主险）',
+        保单号: 'A001',
+        主附险: '主险'
+      },
+      {
+        团个: '团体',
+        公司: '平安人寿',
+        险种类别: '健康-医疗保险',
+        保险条款名称: '团体补充医疗',
+        保单号: 'G001',
+        主附险: '主险'
+      }
+    ],
+    applicant_policies: [],
+    coverage_summary: [],
+    monthly: [],
+    annual: {},
+    policy_details: [
+      {
+        保单号: 'G002',
+        公司: '泰康人寿',
+        个人团体: '团体',
+        条款名称: '附加团体意外伤害保险',
+        属性: {}
+      }
+    ],
+    family_list: {},
+    coverage_detail: {},
+    future_detail: {}
+  };
+
+  const model = engine.build(raw);
+  assert.equal(model.person.personal.length, 1, 'empty 团个 policy should fall back to personal instead of being dropped');
+  assert.equal(model.person.personal[0].is_rider, false, 'explicit 主险 with 附加 in name must remain main policy');
+  assert.equal(model.person.group.length, 2);
+  const g002 = model.person.group.find(p => p.保单号 === 'G002');
+  assert.ok(g002);
+  assert.equal(g002.is_rider, true, 'detail-supplemented rider without explicit 主附险 should be classified as rider');
+
+  const merged = engine.mergeFamilyRawReports([
+    {
+      meta: { 客户姓名: '张三' },
+      overview: {},
+      insured_policies: [
+        { 团个: '个人', 保险条款名称: '重疾主险', 保单号: 'P1', 主附险: '主险' },
+        { 团个: '个人', 保险条款名称: '附加住院医疗', 保单号: 'P1' }
+      ],
+      applicant_policies: [],
+      policy_details: []
+    },
+    {
+      meta: { 客户姓名: '李四' },
+      overview: {},
+      insured_policies: [
+        { 团个: '团体', 保险条款名称: '团体医疗', 保单号: 'G1', 主附险: '主险' }
+      ],
+      applicant_policies: [],
+      policy_details: []
+    }
+  ]);
+  assert.equal(merged.family_members[0].policies_count, 1, 'mergeFamilyRawReports must exclude implicit rider');
+  assert.equal(merged.family_members[1].policies_count, 1);
+  assert.equal(merged.overview['有效保单件数'], '2');
+});
+
+test('Policy Review app.js unifies policy buckets, pyramid counts, scope pills, and detail modal filtering', () => {
+  const vm = require('node:vm');
+  const appSrc = fs.readFileSync(path.join(ROOT, 'src/poi/static/app.js'), 'utf8');
+
+  const els = new Map();
+  const makeFakeNode = (id = '') => ({
+    id,
+    innerHTML: '',
+    textContent: '',
+    style: {},
+    classList: { add() {}, remove() {}, contains: () => false, toggle() {} },
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener() {},
+    setAttribute() {},
+    getAttribute: () => null
+  });
+  for (const id of ['coverage-overview-container', 'policyModal', 'modalTitle', 'modalBody']) {
+    els.set(id, makeFakeNode(id));
+  }
+
+  const fakeDoc = {
+    getElementById: (id) => els.get(id) || null,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener() {},
+    createElement: () => makeFakeNode()
+  };
+
+  const sandbox = {
+    console,
+    Math,
+    Date,
+    Set,
+    Map,
+    Array,
+    Object,
+    String,
+    Number,
+    Boolean,
+    JSON,
+    RegExp,
+    parseInt,
+    parseFloat,
+    isNaN,
+    encodeURIComponent,
+    decodeURIComponent,
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    indexedDB: undefined,
+    document: fakeDoc,
+    navigator: { userAgent: 'node' },
+    echarts: { init: () => ({ setOption() {}, resize() {}, dispose() {} }), graphic: { LinearGradient: function () {} } }
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+
+  vm.createContext(sandbox);
+  vm.runInContext(appSrc, sandbox);
+
+  // 1. 单被保人 + 含家人保单 + 重复保单 + 显式主险含"附加" + 附加险
+  const singleModel = {
+    meta: { 客户姓名: '王小明' },
+    is_family: false,
+    person: {
+      name: '王小明',
+      personal: [
+        { 保单号: 'P001', 公司: '友邦人寿', 保险条款名称: '友邦传世附加重疾（主险）', 险种类别: '健康-疾病保险', 团个: '个人', 被保人: '本人', 主附险: '主险', is_rider: false },
+        { 保单号: 'P001', 公司: '友邦人寿', 保险条款名称: '附加住院医疗保险', 险种类别: '健康-医疗保险', 团个: '个人', 被保人: '本人', 主附险: '附加险', is_rider: true },
+        { 保单号: 'P002', 公司: '中信保诚人寿', 保险条款名称: '基石恒利终身寿险', 险种类别: '人寿-终身寿险', 团个: '个人', 被保人: '本人', 主附险: '主险', is_rider: false },
+        // 与 P002 重复的条目
+        { 保单号: 'P002', 公司: '中信保诚人寿', 保险条款名称: '基石恒利终身寿险', 险种类别: '人寿-终身寿险', 团个: '个人', 被保人: '王小明', 主附险: '主险', is_rider: false }
+      ],
+      group: [
+        { 保单号: 'G001', 公司: '平安人寿', 保险条款名称: '团体综合意外保险', 险种类别: '意外伤害保险', 团个: '团体', 被保人: '本人', 主附险: '主险', is_rider: false }
+      ],
+      applicant: [
+        // 被保人为客户本人姓名的保单应归入本人而不是家人
+        { 保单号: 'P002', 公司: '中信保诚人寿', 保险条款名称: '基石恒利终身寿险', 险种类别: '人寿-终身寿险', 团个: '个人', 被保人: '王小明', 主附险: '主险', is_rider: false },
+        // 家人保单
+        { 保单号: 'F001', 公司: '友邦人寿', 保险条款名称: '友邦全佑惠享重疾', 险种类别: '健康-疾病保险', 团个: '个人', 被保人: '配偶', 主附险: '主险', is_rider: false },
+        { 保单号: 'F001', 公司: '友邦人寿', 保险条款名称: '附加豁免保费', 险种类别: '健康-疾病保险', 团个: '个人', 被保人: '配偶', 主附险: '附加险', is_rider: true }
+      ],
+      dimensions: {}
+    },
+    coverage_summary: {},
+    coverage_detail: {}
+  };
+
+  sandbox.state.model = singleModel;
+  const buckets = sandbox.getModelPolicyBuckets(singleModel, '王小明');
+  assert.equal(buckets.personalMain.length, 2);
+  assert.equal(buckets.groupMain.length, 1);
+  assert.equal(buckets.insuredMain.length, 3);
+  assert.equal(buckets.familyMain.length, 1);
+  assert.equal(buckets.allMain.length, 4);
+  assert.equal(buckets.personalMain.length + buckets.groupMain.length, buckets.insuredMain.length);
+  assert.equal(buckets.insuredMain.length + buckets.familyMain.length, buckets.allMain.length);
+
+  const pyrHtml = sandbox.generatePyramidHtml(buckets.insuredMain, null, '王小明');
+  const boxCounts = [...pyrHtml.matchAll(/class="pyr-box-bg-count"[^>]*>(\d+)</g)].map(m => Number(m[1]));
+  const sumCounts = boxCounts.reduce((a, b) => a + b, 0);
+  assert.equal(sumCounts, buckets.insuredMain.length, 'pyramid box counts sum must equal insuredMain.length');
+
+  sandbox.renderCoverageOverview();
+  const overviewHtml = els.get('coverage-overview-container').innerHTML;
+  assert.ok(overviewHtml.includes('本人被保 3 件 · 不含家人 1 件'), 'single mode with family policies must show scope pill');
+
+  // 点击重疾/疾病格子：应仅含 P001，不含家人 F001
+  sandbox.openPolicyDetailModal('重疾/疾病');
+  assert.equal(els.get('modalTitle').textContent, '【重疾/疾病】包含保单详情（共 1 件）');
+
+  // 2. 无家人保单时，scope pill 不显示"不含家人"
+  singleModel.person.applicant = [];
+  sandbox.renderCoverageOverview();
+  const noFamHtml = els.get('coverage-overview-container').innerHTML;
+  assert.ok(noFamHtml.includes('本人被保 3 件'));
+  assert.equal(noFamHtml.includes('不含家人'), false);
+
+  // 3. 多被保人家庭模式：点击不同成员的同一维度，弹窗应按对应成员隔离过滤
+  const famMember1 = {
+    meta: { 客户姓名: '爸爸' },
+    person: {
+      name: '爸爸',
+      personal: [
+        { 保单号: 'M1-1', 公司: '友邦人寿', 保险条款名称: '友邦重疾A', 险种类别: '健康-疾病保险', 团个: '个人', 被保人: '本人', 主附险: '主险' }
+      ],
+      group: [],
+      applicant: [],
+      dimensions: {}
+    },
+    coverage_summary: {},
+    coverage_detail: {}
+  };
+  const famMember2 = {
+    meta: { 客户姓名: '妈妈' },
+    person: {
+      name: '妈妈',
+      personal: [
+        { 保单号: 'M2-1', 公司: '平安人寿', 保险条款名称: '平安重疾B', 险种类别: '健康-疾病保险', 团个: '个人', 被保人: '本人', 主附险: '主险' },
+        { 保单号: 'M2-2', 公司: '泰康人寿', 保险条款名称: '泰康重疾C', 险种类别: '健康-疾病保险', 团个: '个人', 被保人: '本人', 主附险: '主险' }
+      ],
+      group: [],
+      applicant: [],
+      dimensions: {}
+    },
+    coverage_summary: {},
+    coverage_detail: {}
+  };
+  sandbox.state.model = {
+    meta: { 客户姓名: '家庭方案（爸爸 & 妈妈）' },
+    is_family: true,
+    family_members: [
+      { name: '爸爸', policies_count: 1, personal_count: 1, group_count: 0 },
+      { name: '妈妈', policies_count: 2, personal_count: 2, group_count: 0 }
+    ],
+    members_models: [famMember1, famMember2],
+    person: {
+      personal: [...famMember1.person.personal, ...famMember2.person.personal],
+      group: [],
+      applicant: []
+    }
+  };
+  sandbox.renderCoverageOverview();
+  const familyHtml = els.get('coverage-overview-container').innerHTML;
+  assert.ok(familyHtml.includes('data-idx="0"'));
+  assert.ok(familyHtml.includes('data-idx="1"'));
+  sandbox.openPolicyDetailModal('重疾/疾病', 0);
+  assert.equal(els.get('modalTitle').textContent, '【重疾/疾病】包含保单详情（共 1 件）');
+  sandbox.openPolicyDetailModal('重疾/疾病', 1);
+  assert.equal(els.get('modalTitle').textContent, '【重疾/疾病】包含保单详情（共 2 件）');
+});
+
+test('Policy Review removes Noninsurance branding and unifies AIA Red (#D31145) theme', () => {
+  assert.equal(fs.existsSync(path.join(ROOT, 'src/poi/static/logo.png')), false);
+  assert.equal(fs.existsSync(path.join(ROOT, 'src/poi/static/agent_qrcode.png')), false);
+
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'src/poi/index.html'), 'utf8');
+  const insurersHtml = fs.readFileSync(path.join(ROOT, 'src/poi/insurers.html'), 'utf8');
+  const appJs = fs.readFileSync(path.join(ROOT, 'src/poi/static/app.js'), 'utf8');
+  const insurersMjs = fs.readFileSync(path.join(ROOT, 'src/poi/static/insurers.mjs'), 'utf8');
+
+  for (const [name, content] of [
+    ['src/poi/index.html', indexHtml],
+    ['src/poi/insurers.html', insurersHtml],
+    ['src/poi/static/app.js', appJs],
+    ['src/poi/static/insurers.mjs', insurersMjs]
+  ]) {
+    assert.equal(/不太保险/.test(content), false, `${name} must not contain 不太保险`);
+    assert.equal(/noninsurance/i.test(content), false, `${name} must not contain NONINSURANCE`);
+    assert.equal(/logo\.png/i.test(content), false, `${name} must not reference logo.png`);
+    assert.equal(/agent_qrcode\.png/i.test(content), false, `${name} must not reference agent_qrcode.png`);
+    assert.equal(/#FFCB26/i.test(content), false, `${name} must not contain #FFCB26`);
+    assert.equal(/255,\s*203,\s*38/.test(content), false, `${name} must not contain rgba(255, 203, 38, ...)`);
+  }
+
+  assert.ok(indexHtml.includes('<html lang="zh-CN" data-theme="red">'));
+  assert.ok(insurersHtml.includes('<html lang="zh-CN" data-theme="red">'));
+  assert.ok(indexHtml.includes('--primary: #D31145;'));
+  assert.ok(insurersHtml.includes('--primary: #D31145;'));
+  assert.equal(indexHtml.includes('[data-theme="yellow"]'), false);
+  assert.equal(insurersHtml.includes('[data-theme="yellow"]'), false);
+  assert.equal(indexHtml.includes('id="theme-selector-group"'), false);
+  assert.equal(insurersHtml.includes('id="btnTheme"'), false);
+
+  const widthBtnActive = indexHtml.match(/\.width-btn\.active\s*\{[\s\S]*?\}/);
+  assert.ok(widthBtnActive && widthBtnActive[0].includes('color: var(--primary-text)'));
+  const navBtnActive = indexHtml.match(/nav button\.active\s*\{[\s\S]*?\}/);
+  assert.ok(navBtnActive && navBtnActive[0].includes('color: var(--primary-text)'));
+  assert.ok(appJs.includes('.footer-agent-qrcode-wrap.is-empty'));
+});

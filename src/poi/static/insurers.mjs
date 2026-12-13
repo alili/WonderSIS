@@ -52,7 +52,7 @@ function getLogoHtml(shortName) {
     if (s.includes(k)) { found = v; break; }
   }
   if (!found) {
-    found = { bg: '#18191C', text: s.slice(0, 2) || '保司', color: '#FFCB26' };
+    found = { bg: '#8A0A2E', text: s.slice(0, 2) || '保司', color: '#FFFFFF' };
   }
   return `
     <div class="ins-brand-logo" style="background:${found.bg};color:${found.color};font-size:${found.text.length > 2 ? '11px' : '13px'};">
@@ -341,17 +341,11 @@ window.togglePageWidth = function () {
   document.getElementById('txtWidth').textContent = isCompact ? '🖥️ 宽屏' : '📱 紧凑';
 };
 
-const THEMES = ['yellow', 'red', 'blue', 'dark'];
-window.toggleThemeNext = function () {
-  const current = document.documentElement.getAttribute('data-theme') || 'yellow';
-  const next = THEMES[(THEMES.indexOf(current) + 1) % THEMES.length];
-  document.documentElement.setAttribute('data-theme', next);
-  localStorage.setItem('poi_theme', next);
-};
-
-// 初始化
-const savedTheme = localStorage.getItem('poi_theme') || 'yellow';
-document.documentElement.setAttribute('data-theme', savedTheme);
+// 初始化：统一使用友邦红主题
+document.documentElement.setAttribute('data-theme', 'red');
+try {
+  localStorage.setItem('poi_theme', 'red');
+} catch { }
 
 const savedWidth = localStorage.getItem('poi_page_width') || 'full';
 if (savedWidth === 'compact') {
@@ -375,7 +369,6 @@ document.addEventListener("click", (e) => {
   const action = el.getAttribute("data-ins-action");
   const arg = el.getAttribute("data-ins-arg") || "";
   if (action === "toggle-width") window.togglePageWidth();
-  else if (action === "toggle-theme") window.toggleThemeNext();
   else if (action === "category") window.setCategoryFilter(arg);
   else if (action === "toggle-detail") window.toggleCardDetail(arg);
 });

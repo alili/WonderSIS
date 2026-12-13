@@ -161,7 +161,7 @@ function switchGapMember(idx) {
 const state = {
   model: null,
   charts: {},
-  currentTheme: localStorage.getItem("poi_theme") || "yellow",
+  currentTheme: "red",
   structureMode: "pyramid", // "pyramid" | "donut"
   activeTab: "t-overview",
   policyListFilter: "all", // "all" | "personal" | "group" | "family"
@@ -418,7 +418,6 @@ window.openColorModal = function () {
     badEl.oninput = (e) => { const el = document.getElementById('cfg-col-bad-txt'); if (el) el.textContent = e.target.value; };
   }
 
-  updateThemeModalState(state.currentTheme || localStorage.getItem('poi_theme') || 'yellow');
   switchColorModalTab('theme');
   modal.style.display = "flex";
 };
@@ -426,23 +425,6 @@ window.openColorModal = function () {
 window.closeColorModal = function () {
   const modal = document.getElementById("colorModal");
   if (modal) modal.style.display = "none";
-};
-
-window.updateThemeModalState = function (themeKey) {
-  ["yellow", "red", "blue", "dark"].forEach(k => {
-    const card = document.getElementById("theme-card-" + k);
-    if (card) {
-      if (k === themeKey) {
-        card.style.borderColor = "var(--primary)";
-        card.style.boxShadow = "0 0 0 2px var(--primary)";
-        card.style.background = "var(--light)";
-      } else {
-        card.style.borderColor = "var(--line)";
-        card.style.boxShadow = "none";
-        card.style.background = "var(--card)";
-      }
-    }
-  });
 };
 
 window.applyColorPreset = function (presetKey) {
@@ -524,23 +506,21 @@ window.resetAllColorsAndBenchmarks = function () {
 
 
 // 模态弹窗控制
-function openPolicyDetailModal(categoryKey) {
+function openPolicyDetailModal(categoryKey, memberIdx = null) {
   const m = state.model;
   if (!m) return;
-  const allPolicies = [...(m.person?.personal || []), ...(m.person?.group || [])];
-
-  const filtered = allPolicies.filter(p => {
-    const cat = p.险种类别 || "";
-    const name = p.保险条款名称 || "";
-    if (categoryKey === "终身寿险") return cat.includes("终身寿险") || (name.includes("终身寿险") && !name.includes("定期") && !name.includes("重疾"));
-    if (categoryKey === "养老年金") return name.includes("养老") || (cat.includes("年金") && name.includes("养老"));
-    if (categoryKey === "教育金/年金") return (cat.includes("年金") || cat.includes("教育") || name.includes("年金") || name.includes("教育")) && !name.includes("养老");
-    if (categoryKey === "意外伤害") return cat.includes("意外") || name.includes("意外");
-    if (categoryKey === "重疾/疾病") return cat.includes("疾病") || name.includes("重疾") || name.includes("疾病") || name.includes("康健") || name.includes("健康源");
-    if (categoryKey === "医疗保险") return cat.includes("医疗") || name.includes("医疗") || name.includes("津贴") || cat.includes("护理") || name.includes("护理");
-    if (categoryKey === "定期寿险") return cat.includes("定期寿险") || name.includes("定期寿险") || name.includes("大麦") || cat.includes("人寿-定期寿险");
-    return false;
-  });
+  const isFamily = !!(m.is_family && m.family_members && m.family_members.length > 1);
+  let targetModel = m;
+  let ownerName = m.meta?.客户姓名 || m.person?.name || '';
+  if (isFamily && memberIdx !== null && memberIdx !== undefined && !isNaN(memberIdx)) {
+    const idxNum = Number(memberIdx);
+    if (m.members_models && m.members_models[idxNum]) {
+      targetModel = m.members_models[idxNum];
+      ownerName = m.family_members[idxNum]?.name || targetModel.meta?.客户姓名 || ownerName;
+    }
+  }
+  const { insuredMain } = getModelPolicyBuckets(targetModel, ownerName);
+  const filtered = insuredMain.filter(p => classifyPyramidCategory(p) === categoryKey);
 
   const modal = document.getElementById("policyModal");
   const title = document.getElementById("modalTitle");
@@ -884,7 +864,7 @@ function closePolicyModal() {
 }
 
 // Sparkline 迷你无坐标轴折线图
-function mkSparkline(containerId, dataValues, lineColor = "#FFCB26") {
+function mkSparkline(containerId, dataValues, lineColor = "#D31145") {
   const el = document.getElementById(containerId);
   if (!el) return;
   if (state.charts[containerId]) {
@@ -917,22 +897,81 @@ function cleanPolicyStr(s) {
   return String(s || '').replace(/[\u0000-\u001f\s]/g, '').trim();
 }
 
-// 判定是否属于附加险
+// 判定是否属于附加险（优先尊重显式 is_rider / 主附险 标记）
 function isRiderPolicy(p) {
   if (!p) return false;
-  if (p.is_rider || p.主附险 === '附加险') return true;
+  if (p.is_rider === true || p.主附险 === '附加险') return true;
+  if (p.is_rider === false || p.主附险 === '主险') return false;
   const name = cleanPolicyStr(p.保险条款名称 || p.条款名称 || '');
   return name.startsWith('附加') || name.includes('附加');
 }
 
 // 判定是否属于家人保单（被保人非本人）
-function isFamilyInsuredPolicy(p) {
+function isFamilyInsuredPolicy(p, ownerName) {
   if (!p) return false;
   const insured = cleanPolicyStr(p.被保人);
   if (!insured) return false;
   if (insured === '本人') return false;
   if (p.member_name && insured === cleanPolicyStr(p.member_name)) return false;
+  const resolvedOwner = cleanPolicyStr(ownerName || state.model?.meta?.客户姓名 || state.model?.person?.name || '');
+  if (resolvedOwner && insured === resolvedOwner) return false;
   return true;
+}
+
+// 生成保单去重唯一键
+function getPolicyDedupKey(p, ownerName) {
+  const pNo = cleanPolicyStr(p.保单号);
+  const name = cleanPolicyStr(p.保险条款名称 || p.条款名称);
+  const normInsured = isFamilyInsuredPolicy(p, ownerName) ? cleanPolicyStr(p.被保人) : '本人';
+  const member = cleanPolicyStr(p.member_name);
+  if (pNo) {
+    return `${pNo}_${name}_${normInsured}_${member}`;
+  }
+  const comp = cleanPolicyStr(p.公司);
+  const eff = cleanPolicyStr(p.生效日期);
+  const mat = cleanPolicyStr(p.满期日期);
+  return `__nopno_${comp}_${name}_${normInsured}_${member}_${eff}_${mat}`;
+}
+
+// 按保单唯一键稳定去重
+function dedupPolicies(list, ownerName) {
+  const out = [];
+  const seen = new Set();
+  for (const p of (list || [])) {
+    if (!p) continue;
+    const key = getPolicyDedupKey(p, ownerName);
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push(p);
+    }
+  }
+  return out;
+}
+
+// 统一计算模型的去重保单分桶（确保顶部 KPI / 保障概览 / 保障维度 / 保单清单口径 100% 一致）
+function getModelPolicyBuckets(targetModel, ownerName) {
+  const resolvedOwner = ownerName || targetModel?.meta?.客户姓名 || targetModel?.person?.name || '';
+  const personalRaw = targetModel?.person?.personal || [];
+  const groupRaw = targetModel?.person?.group || [];
+  const applicantRaw = targetModel?.person?.applicant || targetModel?.applicant_view?.policies || [];
+
+  const insuredDedup = dedupPolicies([...personalRaw, ...groupRaw], resolvedOwner);
+  const allDedup = dedupPolicies([...insuredDedup, ...applicantRaw], resolvedOwner);
+  const allMain = allDedup.filter(p => !isRiderPolicy(p));
+  const familyMain = allMain.filter(p => isFamilyInsuredPolicy(p, resolvedOwner));
+  const insuredMain = allMain.filter(p => !isFamilyInsuredPolicy(p, resolvedOwner));
+  const personalMain = insuredMain.filter(p => p.团个 !== '团体');
+  const groupMain = insuredMain.filter(p => p.团个 === '团体');
+
+  return {
+    insuredDedup,
+    allDedup,
+    allMain,
+    insuredMain,
+    personalMain,
+    groupMain,
+    familyMain,
+  };
 }
 
 // 保单清单 Tab 筛选
@@ -956,29 +995,8 @@ window.filterPolicyList = function (type) {
 function getFilteredPolicyList() {
   const m = state.model;
   if (!m) return [];
-  const personal = m.person?.personal || [];
-  const group = m.person?.group || [];
-  const applicant = m.person?.applicant || m.applicant_view?.policies || [];
-
-  // 全量去重保单集合（优先保留 personal/group，去重合并 applicant 中的补充保单）
-  const allDedup = [];
-  const seenKey = new Set();
-
-  [...personal, ...group].forEach(p => {
-    const key = `${cleanPolicyStr(p.保单号)}_${cleanPolicyStr(p.保险条款名称 || p.条款名称)}_${cleanPolicyStr(p.被保人)}`;
-    if (!seenKey.has(key)) {
-      seenKey.add(key);
-      allDedup.push(p);
-    }
-  });
-
-  applicant.forEach(p => {
-    const key = `${cleanPolicyStr(p.保单号)}_${cleanPolicyStr(p.保险条款名称 || p.条款名称)}_${cleanPolicyStr(p.被保人)}`;
-    if (!seenKey.has(key)) {
-      seenKey.add(key);
-      allDedup.push(p);
-    }
-  });
+  const ownerName = m.meta?.客户姓名 || m.person?.name || '';
+  const { allDedup } = getModelPolicyBuckets(m, ownerName);
 
   let list = [];
 
@@ -986,13 +1004,13 @@ function getFilteredPolicyList() {
   const currentFilter = state.policyListFilter;
   if (currentFilter === "personal") {
     // 本人个人商业保单
-    list = personal.filter(p => !isFamilyInsuredPolicy(p));
+    list = allDedup.filter(p => !isFamilyInsuredPolicy(p, ownerName) && p.团个 !== '团体');
   } else if (currentFilter === "group") {
     // 团体保单
-    list = group.filter(p => !isFamilyInsuredPolicy(p));
+    list = allDedup.filter(p => !isFamilyInsuredPolicy(p, ownerName) && p.团个 === '团体');
   } else if (currentFilter === "family" || currentFilter === "applicant") {
     // 「家人」分类：显示被保人非本人的保单（如配偶、子女、父母、家属等）
-    list = allDedup.filter(p => isFamilyInsuredPolicy(p));
+    list = allDedup.filter(p => isFamilyInsuredPolicy(p, ownerName));
   } else {
     // 全部保单：包含本人个人、团体、家人保单
     list = [...allDedup];
@@ -1423,34 +1441,7 @@ function updateAllListRidersButtonText() {
 function renderPolicyListTable() {
   const m = state.model;
   if (!m) return;
-  const personal = m.person?.personal || [];
-  const group = m.person?.group || [];
-  const applicant = m.person?.applicant || m.applicant_view?.policies || [];
-
-  // 全量去重保单集合（用于统计全部保单与家人保单件数）
-  const allDedup = [];
-  const seenKey = new Set();
-
-  [...personal, ...group].forEach(p => {
-    const key = `${cleanPolicyStr(p.保单号)}_${cleanPolicyStr(p.保险条款名称 || p.条款名称)}_${cleanPolicyStr(p.被保人)}`;
-    if (!seenKey.has(key)) {
-      seenKey.add(key);
-      allDedup.push(p);
-    }
-  });
-
-  applicant.forEach(p => {
-    const key = `${cleanPolicyStr(p.保单号)}_${cleanPolicyStr(p.保险条款名称 || p.条款名称)}_${cleanPolicyStr(p.被保人)}`;
-    if (!seenKey.has(key)) {
-      seenKey.add(key);
-      allDedup.push(p);
-    }
-  });
-
-  const personalMain = personal.filter(p => !isRiderPolicy(p) && !isFamilyInsuredPolicy(p));
-  const groupMain = group.filter(p => !isRiderPolicy(p));
-  const familyMain = allDedup.filter(p => !isRiderPolicy(p) && isFamilyInsuredPolicy(p));
-  const allMain = allDedup.filter(p => !isRiderPolicy(p));
+  const { allMain, personalMain, groupMain, familyMain } = getModelPolicyBuckets(m);
 
   // 更新各 Tab 上的数量 Badge
   const elCountAll = document.getElementById("count-all");
@@ -1599,18 +1590,6 @@ function renderPolicyListTable() {
 }
 
 const THEME_PALETTES = {
-  yellow: {
-    donut: ['#FFCB26', '#18191C', '#E5AC00', '#F4A261', '#2A9D8F', '#E63946', '#8E6BA6', '#495057'],
-    barPrimary: '#FFCB26',
-    barGroup: '#E5AC00',
-    barMissing: '#E9ECEF',
-    annualBarFirst: '#FFF0BD',
-    annualBar: '#FFCB26',
-    line: '#18191C',
-    radarArea: 'rgba(255, 203, 38, 0.35)',
-    radarLine: '#E5AC00',
-    textMain: '#18191C',
-  },
   red: {
     donut: ['#D31145', '#C8A15C', '#E83865', '#2F855A', '#8E6BA6', '#F57C00', '#4A5568', '#B80C38'],
     barPrimary: '#D31145',
@@ -1623,42 +1602,18 @@ const THEME_PALETTES = {
     radarLine: '#D31145',
     textMain: '#D31145',
   },
-  blue: {
-    donut: ['#2E6DA4', '#C8A15C', '#4C8C5C', '#8E6BA6', '#C0504D', '#5B9BD5', '#7FBF7F', '#D98E5B'],
-    barPrimary: '#2E6DA4',
-    barGroup: '#C8A15C',
-    barMissing: '#E3E8EF',
-    annualBarFirst: '#A8CBE4',
-    annualBar: '#2E6DA4',
-    line: '#12456E',
-    radarArea: 'rgba(46, 109, 164, 0.2)',
-    radarLine: '#2E6DA4',
-    textMain: '#12456E',
-  },
-  dark: {
-    donut: ['#FFCB26', '#FF5A5F', '#38B000', '#FFB703', '#9D4EDD', '#00B4D8', '#F72585', '#7209B7'],
-    barPrimary: '#FFCB26',
-    barGroup: '#FFB703',
-    barMissing: '#2C313C',
-    annualBarFirst: '#495057',
-    annualBar: '#FFCB26',
-    line: '#FF5A5F',
-    radarArea: 'rgba(255, 203, 38, 0.3)',
-    radarLine: '#FFCB26',
-    textMain: '#FFCB26',
-  },
 };
 
 function getPalette() {
-  return THEME_PALETTES[state.currentTheme] || THEME_PALETTES.yellow;
+  return THEME_PALETTES.red;
 }
 
-function changeTheme(themeId) {
-  state.currentTheme = themeId;
-  document.documentElement.setAttribute('data-theme', themeId);
-  localStorage.setItem('poi_theme', themeId);
-  const sel = document.getElementById('themeSelect');
-  if (sel) sel.value = themeId;
+function changeTheme() {
+  state.currentTheme = 'red';
+  document.documentElement.setAttribute('data-theme', 'red');
+  try {
+    localStorage.setItem('poi_theme', 'red');
+  } catch { }
 
   // 清除已有图表并重新渲染以适配配色
   Object.values(state.charts).forEach(c => {
@@ -2024,7 +1979,7 @@ function updateHeaderClientName() {
   if (subEl) {
     subEl.textContent = dateStr;
   }
-  document.title = `${displayName} 的保单检视报告 · 不太保险`;
+  document.title = `${displayName} 的保单检视报告`;
 }
 
 function renderAll() {
@@ -2084,16 +2039,45 @@ window.toggleBlockCollapse = function (blockId, btnEl) {
 function renderStructureChart() {
   const m = state.model;
   if (!m) return;
-  const allCompanyPolicies = [...(m.person?.personal || []), ...(m.person?.group || []), ...(m.person?.applicant || m.applicant_view?.policies || [])];
-  renderCompanyStructureView(allCompanyPolicies, m);
+  const { allDedup } = getModelPolicyBuckets(m);
+  renderCompanyStructureView(allDedup, m);
 }
 
-function generatePyramidHtml(allPolicies) {
+// 统一金字塔保障维度互斥分类（供保障维度金字塔与点击详情弹窗共用）
+function classifyPyramidCategory(p) {
+  const cat = p.险种类别 || '';
+  const name = p.保险条款名称 || p.条款名称 || '';
+
+  if (cat.includes('终身寿险') || (name.includes('终身寿险') && !name.includes('定期') && !name.includes('重疾'))) {
+    return '终身寿险';
+  }
+  if (name.includes('养老') || (cat.includes('年金') && name.includes('养老'))) {
+    return '养老年金';
+  }
+  if (cat.includes('年金') || cat.includes('教育') || name.includes('年金') || name.includes('教育')) {
+    return '教育金/年金';
+  }
+  if (cat.includes('意外') || name.includes('意外')) {
+    return '意外伤害';
+  }
+  if (cat.includes('疾病') || name.includes('重疾') || name.includes('疾病') || name.includes('康健') || name.includes('健康源')) {
+    return '重疾/疾病';
+  }
+  if (cat.includes('医疗') || name.includes('医疗') || name.includes('津贴') || cat.includes('护理') || name.includes('护理')) {
+    return '医疗保险';
+  }
+  if (cat.includes('定期寿险') || name.includes('定期寿险') || name.includes('大麦')) {
+    return '定期寿险';
+  }
+  return '重疾/疾病';
+}
+
+function generatePyramidHtml(allPolicies, memberIdx = null, ownerName = '') {
   // 1. 顶层：传承保障 (终身寿险)
   // 2. 中层：生存保障 (养老年金 / 教育金年金)
   // 3. 底层：风险保障 (意外伤害 / 重疾疾病 / 医疗保险 / 定期寿险)
-  // 保障概览中只算主险
-  const mainPolicies = (allPolicies || []).filter(p => !p.is_rider && p.主附险 !== '附加险');
+  // 保障概览中只算主险，且统一去重
+  const mainPolicies = dedupPolicies(allPolicies, ownerName).filter(p => !isRiderPolicy(p));
 
   const categories = {
     // 顶层
@@ -2109,27 +2093,13 @@ function generatePyramidHtml(allPolicies) {
   };
 
   mainPolicies.forEach(p => {
-    const cat = p.险种类别 || '';
-    const name = p.保险条款名称 || '';
-
-    if (cat.includes('终身寿险') || (name.includes('终身寿险') && !name.includes('定期') && !name.includes('重疾'))) {
-      categories['终身寿险'].policies.push(p);
-    } else if (name.includes('养老') || (cat.includes('年金') && name.includes('养老'))) {
-      categories['养老年金'].policies.push(p);
-    } else if (cat.includes('年金') || cat.includes('教育') || name.includes('年金') || name.includes('教育')) {
-      categories['教育金/年金'].policies.push(p);
-    } else if (cat.includes('意外') || name.includes('意外')) {
-      categories['意外伤害'].policies.push(p);
-    } else if (cat.includes('疾病') || name.includes('重疾') || name.includes('疾病') || name.includes('康健') || name.includes('健康源')) {
-      categories['重疾/疾病'].policies.push(p);
-    } else if (cat.includes('医疗') || name.includes('医疗') || name.includes('津贴') || cat.includes('护理') || name.includes('护理')) {
-      categories['医疗保险'].policies.push(p);
-    } else if (cat.includes('定期寿险') || name.includes('定期寿险') || name.includes('大麦')) {
-      categories['定期寿险'].policies.push(p);
-    } else {
-      categories['重疾/疾病'].policies.push(p);
+    const targetKey = classifyPyramidCategory(p);
+    if (categories[targetKey]) {
+      categories[targetKey].policies.push(p);
     }
   });
+
+  const memberAttr = (memberIdx !== null && memberIdx !== undefined) ? ` data-idx="${memberIdx}"` : '';
 
   const renderBox = (key) => {
     const item = categories[key];
@@ -2155,7 +2125,7 @@ function generatePyramidHtml(allPolicies) {
     const numOpacity = isActive ? "0.14" : "0.06";
 
     return `
-      <div class="pyr-box ${isActive ? 'active' : 'missing'}" style="${activeBorder}${activeBg}" data-poi-click="openPolicyDetailModal" data-arg="${key}">
+      <div class="pyr-box ${isActive ? 'active' : 'missing'}" style="${activeBorder}${activeBg}" data-poi-click="openPolicyDetailModal" data-arg="${key}"${memberAttr}>
         <div class="pyr-box-bg-count" style="color:${numColor};opacity:${numOpacity};">${count}</div>
         <div class="box-header">
           <div class="cat-name">${item.icon} ${key}</div>
@@ -2244,7 +2214,7 @@ function getInsurerLogoHtml(name) {
   }
   if (!found) {
     const txt = s.slice(0, 2) || '保司';
-    found = { bg: '#18191C', text: txt, color: '#FFCB26' };
+    found = { bg: '#8A0A2E', text: txt, color: '#FFFFFF' };
   }
 
   return `
@@ -2392,10 +2362,10 @@ function renderCompanyStructureView(allPolicies, m) {
       };
     }
     companyGroups[groupKey].policies.push(p);
-    const isRider = p.is_rider || p.主附险 === '附加险';
+    const isRider = isRiderPolicy(p);
     if (!isRider) {
       companyGroups[groupKey].main_count++;
-      if (p.role === 'applicant' || p.客户角色 === '投保人') companyGroups[groupKey].applicant_count++;
+      if (p.role === 'applicant' || p.客户角色 === '投保人' || isFamilyInsuredPolicy(p)) companyGroups[groupKey].applicant_count++;
       else if (p.团个 === '团体') companyGroups[groupKey].group_count++;
       else companyGroups[groupKey].personal_count++;
     }
@@ -2763,11 +2733,18 @@ function renderOverview() {
   if (famBar && famChips) {
     if (m.is_family && m.family_members && m.family_members.length > 1) {
       famBar.style.display = "flex";
-      famChips.innerHTML = m.family_members.map((mem, idx) => `
+      famChips.innerHTML = m.family_members.map((mem, idx) => {
+        const mm = m.members_models && m.members_models[idx];
+        const mb = mm ? getModelPolicyBuckets(mm, mem.name) : null;
+        const pTotal = mb ? mb.insuredMain.length : mem.policies_count;
+        const pPersonal = mb ? mb.personalMain.length : mem.personal_count;
+        const pGroup = mb ? mb.groupMain.length : mem.group_count;
+        return `
         <span class="tag tag-ok" style="font-size:12px;padding:3px 10px;">
-          ${esc(mem.name)}（${mem.policies_count} 张保单 / 个人 ${mem.personal_count} 团 ${mem.group_count}）
+          ${esc(mem.name)}（${pTotal} 张保单 / 个人 ${pPersonal} 团 ${pGroup}）
         </span>
-      `).join("");
+      `;
+      }).join("");
       if (famStats) {
         famStats.textContent = `已自动合并 ${m.family_members.length} 位成员的保单现金流与保障权益`;
       }
@@ -2782,35 +2759,8 @@ function renderOverview() {
   const cvTrend = [currentCv, currentCv * 1.15, currentCv * 1.32, currentCv * 1.55, currentCv * 1.82, currentCv * 2.15, currentCv * 2.58, currentCv * 3.05, currentCv * 3.62, currentCv * 4.28];
   const dueTrend = annualVals.length ? annualVals : [4.23, 4.23, 4.23, 4.23, 4.23, 4.23, 4.23, 3.99, 3.99, 0];
 
-  const isFamily = m.is_family && m.family_members && m.family_members.length > 1;
-  const personal = m.person?.personal || [];
-  const group = m.person?.group || [];
-  const applicant = m.person?.applicant || m.applicant_view?.policies || [];
-
-  // 全量去重保单集合（用于准确统计各维度主险件数）
-  const allDedup = [];
-  const seenKey = new Set();
-
-  [...personal, ...group].forEach(p => {
-    const key = `${cleanPolicyStr(p.保单号)}_${cleanPolicyStr(p.保险条款名称 || p.条款名称)}_${cleanPolicyStr(p.被保人)}`;
-    if (!seenKey.has(key)) {
-      seenKey.add(key);
-      allDedup.push(p);
-    }
-  });
-
-  applicant.forEach(p => {
-    const key = `${cleanPolicyStr(p.保单号)}_${cleanPolicyStr(p.保险条款名称 || p.条款名称)}_${cleanPolicyStr(p.被保人)}`;
-    if (!seenKey.has(key)) {
-      seenKey.add(key);
-      allDedup.push(p);
-    }
-  });
-
-  const personalMain = personal.filter(p => !isRiderPolicy(p) && !isFamilyInsuredPolicy(p));
-  const groupMain = group.filter(p => !isRiderPolicy(p));
-  const familyMain = allDedup.filter(p => !isRiderPolicy(p) && isFamilyInsuredPolicy(p));
-  const totalMainCount = personalMain.length + groupMain.length + familyMain.length;
+  const { personalMain, groupMain, familyMain, allMain } = getModelPolicyBuckets(m);
+  const totalMainCount = allMain.length;
 
   const cvVal = ov?.现金价值万元 ?? '-';
   const paidVal = ov?.累计已交保费万元 ?? ov?.累计已缴保费万元 ?? '-';
@@ -2863,7 +2813,7 @@ function renderOverview() {
   `;
 
   setTimeout(() => {
-    mkSparkline("kpi-spark-cv", cvTrend, pal.barPrimary || "#FFCB26");
+    mkSparkline("kpi-spark-cv", cvTrend, pal.barPrimary || "#D31145");
     mkSparkline("kpi-spark-due", dueTrend, "#E63946");
   }, 40);
 
@@ -3676,7 +3626,14 @@ function renderCoverageOverview() {
     container.innerHTML = members.map((mem, idx) => {
       const memModel = (m.members_models && m.members_models[idx]) ? m.members_models[idx] : m;
       const memStyle = getMemberStyle(mem.name);
-      const memPolicies = [...(memModel.person?.personal || []), ...(memModel.person?.group || [])];
+      const memBuckets = getModelPolicyBuckets(memModel, mem.name);
+      const memInsuredCnt = memBuckets.insuredMain.length;
+      const memPersonalCnt = memBuckets.personalMain.length;
+      const memGroupCnt = memBuckets.groupMain.length;
+      const memFamilyCnt = memBuckets.familyMain.length;
+      const memScopeText = memFamilyCnt > 0
+        ? `本人被保 ${memInsuredCnt} 件 · 不含家人 ${memFamilyCnt} 件`
+        : `本人被保 ${memInsuredCnt} 件`;
       const displayName = getMaskedName(mem.name);
       const memDetail = memModel.coverage_detail || {};
       const memSummary = memModel.coverage_summary || {};
@@ -3694,8 +3651,9 @@ function renderCoverageOverview() {
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                 <h3>保障概览 · ${esc(displayName)}</h3>
                 <span class="tag" style="background:${memStyle.bg};color:${memStyle.color};border:1px solid ${memStyle.border};font-size:11.5px;">
-                  ${mem.policies_count} 份保单 (个人 ${mem.personal_count || 0} · 团体 ${mem.group_count || 0})
+                  本人被保 ${memInsuredCnt} 份 (个人 ${memPersonalCnt} · 团体 ${memGroupCnt})
                 </span>
+                ${memFamilyCnt > 0 ? `<span class="tag tag-family" style="font-size:11.5px;" title="客户作为投保人为家人投保的保单不计入本人保障概览，可在下方「保单清单 → 家人」查看">不含为家人投保 ${memFamilyCnt} 份</span>` : ''}
               </div>
             </div>
           </div>
@@ -3706,8 +3664,9 @@ function renderCoverageOverview() {
               <div class="coverage-sub-block coverage-dim-subblock">
                 <div class="coverage-sub-header">
                   <span class="sub-title">🏛️ 保障维度</span>
+                  <span class="coverage-scope-pill" title="仅统计本人作为被保人的主险保单（与右侧保障额度同口径）">${memScopeText}</span>
                 </div>
-                ${generatePyramidHtml(memPolicies)}
+                ${generatePyramidHtml(memBuckets.insuredMain, idx, mem.name)}
               </div>
 
               <!-- 模块 2：保障额度 -->
@@ -3756,8 +3715,15 @@ function renderCoverageOverview() {
     }).join('');
   } else {
     // 单被保人模式：保障概览聚合展示 4 个模块
-    const allPolicies = [...(m.person?.personal || []), ...(m.person?.group || [])];
     const rawClient = m.meta?.客户姓名 || m.person?.name || '本人';
+    const buckets = getModelPolicyBuckets(m, rawClient);
+    const insuredCnt = buckets.insuredMain.length;
+    const personalCnt = buckets.personalMain.length;
+    const groupCnt = buckets.groupMain.length;
+    const familyCnt = buckets.familyMain.length;
+    const scopeText = familyCnt > 0
+      ? `本人被保 ${insuredCnt} 件 · 不含家人 ${familyCnt} 件`
+      : `本人被保 ${insuredCnt} 件`;
     const displayName = getMaskedName(rawClient);
     const detail = m.coverage_detail || {};
     const summary = m.coverage_summary || {};
@@ -3772,7 +3738,13 @@ function renderCoverageOverview() {
         <div class="card-header-row">
           <div class="card-title-wrap" data-poi-click="toggleBlockCollapse" data-arg="block-coverage-overview">
             <button class="block-collapse-btn" title="收起/展开"><span class="collapse-icon">▾</span></button>
-            <h3>保障概览 · ${esc(displayName)}</h3>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <h3>保障概览 · ${esc(displayName)}</h3>
+              <span class="tag tag-ok" style="font-size:11.5px;">
+                本人被保 ${insuredCnt} 份 (个人 ${personalCnt} · 团体 ${groupCnt})
+              </span>
+              ${familyCnt > 0 ? `<span class="tag tag-family" style="font-size:11.5px;" title="客户作为投保人为家人投保的保单不计入本人保障概览，可在下方「保单清单 → 家人」查看">不含为家人投保 ${familyCnt} 份</span>` : ''}
+            </div>
           </div>
         </div>
         <div id="block-coverage-overview" class="collapsible-block-content">
@@ -3782,8 +3754,9 @@ function renderCoverageOverview() {
             <div class="coverage-sub-block coverage-dim-subblock">
               <div class="coverage-sub-header">
                 <span class="sub-title">🏛️ 保障维度</span>
+                <span class="coverage-scope-pill" title="仅统计本人作为被保人的主险保单（与右侧保障额度同口径）">${scopeText}</span>
               </div>
-              ${generatePyramidHtml(allPolicies)}
+              ${generatePyramidHtml(buckets.insuredMain, null, rawClient)}
             </div>
 
             <!-- 模块 2：保障额度 -->
@@ -4692,7 +4665,7 @@ function renderHealthRadar() {
         center: ['50%', '50%'],
         splitNumber: 4,
         axisName: {
-          color: pal.textMain || '#18191C',
+          color: pal.textMain || '#D31145',
           fontWeight: 700,
           fontSize: 11.5,
           formatter: (value) => {
@@ -4737,14 +4710,14 @@ function renderHealthRadar() {
               symbol: 'circle',
               symbolSize: 5,
               itemStyle: {
-                color: pal.radarLine || '#FFCB26'
+                color: pal.radarLine || '#D31145'
               },
               lineStyle: {
                 width: 2.5,
-                color: pal.radarLine || '#FFCB26'
+                color: pal.radarLine || '#D31145'
               },
               areaStyle: {
-                color: pal.radarArea || 'rgba(255, 203, 38, 0.35)'
+                color: pal.radarArea || 'rgba(211, 17, 69, 0.25)'
               }
             }
           ]
@@ -5278,22 +5251,6 @@ document.addEventListener("click", (e) => {
   }
 });
 
-function selectThemeFromMenu(themeKey) {
-  changeTheme(themeKey);
-  updateThemeMenuState(themeKey);
-  closeToolsDropdown();
-}
-
-function updateThemeMenuState(themeKey) {
-  ["yellow", "red", "blue", "dark"].forEach(k => {
-    const btn = document.getElementById("theme-opt-" + k);
-    if (btn) {
-      if (k === themeKey) btn.classList.add("active");
-      else btn.classList.remove("active");
-    }
-  });
-}
-
 function quickApplyPreset(presetKey) {
   applyColorPreset(presetKey);
   saveCustomColors();
@@ -5400,7 +5357,7 @@ window.exportPage = function () {
   });
 
   const rootEl = document.documentElement;
-  const currentTheme = rootEl.getAttribute('data-theme') || 'yellow';
+  const currentTheme = 'red';
   const isCompact = document.getElementById('page')?.classList.contains('page-compact');
   const exportWidth = isCompact ? 1080 : 1560;
 
@@ -5457,6 +5414,9 @@ window.exportPage = function () {
             font-size: 11.5px !important;
             font-weight: 700 !important;
             color: var(--deep) !important;
+          }
+          .footer-agent-qrcode-wrap.is-empty {
+            display: none !important;
           }
         `;
         clonedDoc.head.appendChild(overrideStyle);
@@ -5586,14 +5546,34 @@ window.triggerQrUpload = function () {
   if (inp) inp.click();
 };
 
+function setAgentQrDisplay(dataUrl) {
+  const wrapEl = document.getElementById('footer-agent-qrcode-wrap');
+  const imgEl = document.getElementById('footer-agent-qrcode-img');
+  const placeholderEl = document.getElementById('footer-agent-qrcode-placeholder');
+  const labelEl = document.getElementById('footer-agent-qrcode-label');
+  const hasQr = Boolean(dataUrl);
+
+  if (wrapEl) wrapEl.classList.toggle('is-empty', !hasQr);
+  if (imgEl) {
+    if (hasQr) {
+      imgEl.src = dataUrl;
+      imgEl.style.display = 'block';
+    } else {
+      imgEl.removeAttribute('src');
+      imgEl.style.display = 'none';
+    }
+  }
+  if (placeholderEl) placeholderEl.style.display = hasQr ? 'none' : 'flex';
+  if (labelEl) labelEl.textContent = hasQr ? '扫码添加微信' : '点击上传微信';
+}
+
 window.handleAgentQrUpload = function (e) {
   const file = e.target.files?.[0];
   if (!file) return;
   const reader = new FileReader();
   reader.onload = function (evt) {
     const dataUrl = evt.target.result;
-    const imgEl = document.getElementById('footer-agent-qrcode-img');
-    if (imgEl) imgEl.src = dataUrl;
+    setAgentQrDisplay(dataUrl);
     try {
       localStorage.setItem('poi_agent_qrcode', dataUrl);
     } catch (err) {
@@ -5613,19 +5593,17 @@ window.resetAgentInfo = function () {
   const nameEl = document.getElementById('footer-agent-name');
   const contactEl = document.getElementById('footer-agent-contact');
   const avatarImg = document.getElementById('footer-agent-avatar-img');
-  const qrImg = document.getElementById('footer-agent-qrcode-img');
 
   if (nameEl) nameEl.textContent = '专属保险规划顾问';
   if (contactEl) contactEl.textContent = '138-0000-0000';
   if (avatarImg) avatarImg.src = './static/agent_avatar.png';
-  if (qrImg) qrImg.src = './static/agent_qrcode.png';
+  setAgentQrDisplay('');
 };
 
 function initAgentInfo() {
   const nameEl = document.getElementById('footer-agent-name');
   const contactEl = document.getElementById('footer-agent-contact');
   const avatarImg = document.getElementById('footer-agent-avatar-img');
-  const qrImg = document.getElementById('footer-agent-qrcode-img');
 
   if (nameEl) {
     const savedName = localStorage.getItem('poi_agent_name');
@@ -5651,16 +5629,13 @@ function initAgentInfo() {
     const savedAvatar = localStorage.getItem('poi_agent_avatar');
     if (savedAvatar) avatarImg.src = savedAvatar;
   }
-  if (qrImg) {
-    const savedQr = localStorage.getItem('poi_agent_qrcode');
-    if (savedQr) qrImg.src = savedQr;
-  }
+  const savedQr = localStorage.getItem('poi_agent_qrcode');
+  setAgentQrDisplay(savedQr || '');
 }
 
 // 初始化（刷新或进入页面时：自动恢复已解析数据，若无数据则展示居中上传卡片）
 window.addEventListener('DOMContentLoaded', () => {
-  const savedTheme = localStorage.getItem('poi_theme') || 'yellow';
-  changeTheme(savedTheme);
+  changeTheme('red');
   const savedWidth = localStorage.getItem('poi_page_width') || 'wide';
   setPageWidth(savedWidth);
   initAgentInfo();
@@ -6772,7 +6747,6 @@ function renderInsurersLibraryList() {
       case "saveRawJsonData": window.saveRawJsonData?.(); break;
       case "closeColorModal": window.closeColorModal?.(); break;
       case "switchColorModalTab": window.switchColorModalTab?.(arg); break;
-      case "selectTheme": window.changeTheme?.(arg); window.updateThemeModalState?.(arg); break;
       case "applyColorPreset": window.applyColorPreset?.(arg); break;
       case "applyCfgGapColorPreset": window.applyCfgGapColorPreset?.(arg); break;
       case "resetAllColorsAndBenchmarks": window.resetAllColorsAndBenchmarks?.(); break;
@@ -6782,7 +6756,7 @@ function renderInsurersLibraryList() {
       case "toggleAllPolicyDetailCards": window.toggleAllPolicyDetailCards?.(); break;
       case "toggleSinglePolicyDetailCard": window.toggleSinglePolicyDetailCard?.(idx); break;
       case "toggleMainRiderRows": window.toggleMainRiderRows?.(arg, e); break;
-      case "openPolicyDetailModal": window.openPolicyDetailModal?.(arg); break;
+      case "openPolicyDetailModal": window.openPolicyDetailModal?.(arg, idxStr !== null ? idx : null); break;
       case "toggleCompanyCard": window.toggleCompanyCard?.(idx); break;
       case "toggleCompMainRiders": window.toggleCompMainRiders?.(arg, e); break;
       case "removeRadarDimPoint": window.removeRadarDimPoint?.(idx, field, subIdx); break;
