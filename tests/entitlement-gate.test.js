@@ -437,7 +437,7 @@ test('AccountCenter switches all tabs immediately even if getCatalog hangs, and 
             this.children.push(makeEl('input', { id: 'wsAcLoginAgentCode' }));
             this.children.push(makeEl('input', { id: 'wsAcLoginCompanyCode' }));
             this.children.push(makeEl('input', { id: 'wsAcLoginInviteCode' }));
-            this.children.push(makeEl('input', { id: 'wsAcApiBaseInput', value: 'https://wondersis-api.nemo611.workers.dev' }));
+            this.children.push(makeEl('input', { id: 'wsAcApiBaseInput', value: 'https://wonder-sis.defu.wang' }));
             this.children.push(makeEl('button', { id: 'wsAcDoLoginBtn', textContent: '立即连接并同步工号' }));
             this.children.push(makeEl('span', { id: 'wsAcLoginStatus' }));
           }
@@ -498,7 +498,7 @@ test('AccountCenter switches all tabs immediately even if getCatalog hangs, and 
     loadSession: () => Promise.resolve(cachedSess),
     getCatalog: () => new Promise(() => {}), // deliberately hangs
     detectAiaAgentIdentity: () => detectedAgent,
-    getApiBase: () => 'https://wondersis-api.nemo611.workers.dev',
+    getApiBase: () => 'https://wonder-sis.defu.wang',
     setApiBase: (u) => Promise.resolve(u),
     ensureSession: (opts) => {
       if (autoSyncShouldFail) return Promise.reject(new Error('网络暂不可用'));

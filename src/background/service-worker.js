@@ -582,7 +582,7 @@
       if (message.type === 'WS_API_REQUEST') {
         var reqUrl = String(message.url || '');
         var allowedUrl = /^https:\/\/[a-z0-9.-]+(?::\d+)?\//i.test(reqUrl) ||
-          /^http:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?\//i.test(reqUrl);
+          /^http:\/\/(?:127\.0\.0\.1|localhost|wonder-sis\.defu\.wang)(?::\d+)?\//i.test(reqUrl);
         if (!allowedUrl) {
           sendResponse({ ok: false, status: 400, networkError: true, error: '非法 API 地址' });
           return false;
