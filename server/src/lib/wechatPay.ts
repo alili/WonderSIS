@@ -20,19 +20,70 @@ export function isWechatPayConfigured(env: WechatPayEnv): boolean {
   );
 }
 
-function pemToArrayBuffer(pem: string): ArrayBuffer {
-  const normalized = pem.replace(/\\n/g, '\n');
+function encodeDerLength(len: number): Uint8Array {
+  if (len < 0x80) return new Uint8Array([len]);
+  const bytes: number[] = [];
+  let n = len;
+  while (n > 0) {
+    bytes.unshift(n & 0xff);
+    n >>= 8;
+  }
+  return new Uint8Array([0x80 | bytes.length, ...bytes]);
+}
+
+function wrapPkcs1ToPkcs8(pkcs1: Uint8Array): ArrayBuffer {
+  // PKCS#8 PrivateKeyInfo:
+  // SEQUENCE { INTEGER 0, SEQUENCE { OID rsaEncryption, NULL }, OCTET STRING pkcs1 }
+  const versionAndAlgId = new Uint8Array([
+    0x02, 0x01, 0x00,
+    0x30, 0x0d,
+    0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01,
+    0x05, 0x00
+  ]);
+  const octetLen = encodeDerLength(pkcs1.length);
+  const innerLen = versionAndAlgId.length + 1 + octetLen.length + pkcs1.length;
+  const seqLen = encodeDerLength(innerLen);
+
+  const out = new Uint8Array(1 + seqLen.length + innerLen);
+  let offset = 0;
+  out[offset++] = 0x30;
+  out.set(seqLen, offset);
+  offset += seqLen.length;
+  out.set(versionAndAlgId, offset);
+  offset += versionAndAlgId.length;
+  out[offset++] = 0x04;
+  out.set(octetLen, offset);
+  offset += octetLen.length;
+  out.set(pkcs1, offset);
+  return out.buffer;
+}
+
+export function pemToPkcs8ArrayBuffer(pem: string): ArrayBuffer {
+  let normalized = String(pem || '').trim();
+  if ((normalized.startsWith('"') && normalized.endsWith('"')) || (normalized.startsWith("'") && normalized.endsWith("'"))) {
+    normalized = normalized.slice(1, -1).trim();
+  }
+  normalized = normalized.replace(/\\n/g, '\n');
+
+  if (/-----BEGIN CERTIFICATE-----/i.test(normalized)) {
+    throw new Error('WECHAT_PAY_PRIVATE_KEY 当前配置为证书（CERTIFICATE），请改用商户私钥 apiclient_key.pem（PRIVATE KEY）');
+  }
+
+  const isPkcs1 = /-----BEGIN RSA PRIVATE KEY-----/i.test(normalized);
   const b64 = normalized
     .replace(/-----BEGIN [^-]+-----/g, '')
     .replace(/-----END [^-]+-----/g, '')
     .replace(/\s+/g, '');
+  if (!b64) {
+    throw new Error('WECHAT_PAY_PRIVATE_KEY 内容为空或格式无效，请配置完整的 apiclient_key.pem');
+  }
   const binary = atob(b64);
   const buffer = new ArrayBuffer(binary.length);
   const bytes = new Uint8Array(buffer);
   for (let i = 0; i < binary.length; i += 1) {
     bytes[i] = binary.charCodeAt(i);
   }
-  return buffer;
+  return isPkcs1 ? wrapPkcs1ToPkcs8(bytes) : buffer;
 }
 
 function arrayBufferToBase64(buffer: ArrayBuffer): string {
@@ -76,7 +127,7 @@ async function buildAuthorizationHeader(
 
   const cryptoKey = await crypto.subtle.importKey(
     'pkcs8',
-    pemToArrayBuffer(privateKeyPem),
+    pemToPkcs8ArrayBuffer(privateKeyPem),
     { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
     false,
     ['sign']
