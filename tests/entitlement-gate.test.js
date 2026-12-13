@@ -190,3 +190,183 @@ test('Left rail places 用户权益 and 开门红 toggle switch at bottom, and �
     global.localStorage = prevLS;
   }
 });
+
+test('Left rail MutationObserver converges cleanly without infinite loop when ws-rail-bottom-first is active', async () => {
+  const CreationEnhancer = require('../src/features/creation-enhancer');
+  const AccountCenter = require('../src/features/account-center');
+
+  const observers = [];
+  let callbackInvocations = 0;
+  let bottomFirstRemoveCount = 0;
+
+  class MockMutationObserver {
+    constructor(cb) {
+      this._cb = cb;
+      this._target = null;
+      this._opts = null;
+      this._queue = [];
+      this._scheduled = false;
+      observers.push(this);
+    }
+    observe(target, opts) {
+      this._target = target;
+      this._opts = opts || {};
+    }
+    disconnect() {
+      this._target = null;
+      this._queue = [];
+    }
+    takeRecords() {
+      const rec = this._queue.slice();
+      this._queue = [];
+      return rec;
+    }
+    _notify(rec) {
+      if (!this._target) return;
+      if (rec.type === 'attributes' && !this._opts.attributes) return;
+      if (rec.type === 'attributes' && Array.isArray(this._opts.attributeFilter) && !this._opts.attributeFilter.includes(rec.attributeName)) return;
+      if (rec.type === 'childList' && !this._opts.childList) return;
+      this._queue.push(rec);
+      if (!this._scheduled) {
+        this._scheduled = true;
+        queueMicrotask(() => {
+          this._scheduled = false;
+          if (!this._target || this._queue.length === 0) return;
+          const batch = this._queue.splice(0);
+          callbackInvocations += 1;
+          this._cb(batch, this);
+        });
+      }
+    }
+  }
+
+  const emitMutation = (target, rec) => {
+    for (const obs of observers) {
+      if (!obs._target) continue;
+      let cur = target;
+      while (cur) {
+        if (cur === obs._target) {
+          obs._notify(rec);
+          break;
+        }
+        cur = cur.parentNode;
+      }
+    }
+  };
+
+  const matchSel = (el, sel) => {
+    if (!el || !sel) return false;
+    return sel.split(',').some(s => {
+      s = s.trim();
+      if (s.startsWith('#')) return el.id === s.slice(1);
+      if (s.startsWith('.')) return el.classList.contains(s.slice(1));
+      if (s === 'ul.left-header') return el.tagName === 'UL' && el.classList.contains('left-header');
+      return el.tagName === s.toUpperCase();
+    });
+  };
+  const makeEl = (tag, opts = {}) => {
+    const cls = new Set(opts.classes || []);
+    const attrs = Object.assign({}, opts.attrs || {});
+    const el = {
+      tagName: String(tag || 'div').toUpperCase(),
+      id: opts.id || '',
+      _html: '',
+      textContent: opts.textContent || '',
+      style: {},
+      dataset: {},
+      children: [],
+      parentNode: null,
+      get className() { return Array.from(cls).join(' '); },
+      set className(v) {
+        cls.clear();
+        String(v || '').split(/\s+/).filter(Boolean).forEach(x => cls.add(x));
+        emitMutation(el, { type: 'attributes', attributeName: 'class', target: el });
+      },
+      get innerHTML() { return this._html; },
+      set innerHTML(v) {
+        this._html = String(v || '');
+        emitMutation(el, { type: 'childList', target: el });
+      },
+      classList: {
+        add: (...c) => {
+          let changed = false;
+          c.forEach(x => { if (!cls.has(x)) { cls.add(x); changed = true; } });
+          if (changed) emitMutation(el, { type: 'attributes', attributeName: 'class', target: el });
+        },
+        remove: (...c) => {
+          let changed = false;
+          c.forEach(x => {
+            if (x === 'ws-rail-bottom-first' && cls.has(x)) bottomFirstRemoveCount += 1;
+            if (cls.has(x)) { cls.delete(x); changed = true; }
+          });
+          if (changed) emitMutation(el, { type: 'attributes', attributeName: 'class', target: el });
+        },
+        contains: (c) => cls.has(c),
+        toggle: (c, f) => {
+          const want = f === undefined ? !cls.has(c) : Boolean(f);
+          if (want) el.classList.add(c); else el.classList.remove(c);
+          return want;
+        },
+      },
+      getAttribute: (k) => (k in attrs ? attrs[k] : null),
+      setAttribute: (k, v) => { attrs[k] = String(v); },
+      appendChild: (c) => { c.parentNode = el; el.children.push(c); emitMutation(el, { type: 'childList', target: el }); return c; },
+      insertBefore: (c, ref) => { c.parentNode = el; const idx = el.children.indexOf(ref); if (idx >= 0) el.children.splice(idx, 0, c); else el.children.push(c); emitMutation(el, { type: 'childList', target: el }); return c; },
+      addEventListener: () => {},
+      querySelectorAll: (sel) => {
+        const res = [];
+        const walk = (n) => { for (const c of n.children || []) { if (matchSel(c, sel)) res.push(c); walk(c); } };
+        walk(el);
+        return res;
+      },
+      querySelector: (sel) => el.querySelectorAll(sel)[0] || null,
+    };
+    return el;
+  };
+
+  const doc = {
+    head: makeEl('head'),
+    body: makeEl('body'),
+    createElement: (tag) => makeEl(tag),
+    getElementById: (id) => doc.body.querySelector('#' + id) || doc.head.querySelector('#' + id),
+    querySelectorAll: (sel) => doc.body.querySelectorAll(sel),
+    querySelector: (sel) => doc.body.querySelector(sel),
+  };
+
+  const leftBar = makeEl('div', { classes: ['left_bar'] });
+  const ul = makeEl('ul', { classes: ['left-header'] });
+  const navLi = makeEl('li', { classes: ['creatNewSis', 'left-header'] });
+  navLi.appendChild(makeEl('p', { textContent: '新建建议书' }));
+  const goodStartLi = makeEl('li', { classes: ['goodStart', 'left-header'] });
+  goodStartLi.appendChild(makeEl('h6', { textContent: '开门红:开' }));
+  ul.appendChild(navLi);
+  ul.appendChild(goodStartLi);
+  leftBar.appendChild(ul);
+  doc.body.appendChild(leftBar);
+
+  const prevDoc = global.document;
+  const prevWin = global.window;
+  const prevMO = global.MutationObserver;
+  const prevAcObs = global.__wsAcRailObserver;
+  global.document = doc;
+  global.window = global;
+  global.MutationObserver = MockMutationObserver;
+  delete global.__wsAcRailObserver;
+
+  try {
+    AccountCenter.init('product-express');
+    CreationEnhancer.enhanceLeftRail();
+    await new Promise((r) => setTimeout(r, 80));
+
+    assert.equal(goodStartLi.classList.contains('ws-rail-bottom-first'), true);
+    assert.equal(bottomFirstRemoveCount, 0, 'ws-rail-bottom-first must not be removed and re-added');
+    assert.ok(callbackInvocations <= 3, `expected <= 3 observer callbacks, got ${callbackInvocations}`);
+  } finally {
+    observers.forEach((o) => o.disconnect());
+    if (prevAcObs) global.__wsAcRailObserver = prevAcObs;
+    else delete global.__wsAcRailObserver;
+    global.MutationObserver = prevMO;
+    global.document = prevDoc;
+    global.window = prevWin;
+  }
+});

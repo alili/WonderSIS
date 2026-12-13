@@ -895,9 +895,6 @@
     for (var i = 0; i < items.length; i++) {
       var item = items[i];
       if (!item || !item.classList) continue;
-      if (item.classList.contains('ws-rail-bottom-first')) {
-        item.classList.remove('ws-rail-bottom-first');
-      }
       var isBottom = item.classList.contains('goodStart') ||
         item.classList.contains('preOpen') ||
         item.classList.contains(RAIL_ITEM_CLASS);
@@ -911,51 +908,89 @@
         firstBottom = item;
       }
     }
-    if (firstBottom && firstBottom.classList) {
+    for (var j = 0; j < items.length; j++) {
+      var other = items[j];
+      if (!other || !other.classList) continue;
+      if (other !== firstBottom && other.classList.contains('ws-rail-bottom-first')) {
+        other.classList.remove('ws-rail-bottom-first');
+      }
+    }
+    if (firstBottom && firstBottom.classList && !firstBottom.classList.contains('ws-rail-bottom-first')) {
       firstBottom.classList.add('ws-rail-bottom-first');
     }
   }
 
-  function ensureLeftRailAccountTab() {
-    if (typeof document === 'undefined') return;
-    var ul = document.querySelector('ul.left-header');
-    if (!ul) return;
-    if (ul.querySelector('.' + RAIL_ITEM_CLASS)) {
-      ensureBottomMarker(ul);
-      return;
-    }
-    var hasNavItem = false;
-    for (var i = 0; i < (ul.children || []).length; i++) {
-      var ch = ul.children[i];
-      if (ch && ch.tagName === 'LI' && !ch.classList.contains('logoArea')) {
-        hasNavItem = true;
-        break;
-      }
-    }
-    if (!hasNavItem) return;
+  var isSyncingAcRail = false;
+  var acRailSyncTimer = null;
+  var lastAcRailSyncAt = 0;
 
-    var li = document.createElement('li');
-    li.className = RAIL_ITEM_CLASS + ' left-header ws-rail-item';
-    li.setAttribute('role', 'button');
-    li.setAttribute('tabindex', '0');
-    li.setAttribute('title', '用户权益与用户信息配置');
-    li.innerHTML = '<span class="ws-rail-icon" aria-hidden="true">' + makeUserRightsSvg() + '</span><p>用户权益</p>';
-    li.addEventListener('click', function (e) {
-      if (e && e.preventDefault) e.preventDefault();
-      if (e && e.stopPropagation) e.stopPropagation();
-      open('profile');
-    });
-    ul.appendChild(li);
-    ensureBottomMarker(ul);
+  function ensureLeftRailAccountTab() {
+    if (typeof document === 'undefined' || isSyncingAcRail) return;
+    isSyncingAcRail = true;
+    try {
+      var ul = document.querySelector('ul.left-header');
+      if (!ul) return;
+      if (ul.querySelector('.' + RAIL_ITEM_CLASS)) {
+        ensureBottomMarker(ul);
+        return;
+      }
+      var hasNavItem = false;
+      for (var i = 0; i < (ul.children || []).length; i++) {
+        var ch = ul.children[i];
+        if (ch && ch.tagName === 'LI' && !ch.classList.contains('logoArea')) {
+          hasNavItem = true;
+          break;
+        }
+      }
+      if (!hasNavItem) return;
+
+      var li = document.createElement('li');
+      li.className = RAIL_ITEM_CLASS + ' left-header ws-rail-item';
+      li.setAttribute('role', 'button');
+      li.setAttribute('tabindex', '0');
+      li.setAttribute('title', '用户权益与用户信息配置');
+      li.innerHTML = '<span class="ws-rail-icon" aria-hidden="true">' + makeUserRightsSvg() + '</span><p>用户权益</p>';
+      li.addEventListener('click', function (e) {
+        if (e && e.preventDefault) e.preventDefault();
+        if (e && e.stopPropagation) e.stopPropagation();
+        open('profile');
+      });
+      ul.appendChild(li);
+      ensureBottomMarker(ul);
+    } finally {
+      if (typeof window !== 'undefined' && window.__wsAcRailObserver && typeof window.__wsAcRailObserver.takeRecords === 'function') {
+        window.__wsAcRailObserver.takeRecords();
+      }
+      isSyncingAcRail = false;
+    }
   }
 
   function init(page) {
     if (page === 'login' || typeof document === 'undefined') return;
+    lastAcRailSyncAt = Date.now();
     ensureLeftRailAccountTab();
     if (typeof MutationObserver === 'function' && !window.__wsAcRailObserver) {
-      var target = document.querySelector('.left_bar') || document.body;
+      var target = document.querySelector('.left_bar_lef') ||
+        document.querySelector('.headUl') ||
+        document.querySelector('.left_bar') ||
+        document.body;
       if (target) {
-        window.__wsAcRailObserver = new MutationObserver(ensureLeftRailAccountTab);
+        window.__wsAcRailObserver = new MutationObserver(function () {
+          if (isSyncingAcRail) return;
+          var now = Date.now();
+          if (now - lastAcRailSyncAt < 24) {
+            if (!acRailSyncTimer) {
+              acRailSyncTimer = setTimeout(function () {
+                acRailSyncTimer = null;
+                lastAcRailSyncAt = Date.now();
+                ensureLeftRailAccountTab();
+              }, 30);
+            }
+            return;
+          }
+          lastAcRailSyncAt = now;
+          ensureLeftRailAccountTab();
+        });
         window.__wsAcRailObserver.observe(target, { childList: true, subtree: true });
       }
     }

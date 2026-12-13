@@ -406,3 +406,141 @@ test('CreationEnhancer._enhanceProductExpress renders quick banner, auto-switche
     global.localStorage = prevLS;
   }
 });
+
+test('CreationEnhancer._enhanceProductExpress does not re-trigger MutationObserver or rewrite localStorage in a loop', async () => {
+  const { doc, listsEl } = setupProductExpressDom();
+
+  const observers = [];
+  let observerTriggerCount = 0;
+
+  class MockMutationObserver {
+    constructor(cb) {
+      this._cb = cb;
+      this._target = null;
+      this._queue = [];
+      this._scheduled = false;
+      observers.push(this);
+    }
+    observe(target) {
+      this._target = target;
+    }
+    disconnect() {
+      this._target = null;
+      this._queue = [];
+    }
+    takeRecords() {
+      const rec = this._queue.slice();
+      this._queue = [];
+      return rec;
+    }
+    _notify(rec) {
+      if (!this._target) return;
+      this._queue.push(rec);
+      if (!this._scheduled) {
+        this._scheduled = true;
+        queueMicrotask(() => {
+          this._scheduled = false;
+          if (!this._target || this._queue.length === 0) return;
+          const batch = this._queue.splice(0);
+          observerTriggerCount += 1;
+          this._cb(batch, this);
+        });
+      }
+    }
+  }
+
+  const emitChildList = (target) => {
+    for (const obs of observers) {
+      if (!obs._target) continue;
+      let cur = target;
+      while (cur) {
+        if (cur === obs._target) {
+          obs._notify({ type: 'childList', target });
+          break;
+        }
+        cur = cur.parentNode;
+      }
+    }
+  };
+
+  // Instrument all nodes in doc so textContent / appendChild / insertBefore emit real childList mutations
+  const wrapNode = (el) => {
+    if (!el || el._wsWrapped) return;
+    el._wsWrapped = true;
+    const origAppend = el.appendChild.bind(el);
+    el.appendChild = (child) => {
+      const res = origAppend(child);
+      wrapNode(child);
+      emitChildList(el);
+      return res;
+    };
+    const origInsertBefore = el.insertBefore.bind(el);
+    el.insertBefore = (child, ref) => {
+      const res = origInsertBefore(child, ref);
+      wrapNode(child);
+      emitChildList(el);
+      return res;
+    };
+    const desc = Object.getOwnPropertyDescriptor(el, 'textContent');
+    if (desc && desc.set && desc.get) {
+      Object.defineProperty(el, 'textContent', {
+        get: desc.get,
+        set(v) {
+          desc.set.call(el, v);
+          emitChildList(el);
+        },
+        configurable: true
+      });
+    }
+    (el.children || []).forEach(wrapNode);
+  };
+  wrapNode(doc.body);
+  const origCreateEl = doc.createElement.bind(doc);
+  doc.createElement = (tag) => {
+    const node = origCreateEl(tag);
+    wrapNode(node);
+    return node;
+  };
+
+  let cacheWrites = 0;
+  const lsMap = new Map();
+  const prevLS = global.localStorage;
+  const prevMO = global.MutationObserver;
+  global.localStorage = {
+    getItem: (k) => (lsMap.has(k) ? lsMap.get(k) : null),
+    setItem: (k, v) => {
+      if (k === 'ws_express_products_cache_v1') cacheWrites += 1;
+      lsMap.set(k, String(v));
+    },
+    removeItem: (k) => lsMap.delete(k)
+  };
+  global.MutationObserver = MockMutationObserver;
+
+  try {
+    CreationEnhancer._enhanceProductExpress();
+    await new Promise((r) => setTimeout(r, 160));
+
+    assert.equal(cacheWrites, 1, 'initial product express sync must write cache only once');
+    assert.equal(observerTriggerCount, 0, 'observer must not self-trigger after initial sync');
+    assert.equal(doc.getElementById('wsProductExpressCountBadge').textContent, '本类 2 项');
+
+    // Simulate external AIA DOM update adding a 3rd product
+    const li3 = doc.createElement('li');
+    li3.setAttribute('data-code', 'G_NEW');
+    const txt3 = doc.createElement('div');
+    txt3.className = 'product_txt';
+    txt3.textContent = '友邦新产品计划';
+    li3.appendChild(txt3);
+    listsEl.appendChild(li3);
+
+    await new Promise((r) => setTimeout(r, 100));
+
+    assert.equal(doc.getElementById('wsProductExpressCountBadge').textContent, '本类 3 项');
+    assert.equal(cacheWrites, 2, 'cache should update once when product list actually changes');
+    assert.equal(observerTriggerCount, 1, 'observer should fire exactly once for the external DOM change');
+  } finally {
+    observers.forEach((o) => o.disconnect());
+    global.MutationObserver = prevMO;
+    global.localStorage = prevLS;
+  }
+});
