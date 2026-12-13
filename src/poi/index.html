@@ -151,7 +151,7 @@
     }
 
     #page.page-compact .pyramid-row-grid-4 {
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 10px;
     }
 
@@ -3011,7 +3011,7 @@
       flex-direction: column;
       gap: 6px;
       width: 100%;
-      margin-bottom: 20px;
+      margin-bottom: 0;
     }
 
     .pyramid-row:last-child {
@@ -3043,17 +3043,19 @@
       width: 100%;
     }
 
-    /* 第三行：风险保障 (4格等宽) */
+    /* 第三行：风险保障 (2×2 宽格网格，保证产品名完整展示) */
     .pyramid-row-grid-4 {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-auto-rows: 1fr;
       gap: 10px;
       width: 100%;
     }
 
-    @media (max-width: 960px) {
+    @media (max-width: 520px) {
+      .pyramid-row-grid-2,
       .pyramid-row-grid-4 {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: 1fr;
       }
     }
 
@@ -3868,7 +3870,7 @@
 
     @media (min-width: 992px) {
       .coverage-overview-row {
-        grid-template-columns: minmax(320px, 4.4fr) minmax(420px, 6.6fr);
+        grid-template-columns: minmax(360px, 4.6fr) minmax(420px, 6.4fr);
         gap: 16px;
       }
     }
@@ -3992,6 +3994,10 @@
     .coverage-dim-subblock .pyramid-row,
     .coverage-dim-subblock .pyramid-row > [class^="pyramid-row-grid-"] {
       flex: 1;
+    }
+
+    .coverage-dim-subblock .pyramid-row:last-child {
+      flex: 2;
     }
 
     @media (max-width: 768px) {
@@ -5101,7 +5107,7 @@
     .cat-policies-list {
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 5px;
       width: 100%;
       position: relative;
       z-index: 1;
@@ -5109,10 +5115,10 @@
 
     .policy-row-item {
       display: flex;
-      align-items: center;
-      gap: 6px;
+      align-items: flex-start;
+      gap: 5px;
       font-size: 11.5px;
-      line-height: 1.35;
+      line-height: 1.4;
       width: 100%;
       min-width: 0;
     }
@@ -5131,16 +5137,20 @@
       flex: none;
       letter-spacing: 0.1px;
       line-height: 1.35;
+      margin-top: 1px;
       white-space: nowrap;
     }
 
     .policy-name-text {
       color: var(--ink);
       font-weight: 600;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      overflow: visible;
+      text-overflow: clip;
+      white-space: normal;
+      word-break: break-word;
+      overflow-wrap: anywhere;
       flex: 1;
+      min-width: 0;
     }
 
     .cat-empty-tip {

@@ -3420,3 +3420,36 @@ test('Policy Review header KPI row renders 5-column layout with pending annuity 
   assert.ok(annSpark4);
   assert.deepEqual(annSpark4.opt.series[0].data, [6, 16, 20]);
 });
+
+test('Policy Review risk coverage pyramid uses 2x2 grid and wraps full product names', () => {
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'src/poi/index.html'), 'utf8');
+
+  const compactGrid4Match = indexHtml.match(/#page\.page-compact\s+\.pyramid-row-grid-4\s*\{([^}]+)\}/);
+  assert.ok(compactGrid4Match, '#page.page-compact .pyramid-row-grid-4 rule must exist');
+  assert.match(compactGrid4Match[1], /grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
+  assert.doesNotMatch(compactGrid4Match[1], /repeat\(4/);
+
+  const wideGrid4Match = indexHtml.match(/\/\*\s*第三行：风险保障[\s\S]*?\.pyramid-row-grid-4\s*\{([^}]+)\}/);
+  assert.ok(wideGrid4Match, '.pyramid-row-grid-4 rule must exist');
+  assert.match(wideGrid4Match[1], /grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
+  assert.doesNotMatch(wideGrid4Match[1], /repeat\(4/);
+
+  const lastRowMatch = indexHtml.match(/\.coverage-dim-subblock\s+\.pyramid-row:last-child\s*\{([^}]+)\}/);
+  assert.ok(lastRowMatch, '.coverage-dim-subblock .pyramid-row:last-child rule must exist');
+  assert.match(lastRowMatch[1], /flex:\s*2/);
+
+  const policyRowMatch = indexHtml.match(/\.policy-row-item\s*\{([^}]+)\}/);
+  assert.ok(policyRowMatch, '.policy-row-item rule must exist');
+  assert.match(policyRowMatch[1], /align-items:\s*flex-start/);
+
+  const policyNameMatch = indexHtml.match(/\.policy-name-text\s*\{([^}]+)\}/);
+  assert.ok(policyNameMatch, '.policy-name-text rule must exist');
+  const nameCss = policyNameMatch[1];
+  assert.match(nameCss, /white-space:\s*normal/);
+  assert.match(nameCss, /overflow:\s*visible/);
+  assert.match(nameCss, /text-overflow:\s*clip/);
+  assert.match(nameCss, /word-break:\s*break-word/);
+  assert.match(nameCss, /min-width:\s*0/);
+  assert.doesNotMatch(nameCss, /text-overflow:\s*ellipsis/);
+  assert.doesNotMatch(nameCss, /white-space:\s*nowrap/);
+});
