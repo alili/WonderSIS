@@ -2166,22 +2166,6 @@ function updateHeaderClientName() {
       bdayBtn.classList.add('is-empty');
     }
   }
-  const cfgBtn = document.getElementById('head-config-btn');
-  const cfgText = document.getElementById('head-config-text');
-  if (cfgBtn) {
-    if (state.config) {
-      cfgBtn.style.display = 'inline-flex';
-      if (cfgText) {
-        cfgText.textContent = `结构化配置 v${state.config.schema_version || '1.0'}`;
-      }
-      const filesText = Array.isArray(state.config.source_files) && state.config.source_files.length
-        ? state.config.source_files.join('、')
-        : '当前报告';
-      cfgBtn.title = `查看、编辑或导出结构化配置文件 (${filesText})`;
-    } else {
-      cfgBtn.style.display = 'none';
-    }
-  }
   document.title = `${displayName} 的保单检视报告`;
 }
 

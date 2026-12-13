@@ -251,28 +251,6 @@
       color: var(--primary);
     }
 
-    .head-config-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      padding: 2px 9px;
-      border-radius: 999px;
-      border: 1px solid #CBD5E1;
-      background: #F8FAFC;
-      color: #334155;
-      font-size: 11.5px;
-      font-weight: 700;
-      cursor: pointer;
-      transition: all .15s ease;
-      line-height: 1.4;
-    }
-
-    .head-config-pill:hover {
-      border-color: var(--primary);
-      background: #FFF1F2;
-      color: var(--primary);
-    }
-
     .btn-health-card {
       background: #FFF7ED;
       color: #9A3412;
@@ -6364,14 +6342,7 @@
                 <span id="head-birthday-text">设置生日</span>
               </button>
             </div>
-            <div class="head-sub-row" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:2px;">
-              <div class="t2" id="head-sub">报告日期：--</div>
-              <button type="button" id="head-config-btn" class="head-config-pill no-export" style="display:none;"
-                data-poi-click="openJsonViewFromTop" title="查看、编辑或导出当前生成的结构化配置文件 (JSON)">
-                <span>🧩</span>
-                <span id="head-config-text">结构化配置</span>
-              </button>
-            </div>
+            <div class="t2" id="head-sub">报告日期：--</div>
           </div>
         </div>
         <div class="actions">
@@ -6380,7 +6351,7 @@
           <button class="btn btn-health-card" id="btn-health-card" data-poi-click="openHealthCardModal">🪪 生成体检卡</button>
 
           <!-- 2. 上传保单报告区域 -->
-          <label class="drop-zone" id="dz">📄 上传保单报告 (PDF / 配置文件)</label>
+          <label class="drop-zone" id="dz">📄 上传保单报告 (支持多选PDF)</label>
           <input type="file" id="file" class="file-input" accept=".pdf,.json" multiple>
 
           <!-- 3. 页面宽度切换 (宽屏 vs 紧凑，不写长图) -->
@@ -6398,15 +6369,15 @@
         <div class="hero-upload-inner" data-poi-click="triggerFileUpload">
           <div class="hero-upload-icon">📄</div>
           <div class="hero-upload-title">上传保单检视报告，开启全景智能分析</div>
-          <div class="hero-upload-sub">点击此处选择文件，或直接将 PDF 报告 / 已生成的结构化配置文件 (.json) 拖拽至页面任意区域</div>
+          <div class="hero-upload-sub">点击此处选择文件，或直接将 PDF 报告拖拽至页面任意区域</div>
           <div class="hero-upload-tags">
             <span class="hero-tag">✨ 支持中国银保信与保司官方在案合同</span>
-            <span class="hero-tag">🧩 先生成结构化配置文件再驱动全景渲染</span>
+            <span class="hero-tag">👨‍👩‍👧 支持多选 PDF 自动识别合并家庭方案</span>
             <span class="hero-tag">🔒 本地安全解析 · 隐私数据不离身</span>
           </div>
           <button class="btn btn-primary hero-upload-btn"
             data-poi-click="triggerFileUpload" data-stop="1">
-            📤 立即选择报告 (PDF / JSON)
+            📤 立即选择保单报告 (PDF)
           </button>
         </div>
       </div>

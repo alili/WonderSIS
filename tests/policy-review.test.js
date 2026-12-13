@@ -2882,7 +2882,7 @@ test('Policy Review app.js renders strictly via renderFromConfig and supports co
   const engine = await import(engineUrl);
 
   assert.ok(indexHtml.includes('accept=".pdf,.json"'), '#file must accept both .pdf and .json');
-  assert.ok(indexHtml.includes('id="head-config-btn"') && indexHtml.includes('no-export'), '#head-config-btn must exist with no-export');
+  assert.equal(indexHtml.includes('id="head-config-btn"'), false, '#head-config-btn must not be displayed');
   assert.ok(indexHtml.includes('id="btn-show-config"') && indexHtml.includes('id="config-file-input"'), 'json modal must support config.json view and import');
   assert.equal(indexHtml.includes('id="toolsDropdownWrap"'), false, '更多设置 dropdown must stay removed');
   assert.equal(/\sonclick\s*=|\sonchange\s*=/.test(indexHtml), false, 'index.html must satisfy MV3 CSP with no inline handlers');
@@ -2971,8 +2971,7 @@ test('Policy Review app.js renders strictly via renderFromConfig and supports co
   assert.equal(sandbox.state.clientBirthday, '1988-08-08');
 
   sandbox.updateHeaderClientName();
-  assert.equal(els.get('head-config-btn').style.display, 'inline-flex');
-  assert.ok(els.get('head-config-text').textContent.includes('1.0.0'));
+  assert.equal(els.get('head-config-btn').style.display, undefined);
 
   sandbox.switchJsonView('config');
   await new Promise(r => setTimeout(r, 0));
