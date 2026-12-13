@@ -3683,9 +3683,18 @@ function renderCoverageOverview() {
       const memDetail = memModel.coverage_detail || {};
       const memSummary = memModel.coverage_summary || {};
       const medSum = memSummary['医疗责任'] || {};
+      const survDetail = memDetail['生存金责任'] || {};
       const survSum = memSummary['生存金责任'] || {};
-      const matureAmt = memDetail['生存金责任']?.['满期保险金']?.['金额'] || survSum?.['二级']?.['满期保险金'] || '0.00';
-      const annuityAmt = memDetail['生存金责任']?.['年金']?.['金额'] || survSum?.['二级']?.['年金'] || '0.00';
+      const sumTimelineAmt = (tl) => (tl?.金额 || []).reduce((s, v) => s + (parseFloat(v) || 0), 0);
+      const tlMatAmt = sumTimelineAmt(survDetail['未来满期保险金明细']);
+      const tlAnnAmt = sumTimelineAmt(survDetail['未来年金明细']);
+      const tlCareAmt = sumTimelineAmt(survDetail['未来关爱金/特别保险金明细'] || survDetail['未来特别保险金明细'] || survDetail['未来关爱金明细'] || survDetail['未来生存金明细']);
+      const rawMat = survDetail['满期保险金']?.['金额'] || survSum?.['二级']?.['满期保险金'] || '0.00';
+      const rawAnn = survDetail['年金']?.['金额'] || survSum?.['二级']?.['年金'] || '0.00';
+      const rawCare = survDetail['关爱金/特别保险金']?.['金额'] || survSum?.['二级']?.['关爱金/特别保险金'] || '0.00';
+      const matureAmt = parseAmtNum(rawMat) > 0 ? rawMat : (tlMatAmt > 0 ? String(tlMatAmt) : '0.00');
+      const annuityAmt = parseAmtNum(rawAnn) > 0 ? rawAnn : (tlAnnAmt > 0 ? String(tlAnnAmt) : '0.00');
+      const careAmt = parseAmtNum(rawCare) > 0 ? rawCare : (tlCareAmt > 0 ? String(tlCareAmt) : '0.00');
       const memBirthday = memModel.meta?.出生日期 || memModel.person?.birthday || '';
 
       return `
@@ -3747,6 +3756,7 @@ function renderCoverageOverview() {
                   <div class="subhead-badges">
                     <span class="detail-badge-pill">满期 <b>${respFmtAmt(matureAmt)}</b></span>
                     <span class="detail-badge-pill">年金 <b>${respFmtAmt(annuityAmt)}</b></span>
+                    ${parseAmtNum(careAmt) > 0 ? `<span class="detail-badge-pill">关爱/特别金 <b>${respFmtAmt(careAmt)}</b></span>` : ''}
                   </div>
                 </div>
                 <div class="detail-scroll-body">
@@ -3773,9 +3783,18 @@ function renderCoverageOverview() {
     const detail = m.coverage_detail || {};
     const summary = m.coverage_summary || {};
     const medSum = summary['医疗责任'] || {};
+    const survDetail = detail['生存金责任'] || {};
     const survSum = summary['生存金责任'] || {};
-    const matureAmt = detail['生存金责任']?.['满期保险金']?.['金额'] || survSum?.['二级']?.['满期保险金'] || '0.00';
-    const annuityAmt = detail['生存金责任']?.['年金']?.['金额'] || survSum?.['二级']?.['年金'] || '0.00';
+    const sumTimelineAmt = (tl) => (tl?.金额 || []).reduce((s, v) => s + (parseFloat(v) || 0), 0);
+    const tlMatAmt = sumTimelineAmt(survDetail['未来满期保险金明细']);
+    const tlAnnAmt = sumTimelineAmt(survDetail['未来年金明细']);
+    const tlCareAmt = sumTimelineAmt(survDetail['未来关爱金/特别保险金明细'] || survDetail['未来特别保险金明细'] || survDetail['未来关爱金明细'] || survDetail['未来生存金明细']);
+    const rawMat = survDetail['满期保险金']?.['金额'] || survSum?.['二级']?.['满期保险金'] || '0.00';
+    const rawAnn = survDetail['年金']?.['金额'] || survSum?.['二级']?.['年金'] || '0.00';
+    const rawCare = survDetail['关爱金/特别保险金']?.['金额'] || survSum?.['二级']?.['关爱金/特别保险金'] || '0.00';
+    const matureAmt = parseAmtNum(rawMat) > 0 ? rawMat : (tlMatAmt > 0 ? String(tlMatAmt) : '0.00');
+    const annuityAmt = parseAmtNum(rawAnn) > 0 ? rawAnn : (tlAnnAmt > 0 ? String(tlAnnAmt) : '0.00');
+    const careAmt = parseAmtNum(rawCare) > 0 ? rawCare : (tlCareAmt > 0 ? String(tlCareAmt) : '0.00');
     const clientBirthday = getClientBirthday(m);
 
     container.innerHTML = `
@@ -3837,6 +3856,7 @@ function renderCoverageOverview() {
                 <div class="subhead-badges">
                   <span class="detail-badge-pill">满期 <b>${respFmtAmt(matureAmt)}</b></span>
                   <span class="detail-badge-pill">年金 <b>${respFmtAmt(annuityAmt)}</b></span>
+                  ${parseAmtNum(careAmt) > 0 ? `<span class="detail-badge-pill">关爱/特别金 <b>${respFmtAmt(careAmt)}</b></span>` : ''}
                 </div>
               </div>
               <div class="detail-scroll-body">
@@ -3978,58 +3998,82 @@ function generateSurvivalResponsibilityHtml(survival, survivalSum, customBirthda
   const annuityItem = (survival || {})['年金'] || {};
   const careItem = (survival || {})['关爱金/特别保险金'] || {};
   const annuityTimeline = (survival || {})['未来年金明细'] || {};
+  const careTimeline = (survival || {})['未来关爱金/特别保险金明细']
+    || (survival || {})['未来特别保险金明细']
+    || (survival || {})['未来关爱金明细']
+    || (survival || {})['未来生存金明细']
+    || {};
   const maturityTimeline = (survival || {})['未来满期保险金明细'] || {};
-
-  const matureAmt = matureItem['金额'] || survivalSum?.['二级']?.['满期保险金'] || '0.00';
-  const annuityAmt = annuityItem['金额'] || survivalSum?.['二级']?.['年金'] || '0.00';
-  const careAmt = careItem['金额'] || survivalSum?.['二级']?.['关爱金/特别保险金'] || '0.00';
 
   const annYears = annuityTimeline['年度'] || [];
   const annAmts = annuityTimeline['金额'] || [];
+  const careYears = careTimeline['年度'] || [];
+  const careAmts = careTimeline['金额'] || [];
   const matYears = maturityTimeline['年度'] || [];
   const matAmts = maturityTimeline['金额'] || [];
 
-  // 将未来年金明细与未来满期保险金明细按年份聚合
+  // 将未来年金明细、未来关爱金/特别保险金明细、未来满期保险金明细按年份聚合
   const yearMap = new Map();
+  const ensureYear = (yr) => {
+    const yNum = parseInt(String(yr).match(/\d{4}/)?.[0] || '0', 10);
+    if (!yNum) return null;
+    if (!yearMap.has(yNum)) {
+      const s = String(yr);
+      yearMap.set(yNum, { yearNum: yNum, yearStr: s.includes('年') ? s : `${s}年`, annAmt: 0, careAmt: 0, matAmt: 0 });
+    }
+    return yearMap.get(yNum);
+  };
 
   annYears.forEach((yr, idx) => {
-    const yNum = parseInt(String(yr).match(/\d{4}/)?.[0] || '0', 10);
-    if (!yNum) return;
-    if (!yearMap.has(yNum)) {
-      yearMap.set(yNum, { yearNum: yNum, yearStr: yr.includes('年') ? yr : `${yr}年`, annAmt: 0, matAmt: 0 });
-    }
-    yearMap.get(yNum).annAmt += (annAmts[idx] || 0);
+    const entry = ensureYear(yr);
+    if (entry) entry.annAmt += (parseFloat(annAmts[idx]) || 0);
   });
-
+  careYears.forEach((yr, idx) => {
+    const entry = ensureYear(yr);
+    if (entry) entry.careAmt += (parseFloat(careAmts[idx]) || 0);
+  });
   matYears.forEach((yr, idx) => {
-    const yNum = parseInt(String(yr).match(/\d{4}/)?.[0] || '0', 10);
-    if (!yNum) return;
-    if (!yearMap.has(yNum)) {
-      yearMap.set(yNum, { yearNum: yNum, yearStr: yr.includes('年') ? yr : `${yr}年`, annAmt: 0, matAmt: 0 });
-    }
-    yearMap.get(yNum).matAmt += (matAmts[idx] || 0);
+    const entry = ensureYear(yr);
+    if (entry) entry.matAmt += (parseFloat(matAmts[idx]) || 0);
   });
 
-  const mergedTimelineList = Array.from(yearMap.values()).sort((a, b) => a.yearNum - b.yearNum);
+  const mergedTimelineList = Array.from(yearMap.values())
+    .filter(item => (item.annAmt + item.careAmt + item.matAmt) > 0)
+    .sort((a, b) => a.yearNum - b.yearNum);
 
-  // 统计信息
-  const annTotal = annAmts.length ? annAmts.reduce((a, b) => a + b, 0) : 0;
-  const matTotal = matAmts.length ? matAmts.reduce((a, b) => a + b, 0) : 0;
-  const annMin = annAmts.length ? Math.min(...annAmts) : 0;
-  const annMax = annAmts.length ? Math.max(...annAmts) : 0;
-  const amountVaries = annAmts.some(a => a !== annMin);
+  // 统计信息与汇总回退
+  const annTotal = mergedTimelineList.reduce((s, x) => s + x.annAmt, 0);
+  const careTotal = mergedTimelineList.reduce((s, x) => s + x.careAmt, 0);
+  const matTotal = mergedTimelineList.reduce((s, x) => s + x.matAmt, 0);
+
+  const rawMatureAmt = matureItem['金额'] || survivalSum?.['二级']?.['满期保险金'] || '0.00';
+  const rawAnnuityAmt = annuityItem['金额'] || survivalSum?.['二级']?.['年金'] || '0.00';
+  const rawCareAmt = careItem['金额'] || survivalSum?.['二级']?.['关爱金/特别保险金'] || '0.00';
+
+  const matureAmt = parseAmtNum(rawMatureAmt) > 0 ? rawMatureAmt : (matTotal > 0 ? String(matTotal) : '0.00');
+  const annuityAmt = parseAmtNum(rawAnnuityAmt) > 0 ? rawAnnuityAmt : (annTotal > 0 ? String(annTotal) : '0.00');
+  const careAmt = parseAmtNum(rawCareAmt) > 0 ? rawCareAmt : (careTotal > 0 ? String(careTotal) : '0.00');
+  const hasCareBanner = parseAmtNum(careAmt) > 0 || careTotal > 0;
+
+  const positiveAnnAmts = mergedTimelineList.filter(x => x.annAmt > 0).map(x => x.annAmt);
+  const annMin = positiveAnnAmts.length ? Math.min(...positiveAnnAmts) : 0;
+  const annMax = positiveAnnAmts.length ? Math.max(...positiveAnnAmts) : 0;
+  const amountVaries = positiveAnnAmts.some(a => a !== annMin);
 
   let payBadge = '';
   if (mergedTimelineList.length > 0) {
-    if (matYears.length > 0 && annYears.length > 0) {
-      payBadge = `年金合计 ${respFmtAmt(annTotal)} · 满期 ${matYears.length}笔共 ${respFmtAmt(matTotal)}`;
-    } else if (annYears.length > 0) {
-      payBadge = amountVaries
-        ? `年金合计 ${respFmtAmt(annTotal)} · 单年 ${respFmtAmt(annMin)}~${respFmtAmt(annMax)}`
-        : `每年固定领取 ${respFmtAmt(annMin)}`;
-    } else if (matYears.length > 0) {
-      payBadge = `满期确定性给付合计 ${respFmtAmt(matTotal)}`;
+    const parts = [];
+    if (careTotal > 0) parts.push(`关爱/特别金 ${respFmtAmt(careTotal)}`);
+    if (annTotal > 0) {
+      parts.push(amountVaries
+        ? `年金合计 ${respFmtAmt(annTotal)} (${respFmtAmt(annMin)}~${respFmtAmt(annMax)}/年)`
+        : (careTotal > 0 || matTotal > 0 ? `年金合计 ${respFmtAmt(annTotal)}` : `每年固定领取 ${respFmtAmt(annMin)}`));
     }
+    if (matTotal > 0) {
+      const matCnt = mergedTimelineList.filter(x => x.matAmt > 0).length;
+      parts.push(annTotal > 0 || careTotal > 0 ? `满期 ${matCnt}笔共 ${respFmtAmt(matTotal)}` : `满期确定性给付合计 ${respFmtAmt(matTotal)}`);
+    }
+    payBadge = parts.join(' · ');
   }
 
   // 构建生存与满期综合时间轴 HTML
@@ -4051,9 +4095,10 @@ function generateSurvivalResponsibilityHtml(survival, survivalSum, customBirthda
         <div class="survival-timeline-scroll">
           <div class="survival-timeline-box">
             ${mergedTimelineList.map(item => {
-              const totalYearAmt = item.annAmt + item.matAmt;
+              const totalYearAmt = item.annAmt + item.careAmt + item.matAmt;
               const hasMat = item.matAmt > 0;
               const hasAnn = item.annAmt > 0;
+              const hasCare = item.careAmt > 0;
               const ageStr = calcAgeForYear(item.yearStr, customBirthday);
               return `
                 <div class="survival-timeline-item ${hasMat ? 'is-mature' : ''}">
@@ -4063,16 +4108,22 @@ function generateSurvivalResponsibilityHtml(survival, survivalSum, customBirthda
                       <span>${esc(item.yearStr)}</span>
                       ${ageStr ? `<span class="timeline-age-tag">${esc(ageStr)}</span>` : ''}
                     </div>
-                    <span class="survival-timeline-amt" style="${hasMat && !hasAnn ? 'color:#78350F;' : ''}">+${respFmtAmt(totalYearAmt)}</span>
+                    <span class="survival-timeline-amt" style="${hasMat && !hasAnn && !hasCare ? 'color:#78350F;' : ''}">+${respFmtAmt(totalYearAmt)}</span>
                   </div>
+                  ${hasCare ? `
+                    <div class="survival-timeline-chip" style="background:#EFF6FF;border:1px solid #BFDBFE;">
+                      <span style="color:#1E40AF;font-weight:700;">🎁 关爱金 / 特别生存金给付</span>
+                      <span style="font-weight:800;color:#1D4ED8;">${respFmtAmt(item.careAmt)}</span>
+                    </div>
+                  ` : ''}
                   ${hasAnn ? `
-                    <div class="survival-timeline-chip">
-                      <span>💰 养老年金领取 (确定性现金流)</span>
+                    <div class="survival-timeline-chip" style="${hasCare ? 'margin-top:4px;' : ''}">
+                      <span>💰 年金领取 (确定性现金流)</span>
                       <span style="font-weight:700;color:#047857;">${respFmtAmt(item.annAmt)}</span>
                     </div>
                   ` : ''}
                   ${hasMat ? `
-                    <div class="survival-timeline-chip" style="background:#FEF3C7;border:1px solid #FCD34D;${hasAnn ? 'margin-top:4px;' : ''}">
+                    <div class="survival-timeline-chip" style="background:#FEF3C7;border:1px solid #FCD34D;${(hasAnn || hasCare) ? 'margin-top:4px;' : ''}">
                       <span style="color:#78350F;font-weight:700;">🎉 满期保险金给付 (保单期满确定性给付)</span>
                       <span style="font-weight:900;color:#78350F;">${respFmtAmt(item.matAmt)}</span>
                     </div>
@@ -4085,12 +4136,26 @@ function generateSurvivalResponsibilityHtml(survival, survivalSum, customBirthda
       </div>
     `;
   } else {
-    // 若没有年份数组，但有汇总满期金或年金
+    // 若没有年份数组，但有汇总满期金、年金或关爱金
     const hasMature = parseAmtNum(matureAmt) > 0;
     const hasAnnuity = parseAmtNum(annuityAmt) > 0;
-    if (hasMature || hasAnnuity) {
+    const hasCare = parseAmtNum(careAmt) > 0;
+    if (hasMature || hasAnnuity || hasCare) {
       timelineHtml = `
         <div class="survival-timeline-box" style="margin-top:12px;">
+          ${hasCare ? `
+            <div class="survival-timeline-item">
+              <div class="survival-timeline-dot"></div>
+              <div class="survival-timeline-header">
+                <span class="survival-timeline-year">关爱金/特别保险金</span>
+                <span class="survival-timeline-amt" style="color:#1D4ED8;">${respFmtAmt(careAmt)}</span>
+              </div>
+              <div class="survival-timeline-chip" style="background:#EFF6FF;border:1px solid #BFDBFE;">
+                <span style="color:#1E40AF;font-weight:700;">生存关爱金 / 特别生存金给付</span>
+                <span style="font-weight:800;color:#1D4ED8;">${respFmtAmt(careAmt)}</span>
+              </div>
+            </div>
+          ` : ''}
           ${hasAnnuity ? `
             <div class="survival-timeline-item">
               <div class="survival-timeline-dot"></div>
@@ -4125,8 +4190,8 @@ function generateSurvivalResponsibilityHtml(survival, survivalSum, customBirthda
   }
 
   return `
-    <!-- 表头 KPI 指标条（展示满期 / 年金） -->
-    <div class="surv-kpi-banner">
+    <!-- 表头 KPI 指标条（展示满期 / 年金 / 关爱金） -->
+    <div class="surv-kpi-banner ${hasCareBanner ? 'has-care' : ''}">
       <div class="surv-kpi-box">
         <div class="surv-kpi-title">
           <span>🏛️ 满期保险金</span>
@@ -4141,6 +4206,15 @@ function generateSurvivalResponsibilityHtml(survival, survivalSum, customBirthda
         <div class="surv-kpi-val">${respFmtAmt(annuityAmt)}</div>
         <div class="surv-kpi-desc">长期持续稳定现金流</div>
       </div>
+      ${hasCareBanner ? `
+      <div class="surv-kpi-box kpi-care">
+        <div class="surv-kpi-title">
+          <span>🎁 关爱金/特别金</span>
+        </div>
+        <div class="surv-kpi-val">${respFmtAmt(careAmt)}</div>
+        <div class="surv-kpi-desc">早期祝寿/特别生存给付</div>
+      </div>
+      ` : ''}
     </div>
 
     <!-- 纵向时间轴展示年金与满期综合给付 -->
@@ -4164,12 +4238,22 @@ function renderSurvivalResponsibility(survival, survivalSum) {
   if (!container) return;
   const matureItem = (survival || {})['满期保险金'] || {};
   const annuityItem = (survival || {})['年金'] || {};
-  const matureAmt = matureItem['金额'] || survivalSum?.['二级']?.['满期保险金'] || '0.00';
-  const annuityAmt = annuityItem['金额'] || survivalSum?.['二级']?.['年金'] || '0.00';
+  const careItem = (survival || {})['关爱金/特别保险金'] || {};
+  const sumTl = (tl) => (tl?.金额 || []).reduce((s, v) => s + (parseFloat(v) || 0), 0);
+  const tlMat = sumTl((survival || {})['未来满期保险金明细']);
+  const tlAnn = sumTl((survival || {})['未来年金明细']);
+  const tlCare = sumTl((survival || {})['未来关爱金/特别保险金明细'] || (survival || {})['未来特别保险金明细'] || (survival || {})['未来关爱金明细'] || (survival || {})['未来生存金明细']);
+  const rawMat = matureItem['金额'] || survivalSum?.['二级']?.['满期保险金'] || '0.00';
+  const rawAnn = annuityItem['金额'] || survivalSum?.['二级']?.['年金'] || '0.00';
+  const rawCare = careItem['金额'] || survivalSum?.['二级']?.['关爱金/特别保险金'] || '0.00';
+  const matureAmt = parseAmtNum(rawMat) > 0 ? rawMat : (tlMat > 0 ? String(tlMat) : '0.00');
+  const annuityAmt = parseAmtNum(rawAnn) > 0 ? rawAnn : (tlAnn > 0 ? String(tlAnn) : '0.00');
+  const careAmt = parseAmtNum(rawCare) > 0 ? rawCare : (tlCare > 0 ? String(tlCare) : '0.00');
   if (badgesEl) {
     badgesEl.innerHTML = `
       <span class="detail-badge-pill">满期 <b>${respFmtAmt(matureAmt)}</b></span>
       <span class="detail-badge-pill">年金 <b>${respFmtAmt(annuityAmt)}</b></span>
+      ${parseAmtNum(careAmt) > 0 ? `<span class="detail-badge-pill">关爱/特别金 <b>${respFmtAmt(careAmt)}</b></span>` : ''}
     `;
   }
   container.innerHTML = generateSurvivalResponsibilityHtml(survival, survivalSum, getClientBirthday());

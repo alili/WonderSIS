@@ -3183,7 +3183,7 @@ export function getSummary() {
   return _INSURERS_DATA.summary || _DEFAULT_SUMMARY;
 }
 
-export const ENGINE_VERSION = '2026.12.13-3';
+export const ENGINE_VERSION = '2026.12.13-4';
 
 function stripControlChars(s) {
   return String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\ufeff]/g, '');
@@ -5265,10 +5265,11 @@ export function build(raw) {
     coverage_summary: summary,
     coverage_detail: (() => {
       const cd = raw?.coverage_detail || {};
-      // 将完整解析的“未来年金明细 / 未来满期保险金明细”并入生存金责任明细
+      // 将完整解析的“未来年金明细 / 未来关爱金/特别保险金明细 / 未来满期保险金明细”并入生存金责任明细
       const surv = cd['生存金责任'] || {};
       const fd = raw?.future_detail || {};
       if (fd['未来年金明细']) surv['未来年金明细'] = fd['未来年金明细'];
+      if (fd['未来关爱金/特别保险金明细']) surv['未来关爱金/特别保险金明细'] = fd['未来关爱金/特别保险金明细'];
       if (fd['未来满期保险金明细']) surv['未来满期保险金明细'] = fd['未来满期保险金明细'];
       if (Object.keys(fd).length) cd['生存金责任'] = surv;
       return cd;
@@ -5529,6 +5530,7 @@ export function mergeFamilyRawReports(rawList) {
     coverage_summary: rawList[0]?.coverage_summary || {},
     family_list: rawList[0]?.family_list || {},
     coverage_detail: rawList[0]?.coverage_detail || {},
+    future_detail: rawList[0]?.future_detail || {},
     source_file: rawList.map(r => r.source_file).filter(Boolean).join("、"),
     is_family: true,
     family_members: familyMembers,
@@ -6666,7 +6668,7 @@ export async function parse_coverage_detail(doc) {
     for (const r of rows) {
       if (r.col0) {
         // 过滤“未来年金明细 / 未来满期保险金明细”等子表误并入的列头/行（如 年度2054年/保障金额27,156.00）
-        if (/^(年度20\d{2}年|保障金额|未来.*明细|保险期间|缴费期间)/.test(r.col0)) continue;
+        if (/^(年度(?:19|20|21)\d{2}年|^年度$|保障金额|未来.*明细|各年度.*明细|保险期间|缴费期间)/.test(r.col0)) continue;
         lv2.push([r.col0, r.col1 || '', r.y]);
       }
     }
@@ -6772,118 +6774,323 @@ export async function parse_coverage_detail(doc) {
   return result;
 }
 
-// ---------- 未来年金明细 / 未来满期保险金明细 ----------
-// 两类子表结构相同：[年度行][保障金额行] 重复块，可跨页续排、年份可能非常多（如 2094 年）。
+// ---------- 未来年金明细 / 未来关爱金(特别保险金)明细 / 未来满期保险金明细 ----------
+// 支持 [年度行][保障金额行] 水平分列块与单行垂直表格，兼容跨页续排、同页多子表、拆字合并、粘连表头与带*金额。
 async function page_raw_words(page) {
   const tc = await page.getTextContent();
   const vp = page.getViewport({ scale: 1 });
   const H = vp.height;
-  const words = [];
+  const raw = [];
   for (const it of tc.items) {
-    const str = (it.str || '').normalize('NFKC');
+    const str = stripControlChars((it.str || '').normalize('NFKC'));
     if (!str || !str.trim()) continue;
     const tx = it.transform;
     const height = it.height || Math.abs(tx[3]) || 10;
+    const width = typeof it.width === 'number' ? it.width : str.length * 6;
     const y0 = H - tx[5] - height;
-    words.push({ x0: tx[4], y0, t: str });
+    if (y0 > 745) continue; // 过滤页脚页码/时间戳
+    raw.push({ x0: tx[4], x1: tx[4] + width, y0, t: str });
   }
-  words.sort((a, b) => a.y0 - b.y0 || a.x0 - b.x0);
-  return words;
+  raw.sort((a, b) => a.y0 - b.y0 || a.x0 - b.x0);
+
+  // 按视觉行(|y - y0| < 4)分组，并对水平紧邻 token (item.x0 - cur.x1 <= 2.5) 做合并
+  const lines = [];
+  for (const item of raw) {
+    let placed = false;
+    for (const line of lines) {
+      if (Math.abs(item.y0 - line[line.length - 1].y0) < 4) {
+        line.push(item);
+        placed = true;
+        break;
+      }
+    }
+    if (!placed) lines.push([item]);
+  }
+
+  const merged = [];
+  for (const line of lines) {
+    line.sort((a, b) => a.x0 - b.x0);
+    let cur = null;
+    for (const item of line) {
+      if (!cur) {
+        cur = { ...item };
+        continue;
+      }
+      const curTrim = cur.t.trim();
+      const nextTrim = item.t.trim();
+      const canMerge = item.x0 - cur.x1 <= 2.5
+        && item.x0 >= cur.x0
+        && curTrim !== '-' && curTrim !== '—'
+        && nextTrim !== '-' && nextTrim !== '—'
+        && !/[\d,]+\.\d{2}\*?$/.test(curTrim)
+        && !/(?:19|20|21)\d{2}年$/.test(curTrim);
+      if (canMerge) {
+        cur.t += item.t;
+        cur.x1 = Math.max(cur.x1, item.x1);
+        cur.y0 = Math.min(cur.y0, item.y0);
+      } else {
+        merged.push(cur);
+        cur = { ...item };
+      }
+    }
+    if (cur) merged.push(cur);
+  }
+  merged.sort((a, b) => a.y0 - b.y0 || a.x0 - b.x0);
+  return merged;
 }
 
-// 找到“未来XX明细”标题所在 y（标题以 x<120 处的“未来”起头）
-async function find_future_title_y(page) {
-  const words = await page_raw_words(page);
-  for (const w of words) {
-    if (w.t === '未来' && w.x0 < 120) return w.y0;
+function classify_future_section_title(lineText) {
+  const s = norm(lineText);
+  if (!s) return null;
+  if (/(未来年度交费|未来交费|未来保费|未来待交费)/.test(s)) return null;
+  if (/(?:未来|各年度)?满期(?:保险)?金(?:领取|给付)?明细/.test(s)) return '未来满期保险金明细';
+  if (/(?:未来|各年度)?(?:关爱金\/特别保险金|关爱金|特别保险金|特别生存金|生存保险金|生存金|教育金|祝寿金)(?:领取|给付)?明细/.test(s)) {
+    return '未来关爱金/特别保险金明细';
+  }
+  if (/(?:未来|各年度)?(?:普通|养老|生存)?年金(?:领取|给付)?明细/.test(s) || /(?:未来|各年度)(?:生存|给付|领取)明细/.test(s)) {
+    return '未来年金明细';
   }
   return null;
 }
 
-// 在 y∈[yMin,yMax] 内收集 (年度, 保障金额) 块：年度行与其下方最近的保障金额行按列配对
-async function collect_year_amount_blocks(page, yMin, yMax) {
-  const words = await page_raw_words(page);
+// 识别页面上所有未来生存金子表标题 [{ y, bucket, title }]（按 y 升序）
+function find_future_section_headers(words) {
+  const rows = [];
+  for (const w of words) {
+    const t = w.t.trim();
+    if (!t) continue;
+    let row = null;
+    for (const r of rows) {
+      if (Math.abs(r.y - w.y0) < 5) {
+        row = r;
+        break;
+      }
+    }
+    if (!row) {
+      row = { y: w.y0, parts: [] };
+      rows.push(row);
+    }
+    row.parts.push(w);
+  }
+  rows.sort((a, b) => a.y - b.y);
+  const headers = [];
+  for (const r of rows) {
+    r.parts.sort((a, b) => a.x0 - b.x0);
+    const lineText = r.parts.map(p => p.t.trim()).join('');
+    const bucket = classify_future_section_title(lineText);
+    if (bucket) {
+      headers.push({ y: r.y, bucket, title: lineText });
+    }
+  }
+  return headers;
+}
+
+// 在 y∈[yMin,yMax] 内收集 (年度, 保障金额) 块：支持水平分列块与单行垂直表
+function collect_year_amount_blocks_from_words(words, yMin, yMax) {
   const rows = [];
   for (const w of words) {
     if (w.y0 < yMin || w.y0 > yMax) continue;
     const t = w.t.trim();
     if (!t) continue;
     let row = null;
-    for (const r of rows) if (Math.abs(r.y - w.y0) < 5) { row = r; break; }
-    if (!row) { row = { y: w.y0, years: [], amts: [] }; rows.push(row); }
-    if (/^20\d{2}年$/.test(t)) row.years.push(parseInt(t, 10));
-    else if (/^[\d,]+\.\d{2}$/.test(t)) row.amts.push(parseFloat(t.replace(/,/g, '')));
+    for (const r of rows) {
+      if (Math.abs(r.y - w.y0) < 5) {
+        row = r;
+        break;
+      }
+    }
+    if (!row) {
+      row = { y: w.y0, years: [], amts: [], hasYearHeader: false, hasAmtHeader: false };
+      rows.push(row);
+    }
+    const cx = (w.x0 + w.x1) / 2;
+    const normT = t.replace(/\s+/g, '');
+    if (/^(?:年度|领取年度|给付年度)/.test(normT)) row.hasYearHeader = true;
+    if (/^(?:保障金额|领取金额|给付金额|金额)/.test(normT)) row.hasAmtHeader = true;
+
+    const strippedYear = normT.replace(/^(?:年度|领取年度|给付年度)[：:]?/, '');
+    const mYearWithUnit = strippedYear.match(/^((?:19|20|21)\d{2})年$/);
+    if (mYearWithUnit) {
+      row.years.push({ year: parseInt(mYearWithUnit[1], 10), x: cx });
+      continue;
+    }
+    if (row.hasYearHeader && /^(?:19|20|21)\d{2}$/.test(strippedYear)) {
+      row.years.push({ year: parseInt(strippedYear, 10), x: cx });
+      continue;
+    }
+
+    const strippedAmt = normT.replace(/^(?:保障金额|领取金额|给付金额|金额)[：:]?/, '').replace(/元$/, '');
+    const mAmt = strippedAmt.match(/^([\d,]+\.\d{2}|[\d,]{3,})\*?$/);
+    if (mAmt) {
+      const val = parseFloat(mAmt[1].replace(/,/g, ''));
+      row.amts.push({ amount: Number.isFinite(val) ? val : 0, x: cx, isPlaceholder: false });
+      continue;
+    }
+    if ((strippedAmt === '-' || strippedAmt === '—') && row.hasAmtHeader) {
+      row.amts.push({ amount: 0, x: cx, isPlaceholder: true });
+    }
   }
+
   rows.sort((a, b) => a.y - b.y);
   const blocks = [];
-  const used = new Set();
+
+  // 先处理单行垂直表（同一视觉行仅 1 个年份 + 1 个金额）
+  const usedRows = new Set();
+  for (const r of rows) {
+    if (r.years.length === 1 && r.amts.length === 1 && r.amts[0].x > r.years[0].x) {
+      if (r.amts[0].amount > 0) {
+        blocks.push({ year: r.years[0].year, amount: r.amts[0].amount });
+      }
+      usedRows.add(r);
+    }
+  }
+
+  // 再处理水平分列块：[年度行] 与其下方最近的 [保障金额行] 配对
+  const usedAmtRows = new Set(usedRows);
   for (const yr of rows) {
-    if (!yr.years.length) continue;
+    if (usedRows.has(yr) || !yr.years.length) continue;
     let best = null;
     for (const ar of rows) {
-      if (ar.amts.length && ar.y > yr.y && !used.has(ar)) {
+      if (!usedAmtRows.has(ar) && ar.amts.length && ar.y > yr.y) {
         if (!best || ar.y < best.y) best = ar;
       }
     }
-    if (best) {
-      used.add(best);
-      const n = Math.min(yr.years.length, best.amts.length);
-      for (let i = 0; i < n; i++) blocks.push({ year: yr.years[i], amount: best.amts[i] });
+    if (!best) continue;
+    usedAmtRows.add(best);
+
+    const yList = yr.years.slice().sort((a, b) => a.x - b.x);
+    const aList = best.amts.slice().sort((a, b) => a.x - b.x);
+
+    if (yList.length === aList.length) {
+      for (let i = 0; i < yList.length; i++) {
+        if (aList[i].amount > 0) {
+          blocks.push({ year: yList[i].year, amount: aList[i].amount });
+        }
+      }
+    } else {
+      // 数量不一致时按 X 坐标最近邻 1-to-1 配对，防止缺失列导致整行错位
+      const usedIdx = new Set();
+      for (const yItem of yList) {
+        let bestIdx = -1;
+        let bestDist = Infinity;
+        for (let j = 0; j < aList.length; j++) {
+          if (usedIdx.has(j)) continue;
+          const dist = Math.abs(aList[j].x - yItem.x);
+          if (dist < bestDist) {
+            bestDist = dist;
+            bestIdx = j;
+          }
+        }
+        if (bestIdx !== -1 && bestDist <= 90) {
+          usedIdx.add(bestIdx);
+          if (aList[bestIdx].amount > 0) {
+            blocks.push({ year: yItem.year, amount: aList[bestIdx].amount });
+          }
+        }
+      }
     }
   }
+
   blocks.sort((a, b) => a.year - b.year);
   return blocks;
 }
 
-// 完整解析“未来年金明细”（生存金精读页起，含跨页续排）与“未来满期保险金明细”
+// 完整解析“未来年金明细”“未来关爱金/特别保险金明细”“未来满期保险金明细”（支持跨页与同页多子表）
 export async function parse_future_annuity_maturity(doc) {
-  const result = {};
-  const annPages = await find_pages(doc, '未来年金明细');
-  const matPages = await find_pages(doc, '未来满期保险金明细');
+  const bucketMaps = {
+    '未来年金明细': new Map(),
+    '未来关爱金/特别保险金明细': new Map(),
+    '未来满期保险金明细': new Map(),
+  };
 
-  if (annPages.length) {
-    const pAnn = annPages[0];
-    const pMat = matPages.length ? matPages[0] : null;
-    const blocks = [];
-    // 起始页：标题下方
-    const pageAnn = await doc.getPage(pAnn + 1);
-    const annTitleY = await find_future_title_y(pageAnn);
-    if (annTitleY !== null) blocks.push(...(await collect_year_amount_blocks(pageAnn, annTitleY, 1e9)));
-    // 续页：pAnn+1 .. pMat-1 整页；pMat 页只取其标题上方的年金续块（下方为满期明细）
-    const last = (pMat !== null ? pMat : doc.numPages - 1);
-    for (let pi = pAnn + 1; pi <= last; pi++) {
-      const page = await doc.getPage(pi + 1);
-      const matTitleY = await find_future_title_y(page);
-      if (matTitleY !== null) {
-        blocks.push(...(await collect_year_amount_blocks(page, 0, matTitleY - 5)));
+  let startPage = null;
+  const headerPages = [];
+  for (let pi = 0; pi < doc.numPages; pi++) {
+    const page = await doc.getPage(pi + 1);
+    const t = norm(await page_text(page));
+    if (startPage === null && t.includes('生存金责任') && (t.includes('保障责任精读') || t.includes('保障责任-二级'))) {
+      startPage = pi;
+    }
+    const words = await page_raw_words(page);
+    const headers = find_future_section_headers(words);
+    if (headers.length > 0) {
+      headerPages.push(pi);
+      if (startPage === null || pi < startPage) {
+        startPage = pi;
+      }
+    }
+  }
+
+  if (startPage === null) return {};
+
+  const addBlocksToBucket = (bucket, blocks) => {
+    const map = bucketMaps[bucket];
+    if (!map || !blocks.length) return;
+    for (const b of blocks) {
+      map.set(b.year, (map.get(b.year) || 0) + b.amount);
+    }
+  };
+
+  let currentBucket = null;
+  for (let pi = startPage; pi < doc.numPages; pi++) {
+    const page = await doc.getPage(pi + 1);
+    const t = norm(await page_text(page));
+    // 遇到后续非生存金精读章节，结束扫描
+    if (pi > startPage && (
+      t.includes('保单详情') ||
+      t.includes('您同时作为投保人') ||
+      t.includes('您仅是被保人') ||
+      t.includes('为家庭成员投保清单') ||
+      /保单号[:：]/.test(t)
+    )) {
+      break;
+    }
+
+    const words = await page_raw_words(page);
+    const headers = find_future_section_headers(words);
+
+    if (headers.length > 0) {
+      // 首个标题上方区域属于上一页延续的子表
+      if (currentBucket) {
+        const preBlocks = collect_year_amount_blocks_from_words(words, 0, headers[0].y - 5);
+        addBlocksToBucket(currentBucket, preBlocks);
+      }
+      // 逐个标题切片解析
+      for (let hi = 0; hi < headers.length; hi++) {
+        const h = headers[hi];
+        const yMin = h.y - 2;
+        const yMax = hi + 1 < headers.length ? headers[hi + 1].y - 5 : 1e9;
+        const segBlocks = collect_year_amount_blocks_from_words(words, yMin, yMax);
+        addBlocksToBucket(h.bucket, segBlocks);
+        currentBucket = h.bucket;
+      }
+    } else if (currentBucket) {
+      const contBlocks = collect_year_amount_blocks_from_words(words, 0, 1e9);
+      if (contBlocks.length > 0) {
+        addBlocksToBucket(currentBucket, contBlocks);
+      } else if (!t.includes('生存金责任')) {
         break;
       }
-      const b = await collect_year_amount_blocks(page, 0, 1e9);
-      if (!b.length) break;
-      blocks.push(...b);
+    } else if (t.includes('生存金责任')) {
+      // 兜底：若生存金责任页下方直接跟有年度-金额块但无标准标题
+      const fallbackBlocks = collect_year_amount_blocks_from_words(words, 0, 1e9);
+      if (fallbackBlocks.length > 0) {
+        addBlocksToBucket('未来年金明细', fallbackBlocks);
+        currentBucket = '未来年金明细';
+      }
     }
-    blocks.sort((a, b) => a.year - b.year);
-    result['未来年金明细'] = {
-      '年度': blocks.map(b => b.year + '年'),
-      '金额': blocks.map(b => b.amount),
-      '年数': blocks.length,
-    };
   }
 
-  if (matPages.length) {
-    const pMat = matPages[0];
-    const blocks = [];
-    const page = await doc.getPage(pMat + 1);
-    const matTitleY = await find_future_title_y(page);
-    if (matTitleY !== null) blocks.push(...(await collect_year_amount_blocks(page, matTitleY, 1e9)));
-    blocks.sort((a, b) => a.year - b.year);
-    result['未来满期保险金明细'] = {
-      '年度': blocks.map(b => b.year + '年'),
-      '金额': blocks.map(b => b.amount),
-      '年数': blocks.length,
+  const result = {};
+  for (const [bucket, map] of Object.entries(bucketMaps)) {
+    if (map.size === 0) continue;
+    const entries = Array.from(map.entries()).sort((a, b) => a[0] - b[0]);
+    result[bucket] = {
+      '年度': entries.map(([y]) => `${y}年`),
+      '金额': entries.map(([, amt]) => Math.round(amt * 100) / 100),
+      '年数': entries.length,
     };
   }
-
   return result;
 }
 

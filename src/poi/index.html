@@ -1179,6 +1179,25 @@
       margin-bottom: 10px;
     }
 
+    .surv-kpi-banner.has-care {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    @media (max-width: 640px) {
+      .surv-kpi-banner.has-care {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .surv-kpi-box.kpi-care {
+      background: linear-gradient(135deg, rgba(59, 130, 246, 0.12), rgba(37, 99, 235, 0.04));
+      border-color: rgba(37, 99, 235, 0.35);
+    }
+
+    .surv-kpi-box.kpi-care .surv-kpi-val {
+      color: #1D4ED8;
+    }
+
     .surv-kpi-box {
       background: linear-gradient(135deg, rgba(245, 158, 11, 0.12), rgba(217, 119, 6, 0.04));
       border: 1px solid rgba(180, 83, 9, 0.35);

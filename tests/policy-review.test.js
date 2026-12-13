@@ -1237,3 +1237,124 @@ test('Policy Review app.js renders 5 coverage cards with dual 身故 amounts and
   assert.ok(html.includes('150万'));
   assert.ok(html.includes('<div class="dim ok" data-dim="疾病">'), '疾病 10~50万 must evaluate upper bound 50万 as ok');
 });
+
+test('POI parse_future_annuity_maturity captures early-year payouts, care/special金, split tokens, and avoids payment tables', async () => {
+  const engineUrl = pathToFileURL(path.join(ROOT, 'src/poi/static/poi_engine.js')).href;
+  const engine = await import(engineUrl);
+
+  const pageHeight = 800;
+  const makeItem = (str, x, yTop) => ({
+    str,
+    width: str.length * 8,
+    height: 10,
+    transform: [1, 0, 0, 1, x, pageHeight - yTop - 10]
+  });
+
+  // Page 1: 未来年度交费明细（应被忽略，不混入生存金）
+  const payPage = {
+    getViewport: () => ({ height: pageHeight }),
+    getTextContent: async () => ({
+      items: [
+        makeItem('未来年度交费明细', 60, 40),
+        makeItem('年度', 60, 80), makeItem('2026年', 140, 80), makeItem('2027年', 220, 80),
+        makeItem('保障金额', 60, 100), makeItem('50,000.00', 140, 100), makeItem('50,000.00', 220, 100)
+      ]
+    })
+  };
+
+  // Page 2: 生存金责任精读首页：含 未来关爱金/特别保险金明细（早期 2027-2029）+ 未来普通年金明细（单 token 标题，2028-2030，含粘连与拆字）
+  const survPage1 = {
+    getViewport: () => ({ height: pageHeight }),
+    getTextContent: async () => ({
+      items: [
+        makeItem('保障责任精读 - 生存金责任', 60, 30),
+        makeItem('未来关爱金/特别保险金明细', 130, 120),
+        makeItem('年度', 60, 145), makeItem('2027年', 140, 145), makeItem('2028', 220, 145), makeItem('年', 252, 145), makeItem('2029年', 300, 145),
+        makeItem('保障金额', 60, 165), makeItem('10,000.00*', 140, 165), makeItem('-', 220, 165), makeItem('15,000.00', 300, 165),
+        makeItem('未来普通年金明细', 60, 230),
+        makeItem('年度2028年', 60, 260), makeItem('2029年', 160, 260), makeItem('2030年', 240, 260),
+        makeItem('保障金额12,000.00', 60, 280), makeItem('12,000.00', 160, 280), makeItem('12,000.00', 240, 280)
+      ]
+    })
+  };
+
+  // Page 3: 续页：2031-2032 年 + 同页 未来养老年金明细（与 2031 重叠叠加）+ 未来满期保险金明细
+  const survPage2 = {
+    getViewport: () => ({ height: pageHeight }),
+    getTextContent: async () => ({
+      items: [
+        makeItem('年度', 60, 60), makeItem('2031年', 140, 60), makeItem('2032年', 220, 60),
+        makeItem('保障金额', 60, 80), makeItem('12,000.00', 140, 80), makeItem('12,000.00', 220, 80),
+        makeItem('未来养老年金明细', 60, 140),
+        makeItem('年度', 60, 170), makeItem('2031年', 140, 170), makeItem('2055年', 220, 170),
+        makeItem('保障金额', 60, 190), makeItem('8,000.00', 140, 190), makeItem('20,000.00', 220, 190),
+        makeItem('未来满期保险金明细', 60, 260),
+        makeItem('年度', 60, 290), makeItem('2055年', 140, 290),
+        makeItem('保障金额', 60, 310), makeItem('500,000.00', 140, 310)
+      ]
+    })
+  };
+
+  const pages = [payPage, survPage1, survPage2];
+  const mockDoc = { numPages: pages.length, getPage: async (n) => pages[n - 1] };
+
+  const future = await engine.parse_future_annuity_maturity(mockDoc);
+  assert.ok(future['未来关爱金/特别保险金明细']);
+  assert.deepEqual(future['未来关爱金/特别保险金明细'].年度, ['2027年', '2029年']);
+  assert.deepEqual(future['未来关爱金/特别保险金明细'].金额, [10000, 15000]);
+
+  assert.ok(future['未来年金明细']);
+  assert.deepEqual(future['未来年金明细'].年度, ['2028年', '2029年', '2030年', '2031年', '2032年', '2055年']);
+  assert.deepEqual(future['未来年金明细'].金额, [12000, 12000, 12000, 20000, 12000, 20000]);
+
+  assert.ok(future['未来满期保险金明细']);
+  assert.deepEqual(future['未来满期保险金明细'].年度, ['2055年']);
+  assert.deepEqual(future['未来满期保险金明细'].金额, [500000]);
+});
+
+test('Policy Review app.js renders early care/special金 and annuity payouts in chronological order', () => {
+  const vm = require('node:vm');
+  const appSrc = fs.readFileSync(path.join(ROOT, 'src/poi/static/app.js'), 'utf8');
+  const makeFakeNode = (id = '') => ({
+    id, innerHTML: '', textContent: '', style: {},
+    classList: { add() {}, remove() {}, contains: () => false, toggle() {} },
+    querySelector: () => null, querySelectorAll: () => [],
+    addEventListener() {}, appendChild() {}, setAttribute() {}, getAttribute: () => null
+  });
+  const fakeDoc = {
+    documentElement: { style: { setProperty() {} } },
+    body: makeFakeNode('body'),
+    getElementById: () => null, querySelector: () => null, querySelectorAll: () => [],
+    addEventListener() {}, createElement: () => makeFakeNode()
+  };
+  const sandbox = {
+    console, Math, Date, Set, Map, Array, Object, String, Number, Boolean, JSON, RegExp,
+    parseInt, parseFloat, isNaN, encodeURIComponent, decodeURIComponent,
+    setTimeout: () => 0, clearTimeout: () => {},
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    indexedDB: undefined,
+    document: fakeDoc,
+    navigator: { userAgent: 'node' },
+    location: { search: '', href: 'http://localhost/' },
+    addEventListener() {}, removeEventListener() {},
+    echarts: { init: () => ({ setOption() {}, resize() {}, dispose() {} }), graphic: { LinearGradient: function () {} } }
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(appSrc, sandbox);
+
+  const html = sandbox.generateSurvivalResponsibilityHtml({
+    '未来关爱金/特别保险金明细': { 年度: ['2027年'], 金额: [10000] },
+    未来年金明细: { 年度: ['2028年', '2029年'], 金额: [12000, 12000] },
+    未来满期保险金明细: { 年度: ['2055年'], 金额: [500000] }
+  }, {}, '');
+
+  assert.ok(html.includes('has-care'));
+  assert.ok(html.includes('关爱金/特别金'));
+  assert.ok(html.includes('关爱金 / 特别生存金给付'));
+  const idx2027 = html.indexOf('2027年');
+  const idx2028 = html.indexOf('2028年');
+  const idx2055 = html.indexOf('2055年');
+  assert.ok(idx2027 > -1 && idx2028 > idx2027 && idx2055 > idx2028, 'earliest payout year 2027 must render first');
+});
