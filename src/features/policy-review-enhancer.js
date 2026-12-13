@@ -423,7 +423,7 @@
       }
     });
 
-    var anchor = ul.querySelector('li.commentSet, li.goodStart, li.preOpen');
+    var anchor = ul.querySelector('li.commentSet, li.goodStart, li.preOpen, li.ws-account-rail-tab');
     if (anchor && ul.insertBefore) {
       ul.insertBefore(tab, anchor);
     } else {

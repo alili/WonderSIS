@@ -4785,6 +4785,99 @@
     return 'grid';
   }
 
+  function isRailSwitchOn(li) {
+    if (!li) return false;
+    var chk = li.querySelector ? li.querySelector('input[type="checkbox"]') : null;
+    if (chk && typeof chk.checked === 'boolean') return chk.checked;
+    var rawText = '';
+    var ch = li.children || [];
+    for (var i = 0; i < ch.length; i++) {
+      var node = ch[i];
+      if (!node || (node.classList && node.classList.contains('ws-rail-switch-ui'))) continue;
+      rawText += ' ' + (node.textContent || '');
+    }
+    if (!rawText.trim()) rawText = li.textContent || '';
+    var norm = rawText.replace(/\s+/g, '');
+    if (/关|关闭|未开|off/i.test(norm)) return false;
+    if (/开|开启|on/i.test(norm)) return true;
+    var cls = String(li.className || '');
+    return /\b(active|on|bg_orange)\b/.test(cls);
+  }
+
+  function enhanceGoodStartSwitch(li) {
+    if (!li || !li.classList) return;
+    if (!li.classList.contains('ws-rail-switch-item')) {
+      li.classList.add('ws-rail-switch-item');
+    }
+    var isPreOpen = li.classList.contains('preOpen');
+    var labelText = isPreOpen ? '提前开放' : '开门红';
+    var isOn = isRailSwitchOn(li);
+    var nextVal = isOn ? '1' : '0';
+
+    var children = li.children || [];
+    for (var i = 0; i < children.length; i++) {
+      var child = children[i];
+      if (!child || !child.classList) continue;
+      if (child.classList.contains('ws-rail-switch-ui')) continue;
+      if (!child.classList.contains('ws-rail-switch-native-hidden')) {
+        child.classList.add('ws-rail-switch-native-hidden');
+      }
+    }
+
+    var ui = li.querySelector ? li.querySelector('.ws-rail-switch-ui') : null;
+    if (!ui) {
+      ui = createEl('div', { className: 'ws-rail-switch-ui', 'aria-hidden': 'true' }, [
+        createEl('span', { className: 'ws-rail-switch-label', textContent: labelText }),
+        createEl('span', { className: 'ws-rail-switch-track' }, [
+          createEl('span', { className: 'ws-rail-switch-thumb' })
+        ])
+      ]);
+      li.appendChild(ui);
+    }
+
+    var prevVal = li.getAttribute ? li.getAttribute('data-ws-switch-on') : null;
+    if (prevVal !== nextVal) {
+      if (li.setAttribute) li.setAttribute('data-ws-switch-on', nextVal);
+      if (li.dataset) li.dataset.wsSwitchOn = nextVal;
+      if (isOn) li.classList.add('ws-switch-on');
+      else li.classList.remove('ws-switch-on');
+      if (li.setAttribute) li.setAttribute('title', labelText + '：' + (isOn ? '已开启' : '已关闭'));
+    } else if (isOn && !li.classList.contains('ws-switch-on')) {
+      li.classList.add('ws-switch-on');
+    } else if (!isOn && li.classList.contains('ws-switch-on')) {
+      li.classList.remove('ws-switch-on');
+    }
+  }
+
+  function syncLeftRailBottomGroup(leftHeader) {
+    if (!leftHeader) return;
+    var items = leftHeader.querySelectorAll('li');
+    var firstBottom = null;
+    var bestOrder = 9999;
+    for (var i = 0; i < items.length; i++) {
+      var li = items[i];
+      if (!li || !li.classList) continue;
+      if (li.classList.contains('ws-rail-bottom-first')) {
+        li.classList.remove('ws-rail-bottom-first');
+      }
+      var isBottom = li.classList.contains('goodStart') ||
+        li.classList.contains('preOpen') ||
+        li.classList.contains('ws-account-rail-tab');
+      if (!isBottom) continue;
+      var styleDisp = li.style && li.style.display;
+      var attrStyle = li.getAttribute ? String(li.getAttribute('style') || '') : '';
+      if (styleDisp === 'none' || /display\s*:\s*none/i.test(attrStyle)) continue;
+      var ord = li.classList.contains('ws-account-rail-tab') ? 95 : (li.classList.contains('preOpen') ? 91 : 90);
+      if (ord < bestOrder) {
+        bestOrder = ord;
+        firstBottom = li;
+      }
+    }
+    if (firstBottom && firstBottom.classList) {
+      firstBottom.classList.add('ws-rail-bottom-first');
+    }
+  }
+
   function syncLeftRailDom() {
     var leftHeader = document.querySelector('ul.left-header');
     if (leftHeader) {
@@ -4792,9 +4885,12 @@
       for (var i = 0; i < items.length; i++) {
         var li = items[i];
         if (!li || !li.classList) continue;
-        if (li.classList.contains('logoArea') ||
-            li.classList.contains('goodStart') ||
+        if (li.classList.contains('logoArea')) {
+          continue;
+        }
+        if (li.classList.contains('goodStart') ||
             li.classList.contains('preOpen')) {
+          enhanceGoodStartSwitch(li);
           continue;
         }
         li.classList.add('ws-rail-item');
@@ -4811,6 +4907,7 @@
           li.insertBefore(iconWrap, li.firstChild);
         }
       }
+      syncLeftRailBottomGroup(leftHeader);
     }
 
     var cancelBtn = typeof document.getElementById === 'function'
@@ -4849,7 +4946,13 @@
         leftRailObserver = new MutationObserver(function () {
           syncLeftRailDom();
         });
-        leftRailObserver.observe(observeTarget, { childList: true, subtree: true });
+        leftRailObserver.observe(observeTarget, {
+          childList: true,
+          subtree: true,
+          characterData: true,
+          attributes: true,
+          attributeFilter: ['class', 'style']
+        });
       }
     }
   }

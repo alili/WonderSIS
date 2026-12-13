@@ -174,19 +174,76 @@
     ].join('');
   }
 
+  var DEFAULT_LOCAL_BIO = '专注家庭重疾、医疗防线与年金财富传承规划，提供独立客观中立的保单检视咨询';
+
+  function readLocalProfile() {
+    var cached = {};
+    if (typeof localStorage === 'undefined') return cached;
+    try {
+      var raw = localStorage.getItem('ws_account_profile_cache');
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') cached = parsed;
+      }
+    } catch (e) {}
+    try {
+      var n = localStorage.getItem('poi_agent_name');
+      var t = localStorage.getItem('poi_agent_title');
+      var c = localStorage.getItem('poi_agent_contact');
+      var d = localStorage.getItem('poi_agent_desc');
+      var a = localStorage.getItem('poi_agent_avatar');
+      var q = localStorage.getItem('poi_agent_qrcode');
+      if (n !== null && n !== '') cached.displayName = n;
+      if (t !== null) cached.title = t;
+      if (c !== null && c !== '') cached.contact = c;
+      if (d !== null && d !== '') cached.bio = d;
+      if (a) cached.avatarUrl = a;
+      if (q) cached.qrcodeUrl = q;
+    } catch (e) {}
+    return cached;
+  }
+
+  function writeLocalProfile(next) {
+    if (!next || typeof localStorage === 'undefined') return;
+    try {
+      var merged = Object.assign({}, readLocalProfile(), next);
+      localStorage.setItem('ws_account_profile_cache', JSON.stringify(merged));
+      if (next.displayName !== undefined) localStorage.setItem('poi_agent_name', String(next.displayName || '').trim() || '专属保险规划顾问');
+      if (next.title !== undefined) localStorage.setItem('poi_agent_title', String(next.title || '').trim());
+      if (next.contact !== undefined) localStorage.setItem('poi_agent_contact', String(next.contact || '').trim() || '138-0000-0000');
+      if (next.bio !== undefined) localStorage.setItem('poi_agent_desc', String(next.bio || '').trim() || DEFAULT_LOCAL_BIO);
+      if (next.avatarUrl !== undefined && next.avatarUrl) localStorage.setItem('poi_agent_avatar', String(next.avatarUrl));
+      if (next.qrcodeUrl !== undefined && next.qrcodeUrl) localStorage.setItem('poi_agent_qrcode', String(next.qrcodeUrl));
+    } catch (e) {}
+  }
+
+  function getMergedProfile(snap) {
+    var localProf = readLocalProfile();
+    var cloudProf = (snap && snap.profile) || {};
+    return {
+      displayName: cloudProf.displayName || localProf.displayName || '',
+      title: cloudProf.title !== undefined && cloudProf.title !== '' ? cloudProf.title : (localProf.title || ''),
+      contact: cloudProf.contact || localProf.contact || '',
+      bio: cloudProf.bio || localProf.bio || '',
+      avatarUrl: cloudProf.avatarUrl || localProf.avatarUrl || '',
+      qrcodeUrl: cloudProf.qrcodeUrl || localProf.qrcodeUrl || ''
+    };
+  }
+
   function renderProfileTab(snap) {
-    var p = (snap && snap.profile) || {};
+    var p = getMergedProfile(snap);
+    var isConnected = !!(snap && snap.user);
     var avatarSrc = p.avatarUrl || 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="32" fill="#fce7f3"/><circle cx="32" cy="25" r="11" fill="#d31145"/><path d="M12 56c3-11 11-16 20-16s17 5 20 16" fill="#d31145"/></svg>');
     return [
       '<div class="ws-ac-card">',
-      '<div class="ws-ac-card-title"><span>顾问名片设置（同步展示于保单检视报告底部）</span><span class="ws-ac-muted">工号：' + esc(snap.user.agentCode) + '</span></div>',
+      '<div class="ws-ac-card-title"><span>用户信息配置（同步展示于保单检视报告底部与体检卡）</span><span class="ws-ac-muted">' + (isConnected ? ('工号：' + esc(snap.user.agentCode)) : '本地持久化模式（登录后可同步云端）') + '</span></div>',
       '<div class="ws-ac-grid-2">',
       '<div>',
       '<div class="ws-ac-field"><label class="ws-ac-label">顾问姓名</label><input id="wsAcProfName" class="ws-ac-input" placeholder="如 王顾问" value="' + esc(p.displayName || '') + '"></div>',
       '<div class="ws-ac-field"><label class="ws-ac-label">Title / 职级头衔</label><input id="wsAcProfTitle" class="ws-ac-input" placeholder="如 资深保险规划顾问 · MDRT" value="' + esc(p.title || '') + '"></div>',
       '<div class="ws-ac-field"><label class="ws-ac-label">联系方式（手机/微信）</label><input id="wsAcProfContact" class="ws-ac-input" placeholder="如 138-0000-0000" value="' + esc(p.contact || '') + '"></div>',
-      '<div class="ws-ac-field"><label class="ws-ac-label">个人说明</label><textarea id="wsAcProfBio" class="ws-ac-textarea" rows="3" placeholder="专注家庭重疾、医疗防线与年金财富传承规划">' + esc(p.bio || '') + '</textarea></div>',
-      '<button type="button" id="wsAcSaveProfileBtn" class="ws-ac-btn ws-ac-btn-primary">保存名片到云端</button>',
+      '<div class="ws-ac-field"><label class="ws-ac-label">个人说明</label><textarea id="wsAcProfBio" class="ws-ac-textarea" rows="3" placeholder="' + esc(DEFAULT_LOCAL_BIO) + '">' + esc(p.bio || '') + '</textarea></div>',
+      '<button type="button" id="wsAcSaveProfileBtn" class="ws-ac-btn ws-ac-btn-primary">' + (isConnected ? '保存配置并同步云端' : '保存用户信息配置') + '</button>',
       '</div>',
       '<div style="display:flex;flex-direction:column;gap:12px;">',
       '<div class="ws-ac-card" style="background:#f8fafc;">',
@@ -213,12 +270,13 @@
       '<div style="min-width:0;">',
       '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><strong style="font-size:14px;">' + esc(p.displayName || '专属保险规划顾问') + '</strong><span class="ws-ac-preview-title-pill">' + esc(p.title || '资深保险规划顾问') + '</span></div>',
       '<div style="font-size:12px;color:#334155;margin-top:2px;">📱 ' + esc(p.contact || '138-0000-0000') + '</div>',
-      '<div style="font-size:11.5px;color:#64748b;margin-top:2px;">' + esc(p.bio || '专注家庭重疾、医疗防线与年金财富传承规划') + '</div>',
+      '<div style="font-size:11.5px;color:#64748b;margin-top:2px;">' + esc(p.bio || DEFAULT_LOCAL_BIO) + '</div>',
       '</div></div>',
       (p.qrcodeUrl ? '<img src="' + esc(p.qrcodeUrl) + '" style="width:54px;height:54px;border-radius:6px;border:1px solid #cbd5e1;" alt="预览二维码">' : ''),
       '</div></div>',
       '</div>',
-      '</div></div>'
+      '</div></div>',
+      (!isConnected ? renderLoginRequiredHtml() : '')
     ].join('');
   }
 
@@ -461,7 +519,7 @@
 
     var privacyText = (client && client.PRIVACY_NOTICE_TEXT) || '本系统不上传任何客户隐私信息到服务器，所有计算均在本地 iPad 完成';
     var tabs = [
-      { id: 'profile', label: '顾问名片' },
+      { id: 'profile', label: '用户信息' },
       { id: 'subscription', label: '订阅与权益' },
       { id: 'wallet', label: '积分钱包' },
       { id: 'packs', label: '补充包与共享' },
@@ -469,10 +527,10 @@
     ];
 
     var bodyHtml = '';
-    if (!snap || !snap.user) {
-      bodyHtml = renderLoginRequiredHtml();
-    } else if (uiState.activeTab === 'profile') {
+    if (uiState.activeTab === 'profile') {
       bodyHtml = renderProfileTab(snap);
+    } else if (!snap || !snap.user) {
+      bodyHtml = renderLoginRequiredHtml();
     } else if (uiState.activeTab === 'subscription') {
       bodyHtml = renderSubscriptionTab(snap);
     } else if (uiState.activeTab === 'wallet') {
@@ -484,17 +542,17 @@
     }
 
     overlay.innerHTML = [
-      '<div class="ws-ac-dialog" role="dialog" aria-modal="true" aria-label="WonderSIS 账户与订阅中心">',
+      '<div class="ws-ac-dialog" role="dialog" aria-modal="true" aria-label="WonderSIS 用户权益与信息中心">',
       '<div class="ws-ac-header">',
-      '<div class="ws-ac-title-wrap"><span class="ws-ac-title">WonderSIS 账户与权益中心</span>' +
+      '<div class="ws-ac-title-wrap"><span class="ws-ac-title">WonderSIS 用户权益与信息中心</span>' +
       (snap && snap.user ? '<span class="ws-ac-badge">工号 ' + esc(snap.user.agentCode) + ' · ' + Number(snap.user.pointsBalance || 0).toLocaleString() + ' 积分</span>' : '') +
       '</div>',
       '<button type="button" class="ws-ac-close" id="wsAcCloseBtn" aria-label="关闭">×</button>',
       '</div>',
       '<div class="ws-ac-privacy"><span>🔒</span><span>' + esc(privacyText) + '</span></div>',
-      (snap && snap.user ? '<div class="ws-ac-tabs">' + tabs.map(function (t) {
+      '<div class="ws-ac-tabs">' + tabs.map(function (t) {
         return '<button type="button" class="ws-ac-tab' + (t.id === uiState.activeTab ? ' active' : '') + '" data-tab="' + t.id + '">' + t.label + '</button>';
-      }).join('') + '</div>' : ''),
+      }).join('') + '</div>',
       '<div class="ws-ac-body">' + bodyHtml + '</div>',
       '</div>'
     ].join('');
@@ -541,52 +599,83 @@
     }
 
     var saveProfBtn = overlay.querySelector('#wsAcSaveProfileBtn');
-    if (saveProfBtn && client) {
+    if (saveProfBtn) {
       saveProfBtn.addEventListener('click', function () {
-        saveProfBtn.disabled = true;
-        client.updateProfile({
+        var payload = {
           displayName: (overlay.querySelector('#wsAcProfName') || {}).value || '',
           title: (overlay.querySelector('#wsAcProfTitle') || {}).value || '',
           contact: (overlay.querySelector('#wsAcProfContact') || {}).value || '',
           bio: (overlay.querySelector('#wsAcProfBio') || {}).value || ''
-        }).then(function (res) {
-          uiState.snapshot = res.snapshot;
-          toast('名片已保存到云端', 'success');
+        };
+        writeLocalProfile(payload);
+        var sess = client && typeof client.getCachedSessionSync === 'function' ? client.getCachedSessionSync() : null;
+        if (client && sess && sess.token && uiState.snapshot && uiState.snapshot.user) {
+          saveProfBtn.disabled = true;
+          client.updateProfile(payload).then(function (res) {
+            uiState.snapshot = res.snapshot;
+            toast('用户信息已保存并同步云端', 'success');
+            renderModal();
+          }).catch(function (err) {
+            saveProfBtn.disabled = false;
+            toast(err.message || '云端同步失败，已保存在本地', 'error');
+          });
+        } else {
+          toast('用户信息已保存到本地', 'success');
           renderModal();
-        }).catch(function (err) {
-          saveProfBtn.disabled = false;
-          toast(err.message || '保存失败', 'error');
-        });
+        }
       });
+    }
+
+    function readMediaAsLocalDataUrl(file, keyField) {
+      if (!file || typeof FileReader !== 'function') return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        var patch = {};
+        patch[keyField] = String(reader.result || '');
+        writeLocalProfile(patch);
+        toast(keyField === 'avatarUrl' ? '头像已保存到本地' : '二维码已保存到本地', 'success');
+        renderModal();
+      };
+      reader.readAsDataURL(file);
     }
 
     var pickAvatar = overlay.querySelector('#wsAcPickAvatarBtn');
     var avatarInput = overlay.querySelector('#wsAcAvatarInput');
-    if (pickAvatar && avatarInput && client) {
+    if (pickAvatar && avatarInput) {
       pickAvatar.addEventListener('click', function () { avatarInput.click(); });
       avatarInput.addEventListener('change', function () {
         var file = avatarInput.files && avatarInput.files[0];
         if (!file) return;
-        client.uploadMedia('avatar', file).then(function (res) {
-          uiState.snapshot = res.snapshot;
-          toast('头像上传成功', 'success');
-          renderModal();
-        }).catch(function (err) { toast(err.message || '上传失败', 'error'); });
+        var sess = client && typeof client.getCachedSessionSync === 'function' ? client.getCachedSessionSync() : null;
+        if (client && sess && sess.token && uiState.snapshot && uiState.snapshot.user) {
+          client.uploadMedia('avatar', file).then(function (res) {
+            uiState.snapshot = res.snapshot;
+            toast('头像上传成功', 'success');
+            renderModal();
+          }).catch(function (err) { toast(err.message || '上传失败', 'error'); });
+        } else {
+          readMediaAsLocalDataUrl(file, 'avatarUrl');
+        }
       });
     }
 
     var pickQr = overlay.querySelector('#wsAcPickQrBtn');
     var qrInput = overlay.querySelector('#wsAcQrInput');
-    if (pickQr && qrInput && client) {
+    if (pickQr && qrInput) {
       pickQr.addEventListener('click', function () { qrInput.click(); });
       qrInput.addEventListener('change', function () {
         var file = qrInput.files && qrInput.files[0];
         if (!file) return;
-        client.uploadMedia('qrcode', file).then(function (res) {
-          uiState.snapshot = res.snapshot;
-          toast('二维码上传成功', 'success');
-          renderModal();
-        }).catch(function (err) { toast(err.message || '上传失败', 'error'); });
+        var sess = client && typeof client.getCachedSessionSync === 'function' ? client.getCachedSessionSync() : null;
+        if (client && sess && sess.token && uiState.snapshot && uiState.snapshot.user) {
+          client.uploadMedia('qrcode', file).then(function (res) {
+            uiState.snapshot = res.snapshot;
+            toast('二维码上传成功', 'success');
+            renderModal();
+          }).catch(function (err) { toast(err.message || '上传失败', 'error'); });
+        } else {
+          readMediaAsLocalDataUrl(file, 'qrcodeUrl');
+        }
       });
     }
 
@@ -791,10 +880,50 @@
     ensureLoadedData().then(renderModal);
   }
 
+  function makeUserRightsSvg() {
+    return '<svg class="ws-rail-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' +
+      '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>' +
+      '<circle cx="12" cy="7" r="4"></circle>' +
+      '</svg>';
+  }
+
+  function ensureBottomMarker(ul) {
+    if (!ul) return;
+    var items = ul.querySelectorAll ? ul.querySelectorAll('li') : [];
+    var firstBottom = null;
+    var bestOrder = 9999;
+    for (var i = 0; i < items.length; i++) {
+      var item = items[i];
+      if (!item || !item.classList) continue;
+      if (item.classList.contains('ws-rail-bottom-first')) {
+        item.classList.remove('ws-rail-bottom-first');
+      }
+      var isBottom = item.classList.contains('goodStart') ||
+        item.classList.contains('preOpen') ||
+        item.classList.contains(RAIL_ITEM_CLASS);
+      if (!isBottom) continue;
+      var styleDisp = item.style && item.style.display;
+      var attrStyle = item.getAttribute ? String(item.getAttribute('style') || '') : '';
+      if (styleDisp === 'none' || /display\s*:\s*none/i.test(attrStyle)) continue;
+      var ord = item.classList.contains(RAIL_ITEM_CLASS) ? 95 : (item.classList.contains('preOpen') ? 91 : 90);
+      if (ord < bestOrder) {
+        bestOrder = ord;
+        firstBottom = item;
+      }
+    }
+    if (firstBottom && firstBottom.classList) {
+      firstBottom.classList.add('ws-rail-bottom-first');
+    }
+  }
+
   function ensureLeftRailAccountTab() {
     if (typeof document === 'undefined') return;
     var ul = document.querySelector('ul.left-header');
-    if (!ul || ul.querySelector('.' + RAIL_ITEM_CLASS)) return;
+    if (!ul) return;
+    if (ul.querySelector('.' + RAIL_ITEM_CLASS)) {
+      ensureBottomMarker(ul);
+      return;
+    }
     var hasNavItem = false;
     for (var i = 0; i < (ul.children || []).length; i++) {
       var ch = ul.children[i];
@@ -809,14 +938,15 @@
     li.className = RAIL_ITEM_CLASS + ' left-header ws-rail-item';
     li.setAttribute('role', 'button');
     li.setAttribute('tabindex', '0');
-    li.setAttribute('title', '账户与订阅中心');
-    li.innerHTML = '<span class="ws-rail-icon" aria-hidden="true">👤</span><p>账户权益</p>';
+    li.setAttribute('title', '用户权益与用户信息配置');
+    li.innerHTML = '<span class="ws-rail-icon" aria-hidden="true">' + makeUserRightsSvg() + '</span><p>用户权益</p>';
     li.addEventListener('click', function (e) {
       if (e && e.preventDefault) e.preventDefault();
       if (e && e.stopPropagation) e.stopPropagation();
       open('profile');
     });
     ul.appendChild(li);
+    ensureBottomMarker(ul);
   }
 
   function init(page) {

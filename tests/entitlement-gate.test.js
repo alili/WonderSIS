@@ -40,3 +40,153 @@ test('BenefitTableEnhancer locks advanced analytics when cloud snapshot trial is
   assert.ok(bteSrc.includes('ws-pro-lock-card'));
   assert.ok(bteSrc.includes('立即开通基础订阅'));
 });
+
+test('Left rail places 用户权益 and 开门红 toggle switch at bottom, and 用户权益 modal shows profile config even offline', async () => {
+  const CreationEnhancer = require('../src/features/creation-enhancer');
+  const AccountCenter = require('../src/features/account-center');
+  const themeCss = fs.readFileSync(path.join(ROOT, 'src/styles/wondersis-theme.css'), 'utf8');
+
+  assert.ok(themeCss.includes('.ws-rail-bottom-first') && themeCss.includes('margin-top: auto !important'), 'CSS must push bottom rail group down');
+  assert.ok(themeCss.includes('.ws-rail-switch-track') && themeCss.includes('.ws-switch-on .ws-rail-switch-thumb'), 'CSS must style goodStart toggle switch');
+  assert.ok(themeCss.includes('order: 95 !important'), 'CSS must place 用户权益 at the very bottom');
+
+  const matchSel = (el, sel) => {
+    if (!el || !sel) return false;
+    return sel.split(',').some(s => {
+      s = s.trim();
+      if (s.startsWith('#')) return el.id === s.slice(1);
+      if (s.startsWith('.')) return el.classList.contains(s.slice(1));
+      if (s === 'ul.left-header') return el.tagName === 'UL' && el.classList.contains('left-header');
+      return el.tagName === s.toUpperCase();
+    });
+  };
+  const makeEl = (tag, opts = {}) => {
+    const cls = new Set(opts.classes || []);
+    const attrs = Object.assign({}, opts.attrs || {});
+    const listeners = {};
+    const el = {
+      tagName: String(tag || 'div').toUpperCase(),
+      id: opts.id || '',
+      value: '',
+      _html: '',
+      textContent: opts.textContent || '',
+      style: {},
+      dataset: {},
+      children: [],
+      parentNode: null,
+      get className() { return Array.from(cls).join(' '); },
+      set className(v) { cls.clear(); String(v || '').split(/\s+/).filter(Boolean).forEach(x => cls.add(x)); },
+      get innerHTML() { return this._html; },
+      set innerHTML(v) {
+        this._html = String(v || '');
+        if (this.id === 'wsAccountCenterModal' && this._html.includes('wsAcSaveProfileBtn')) {
+          this.children = [
+            makeEl('input', { id: 'wsAcProfName' }),
+            makeEl('input', { id: 'wsAcProfTitle' }),
+            makeEl('input', { id: 'wsAcProfContact' }),
+            makeEl('textarea', { id: 'wsAcProfBio' }),
+            makeEl('button', { id: 'wsAcSaveProfileBtn' }),
+          ];
+        }
+      },
+      classList: {
+        add: (...c) => c.forEach(x => cls.add(x)),
+        remove: (...c) => c.forEach(x => cls.delete(x)),
+        contains: (c) => cls.has(c),
+        toggle: (c, f) => (f === undefined ? (cls.has(c) ? (cls.delete(c), false) : (cls.add(c), true)) : (f ? (cls.add(c), true) : (cls.delete(c), false))),
+      },
+      getAttribute: (k) => (k in attrs ? attrs[k] : null),
+      setAttribute: (k, v) => { attrs[k] = String(v); },
+      appendChild: (c) => { c.parentNode = el; el.children.push(c); return c; },
+      insertBefore: (c, ref) => { c.parentNode = el; const idx = el.children.indexOf(ref); if (idx >= 0) el.children.splice(idx, 0, c); else el.children.push(c); return c; },
+      removeChild: (c) => { const idx = el.children.indexOf(c); if (idx >= 0) el.children.splice(idx, 1); },
+      addEventListener: (ev, fn) => { listeners[ev] = fn; },
+      click: () => { if (listeners.click) listeners.click({ preventDefault() {}, stopPropagation() {}, target: el }); },
+      querySelectorAll: (sel) => {
+        const res = [];
+        const walk = (n) => { for (const c of n.children || []) { if (matchSel(c, sel)) res.push(c); walk(c); } };
+        walk(el);
+        return res;
+      },
+      querySelector: (sel) => el.querySelectorAll(sel)[0] || null,
+    };
+    return el;
+  };
+
+  const doc = {
+    head: makeEl('head'),
+    body: makeEl('body'),
+    createElement: (tag) => makeEl(tag),
+    getElementById: (id) => doc.body.querySelector('#' + id) || doc.head.querySelector('#' + id),
+    querySelectorAll: (sel) => doc.body.querySelectorAll(sel),
+    querySelector: (sel) => doc.body.querySelector(sel),
+  };
+
+  const ul = makeEl('ul', { classes: ['left-header'] });
+  const logoLi = makeEl('li', { classes: ['logoArea'] });
+  const navLi = makeEl('li', { classes: ['creatNewSis', 'left-header'] });
+  navLi.appendChild(makeEl('p', { textContent: '新建建议书' }));
+  const goodStartLi = makeEl('li', { classes: ['goodStart', 'left-header'] });
+  goodStartLi.appendChild(makeEl('h6', { textContent: '开门红:开' }));
+  const preOpenLi = makeEl('li', { classes: ['preOpen', 'left-header'] });
+  preOpenLi.appendChild(makeEl('h6', { textContent: '提前开放:关' }));
+  ul.appendChild(logoLi);
+  ul.appendChild(navLi);
+  ul.appendChild(goodStartLi);
+  ul.appendChild(preOpenLi);
+  doc.body.appendChild(ul);
+
+  const store = new Map();
+  const prevDoc = global.document;
+  const prevWin = global.window;
+  const prevLS = global.localStorage;
+  global.document = doc;
+  global.window = global;
+  global.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+  };
+
+  try {
+    AccountCenter.init('my-proposals');
+    CreationEnhancer.enhanceLeftRail();
+
+    const acTab = ul.querySelector('.ws-account-rail-tab');
+    assert.ok(acTab, 'left rail must include 用户权益 tab');
+    assert.ok(acTab.innerHTML.includes('用户权益'));
+
+    assert.equal(goodStartLi.querySelectorAll('.ws-rail-icon').length, 0, 'goodStart must not get standard rail icon');
+    assert.ok(goodStartLi.querySelector('.ws-rail-switch-ui'), 'goodStart must render toggle switch UI');
+    assert.equal(goodStartLi.getAttribute('data-ws-switch-on'), '1');
+    assert.equal(goodStartLi.classList.contains('ws-switch-on'), true);
+
+    assert.ok(preOpenLi.querySelector('.ws-rail-switch-ui'), 'preOpen must render toggle switch UI');
+    assert.equal(preOpenLi.getAttribute('data-ws-switch-on'), '0');
+    assert.equal(preOpenLi.classList.contains('ws-switch-on'), false);
+
+    assert.equal(goodStartLi.classList.contains('ws-rail-bottom-first'), true, 'first bottom item must carry ws-rail-bottom-first');
+
+    AccountCenter.open('profile');
+    const modal = doc.getElementById('wsAccountCenterModal');
+    assert.ok(modal, 'AccountCenter modal must open');
+    assert.ok(modal.innerHTML.includes('用户信息配置'));
+    assert.ok(modal.innerHTML.includes('wsAcProfName') && modal.innerHTML.includes('wsAcProfContact'));
+
+    modal.querySelector('#wsAcProfName').value = '张资深';
+    modal.querySelector('#wsAcProfTitle').value = 'MDRT 顾问';
+    modal.querySelector('#wsAcProfContact').value = '139-8888-6666';
+    modal.querySelector('#wsAcProfBio').value = '专注家庭风险管理与养老规划';
+    modal.querySelector('#wsAcSaveProfileBtn').click();
+
+    assert.equal(store.get('poi_agent_name'), '张资深');
+    assert.equal(store.get('poi_agent_title'), 'MDRT 顾问');
+    assert.equal(store.get('poi_agent_contact'), '139-8888-6666');
+    assert.equal(store.get('poi_agent_desc'), '专注家庭风险管理与养老规划');
+    AccountCenter.close();
+  } finally {
+    global.document = prevDoc;
+    global.window = prevWin;
+    global.localStorage = prevLS;
+  }
+});
