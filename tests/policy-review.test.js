@@ -3453,3 +3453,27 @@ test('Policy Review risk coverage pyramid uses 2x2 grid and wraps full product n
   assert.doesNotMatch(nameCss, /text-overflow:\s*ellipsis/);
   assert.doesNotMatch(nameCss, /white-space:\s*nowrap/);
 });
+
+test('Policy Review coverage amount cards use enlarged tabular numeric typography', () => {
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'src/poi/index.html'), 'utf8');
+
+  const dimValMatch = indexHtml.match(/(?:^|\n)\s*\.dim-val-text\s*\{([^}]+)\}/);
+  assert.ok(dimValMatch, '.dim-val-text rule must exist');
+  assert.match(dimValMatch[1], /font-size:\s*clamp\(20px,\s*2vw,\s*24px\)/);
+  assert.match(dimValMatch[1], /font-variant-numeric:\s*tabular-nums/);
+
+  const dualValMatch = indexHtml.match(/\.dim-val-dual\s+\.dim-val-text\s*\{([^}]+)\}/);
+  assert.ok(dualValMatch, '.dim-val-dual .dim-val-text rule must exist');
+  assert.match(dualValMatch[1], /font-size:\s*clamp\(16px,\s*1\.5vw,\s*19px\)/);
+  assert.match(dualValMatch[1], /font-variant-numeric:\s*tabular-nums/);
+
+  const medTotalMatch = indexHtml.match(/(?:^|\n)\s*\.med-cat-total\s*\{([^}]+)\}/);
+  assert.ok(medTotalMatch, '.med-cat-total rule must exist');
+  assert.match(medTotalMatch[1], /font-size:\s*17px/);
+  assert.match(medTotalMatch[1], /font-weight:\s*900/);
+  assert.match(medTotalMatch[1], /font-variant-numeric:\s*tabular-nums/);
+
+  const medItemAmtMatch = indexHtml.match(/\.med-item-amt\s*\{([^}]+)\}/);
+  assert.ok(medItemAmtMatch, '.med-item-amt rule must exist');
+  assert.match(medItemAmtMatch[1], /font-size:\s*13\.5px/);
+});

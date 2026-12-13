@@ -1649,6 +1649,8 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
       margin-bottom: 8px;
       padding-bottom: 6px;
       border-bottom: 1px dashed rgba(0, 0, 0, 0.06);
@@ -1664,8 +1666,12 @@
     }
 
     .med-cat-total {
-      font-size: 13px;
-      font-weight: 800;
+      font-size: 17px;
+      font-weight: 900;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
       color: #0F172A;
     }
 
@@ -1704,8 +1710,9 @@
     }
 
     .med-item-amt {
-      font-size: 12.5px;
+      font-size: 13.5px;
       font-weight: 800;
+      font-variant-numeric: tabular-nums;
       color: var(--deep);
       white-space: nowrap;
     }
@@ -4631,19 +4638,21 @@
     }
 
     .dim-val-text {
-      font-size: 15px;
+      font-size: clamp(20px, 2vw, 24px);
       font-weight: 900;
       color: var(--deep);
-      line-height: 1.25;
-      margin: 1px 0 3px 0;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      margin: 2px 0 4px 0;
     }
 
     .dim-val-dual {
       display: flex;
       align-items: stretch;
-      gap: 6px;
+      gap: 8px;
       margin: 2px 0 4px 0;
-      padding: 4px 6px;
+      padding: 6px 8px;
       background: rgba(255, 255, 255, 0.55);
       border: 1px solid rgba(0, 0, 0, 0.06);
       border-radius: 7px;
@@ -4658,14 +4667,17 @@
     }
 
     .dim-val-sub-label {
-      font-size: 10.5px;
+      font-size: 11px;
       font-weight: 700;
       color: var(--gray);
       line-height: 1.2;
     }
 
     .dim-val-dual .dim-val-text {
-      font-size: 13.5px;
+      font-size: clamp(16px, 1.5vw, 19px);
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
       margin: 0;
       white-space: nowrap;
       overflow: hidden;
