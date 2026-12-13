@@ -2,13 +2,13 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "wondersis-api",
   "main": "src/index.ts",
-  "compatibility_date": "2026-12-14",
+  "compatibility_date": "2026-12-13",
   "compatibility_flags": ["nodejs_compat"],
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "wondersis-db",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "bc45b466-de54-49af-a10f-96864f022262",
       "migrations_dir": "migrations"
     }
   ],
