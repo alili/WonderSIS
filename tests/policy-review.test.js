@@ -1676,3 +1676,37 @@ test('Default accidental death benchmark is 200万 (2,000,000) across engine and
   assert.equal(acc200.status, 'ok');
   assert.equal(acc200.gap, 0);
 });
+
+test('Policy Review omits applicant waiver diagnosis and removes six-dim health radar module', async () => {
+  const engineUrl = pathToFileURL(path.join(ROOT, 'src/poi/static/poi_engine.js')).href;
+  const engine = await import(engineUrl);
+
+  const raw = {
+    meta: { 客户姓名: '测试投保人', 生成日期: '2026-12-13' },
+    overview: {},
+    insured_policies: [
+      { 团个: '个人', 公司: '友邦人寿', 险种类别: '健康-疾病保险', 保险条款名称: '友邦重疾主险', 保单号: 'M01', 主附险: '主险' }
+    ],
+    applicant_policies: [
+      { 团个: '个人', 公司: '友邦人寿', 险种类别: '健康-疾病保险', 保险条款名称: '少儿重疾主险', 保单号: 'F01', 被保人: '子女', 主附险: '主险' }
+    ],
+    coverage_summary: {},
+    monthly: [],
+    annual: {},
+    policy_details: [],
+    family_list: {},
+    coverage_detail: {},
+    future_detail: {}
+  };
+
+  const model = engine.build(raw);
+  assert.equal((model.insights || []).some(it => it.id === 'fill-family-waiver' || /投保人豁免/.test(`${it.title}${it.desc}${it.guide?.action || ''}`)), false, 'must not diagnose 投保人豁免');
+  assert.deepEqual(model.evaluation_summary.missing_waiver_policies, []);
+
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'src/poi/index.html'), 'utf8');
+  const appJs = fs.readFileSync(path.join(ROOT, 'src/poi/static/app.js'), 'utf8');
+  assert.equal(indexHtml.includes('id="card-health-radar"'), false);
+  assert.equal(indexHtml.includes('id="ch-radar"'), false);
+  assert.equal(indexHtml.includes('六维保障健康度评估'), false);
+  assert.equal(appJs.includes('function renderHealthRadar'), false);
+});

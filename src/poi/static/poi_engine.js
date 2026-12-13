@@ -3183,7 +3183,7 @@ export function getSummary() {
   return _INSURERS_DATA.summary || _DEFAULT_SUMMARY;
 }
 
-export const ENGINE_VERSION = '2026.12.13-6';
+export const ENGINE_VERSION = '2026.12.13-7';
 
 function stripControlChars(s) {
   return String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\ufeff]/g, '');
@@ -5543,33 +5543,11 @@ function evaluateFamilyCoverage(model, options = {}) {
     }
   }
 
-  // 检查「为家人投保」长期重疾/年金是否缺失投保人豁免
-  const missingWaiverPolicies = [];
-  const allApplicantMains = (model?.person?.applicant || model?.applicant_view?.policies || []).filter(p => !p.is_rider && p.主附险 !== '附加险');
-  for (const p of allApplicantMains) {
-    const name = String(p.保险条款名称 || p.条款名称 || '');
-    const cat = String(p.险种类别 || '');
-    if (!/(重疾|疾病|年金|两全|寿)/.test(`${name}${cat}`)) continue;
-    const riders = p.详情?.附加险 || [];
-    const duties = p.保障责任 || [];
-    const hasWaiver = riders.some(r => /投保人.*豁免/.test(r.条款名称 || r.保险条款名称 || ''))
-      || duties.some(d => /投保人.*豁免/.test(d.责任 || d.名称 || ''));
-    if (!hasWaiver) {
-      missingWaiverPolicies.push({
-        保单号: p.保单号 || '—',
-        公司: p.公司 || '在案保司',
-        条款名称: name || '—',
-        被保人: p.被保人 || '家人',
-        处置建议: '核查或补充投保人豁免',
-      });
-    }
-  }
-
   return {
     is_multi_member: isMultiMember,
     family_matrix: matrix,
     pillar_inversion: pillarInversion,
-    missing_waiver_policies: missingWaiverPolicies,
+    missing_waiver_policies: [],
   };
 }
 
@@ -5760,10 +5738,6 @@ export function evaluatePolicyPortfolio(model, options = {}) {
       wk_fam.push('顶梁柱身故与大病保额仍有提升空间，建议同步补齐全家保障拼图');
     }
   }
-  if (familyEval.missing_waiver_policies.length > 0) {
-    sc_fam = Math.max(45, sc_fam - 5);
-    wk_fam.push(`${familyEval.missing_waiver_policies.length} 份为家人投保长期险未见投保人豁免`);
-  }
 
   // 维度 4：精简无冗余 (15%)
   let sc_red = 96;
@@ -5892,7 +5866,7 @@ export function evaluatePolicyPortfolio(model, options = {}) {
         strengths: str_fam,
         weaknesses: wk_fam,
         desc: sc_fam >= 80 ? '家庭成员与支柱倾斜协调到位' : '需重点关注支柱倾斜与全家成员缺口填充',
-        comment: sc_fam >= 80 ? '家庭成员风险协同防护到位，未出现顺序倒挂。' : '坚持「先大人后小孩、支柱优先」，补齐各成员核心防线与投保人豁免。',
+        comment: sc_fam >= 80 ? '家庭成员风险协同防护到位，未出现顺序倒挂。' : '坚持「先大人后小孩、支柱优先」，补齐各成员核心防线。',
       },
       {
         name: '精简无冗余',
@@ -6272,7 +6246,7 @@ export function evaluatePolicyPortfolio(model, options = {}) {
       guide: {
         product_type: '经济支柱重疾险 + 定期寿险 + 百万医疗险',
         target_goal: '先将大人（尤其主收入支柱）四大基础防线补齐，再为子女做长期储蓄',
-        action: '暂停新增子女储蓄险预算，优先将保费倾斜至家庭经济支柱，并检查亲子保单是否已附加投保人豁免。',
+        action: '暂停新增子女储蓄险预算，优先将保费倾斜至家庭经济支柱。',
         tag: '全家保障纠偏',
       },
     });
@@ -6342,25 +6316,6 @@ export function evaluatePolicyPortfolio(model, options = {}) {
         },
       });
     }
-  }
-
-  if (familyEval.missing_waiver_policies.length > 0) {
-    pushInsight({
-      id: 'fill-family-waiver',
-      category: 'warn',
-      level: 'warn',
-      action_type: 'fill_family_gap',
-      badge: '🟡 关注提示',
-      title: `${familyEval.missing_waiver_policies.length} 份为家人投保保单未见「投保人豁免」`,
-      desc: '夫妻互保或父母为子女投保长期重疾/教育金时，若未附加投保人豁免，一旦投保人不幸患重疾或身故，家属保单将面临后续保费无力续交的风险。',
-      affected_policies: familyEval.missing_waiver_policies,
-      guide: {
-        product_type: '投保人重疾/身故/全残豁免保费附加险',
-        target_goal: '确保投保人失能时家人保单继续有效且免交后续保费',
-        action: '核查保单合同是否已含双豁免责任，新投保或可加保时优先勾选投保人豁免。',
-        tag: '豁免防断缴',
-      },
-    });
   }
 
   // --- 类别 6：配置顺序与现金流风控 (sequence_cashflow) ---

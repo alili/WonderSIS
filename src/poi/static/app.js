@@ -3338,21 +3338,13 @@ async function recomputePortfolioEvaluation(opts = {}) {
   try {
     const engine = await (window.__loadPoiEngine ? window.__loadPoiEngine() : import("./static/poi_engine.js"));
     if (typeof engine?.evaluatePolicyPortfolio !== 'function') return;
-    if (m.health_score?._edited && !opts.force) {
-      if (!opts.silent) {
-        showToast('检测到您曾手动修改过评分，已保留手调结果（点击「重置评分」可恢复自动重算）', 'info');
-      }
-      return;
-    }
     const evalRes = engine.evaluatePolicyPortfolio(m, {
       benchmarks: state.benchmarks || getBenchmarks(),
       profile: getEffectiveEvalProfile(),
     });
     m.health_score = evalRes.health_score;
-    m._orig_health_score = JSON.parse(JSON.stringify(evalRes.health_score));
     m.insights = evalRes.insights;
     m.evaluation_summary = evalRes.evaluation_summary;
-    renderHealthRadar();
     renderInsights();
   } catch (e) {
     // ignore in isolated test sandboxes without dynamic import
@@ -5216,395 +5208,6 @@ window.switchAnalysisSkill = function (skillId) {
   renderInsights();
 };
 
-/* ---------- 🛡️ 六维保障健康度评估：分数与点评内容可视化编辑 ---------- */
-function applyHealthScoreGradeMeta(hs, updateSummaryIfDefault = false) {
-  if (!hs) return;
-  const totalScore = Math.max(0, Math.min(100, Math.round(Number(hs.total_score) || 0)));
-  hs.total_score = totalScore;
-
-  if (totalScore >= 90) {
-    hs.grade = 'S';
-    if (!hs._customGradeLabel) hs.grade_label = '卓越 · 坚不可摧';
-    hs.grade_color = '#10B981';
-    if (updateSummaryIfDefault && !hs._customSummary) {
-      hs.summary = '家庭人身风险防御体系极为稳固，配置顺序科学严谨，已具备成熟的财富蓄水池与传承隔离架构。';
-    }
-  } else if (totalScore >= 78) {
-    hs.grade = 'A';
-    if (!hs._customGradeLabel) hs.grade_label = '良好 · 稳健有序';
-    hs.grade_color = '#3B82F6';
-    if (updateSummaryIfDefault && !hs._customSummary) {
-      hs.summary = '家庭核心保障基本健全，保单组合良好；针对局部保额梯队与受益人指定可做针对性补充。';
-    }
-  } else if (totalScore >= 65) {
-    hs.grade = 'B';
-    if (!hs._customGradeLabel) hs.grade_label = '需优化 · 存在短板';
-    hs.grade_color = '#F59E0B';
-    if (updateSummaryIfDefault && !hs._customSummary) {
-      hs.summary = '存在关键保障缺口、配置顺序倒挂或身故受益人为法定等待优化项，建议按指引补充配置。';
-    }
-  } else {
-    hs.grade = 'C';
-    if (!hs._customGradeLabel) hs.grade_label = '预警 · 亟待调整';
-    hs.grade_color = '#EF4444';
-    if (updateSummaryIfDefault && !hs._customSummary) {
-      hs.summary = '核心人身保障出现重大空白，或存在“保障未立储蓄先行”倒挂，面临较高单点财务暴击敞口。';
-    }
-  }
-}
-
-window.handleScoreKeydown = function (e, el) {
-  if (e.key === 'Enter') {
-    e.preventDefault();
-    el.blur();
-  }
-};
-
-window.updateHealthTotalScore = function (el) {
-  const hs = state.model?.health_score;
-  if (!hs || !el) return;
-  const rawTxt = el.innerText.replace(/[^\d.]/g, '');
-  const num = parseInt(rawTxt, 10);
-  if (isNaN(num)) {
-    el.innerText = hs.total_score;
-    return;
-  }
-  const clamped = Math.max(0, Math.min(100, num));
-  if (clamped === hs.total_score) {
-    el.innerText = clamped;
-    return;
-  }
-  hs.total_score = clamped;
-  hs._edited = true;
-  applyHealthScoreGradeMeta(hs, false);
-  renderHealthRadar();
-};
-
-window.updateHealthOverviewText = function (field, el) {
-  const hs = state.model?.health_score;
-  if (!hs || !el) return;
-  const val = el.innerText.trim();
-  if (!val) return;
-  if (field === 'grade_label') {
-    hs.grade_label = val;
-    hs._customGradeLabel = true;
-    hs._edited = true;
-    // 同步顶部徽章
-    const badgeWrap = document.getElementById('health-score-badge-wrap');
-    if (badgeWrap) {
-      badgeWrap.innerHTML = `
-        <span style="font-size:12px;font-weight:800;padding:3px 10px;border-radius:20px;background:${esc(hs.grade_color)}18;color:${esc(hs.grade_color)};border:1px solid ${esc(hs.grade_color)}40;display:inline-flex;align-items:center;gap:5px;">
-          <span>🛡️ 保障健康度</span>
-          <span style="font-size:14px;font-weight:900;">${hs.total_score}</span>分 · ${esc(hs.grade_label.split('·')[0].trim())}
-        </span>
-      `;
-    }
-  } else if (field === 'summary') {
-    hs.summary = val;
-    hs._customSummary = true;
-    hs._edited = true;
-  }
-  const resetBtn = document.getElementById('btn-reset-health-radar');
-  if (resetBtn && hs._edited) resetBtn.style.display = 'inline-flex';
-};
-
-window.updateRadarDimScore = function (dimIdx, el) {
-  const hs = state.model?.health_score;
-  const rData = hs?.radar_data;
-  if (!Array.isArray(rData) || !rData[dimIdx] || !el) return;
-
-  const rawTxt = el.innerText.replace(/[^\d.]/g, '');
-  const num = parseInt(rawTxt, 10);
-  if (isNaN(num)) {
-    el.innerText = rData[dimIdx].score;
-    return;
-  }
-  const clamped = Math.max(0, Math.min(100, num));
-  rData[dimIdx].score = clamped;
-  hs._edited = true;
-
-  // 按照 6 维权重自动重算综合得分 (25%, 20%, 20%, 15%, 10%, 10%)
-  const weights = [0.25, 0.20, 0.20, 0.15, 0.10, 0.10];
-  let weightedSum = 0;
-  let weightTotal = 0;
-  rData.forEach((d, idx) => {
-    const w = weights[idx] !== undefined ? weights[idx] : (1 / rData.length);
-    weightedSum += (Number(d.score) || 0) * w;
-    weightTotal += w;
-  });
-  hs.total_score = Math.round(weightTotal > 0 ? (weightedSum / weightTotal) : clamped);
-  applyHealthScoreGradeMeta(hs, true);
-  renderHealthRadar();
-};
-
-window.updateRadarDimText = function (dimIdx, field, subIdx, el) {
-  const hs = state.model?.health_score;
-  const rData = hs?.radar_data;
-  if (!Array.isArray(rData) || !rData[dimIdx] || !el) return;
-  const d = rData[dimIdx];
-  const val = el.innerText.trim();
-  hs._edited = true;
-
-  if (field === 'name') {
-    if (val && val !== d.name) {
-      d.name = val;
-      renderHealthRadar();
-      return;
-    }
-  } else if (field === 'comment') {
-    d.comment = val;
-  } else if (field === 'strengths' && Array.isArray(d.strengths)) {
-    d.strengths[subIdx] = val;
-  } else if (field === 'weaknesses' && Array.isArray(d.weaknesses)) {
-    d.weaknesses[subIdx] = val;
-  }
-
-  const resetBtn = document.getElementById('btn-reset-health-radar');
-  if (resetBtn) resetBtn.style.display = 'inline-flex';
-};
-
-window.addRadarDimPoint = function (dimIdx, type) {
-  const hs = state.model?.health_score;
-  const rData = hs?.radar_data;
-  if (!Array.isArray(rData) || !rData[dimIdx]) return;
-  const d = rData[dimIdx];
-  hs._edited = true;
-
-  if (type === 'strengths') {
-    if (!Array.isArray(d.strengths)) d.strengths = [];
-    d.strengths.push('点击此处输入新增亮点描述');
-  } else if (type === 'weaknesses') {
-    if (!Array.isArray(d.weaknesses)) d.weaknesses = [];
-    d.weaknesses.push('点击此处输入新增短板描述');
-  }
-  renderHealthRadar();
-};
-
-window.removeRadarDimPoint = function (dimIdx, type, subIdx) {
-  const hs = state.model?.health_score;
-  const rData = hs?.radar_data;
-  if (!Array.isArray(rData) || !rData[dimIdx]) return;
-  const d = rData[dimIdx];
-  hs._edited = true;
-
-  if (type === 'strengths' && Array.isArray(d.strengths)) {
-    d.strengths.splice(subIdx, 1);
-  } else if (type === 'weaknesses' && Array.isArray(d.weaknesses)) {
-    d.weaknesses.splice(subIdx, 1);
-  }
-  renderHealthRadar();
-};
-
-window.resetHealthRadarData = function () {
-  const m = state.model;
-  if (!m || !m._orig_health_score) return;
-  m.health_score = JSON.parse(JSON.stringify(m._orig_health_score));
-  renderHealthRadar();
-};
-
-function renderHealthRadar() {
-  const m = state.model;
-  const hs = m?.health_score;
-  const panelEl = document.getElementById('health-score-summary-panel') || document.getElementById('health-score-card');
-  const badgeWrap = document.getElementById('health-score-badge-wrap');
-  const radarChartEl = document.getElementById('ch-radar');
-  if (!hs || !panelEl) return;
-
-  // 首次渲染时备份原始 health_score 以便随时重置
-  if (!m._orig_health_score) {
-    m._orig_health_score = JSON.parse(JSON.stringify(hs));
-  }
-
-  const resetBtn = document.getElementById('btn-reset-health-radar');
-  if (resetBtn) {
-    resetBtn.style.display = hs._edited ? 'inline-flex' : 'none';
-  }
-
-  const pal = getPalette();
-
-  // 1. 卡片右上角快捷得分胶囊
-  if (badgeWrap) {
-    badgeWrap.innerHTML = `
-      <span style="font-size:12px;font-weight:800;padding:3px 10px;border-radius:20px;background:${esc(hs.grade_color)}18;color:${esc(hs.grade_color)};border:1px solid ${esc(hs.grade_color)}40;display:inline-flex;align-items:center;gap:5px;">
-        <span>🛡️ 保障健康度</span>
-        <span style="font-size:14px;font-weight:900;">${hs.total_score}</span>分 · ${esc(hs.grade_label.split('·')[0].trim())}
-      </span>
-    `;
-  }
-
-  // 2. 左侧评分与综合评价面板（总分、评级标题、总评说明、6个快捷胶囊分数均支持点击修改）
-  const chipsHtml = (hs.radar_data || []).map((d, idx) => {
-    let cls = 'high';
-    if (d.score < 65) cls = 'low';
-    else if (d.score < 80) cls = 'med';
-    return `
-      <div class="radar-dim-chip ${cls}" title="${esc(d.name)}: 点击分数可直接修改">
-        <span class="dim-name todo-editable" contenteditable="true" data-poi-blur="updateRadarDimText" data-idx="${idx}" data-field="name" data-subidx="0" data-poi-keydown="handleScoreKeydown" title="点击修改维度名称">${esc(d.name)}</span>
-        <span class="dim-score"><span class="todo-editable" contenteditable="true" data-poi-blur="updateRadarDimScore" data-idx="${idx}" data-poi-keydown="handleScoreKeydown" title="点击修改 ${esc(d.name)} 得分 (0-100)">${d.score}</span>分</span>
-      </div>
-    `;
-  }).join('');
-
-  panelEl.innerHTML = `
-    <div class="score-main-row">
-      <div class="score-circle-badge" style="background:linear-gradient(135deg, ${esc(hs.grade_color)}, ${esc(hs.grade_color)}dd);" title="点击数字可直接修改总评分 (0-100)">
-        <span class="score-circle-num todo-editable" contenteditable="true" data-poi-blur="updateHealthTotalScore" data-poi-keydown="handleScoreKeydown">${hs.total_score}</span>
-        <span class="score-circle-unit">健康度</span>
-      </div>
-      <div class="score-meta-box">
-        <div class="score-grade-title">
-          <span class="todo-editable" contenteditable="true" data-poi-blur="updateHealthOverviewText" data-field="grade_label" data-poi-keydown="handleScoreKeydown" style="color:${esc(hs.grade_color)};" title="点击修改评级标题">${esc(hs.grade_label)}</span>
-        </div>
-        <div class="score-summary-desc todo-editable" contenteditable="true" data-poi-blur="updateHealthOverviewText" data-field="summary" title="点击修改综合评价内容">${esc(hs.summary)}</div>
-      </div>
-    </div>
-    <div class="radar-dim-chips">
-      ${chipsHtml}
-    </div>
-  `;
-
-  // 3. 右侧 ECharts 六维雷达图
-  if (radarChartEl && typeof echarts !== 'undefined') {
-    const rData = hs.radar_data || [];
-    const indicators = rData.map(d => ({ name: d.name, max: 100 }));
-    const values = rData.map(d => d.score);
-
-    const option = {
-      tooltip: {
-        trigger: 'item',
-        formatter: (params) => {
-          let str = `<div style="font-weight:bold;margin-bottom:4px;">🛡️ 六维健康度诊断 (${hs.total_score}分)</div>`;
-          rData.forEach((d, idx) => {
-            const val = params.value[idx] !== undefined ? params.value[idx] : d.score;
-            str += `<div style="display:flex;justify-content:space-between;gap:12px;font-size:12px;margin-top:2px;">
-              <span>${d.name}:</span>
-              <b>${val}分</b>
-            </div>
-            <div style="font-size:11px;color:#888;margin-bottom:3px;">${d.desc || ''}</div>`;
-          });
-          return str;
-        }
-      },
-      radar: {
-        indicator: indicators,
-        radius: '68%',
-        center: ['50%', '50%'],
-        splitNumber: 4,
-        axisName: {
-          color: pal.textMain || '#1F2328',
-          fontWeight: 700,
-          fontSize: 11.5,
-          formatter: (value) => {
-            const item = rData.find(d => d.name === value);
-            return item ? `${value} ${item.score}分` : value;
-          }
-        },
-        splitLine: {
-          lineStyle: {
-            color: [
-              'rgba(0, 0, 0, 0.05)',
-              'rgba(0, 0, 0, 0.08)',
-              'rgba(0, 0, 0, 0.12)',
-              'rgba(0, 0, 0, 0.18)'
-            ]
-          }
-        },
-        splitArea: {
-          show: true,
-          areaStyle: {
-            color: [
-              'rgba(250, 250, 250, 0.3)',
-              'rgba(240, 240, 240, 0.3)',
-              'rgba(230, 230, 230, 0.3)',
-              'rgba(220, 220, 220, 0.3)'
-            ]
-          }
-        },
-        axisLine: {
-          lineStyle: {
-            color: 'rgba(0, 0, 0, 0.15)'
-          }
-        }
-      },
-      series: [
-        {
-          type: 'radar',
-          data: [
-            {
-              value: values,
-              name: '保障健康度六维模型',
-              symbol: 'circle',
-              symbolSize: 5,
-              itemStyle: {
-                color: pal.radarLine || '#D31145'
-              },
-              lineStyle: {
-                width: 2.5,
-                color: pal.radarLine || '#D31145'
-              },
-              areaStyle: {
-                color: pal.radarArea || 'rgba(211, 17, 69, 0.25)'
-              }
-            }
-          ]
-        }
-      ]
-    };
-
-    mkChart('ch-radar', option);
-  }
-
-  // 4. 独立六大维度优势/劣势/深度点评网格（支持修改分数、修改/增删亮点与短板、修改维度点评）
-  const evalGridEl = document.getElementById('radar-dim-eval-grid');
-  if (evalGridEl) {
-    const rData = hs.radar_data || [];
-    evalGridEl.innerHTML = rData.map((d, dimIdx) => {
-      let pillCls = 'high';
-      if (d.score < 65) pillCls = 'low';
-      else if (d.score < 80) pillCls = 'med';
-
-      const strengthsHtml = (d.strengths || []).map((s, sIdx) => `
-        <div class="dim-eval-point str">
-          <span>🟢</span>
-          <span style="flex:1;"><b>亮点：</b><span class="todo-editable" contenteditable="true" data-poi-blur="updateRadarDimText" data-idx="${dimIdx}" data-field="strengths" data-subidx="${sIdx}" title="点击修改亮点内容">${esc(s)}</span></span>
-          <button type="button" class="dim-point-del-btn no-export" data-poi-click="removeRadarDimPoint" data-idx="${dimIdx}" data-field="strengths" data-subidx="${sIdx}" title="删除此条亮点">✕</button>
-        </div>
-      `).join('');
-
-      const weaknessesHtml = (d.weaknesses || []).map((w, wIdx) => `
-        <div class="dim-eval-point wk">
-          <span>🔴</span>
-          <span style="flex:1;"><b>短板：</b><span class="todo-editable" contenteditable="true" data-poi-blur="updateRadarDimText" data-idx="${dimIdx}" data-field="weaknesses" data-subidx="${wIdx}" title="点击修改短板内容">${esc(w)}</span></span>
-          <button type="button" class="dim-point-del-btn no-export" data-poi-click="removeRadarDimPoint" data-idx="${dimIdx}" data-field="weaknesses" data-subidx="${wIdx}" title="删除此条短板">✕</button>
-        </div>
-      `).join('');
-
-      return `
-        <div class="radar-dim-eval-card">
-          <div class="dim-eval-header">
-            <div class="dim-eval-title">
-              <span>🛡️ <span class="todo-editable" contenteditable="true" data-poi-blur="updateRadarDimText" data-idx="${dimIdx}" data-field="name" data-subidx="0" data-poi-keydown="handleScoreKeydown" title="点击修改维度名称">${esc(d.name)}</span></span>
-              ${d.weight ? `<span class="dim-weight-pill">权重 ${d.weight}%</span>` : ''}
-            </div>
-            <div style="display:flex;align-items:center;gap:6px;">
-              <div class="dim-eval-card-tools no-export">
-                <button type="button" class="todo-action-btn" style="padding:1px 5px;font-size:10px;" data-poi-click="addRadarDimPoint" data-idx="${dimIdx}" data-field="strengths" title="新增一条优势亮点">+亮点</button>
-                <button type="button" class="todo-action-btn" style="padding:1px 5px;font-size:10px;" data-poi-click="addRadarDimPoint" data-idx="${dimIdx}" data-field="weaknesses" title="新增一条劣势短板">+短板</button>
-              </div>
-              <span class="dim-eval-score-pill ${pillCls}" title="点击数字可直接修改维度得分 (0-100)"><span class="todo-editable" contenteditable="true" data-poi-blur="updateRadarDimScore" data-idx="${dimIdx}" data-poi-keydown="handleScoreKeydown">${d.score}</span> 分</span>
-            </div>
-          </div>
-          <div style="display:flex;flex-direction:column;gap:3px;">
-            ${strengthsHtml || ''}
-            ${weaknessesHtml || ''}
-          </div>
-          <div class="dim-eval-comment">💡 <b>维度点评：</b><span class="todo-editable" contenteditable="true" data-poi-blur="updateRadarDimText" data-idx="${dimIdx}" data-field="comment" data-subidx="0" title="点击修改维度点评">${esc(d.comment || '点击此处输入该维度点评...')}</span></div>
-        </div>
-      `;
-    }).join('');
-  }
-}
-
 /* ---------- 📋 TODO 待办建议：行内编辑、单条隐藏、级别切换与模块隐藏 ---------- */
 window.updateTodoField = function (todoIdx, fieldPath, el) {
   const allItems = state.model?.insights;
@@ -5743,9 +5346,6 @@ function renderInsights() {
   const m = state.model, allItems = m?.insights || [];
   const el = document.getElementById('insights');
   if (!el) return;
-
-  // 1. 先渲染六维健康度与雷达图
-  renderHealthRadar();
 
   // 为每条原始 insight 记录绑定其真实索引 _todoIdx
   allItems.forEach((it, idx) => {
@@ -5892,7 +5492,7 @@ function renderInsights() {
     `;
   };
 
-  // 涉及保单明细微表（用于退保精简、修改受益人、豁免核查）
+  // 涉及保单明细微表（用于退保精简、修改受益人）
   const renderAffectedPolicies = (list, actionType) => {
     if (!Array.isArray(list) || list.length === 0) return '';
     const isBen = actionType === 'fix_beneficiary';
@@ -7715,7 +7315,6 @@ function renderInsurersLibraryList() {
       case "toggleColSettingsDropdown": window.toggleColSettingsDropdown?.(e); break;
       case "resetDefaultColumns": window.resetDefaultColumns?.(); break;
       case "toggleAllCompStructureRiders": window.toggleAllCompStructureRiders?.(); break;
-      case "resetHealthRadarData": window.resetHealthRadarData?.(); break;
       case "addCustomTodoItem": window.addCustomTodoItem?.(); break;
       case "restoreAllHiddenTodos": window.restoreAllHiddenTodos?.(); break;
       case "toggleTodoModuleExport": window.toggleTodoModuleExport?.(); break;
@@ -7761,8 +7360,6 @@ function renderInsurersLibraryList() {
       case "openPolicyDetailModal": window.openPolicyDetailModal?.(arg, idxStr !== null ? idx : null); break;
       case "toggleCompanyCard": window.toggleCompanyCard?.(idx); break;
       case "toggleCompMainRiders": window.toggleCompMainRiders?.(arg, e); break;
-      case "removeRadarDimPoint": window.removeRadarDimPoint?.(idx, field, subIdx); break;
-      case "addRadarDimPoint": window.addRadarDimPoint?.(idx, field); break;
       case "focusTodoTitle": window.focusTodoTitle?.(idx); break;
       case "toggleTodoItemLevel": window.toggleTodoItemLevel?.(idx); break;
       case "hideTodoItem": window.hideTodoItem?.(idx); break;
@@ -7802,26 +7399,13 @@ function renderInsurersLibraryList() {
     else if (action === "saveClientBirthdayFromModal") window.saveClientBirthdayFromModal?.();
   });
 
-  document.addEventListener("keydown", (e) => {
-    const el = e.target && e.target.closest ? e.target.closest("[data-poi-keydown]") : null;
-    if (!el) return;
-    if (el.getAttribute("data-poi-keydown") === "handleScoreKeydown") {
-      window.handleScoreKeydown?.(e, el);
-    }
-  });
-
   document.addEventListener("focusout", (e) => {
     const el = e.target && e.target.closest ? e.target.closest("[data-poi-blur]") : null;
     if (!el) return;
     const action = el.getAttribute("data-poi-blur");
     const idx = Number(el.getAttribute("data-idx") || "0");
     const field = el.getAttribute("data-field") || "";
-    const subIdx = Number(el.getAttribute("data-subidx") || "0");
 
-    if (action === "updateRadarDimText") window.updateRadarDimText?.(idx, field, subIdx, el);
-    else if (action === "updateRadarDimScore") window.updateRadarDimScore?.(idx, el);
-    else if (action === "updateHealthTotalScore") window.updateHealthTotalScore?.(el);
-    else if (action === "updateHealthOverviewText") window.updateHealthOverviewText?.(field, el);
-    else if (action === "updateTodoField") window.updateTodoField?.(idx, field, el);
+    if (action === "updateTodoField") window.updateTodoField?.(idx, field, el);
   });
 })();
