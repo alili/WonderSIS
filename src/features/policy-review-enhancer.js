@@ -11,6 +11,8 @@
   var HOME_CARD_CLASS = 'ws-home-poi-card';
   var SUSPENDED_ACTIVE_CLASS = 'ws-rail-suspended-active';
   var QUICK_PROPOSAL_KEY = 'ws_poi_quick_proposal';
+  var ROUTE_HASH = '#ws-policy-review';
+  var POI_PAGE_TITLE = '保单检视 — 友邦 NewSIS';
 
   var state = {
     page: 'other',
@@ -18,6 +20,8 @@
     open: false,
     observer: null,
     messageListenerBound: false,
+    routeListenersBound: false,
+    prevTitle: '',
     boundRails: typeof WeakSet === 'function' ? new WeakSet() : null
   };
 
@@ -132,11 +136,62 @@
     }
   }
 
+  function isPolicyReviewRoute(loc) {
+    var targetLoc = loc || (typeof window !== 'undefined' ? window.location : null);
+    if (!targetLoc) return false;
+    var hash = String(targetLoc.hash || '');
+    if (hash === ROUTE_HASH || hash.indexOf(ROUTE_HASH + '/') === 0) {
+      return true;
+    }
+    var search = String(targetLoc.search || '');
+    return /(?:^|[?&])ws_(?:route|page)=policy-review(?:&|$)/i.test(search);
+  }
+
+  function buildRouteUrl(includeRoute, loc) {
+    var targetLoc = loc || (typeof window !== 'undefined' ? window.location : null);
+    if (!targetLoc) return includeRoute ? ROUTE_HASH : '/';
+    var pathname = String(targetLoc.pathname || '/');
+    var rawSearch = String(targetLoc.search || '');
+    var cleanedSearch = '';
+    if (rawSearch) {
+      var params = rawSearch.replace(/^\?/, '').split('&').filter(function (part) {
+        return part && !/^ws_(?:route|page)=policy-review$/i.test(part);
+      });
+      if (params.length > 0) cleanedSearch = '?' + params.join('&');
+    }
+    return pathname + cleanedSearch + (includeRoute ? ROUTE_HASH : '');
+  }
+
+  function syncHistoryRoute(shouldBePoiRoute) {
+    if (typeof window === 'undefined' || !window.location) return;
+    var targetUrl = buildRouteUrl(Boolean(shouldBePoiRoute), window.location);
+    if (window.history && typeof window.history.pushState === 'function') {
+      try {
+        window.history.pushState({ wsRoute: shouldBePoiRoute ? 'policy-review' : null }, '', targetUrl);
+        return;
+      } catch (e) {
+        // Fallback to location.hash below
+      }
+    }
+    try {
+      window.location.hash = shouldBePoiRoute ? ROUTE_HASH : '';
+    } catch (err) {
+      // Ignore hash write errors
+    }
+  }
+
   function syncRailTabVisualState() {
     if (typeof document === 'undefined') return;
     var html = document.documentElement;
     if (html) {
       html.classList.toggle('ws-poi-open', Boolean(state.open));
+      if (html.dataset) {
+        if (state.open) {
+          html.dataset.wsRoute = 'policy-review';
+        } else {
+          delete html.dataset.wsRoute;
+        }
+      }
     }
     var ul = document.querySelector('ul.left-header');
     var tab = document.querySelector('.' + RAIL_TAB_CLASS);
@@ -205,11 +260,20 @@
     return wrap;
   }
 
-  function open() {
+  function open(options) {
     if (typeof document === 'undefined') return;
     var hasLeftRail = Boolean(document.querySelector('.left_bar'));
+    if (document.title && document.title !== POI_PAGE_TITLE && !state.prevTitle) {
+      state.prevTitle = document.title;
+    }
+    document.title = POI_PAGE_TITLE;
+
     state.open = true;
     syncRailTabVisualState();
+
+    if (!(options && options.syncHistory === false) && !isPolicyReviewRoute()) {
+      syncHistoryRoute(true);
+    }
 
     if (postNativeIpadAction('open', hasLeftRail)) {
       return;
@@ -221,9 +285,18 @@
     }
   }
 
-  function close() {
+  function close(options) {
     state.open = false;
     syncRailTabVisualState();
+
+    if (typeof document !== 'undefined' && state.prevTitle) {
+      document.title = state.prevTitle;
+      state.prevTitle = '';
+    }
+
+    if (!(options && (options.syncHistory === false || options.preserveRoute === true)) && isPolicyReviewRoute()) {
+      syncHistoryRoute(false);
+    }
 
     if (postNativeIpadAction('close', Boolean(typeof document !== 'undefined' && document.querySelector('.left_bar')))) {
       return;
@@ -234,6 +307,14 @@
       if (wrap) {
         wrap.classList.remove('ws-poi-visible');
       }
+    }
+  }
+
+  function handleRouteChange() {
+    if (isPolicyReviewRoute()) {
+      open({ syncHistory: false });
+    } else if (state.open) {
+      close({ syncHistory: false });
     }
   }
 
@@ -262,7 +343,8 @@
         return;
       }
       if (state.open) {
-        close();
+        var isSameUnderlyingPage = Boolean(li.classList && li.classList.contains(SUSPENDED_ACTIVE_CLASS));
+        close(isSameUnderlyingPage ? undefined : { preserveRoute: true });
       }
     });
   }
@@ -447,7 +529,20 @@
       // Ignore extension storage errors
     }
 
-    close();
+    var currentPath = (typeof window !== 'undefined' && window.location && window.location.pathname)
+      ? String(window.location.pathname).toLowerCase()
+      : '';
+    var isAlreadyExpressPage = currentPath.indexOf('productmodem') !== -1;
+
+    if (isAlreadyExpressPage) {
+      close();
+      if (typeof window !== 'undefined' && window.location && typeof window.location.reload === 'function') {
+        window.location.reload();
+      }
+      return true;
+    }
+
+    close({ preserveRoute: true });
     if (typeof window !== 'undefined' && window.location) {
       window.location.href = resolveProductExpressUrl();
     }
@@ -459,23 +554,40 @@
     state.settings = settings || null;
     if (state.page === 'login') return;
 
-    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function' && !state.messageListenerBound) {
-      window.addEventListener('message', handlePoiMessage);
-      state.messageListenerBound = true;
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      if (!state.messageListenerBound) {
+        window.addEventListener('message', handlePoiMessage);
+        state.messageListenerBound = true;
+      }
+      if (!state.routeListenersBound) {
+        window.addEventListener('popstate', handleRouteChange);
+        window.addEventListener('hashchange', handleRouteChange);
+        state.routeListenersBound = true;
+      }
     }
 
     ensureLeftRailTab();
     if (state.page === 'home') {
       ensureHomeCard();
     }
+    if (isPolicyReviewRoute()) {
+      open({ syncHistory: false });
+    }
     observeDom();
   }
 
   function destroy() {
-    close();
-    if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function' && state.messageListenerBound) {
-      window.removeEventListener('message', handlePoiMessage);
-      state.messageListenerBound = false;
+    close({ preserveRoute: true });
+    if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+      if (state.messageListenerBound) {
+        window.removeEventListener('message', handlePoiMessage);
+        state.messageListenerBound = false;
+      }
+      if (state.routeListenersBound) {
+        window.removeEventListener('popstate', handleRouteChange);
+        window.removeEventListener('hashchange', handleRouteChange);
+        state.routeListenersBound = false;
+      }
     }
     if (state.observer) {
       state.observer.disconnect();
@@ -498,6 +610,7 @@
   }
 
   var api = {
+    ROUTE_HASH: ROUTE_HASH,
     init: init,
     open: open,
     close: close,
@@ -505,6 +618,9 @@
     isOpen: isOpen,
     destroy: destroy,
     resolvePoiUrl: resolvePoiUrl,
+    isPolicyReviewRoute: isPolicyReviewRoute,
+    buildRouteUrl: buildRouteUrl,
+    _handleRouteChange: handleRouteChange,
     _handlePoiMessage: handlePoiMessage,
     _resolveProductExpressUrl: resolveProductExpressUrl
   };

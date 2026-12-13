@@ -4014,3 +4014,166 @@ test('Policy Review header age input syncs with birthday and coverage cards laun
     global.localStorage = prevLS;
   }
 });
+
+test('PolicyReviewEnhancer gives Policy Review an independent #ws-policy-review route with history, direct entry, and early-init anti-flash', () => {
+  const vm = require('node:vm');
+  const prevDoc = global.document;
+  const prevWin = global.window;
+  const prevChrome = global.chrome;
+  const prevMut = global.MutationObserver;
+
+  const doc = buildMockDoc();
+  doc.title = '我的建议书 — 友邦人寿';
+
+  const leftBar = createMockElement('div', { classes: ['left_bar'] });
+  const ul = createMockElement('ul', { classes: ['left-header'] });
+  const propLi = createMockElement('li', { classes: ['myNewSis', 'left-header', 'bg_orange'] });
+  propLi.appendChild(createMockElement('p', { textContent: '我的建议书' }));
+  const custLi = createMockElement('li', { classes: ['myCustomer1', 'left-header'] });
+  custLi.appendChild(createMockElement('p', { textContent: '我的客户' }));
+  const goodStartLi = createMockElement('li', { classes: ['goodStart', 'left-header'] });
+  ul.appendChild(propLi);
+  ul.appendChild(custLi);
+  ul.appendChild(goodStartLi);
+  leftBar.appendChild(ul);
+  doc.body.appendChild(leftBar);
+
+  const winListeners = new Map();
+  const pushedUrls = [];
+  let reloadCalls = 0;
+
+  const win = {
+    location: {
+      pathname: '/NewSIS/SIS/web/myRecommendation/myRecommendationIndex.html',
+      search: '?foo=1',
+      hash: '',
+      href: '',
+      origin: 'https://m.aia.com.cn',
+      reload: () => { reloadCalls += 1; }
+    },
+    history: {
+      pushState: (_st, _title, url) => {
+        pushedUrls.push(url);
+        const hashIdx = url.indexOf('#');
+        win.location.hash = hashIdx >= 0 ? url.slice(hashIdx) : '';
+      }
+    },
+    addEventListener: (type, fn) => {
+      if (!winListeners.has(type)) winListeners.set(type, []);
+      winListeners.get(type).push(fn);
+    },
+    removeEventListener: (type, fn) => {
+      const list = winListeners.get(type) || [];
+      const idx = list.indexOf(fn);
+      if (idx !== -1) list.splice(idx, 1);
+    },
+    dispatchEvent: (type) => {
+      (winListeners.get(type) || []).slice().forEach((fn) => fn({ type }));
+    }
+  };
+
+  global.document = doc;
+  global.window = win;
+  global.chrome = { runtime: { getURL: (p) => 'chrome-extension://test-ext-id/' + p } };
+  global.MutationObserver = class { observe() {} disconnect() {} };
+
+  try {
+    // 1. Open pushes #ws-policy-review route, sets data-ws-route & title; clicking suspended same-page item exits route
+    PolicyReviewEnhancer.init('my-proposals', { enabled: true, policyReview: true });
+    const tab = ul.querySelector('.ws-policy-review-tab');
+    assert.ok(tab);
+
+    tab.click();
+    assert.equal(PolicyReviewEnhancer.isOpen(), true);
+    assert.equal(win.location.hash, '#ws-policy-review');
+    assert.equal(pushedUrls.at(-1), '/NewSIS/SIS/web/myRecommendation/myRecommendationIndex.html?foo=1#ws-policy-review');
+    assert.equal(doc.documentElement.dataset.wsRoute, 'policy-review');
+    assert.equal(doc.title, '保单检视 — 友邦 NewSIS');
+
+    propLi.click();
+    assert.equal(PolicyReviewEnhancer.isOpen(), false);
+    assert.equal(win.location.hash, '');
+    assert.equal(doc.documentElement.dataset.wsRoute, undefined);
+    assert.equal(doc.title, '我的建议书 — 友邦人寿');
+
+    // 2. popstate / hashchange syncs open & close without redundant pushState
+    const countBeforePop = pushedUrls.length;
+    win.location.hash = '#ws-policy-review';
+    win.dispatchEvent('popstate');
+    assert.equal(PolicyReviewEnhancer.isOpen(), true);
+    assert.equal(pushedUrls.length, countBeforePop);
+
+    win.location.hash = '';
+    win.dispatchEvent('hashchange');
+    assert.equal(PolicyReviewEnhancer.isOpen(), false);
+    assert.equal(pushedUrls.length, countBeforePop);
+
+    // 3. Direct init on #ws-policy-review or ?ws_route=policy-review auto-opens
+    PolicyReviewEnhancer.destroy();
+    win.location.hash = '#ws-policy-review';
+    const countBeforeDirect = pushedUrls.length;
+    PolicyReviewEnhancer.init('my-proposals', { enabled: true, policyReview: true });
+    assert.equal(PolicyReviewEnhancer.isOpen(), true);
+    assert.equal(pushedUrls.length, countBeforeDirect);
+
+    // 4. Cross-page navigation (other rail item or quick proposal jump) preserves #ws-policy-review in history
+    custLi.click();
+    assert.equal(PolicyReviewEnhancer.isOpen(), false);
+    assert.equal(win.location.hash, '#ws-policy-review', 'cross-page rail click must preserve #ws-policy-review for browser Back');
+
+    // Re-open and test quick proposal jump from non-express page -> preserves route
+    tab.click();
+    assert.equal(PolicyReviewEnhancer.isOpen(), true);
+    const frame = doc.getElementById('wsPolicyReviewFrame');
+    frame.contentWindow = { id: 'poi' };
+    PolicyReviewEnhancer._handlePoiMessage({
+      data: { type: 'ws_poi_quick_proposal', expressTab: '保障' },
+      source: frame.contentWindow,
+      origin: 'chrome-extension://test-ext-id'
+    });
+    assert.equal(PolicyReviewEnhancer.isOpen(), false);
+    assert.equal(win.location.hash, '#ws-policy-review');
+    assert.equal(win.location.href, '../productModem/productModemIndex.html');
+
+    // Quick proposal jump when already on productModemIndex.html -> clears hash & reloads
+    win.location.pathname = '/NewSIS/SIS/web/productModem/productModemIndex.html';
+    win.location.hash = '#ws-policy-review';
+    tab.click();
+    PolicyReviewEnhancer._handlePoiMessage({
+      data: { type: 'ws_poi_quick_proposal', expressTab: '财富' },
+      source: frame.contentWindow,
+      origin: 'chrome-extension://test-ext-id'
+    });
+    assert.equal(win.location.hash, '');
+    assert.equal(reloadCalls, 1);
+
+    // 5. early-init.js detects #ws-policy-review at document_start & theme CSS hides underlying page
+    const earlySrc = fs.readFileSync(path.join(ROOT, 'src/content/early-init.js'), 'utf8');
+    const earlyHtml = createMockElement('html');
+    const earlySandbox = {
+      window: {
+        location: { pathname: '/NewSIS/SIS/web/home/home.html', search: '', hash: '#ws-policy-review' },
+        addEventListener() {}
+      },
+      document: {
+        documentElement: earlyHtml,
+        readyState: 'complete',
+        addEventListener() {}
+      },
+      localStorage: { getItem: () => null, setItem() {} }
+    };
+    vm.runInNewContext(earlySrc, earlySandbox);
+    assert.equal(earlyHtml.classList.contains('ws-poi-open'), true);
+    assert.equal(earlyHtml.dataset.wsRoute, 'policy-review');
+
+    const themeCss = fs.readFileSync(path.join(ROOT, 'src/styles/wondersis-theme.css'), 'utf8');
+    assert.ok(themeCss.includes('html.ws-enabled.ws-poi-open body'));
+    assert.ok(themeCss.includes('html.ws-enabled.ws-poi-open .landing_page'));
+  } finally {
+    PolicyReviewEnhancer.destroy();
+    global.document = prevDoc;
+    global.window = prevWin;
+    global.chrome = prevChrome;
+    global.MutationObserver = prevMut;
+  }
+});

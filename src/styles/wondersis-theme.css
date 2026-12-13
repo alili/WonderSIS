@@ -808,6 +808,16 @@ html.ws-enabled.ws-theme-on.ws-poi-open .left_bar_rig {
   display: none !important;
 }
 
+html.ws-enabled.ws-poi-open body {
+  overflow: hidden !important;
+}
+
+html.ws-enabled.ws-poi-open .contain,
+html.ws-enabled.ws-poi-open .contain2,
+html.ws-enabled.ws-poi-open .landing_page {
+  visibility: hidden !important;
+}
+
 html.ws-enabled.ws-theme-on ul.left-header > li .ws-rail-icon {
   display: inline-flex !important;
   align-items: center !important;

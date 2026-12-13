@@ -29,12 +29,30 @@
     return 'other';
   }
 
+  function isPolicyReviewRoute(loc) {
+    var targetLoc = loc || (typeof window !== 'undefined' ? window.location : null);
+    if (!targetLoc) return false;
+    var hash = String(targetLoc.hash || '');
+    if (hash === '#ws-policy-review' || hash.indexOf('#ws-policy-review/') === 0) {
+      return true;
+    }
+    var search = String(targetLoc.search || '');
+    return /(?:^|[?&])ws_(?:route|page)=policy-review(?:&|$)/i.test(search);
+  }
+
   function applyEarlyFlags(settings) {
     var html = document.documentElement;
     if (!html) return;
-    html.dataset.wsPage = detectPage(window.location.pathname);
+    var page = detectPage(window.location.pathname);
+    html.dataset.wsPage = page;
     html.classList.toggle('ws-enabled', Boolean(settings.enabled));
     html.classList.toggle('ws-theme-on', Boolean(settings.enabled && settings.modernTheme));
+    var isPoiRoute = Boolean(settings.enabled && settings.policyReview !== false && page !== 'login' && isPolicyReviewRoute());
+    html.classList.toggle('ws-poi-open', isPoiRoute);
+    if (html.dataset) {
+      if (isPoiRoute) html.dataset.wsRoute = 'policy-review';
+      else delete html.dataset.wsRoute;
+    }
   }
 
   var initial = Object.assign({}, DEFAULT_SETTINGS);
