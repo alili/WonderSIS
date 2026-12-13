@@ -2476,6 +2476,10 @@ test('Policy Review renames 生存责任 to 领取计划 and aligns 缴费计划
   assert.ok(indexHtml.includes('.surv-kpi-box.kpi-pay-monthly'), 'index.html must style .kpi-pay-monthly');
   assert.ok(indexHtml.includes('.surv-kpi-box.kpi-pay-annual'), 'index.html must style .kpi-pay-annual');
   assert.ok(indexHtml.includes('.survival-plan-card .detail-scroll-body'), 'index.html must remove outer scroll box from .survival-plan-card');
+  assert.match(indexHtml, /\.plan-timeline-head\s*\{[^}]*flex-direction:\s*column;[^}]*min-height:\s*45px;/s, '.plan-timeline-head must stack title and pill vertically with min-height 45px');
+  assert.match(indexHtml, /\.payment-timeline-wrapper\s*\{[^}]*height:\s*400px;\s*max-height:\s*400px;/s, '.payment-timeline-wrapper must have fixed 400px height');
+  assert.match(indexHtml, /\.survival-timeline-scroll\s*\{[^}]*height:\s*400px;\s*max-height:\s*400px;/s, '.survival-timeline-scroll must have fixed 400px height');
+  assert.match(indexHtml, /#page\.page-compact \.survival-timeline-scroll\s*\{[^}]*height:\s*360px;\s*max-height:\s*360px;/s, 'compact mode must align all three timeline scrollboxes at 360px');
 
   // 2. 运行渲染函数校验 #payment-kpi-banner / #annual-summary-badges / 时间轴
   const makeClassList = () => {
@@ -2614,4 +2618,176 @@ test('Policy Review renames 生存责任 to 领取计划 and aligns 缴费计划
   sandbox.renderAnnualAndMonthlyCharts();
   assert.equal(kpiEl.classList.contains('has-care'), false, 'payment-kpi-banner should remove has-care when 长期合计 is 0');
   assert.equal(kpiEl.innerHTML.includes('长期总待交'), false);
+
+  // 场景 C：领取计划无逐年明细（空状态）时仍保持 .plan-timeline-head + .survival-timeline-scroll 对齐结构
+  sandbox.renderSurvivalResponsibility({}, {});
+  const emptySurvHtml = els.get('survival-responsibility-container').innerHTML;
+  assert.ok(emptySurvHtml.includes('class="plan-timeline-head"'), 'empty survival plan must still render .plan-timeline-head');
+  assert.ok(emptySurvHtml.includes('class="survival-timeline-scroll"'), 'empty survival plan must still render .survival-timeline-scroll');
+});
+
+test('Policy Review removes 更多设置, adds header birthday pill, skips collapsed modules on export, and renders/downloads health card', async () => {
+  const vm = require('node:vm');
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'src/poi/index.html'), 'utf8');
+  const appSrc = fs.readFileSync(path.join(ROOT, 'src/poi/static/app.js'), 'utf8');
+
+  assert.equal(indexHtml.includes('id="toolsDropdownWrap"'), false, '更多设置 dropdown must be removed');
+  assert.equal(indexHtml.includes('⚙️ 更多设置'), false, '更多设置 button must be removed');
+  assert.ok(indexHtml.includes('id="head-birthday-btn"'), 'header title must include birthday button');
+  assert.ok(indexHtml.includes('id="btn-health-card"') && indexHtml.includes('生成体检卡'), 'header actions must include 生成体检卡');
+  assert.ok(indexHtml.includes('id="healthCardModal"'), 'healthCardModal must exist');
+  assert.equal(/\sonclick\s*=/.test(indexHtml), false, 'index.html must not contain inline onclick handlers');
+
+  const els = new Map();
+  const makeNode = (id = '', extra = {}) => {
+    const classSet = new Set(extra.classes || []);
+    return {
+      id,
+      innerHTML: '',
+      textContent: extra.textContent || '',
+      style: Object.assign({}, extra.style || {}),
+      disabled: false,
+      children: [],
+      attrs: Object.assign({}, extra.attrs || {}),
+      classList: {
+        add: (...c) => c.forEach(x => classSet.add(x)),
+        remove: (...c) => c.forEach(x => classSet.delete(x)),
+        contains: (c) => classSet.has(c),
+        toggle: (c, f) => (f === undefined ? (classSet.has(c) ? (classSet.delete(c), false) : (classSet.add(c), true)) : (f ? (classSet.add(c), true) : (classSet.delete(c), false)))
+      },
+      getAttribute: (k) => (extra.attrs && k in extra.attrs ? extra.attrs[k] : null),
+      setAttribute: (k, v) => { if (extra.attrs) extra.attrs[k] = v; },
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      appendChild: () => {},
+      addEventListener: () => {},
+      click: () => {}
+    };
+  };
+
+  for (const id of [
+    'head-client-name', 'head-sub', 'head-birthday-btn', 'head-birthday-text',
+    'healthCardModal', 'health-card-capture', 'btn-download-health-card',
+    'footer-agent-name', 'footer-agent-contact', 'footer-agent-avatar-img',
+    'footer-agent-qrcode-wrap', 'footer-agent-qrcode-img', 'btn-export-page', 'report-export-wrap', 'page'
+  ]) {
+    els.set(id, makeNode(id));
+  }
+  els.get('head-birthday-btn').classList.add('is-empty');
+  els.get('footer-agent-name').textContent = '王顾问';
+  els.get('footer-agent-contact').textContent = '139-1234-5678';
+  els.get('footer-agent-avatar-img').attrs.src = './static/agent_avatar.png';
+  els.get('footer-agent-qrcode-wrap').classList.add('is-empty');
+
+  const downloads = [];
+  const fakeDoc = {
+    documentElement: { style: { setProperty() {} } },
+    body: makeNode('body'),
+    title: '',
+    getElementById: (id) => els.get(id) || null,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener: () => {},
+    createElement: (tag) => {
+      if (tag === 'a') {
+        return { href: '', download: '', click() { downloads.push({ href: this.href, download: this.download }); } };
+      }
+      return makeNode(tag);
+    }
+  };
+
+  let capturedTargets = [];
+  const sandbox = {
+    console, Math, Date, Set, Map, Array, Object, String, Number, Boolean, JSON, RegExp,
+    parseInt, parseFloat, isNaN, encodeURIComponent, decodeURIComponent,
+    setTimeout: (fn) => { if (typeof fn === 'function') fn(); return 0; },
+    clearTimeout: () => {},
+    alert: () => {},
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    indexedDB: undefined,
+    document: fakeDoc,
+    navigator: { userAgent: 'node' },
+    location: { search: '', href: 'http://localhost/' },
+    getComputedStyle: () => ({ getPropertyValue: () => '' }),
+    addEventListener() {}, removeEventListener() {},
+    echarts: { init: () => ({ setOption() {}, resize() {}, dispose() {} }), graphic: { LinearGradient: function () {} } },
+    html2canvas: (target, opts) => {
+      capturedTargets.push({ target, opts });
+      return Promise.resolve({ toDataURL: (mime) => `data:${mime};base64,TEST` });
+    }
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(appSrc, sandbox);
+  vm.runInContext('globalThis.state = state;', sandbox);
+
+  sandbox.state.model = {
+    meta: { 客户姓名: '王道含', 生成日期: '2026-07-29' },
+    overview: { 现金价值万元: '142.78', 累计已交保费万元: '170.79' },
+    person: {
+      name: '王道含',
+      personal: [
+        { 保单号: 'P000**2108', 公司: '招商信诺', 保险条款名称: '招商信诺和瑞五号终身寿险(分红型)', 险种类别: '人寿-终身寿险', 团个: '个人', 生效日期: '2023-08-26', 满期日期: '终身', 现金价值: '518,390.89', 主附险: '主险' },
+        { 保单号: 'C302**3801', 公司: '友邦人寿', 保险条款名称: '友邦优享年年年金保险', 险种类别: '年金-年金保险', 团个: '个人', 生效日期: '2024-05-31', 满期日期: '2066-05-31', 现金价值: '18,158.97', 主附险: '主险' },
+        { 保单号: 'H209**5566', 公司: '友邦人寿', 保险条款名称: '友邦传世无忧(2022)高端医疗保险', 险种类别: '健康-医疗保险', 团个: '个人', 生效日期: '2025-09-04', 满期日期: '2026-09-04', 现金价值: '0.00', 主附险: '主险' }
+      ],
+      group: [],
+      applicant: [],
+      dimensions: {
+        身故: { pure_text: '262.02万', accident_text: '770.42万' },
+        疾病: { text: '30万' },
+        医疗: { text: '802.39万' }
+      }
+    },
+    coverage_detail: {
+      生存金责任: {
+        未来年金明细: { 年度: ['2026年', '2027年'], 金额: [13.06, 24000] }
+      }
+    },
+    financials: {
+      现金价值合计: 1427800,
+      monthly: [
+        { 月份: '2027年5月', 保费合计: 12000, 明细: [{ 保单号: 'C302**3801', 保险公司: '友邦人寿', 保险条款名称: '友邦优享年年年金保险', 保费金额: 12000 }] }
+      ],
+      annual: { years: ['2027年'], values: [12000], details: {} }
+    },
+    company_catalog: {
+      友邦人寿: { hotline: '400-820-5588' },
+      招商信诺人寿: { hotline: '400-888-8288' }
+    }
+  };
+
+  // 1. 标题后生日显示联动
+  sandbox.updateHeaderClientName();
+  assert.equal(els.get('head-birthday-text').textContent, '设置生日');
+  assert.equal(els.get('head-birthday-btn').classList.contains('is-empty'), true);
+
+  sandbox.state.clientBirthday = '1990-05-12';
+  sandbox.updateHeaderClientName();
+  assert.ok(els.get('head-birthday-text').textContent.includes('1990-05-12') && els.get('head-birthday-text').textContent.includes('岁'));
+  assert.equal(els.get('head-birthday-btn').classList.contains('is-empty'), false);
+
+  // 2. 导出图片跳过完全折叠的一级模块
+  assert.ok(appSrc.includes('isCardFullyCollapsed'), 'exportPage must filter collapsed top-level cards');
+  assert.ok(appSrc.includes("row.style.gridTemplateColumns = '1fr'"), 'exportPage must expand single visible card in survival-payment-row');
+
+  // 3. 体检卡生成与下载
+  sandbox.openHealthCardModal();
+  assert.equal(els.get('healthCardModal').style.display, 'flex');
+  const cardHtml = els.get('health-card-capture').innerHTML;
+  assert.ok(cardHtml.includes('生成日期：') && cardHtml.includes('142.78 万元'), 'health card must render date and cash value');
+  assert.ok(cardHtml.includes('当前保障主险单数') && cardHtml.includes('3 <small'), 'health card must render policy count');
+  assert.ok(cardHtml.includes('保障维度分布与核心保额') && cardHtml.includes('终身寿险') && cardHtml.includes('医疗保险'));
+  assert.ok(cardHtml.includes('2027 年保单月历提醒') && cardHtml.includes('1月') && cardHtml.includes('12月'));
+  assert.ok(cardHtml.includes('领 2.4万') && cardHtml.includes('交 1.2万'), 'calendar must show 2027 payout and payment reminders');
+  assert.ok(cardHtml.includes('400-820-5588') && cardHtml.includes('400-888-8288'), 'health card must show event-grouped insurer hotlines');
+  assert.ok(cardHtml.includes('王顾问') && cardHtml.includes('139-1234-5678'), 'health card must show advisor contact');
+
+  sandbox.downloadHealthCardImage();
+  await new Promise(r => setTimeout(r, 0));
+  assert.equal(capturedTargets.length, 1);
+  assert.equal(capturedTargets[0].target.id, 'health-card-capture');
+  assert.equal(downloads.length, 1);
+  assert.ok(downloads[0].download.includes('家庭保单体检卡') && downloads[0].download.endsWith('.png'));
 });

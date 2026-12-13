@@ -2121,6 +2121,19 @@ function updateHeaderClientName() {
   if (subEl) {
     subEl.textContent = dateStr;
   }
+  const bdayBtn = document.getElementById('head-birthday-btn');
+  const bdayText = document.getElementById('head-birthday-text');
+  if (bdayBtn && bdayText) {
+    const bday = getClientBirthday();
+    if (bday) {
+      const age = calcAgeForYear(new Date().getFullYear(), bday);
+      bdayText.textContent = age ? `${bday} (${age})` : bday;
+      bdayBtn.classList.remove('is-empty');
+    } else {
+      bdayText.textContent = '设置生日';
+      bdayBtn.classList.add('is-empty');
+    }
+  }
   document.title = `${displayName} 的保单检视报告`;
 }
 
@@ -3268,13 +3281,18 @@ function renderAnnualAndMonthlyCharts() {
   const monthlyBadgeEl = document.getElementById('monthly-subhead-badge');
   if (monthlyBadgeEl) {
     if (peakMonthNames.length > 0) {
-      monthlyBadgeEl.textContent = `高峰 ${peakMonthNames.slice(0, 2).join('、')}`;
+      const txt = `高峰 ${peakMonthNames.slice(0, 2).join('、')}`;
+      monthlyBadgeEl.textContent = txt;
+      monthlyBadgeEl.title = txt;
       monthlyBadgeEl.style.display = 'inline-block';
     } else if (monthlyTotal > 0) {
-      monthlyBadgeEl.textContent = `合计 ${respFmtAmt(monthlyTotal)}`;
+      const txt = `合计 ${respFmtAmt(monthlyTotal)}`;
+      monthlyBadgeEl.textContent = txt;
+      monthlyBadgeEl.title = txt;
       monthlyBadgeEl.style.display = 'inline-block';
     } else {
       monthlyBadgeEl.textContent = '';
+      monthlyBadgeEl.title = '';
       monthlyBadgeEl.style.display = 'none';
     }
   }
@@ -3286,13 +3304,18 @@ function renderAnnualAndMonthlyCharts() {
   const annualBadgeEl = document.getElementById('annual-subhead-badge');
   if (annualBadgeEl) {
     if (validYearItems.length > 0 && validYearItems[0].val > 0) {
-      annualBadgeEl.textContent = `首年 ${respFmtAmt(validYearItems[0].val)}`;
+      const txt = `首年 ${respFmtAmt(validYearItems[0].val)}`;
+      annualBadgeEl.textContent = txt;
+      annualBadgeEl.title = txt;
       annualBadgeEl.style.display = 'inline-block';
     } else if (tenYrTotal > 0) {
-      annualBadgeEl.textContent = `合计 ${respFmtAmt(tenYrTotal)}`;
+      const txt = `合计 ${respFmtAmt(tenYrTotal)}`;
+      annualBadgeEl.textContent = txt;
+      annualBadgeEl.title = txt;
       annualBadgeEl.style.display = 'inline-block';
     } else {
       annualBadgeEl.textContent = '';
+      annualBadgeEl.title = '';
       annualBadgeEl.style.display = 'none';
     }
   }
@@ -5224,7 +5247,7 @@ function generateSurvivalResponsibilityHtml(survival, survivalSum, customBirthda
             <span>📅 未来领取给付时间轴</span>
             <span class="plan-timeline-sub">(${mergedTimelineList.length}个给付年度${ageSpanText})</span>
           </div>
-          ${payBadge ? `<span class="plan-timeline-pill is-survival">${payBadge}</span>` : ''}
+          ${payBadge ? `<span class="plan-timeline-pill is-survival" title="${esc(payBadge)}">${payBadge}</span>` : ''}
         </div>
         <div class="survival-timeline-scroll">
           <div class="survival-timeline-box">
@@ -5274,53 +5297,63 @@ function generateSurvivalResponsibilityHtml(survival, survivalSum, customBirthda
     const hasMature = parseAmtNum(matureAmt) > 0;
     const hasAnnuity = parseAmtNum(annuityAmt) > 0;
     const hasCare = parseAmtNum(careAmt) > 0;
-    if (hasMature || hasAnnuity || hasCare) {
-      timelineHtml = `
-        <div class="survival-timeline-box" style="margin-top:12px;">
-          ${hasCare ? `
-            <div class="survival-timeline-item">
-              <div class="survival-timeline-dot"></div>
-              <div class="survival-timeline-header">
-                <span class="survival-timeline-year">关爱金/特别保险金</span>
-                <span class="survival-timeline-amt" style="color:#1D4ED8;">${respFmtAmt(careAmt)}</span>
-              </div>
-              <div class="survival-timeline-chip" style="background:#EFF6FF;border:1px solid #BFDBFE;">
-                <span style="color:#1E40AF;font-weight:700;">生存关爱金 / 特别生存金给付</span>
-                <span style="font-weight:800;color:#1D4ED8;">${respFmtAmt(careAmt)}</span>
-              </div>
+    const fallbackBody = (hasMature || hasAnnuity || hasCare) ? `
+      <div class="survival-timeline-box">
+        ${hasCare ? `
+          <div class="survival-timeline-item">
+            <div class="survival-timeline-dot"></div>
+            <div class="survival-timeline-header">
+              <span class="survival-timeline-year">关爱金/特别保险金</span>
+              <span class="survival-timeline-amt" style="color:#1D4ED8;">${respFmtAmt(careAmt)}</span>
             </div>
-          ` : ''}
-          ${hasAnnuity ? `
-            <div class="survival-timeline-item">
-              <div class="survival-timeline-dot"></div>
-              <div class="survival-timeline-header">
-                <span class="survival-timeline-year">年金给付利益</span>
-                <span class="survival-timeline-amt">${respFmtAmt(annuityAmt)}</span>
-              </div>
-              <div class="survival-timeline-chip">
-                <span>年金与生存利益储备</span>
-                <span style="font-weight:700;color:#047857;">${respFmtAmt(annuityAmt)}</span>
-              </div>
+            <div class="survival-timeline-chip" style="background:#EFF6FF;border:1px solid #BFDBFE;">
+              <span style="color:#1E40AF;font-weight:700;">生存关爱金 / 特别生存金给付</span>
+              <span style="font-weight:800;color:#1D4ED8;">${respFmtAmt(careAmt)}</span>
             </div>
-          ` : ''}
-          ${hasMature ? `
-            <div class="survival-timeline-item is-mature">
-              <div class="survival-timeline-dot"></div>
-              <div class="survival-timeline-header">
-                <span class="survival-timeline-year">满期保险金</span>
-                <span class="survival-timeline-amt" style="color:#78350F;font-weight:800;">${respFmtAmt(matureAmt)}</span>
-              </div>
-              <div class="survival-timeline-chip" style="background:#FEF3C7;border:1px solid #FCD34D;">
-                <span style="color:#78350F;font-weight:700;">满期确定性给付</span>
-                <span style="font-weight:900;color:#78350F;">${respFmtAmt(matureAmt)}</span>
-              </div>
+          </div>
+        ` : ''}
+        ${hasAnnuity ? `
+          <div class="survival-timeline-item">
+            <div class="survival-timeline-dot"></div>
+            <div class="survival-timeline-header">
+              <span class="survival-timeline-year">年金给付利益</span>
+              <span class="survival-timeline-amt">${respFmtAmt(annuityAmt)}</span>
             </div>
-          ` : ''}
+            <div class="survival-timeline-chip">
+              <span>年金与生存利益储备</span>
+              <span style="font-weight:700;color:#047857;">${respFmtAmt(annuityAmt)}</span>
+            </div>
+          </div>
+        ` : ''}
+        ${hasMature ? `
+          <div class="survival-timeline-item is-mature">
+            <div class="survival-timeline-dot"></div>
+            <div class="survival-timeline-header">
+              <span class="survival-timeline-year">满期保险金</span>
+              <span class="survival-timeline-amt" style="color:#78350F;font-weight:800;">${respFmtAmt(matureAmt)}</span>
+            </div>
+            <div class="survival-timeline-chip" style="background:#FEF3C7;border:1px solid #FCD34D;">
+              <span style="color:#78350F;font-weight:700;">满期确定性给付</span>
+              <span style="font-weight:900;color:#78350F;">${respFmtAmt(matureAmt)}</span>
+            </div>
+          </div>
+        ` : ''}
+      </div>
+    ` : `<div class="cat-empty-tip" style="padding:24px;text-align:center;">暂无未来生存金/年金领取计划</div>`;
+
+    timelineHtml = `
+      <div>
+        <div class="plan-timeline-head">
+          <div class="plan-timeline-title">
+            <span>📅 未来领取给付时间轴</span>
+            <span class="plan-timeline-sub">(${(hasMature || hasAnnuity || hasCare) ? '按保单给付汇总' : '暂无逐年明细'})</span>
+          </div>
         </div>
-      `;
-    } else {
-      timelineHtml = `<div class="cat-empty-tip" style="padding:20px;text-align:center;">暂无未来生存金/年金领取计划</div>`;
-    }
+        <div class="survival-timeline-scroll">
+          ${fallbackBody}
+        </div>
+      </div>
+    `;
   }
 
   return `
@@ -6478,6 +6511,7 @@ window.exportPage = function () {
           #annual-timeline-container,
           .survival-timeline-scroll {
             width: 100% !important;
+            height: 400px !important;
             max-height: 400px !important;
             overflow: hidden !important;
             box-sizing: border-box !important;
@@ -6505,13 +6539,58 @@ window.exportPage = function () {
           .footer-agent-qrcode-wrap.is-empty {
             display: none !important;
           }
+          .head-birthday-pill.is-empty {
+            display: none !important;
+          }
         `;
         clonedDoc.head.appendChild(overrideStyle);
 
-        // 2. 移除顶部栏上传按钮、设置下拉菜单及所有标记为 .no-export 的交互控件
+        // 2. 先同步复制 Canvas（避免后续移除折叠卡片造成 canvas 索引错位）
+        const origCanvases = el.querySelectorAll('canvas');
+        const clonedCanvases = clonedDoc.querySelectorAll('#report-export-wrap canvas');
+        origCanvases.forEach((origCanvas, i) => {
+          const clonedCanvas = clonedCanvases[i];
+          if (clonedCanvas) {
+            clonedCanvas.width = origCanvas.width;
+            clonedCanvas.height = origCanvas.height;
+            const ctx = clonedCanvas.getContext('2d');
+            if (ctx) {
+              ctx.imageSmoothingEnabled = true;
+              ctx.imageSmoothingQuality = 'high';
+              ctx.drawImage(origCanvas, 0, 0);
+            }
+          }
+        });
+
+        // 3. 移除顶部栏操作区、设置下拉菜单及所有标记为 .no-export 的交互控件
         clonedDoc.querySelectorAll('header .actions, .modal-overlay, .dropdown-menu, .no-export, script').forEach(n => n.remove());
 
-        // 2.1 若用户隐藏或收起了 TODO 待办模块（或已将全部待办隐藏），导出长图时彻底隐藏整个 TODO 卡片
+        // 3.1 隐藏完全折叠的一级模块（含保障概览 / 全生命周期时间轴 / 领取计划 / 缴费计划 / 保单清单 / 保司解析 / TODO）
+        const isCardFullyCollapsed = (cardEl) => {
+          if (!cardEl) return false;
+          if (cardEl.classList.contains('card-collapsed')) return true;
+          const blocks = Array.from(cardEl.querySelectorAll('.collapsible-block-content'));
+          if (!blocks.length) return false;
+          return blocks.every(b => b.style.display === 'none' || b.classList.contains('collapsed'));
+        };
+        const clonedOverview = clonedDoc.getElementById('t-overview');
+        if (clonedOverview) {
+          clonedOverview.querySelectorAll('.card').forEach(card => {
+            if (isCardFullyCollapsed(card)) {
+              card.remove();
+            }
+          });
+          clonedOverview.querySelectorAll('.survival-payment-row').forEach(row => {
+            const remCards = row.querySelectorAll('.card');
+            if (remCards.length === 0) {
+              row.remove();
+            } else if (remCards.length === 1) {
+              row.style.gridTemplateColumns = '1fr';
+            }
+          });
+        }
+
+        // 3.2 若用户隐藏或收起了 TODO 待办模块（或已将全部待办隐藏），导出长图时彻底隐藏整个 TODO 卡片
         const origTodoBlock = document.getElementById('block-insights');
         const clonedTodoCard = clonedDoc.getElementById('card-todo-insights');
         const hasVisibleTodos = clonedTodoCard ? clonedTodoCard.querySelectorAll('#insights .insight, #insights .cat-empty-tip:not(.no-export)').length > 0 : false;
@@ -6568,23 +6647,6 @@ window.exportPage = function () {
             card.style.opacity = '1';
           });
         }
-
-        // 5. 确保所有 ECharts 与 Sparkline Canvas 图像完整清晰复制
-        const origCanvases = el.querySelectorAll('canvas');
-        const clonedCanvases = clonedDoc.querySelectorAll('#report-export-wrap canvas');
-        origCanvases.forEach((origCanvas, i) => {
-          const clonedCanvas = clonedCanvases[i];
-          if (clonedCanvas) {
-            clonedCanvas.width = origCanvas.width;
-            clonedCanvas.height = origCanvas.height;
-            const ctx = clonedCanvas.getContext('2d');
-            if (ctx) {
-              ctx.imageSmoothingEnabled = true;
-              ctx.imageSmoothingQuality = 'high';
-              ctx.drawImage(origCanvas, 0, 0);
-            }
-          }
-        });
       }
     }).then(canvas => {
       const a = document.createElement('a');
@@ -6604,6 +6666,438 @@ window.exportPage = function () {
       }
     });
   }, 80);
+};
+
+/* ---------- 家庭保单体检卡（生成、月历提醒、事件保司热线与图片下载） ---------- */
+const FALLBACK_INSURER_HOTLINES = [
+  ['友邦', '400-820-5588'],
+  ['平安', '95511'],
+  ['中国人寿', '95519'],
+  ['国寿', '95519'],
+  ['太保', '95500'],
+  ['太平洋', '95500'],
+  ['太平', '95589'],
+  ['新华', '95567'],
+  ['泰康', '95522'],
+  ['人保', '95518'],
+  ['招商信诺', '400-888-8288'],
+  ['瑞众', '400-818-5588'],
+  ['华夏', '400-818-5588'],
+  ['众安', '1010-9955'],
+  ['中意', '400-888-9888'],
+  ['同方全球', '400-888-8288'],
+  ['中信保诚', '95558'],
+  ['工银安盛', '400-888-8080'],
+  ['中宏', '400-883-8038'],
+  ['中英', '400-880-0088'],
+  ['阳光', '95510'],
+  ['中邮', '400-890-9999'],
+];
+
+function lookupInsurerHotline(companyName, policy, model) {
+  const direct = String(policy?.company_info?.hotline || '').trim();
+  if (direct && !direct.includes('官方客服热线')) return direct;
+
+  const comp = String(companyName || policy?.公司 || '').trim();
+  const catalog = model?.company_catalog || {};
+  if (comp) {
+    const clean = comp.replace(/(?:保险)?(?:股份)?有限公司.*$/, '').replace(/(?:人寿|财险|产险|保险|寿险)$/, '');
+    for (const [k, info] of Object.entries(catalog)) {
+      if (!info?.hotline || String(info.hotline).includes('官方客服热线')) continue;
+      if (k === comp || info.full_name === comp || info.short === comp || k.includes(clean) || comp.includes(k.replace(/(?:人寿|财险|产险|保险|寿险)$/, ''))) {
+        return info.hotline;
+      }
+    }
+    for (const [kw, num] of FALLBACK_INSURER_HOTLINES) {
+      if (comp.includes(kw)) return num;
+    }
+  }
+  return direct || '详询保单官方客服';
+}
+
+function buildNextYearCalendarData(model) {
+  const metaDate = String(model?.meta?.生成日期 || '');
+  const mRepY = metaDate.match(/(\d{4})/);
+  const reportYear = mRepY ? parseInt(mRepY[1], 10) : new Date().getFullYear();
+  const nextYear = reportYear + 1;
+  const nextYearStr = String(nextYear);
+
+  const months = Array.from({ length: 12 }, (_, i) => ({
+    month: i + 1,
+    payments: [],
+    payouts: [],
+    payTotal: 0,
+    payoutTotal: 0,
+  }));
+
+  const parseMonthFromDate = (dateStr) => {
+    const mm = String(dateStr || '').match(/\d{4}[-/.年](\d{1,2})/);
+    if (!mm) return 1;
+    const m = parseInt(mm[1], 10);
+    return (m >= 1 && m <= 12) ? m : 1;
+  };
+
+  // 1. 下一年缴费提醒：优先月度明细，补充年度计划与单保单年度保费
+  const seenPayKeys = new Set();
+  const monthlyList = model?.financials?.monthly || [];
+  for (const row of monthlyList) {
+    const ym = String(row?.月份 || '').match(/(\d{4})年(\d{1,2})月/);
+    if (!ym || parseInt(ym[1], 10) !== nextYear) continue;
+    const mIdx = parseInt(ym[2], 10) - 1;
+    if (mIdx < 0 || mIdx >= 12) continue;
+    const items = Array.isArray(row.明细) && row.明细.length > 0
+      ? row.明细
+      : ((parseFloat(row.保费合计) || parseFloat(row.保费金额) || 0) > 0
+          ? [{ 保单号: row.保单号, 保险公司: row.保险公司, 保费金额: row.保费合计 || row.保费金额, 保险条款名称: row.保险条款名称 || row.保单号 }]
+          : []);
+    for (const it of items) {
+      const amt = parseFloat(it?.保费金额) || 0;
+      if (amt <= 0) continue;
+      const key = `${it.保单号 || ''}_${it.保险条款名称 || ''}`;
+      seenPayKeys.add(key);
+      months[mIdx].payments.push({
+        name: it.保险条款名称 || it.保单号 || '待交保费',
+        company: it.保险公司 || '',
+        amount: amt,
+      });
+      months[mIdx].payTotal += amt;
+    }
+  }
+
+  const buckets = getModelPolicyBuckets(model);
+  const allMainPolicies = buckets.allMain || [];
+  const annualDetails = model?.financials?.annual?.details?.[nextYearStr] || [];
+  for (const it of annualDetails) {
+    const amt = parseFloat(it?.保费金额) || 0;
+    if (amt <= 0) continue;
+    const key = `${it.保单号 || ''}_${it.保险条款名称 || ''}`;
+    if (seenPayKeys.has(key)) continue;
+    seenPayKeys.add(key);
+    const matchedPol = allMainPolicies.find(p => (it.保单号 && p.保单号 === it.保单号) || (it.保险条款名称 && p.保险条款名称 === it.保险条款名称));
+    const mIdx = parseMonthFromDate(matchedPol?.生效日期) - 1;
+    months[mIdx].payments.push({
+      name: it.保险条款名称 || it.保单号 || '年度续期保费',
+      company: it.保险公司 || matchedPol?.公司 || '',
+      amount: amt,
+    });
+    months[mIdx].payTotal += amt;
+  }
+
+  // 2. 下一年领取提醒：从个人/成员生存金明细提取
+  const modelsToScan = (model?.is_family && Array.isArray(model?.members_models) && model.members_models.length > 0)
+    ? model.members_models
+    : [model];
+
+  const payoutSources = [
+    ['未来年金明细', '年金'],
+    ['未来关爱金/特别保险金明细', '关爱金'],
+    ['未来满期保险金明细', '满期金'],
+  ];
+
+  for (const mItem of modelsToScan) {
+    const surv = mItem?.coverage_detail?.['生存金责任'] || {};
+    const mBuckets = getModelPolicyBuckets(mItem);
+    const insuredMain = mBuckets.insuredMain || [];
+
+    for (const [tlKey, label] of payoutSources) {
+      const tl = surv[tlKey];
+      if (!tl || !Array.isArray(tl.年度)) continue;
+      tl.年度.forEach((yStr, idx) => {
+        const yMatch = String(yStr || '').match(/(\d{4})/);
+        if (!yMatch || parseInt(yMatch[1], 10) !== nextYear) return;
+        const amt = parseFloat(tl.金额?.[idx]) || 0;
+        if (amt <= 0) return;
+
+        let targetPol = null;
+        if (label === '满期金') {
+          targetPol = insuredMain.find(p => String(p.满期日期 || '').startsWith(nextYearStr));
+        } else {
+          targetPol = insuredMain.find(p => {
+            const txt = `${p.险种类别 || ''}${p.保险条款名称 || ''}`;
+            const effY = parseInt(String(p.生效日期 || '').match(/(\d{4})/)?.[1] || '0', 10);
+            const matStr = String(p.满期日期 || '');
+            const matY = matStr.includes('终身') ? 9999 : parseInt(matStr.match(/(\d{4})/)?.[1] || '9999', 10);
+            return /年金|养老|两全|生存/.test(txt) && (!effY || effY <= nextYear) && matY >= nextYear;
+          });
+        }
+
+        const dateStr = label === '满期金' ? (targetPol?.满期日期 || targetPol?.生效日期) : targetPol?.生效日期;
+        const mIdx = parseMonthFromDate(dateStr) - 1;
+        months[mIdx].payouts.push({
+          type: label,
+          name: targetPol?.保险条款名称 || label,
+          amount: amt,
+        });
+        months[mIdx].payoutTotal += amt;
+      });
+    }
+  }
+
+  const yearPayTotal = months.reduce((s, m) => s + m.payTotal, 0);
+  const yearPayoutTotal = months.reduce((s, m) => s + m.payoutTotal, 0);
+  return { nextYear, months, yearPayTotal, yearPayoutTotal };
+}
+
+function buildEventInsurerContacts(model) {
+  const buckets = getModelPolicyBuckets(model);
+  const allMain = buckets.allMain || [];
+  const ownerName = model?.meta?.客户姓名 || model?.person?.name || '';
+
+  const eventDefs = [
+    { key: 'medical', title: '🏥 住院 / 门急诊医疗理赔', match: (p, txt) => /医疗|住院|门诊|津贴|护理/.test(txt) },
+    { key: 'disease', title: '🧬 确诊重大疾病 / 轻中症', match: (p, txt) => (/重疾|疾病/.test(txt) && !/医疗/.test(txt)) || (p.covered_dims || []).includes('疾病') },
+    { key: 'accident', title: '⚡ 意外身故 / 伤残 / 交通意外', match: (p, txt) => /意外/.test(txt) || (p.保障责任 || []).some(r => /意外/.test(r.责任 || '') && parsePolicyMoneyVal(r.金额) > 0) && /两全/.test(txt) },
+    { key: 'death', title: '🛡️ 身故 / 全残传承理赔', match: (p, txt) => /终身寿|定期寿|寿险/.test(txt) || hasDeathBenefit(p) },
+    { key: 'survival', title: '💰 年金领取 / 满期金 / 保全', match: (p, txt) => /年金|养老|两全/.test(txt) },
+  ];
+
+  return eventDefs.map(ev => {
+    const seen = new Set();
+    const policies = [];
+    for (const p of allMain) {
+      const name = p.保险条款名称 || p.条款名称 || '';
+      const cat = p.险种类别 || '';
+      const txt = `${name}${cat}`;
+      if (!ev.match(p, txt)) continue;
+      const comp = p.公司 || '在案保司';
+      const pNo = p.保单号 || '';
+      const uniq = `${comp}_${pNo}_${name}`;
+      if (seen.has(uniq)) continue;
+      seen.add(uniq);
+      const isFam = isFamilyInsuredPolicy(p, ownerName);
+      const roleTag = p.团个 === '团体' ? '团体' : (isFam ? `家人·${p.被保人 || ''}` : '');
+      policies.push({
+        company: comp,
+        hotline: lookupInsurerHotline(comp, p, model),
+        name,
+        policyNo: pNo,
+        tag: roleTag,
+      });
+    }
+    return { key: ev.key, title: ev.title, policies };
+  }).filter(ev => ev.policies.length > 0);
+}
+
+function buildHealthCardHtml(model) {
+  const m = model || state.model;
+  if (!m) return '';
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const rawName = m.meta?.客户姓名 || m.person?.name || '客户';
+  const displayName = getMaskedName(rawName);
+  const buckets = getModelPolicyBuckets(m, rawName);
+
+  const insuredCnt = buckets.insuredMain.length;
+  const personalCnt = buckets.personalMain.length;
+  const groupCnt = buckets.groupMain.length;
+  const familyCnt = buckets.familyMain.length;
+  const totalCv = Math.max(Number(m.financials?.['现金价值合计']) || 0, (parseFloat(m.overview?.['现金价值万元']) || 0) * 10000);
+
+  // 维度分布统计
+  const pyrOrder = ['终身寿险', '养老年金', '教育金/年金', '意外伤害', '重疾/疾病', '医疗保险', '定期寿险'];
+  const pyrCounts = Object.fromEntries(pyrOrder.map(k => [k, 0]));
+  for (const p of buckets.insuredMain) {
+    const cat = classifyPyramidCategory(p);
+    if (pyrCounts[cat] !== undefined) pyrCounts[cat]++;
+  }
+
+  const dims = m.person?.dimensions || {};
+  const pureDeathText = dims['身故']?.pure_text || dims['身故']?.text || '0元';
+  const accDeathText = dims['身故']?.accident_text || dims['身故']?.text || '0元';
+  const disText = dims['疾病']?.text || '0元';
+  const medText = dims['医疗']?.text || '0元';
+
+  // 下一年月历视图
+  const cal = buildNextYearCalendarData(m);
+
+  // 事件对应保单及保司联系方式
+  const events = buildEventInsurerContacts(m);
+
+  // 专属顾问信息（与页面底部同步）
+  const agentName = (document.getElementById('footer-agent-name')?.textContent || '专属保险规划顾问').trim();
+  const agentContact = (document.getElementById('footer-agent-contact')?.textContent || '138-0000-0000').trim();
+  const agentAvatar = document.getElementById('footer-agent-avatar-img')?.getAttribute('src') || './static/agent_avatar.png';
+  const qrWrap = document.getElementById('footer-agent-qrcode-wrap');
+  const qrImg = document.getElementById('footer-agent-qrcode-img');
+  const hasQr = qrWrap && !qrWrap.classList.contains('is-empty') && qrImg && qrImg.getAttribute('src');
+
+  return `
+    <div class="hc-banner">
+      <div>
+        <div class="hc-title">🪪 ${esc(displayName)} · 家庭保单体检卡</div>
+        <div class="hc-sub">保障全景速览 · 缴费领取月历 · 理赔服务通讯录</div>
+      </div>
+      <div class="hc-dates">
+        <div>生成日期：<b>${esc(todayStr)}</b></div>
+        ${m.meta?.生成日期 ? `<div>报告基准：${esc(m.meta.生成日期)}</div>` : ''}
+      </div>
+    </div>
+
+    <div class="hc-body">
+      <!-- 核心指标 -->
+      <div class="hc-kpi-grid">
+        <div class="hc-kpi-box">
+          <div class="hc-kpi-label">当前保障主险单数</div>
+          <div class="hc-kpi-val">${insuredCnt} <small style="font-size:12px;font-weight:700;">件</small></div>
+          <div class="hc-kpi-sub">个人 ${personalCnt} 件 · 团体 ${groupCnt} 件${familyCnt > 0 ? ` · 为家人 ${familyCnt} 件` : ''}</div>
+        </div>
+        <div class="hc-kpi-box is-highlight">
+          <div class="hc-kpi-label">累计现金价值</div>
+          <div class="hc-kpi-val">${esc(fmtPolicyValueDisplay(totalCv))}</div>
+          <div class="hc-kpi-sub">确定性保单储蓄现价储备</div>
+        </div>
+        <div class="hc-kpi-box">
+          <div class="hc-kpi-label">${cal.nextYear} 年收支提醒</div>
+          <div class="hc-kpi-val" style="font-size:14px;">领 ${esc(fmtCompShortAmt(cal.yearPayoutTotal))} / 交 ${esc(fmtCompShortAmt(cal.yearPayTotal))}</div>
+          <div class="hc-kpi-sub">提前预留资金，避免断保漏领</div>
+        </div>
+      </div>
+
+      <!-- 保障维度分布 -->
+      <div class="hc-section">
+        <div class="hc-section-head">
+          <span class="hc-section-title">🏛️ 保障维度分布与核心保额</span>
+          <span class="hc-section-sub">本人被保主险 ${insuredCnt} 件</span>
+        </div>
+        <div class="hc-dim-chips">
+          ${pyrOrder.map(k => {
+            const cnt = pyrCounts[k];
+            return `
+              <div class="hc-dim-chip ${cnt > 0 ? 'is-active' : ''}">
+                <span>${esc(k)}</span>
+                <span>${cnt > 0 ? `${cnt} 件` : '未配'}</span>
+              </div>
+            `;
+          }).join('')}
+        </div>
+        <div class="hc-quota-pills">
+          <span class="hc-quota-pill">纯身故：<b>${esc(pureDeathText)}</b></span>
+          <span class="hc-quota-pill">意外身故：<b>${esc(accDeathText)}</b></span>
+          <span class="hc-quota-pill">重大疾病：<b>${esc(disText)}</b></span>
+          <span class="hc-quota-pill">住院医疗：<b>${esc(medText)}</b></span>
+        </div>
+      </div>
+
+      <!-- 下一年月历视图（缴费与领取提醒） -->
+      <div class="hc-section">
+        <div class="hc-section-head">
+          <span class="hc-section-title">📅 ${cal.nextYear} 年保单月历提醒（缴费 &amp; 领取）</span>
+          <span class="hc-section-sub">合计待交 ${esc(fmtCompShortAmt(cal.yearPayTotal))} · 预计领取 ${esc(fmtCompShortAmt(cal.yearPayoutTotal))}</span>
+        </div>
+        <div class="hc-cal-grid">
+          ${cal.months.map(mo => {
+            const hasEv = mo.payments.length > 0 || mo.payouts.length > 0;
+            return `
+              <div class="hc-cal-cell ${hasEv ? 'has-event' : ''}">
+                <div class="hc-cal-month">
+                  <span>${mo.month}月</span>
+                </div>
+                ${mo.payments.map(p => `
+                  <div class="hc-cal-pill is-pay">💳 交 ${esc(fmtCompShortAmt(p.amount))} · ${esc(p.name)}</div>
+                `).join('')}
+                ${mo.payouts.map(g => `
+                  <div class="hc-cal-pill is-payout">💰 领 ${esc(fmtCompShortAmt(g.amount))} · ${esc(g.type)}</div>
+                `).join('')}
+                ${!hasEv ? '<div class="hc-cal-empty">本月无待交/领取</div>' : ''}
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+
+      <!-- 不同保险事件对应的保单保司联系方式 -->
+      <div class="hc-section">
+        <div class="hc-section-head">
+          <span class="hc-section-title">📞 出险与保全 · 保司官方服务热线</span>
+          <span class="hc-section-sub">建议收藏备用，遇事按场景一键联系对应保司</span>
+        </div>
+        <div class="hc-event-list">
+          ${events.length > 0 ? events.map(ev => `
+            <div class="hc-event-row">
+              <div class="hc-event-name">${esc(ev.title)}</div>
+              <div class="hc-event-policies">
+                ${ev.policies.map(pol => `
+                  <div class="hc-event-policy-item">
+                    <span><b>${esc(pol.company)}</b> · ${esc(pol.name)}${pol.policyNo ? ` (${esc(pol.policyNo)})` : ''}${pol.tag ? ` <span class="fm-sub-tag">${esc(pol.tag)}</span>` : ''}</span>
+                    <span class="hc-hotline-badge">☎️ ${esc(pol.hotline)}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          `).join('') : '<div style="font-size:12px;color:#64748B;">暂无在案保单记录</div>'}
+        </div>
+      </div>
+
+      <!-- 专属顾问联系方式 -->
+      <div class="hc-advisor-footer">
+        <div class="hc-advisor-left">
+          <img src="${esc(agentAvatar)}" alt="专属顾问头像" class="hc-advisor-avatar">
+          <div>
+            <div style="font-size:13.5px;font-weight:800;color:#0F172A;">${esc(agentName)}</div>
+            <div style="font-size:12px;color:#334155;margin-top:2px;">📱 专属顾问联系方式：<b>${esc(agentContact)}</b></div>
+            <div style="font-size:10.5px;color:#64748B;margin-top:2px;">理赔协助 · 保单保全 · 年度家庭保障检视服务</div>
+          </div>
+        </div>
+        ${hasQr ? `<img src="${esc(qrImg.getAttribute('src'))}" alt="顾问微信二维码" class="hc-advisor-qr">` : ''}
+      </div>
+    </div>
+  `;
+}
+
+window.openHealthCardModal = function () {
+  if (!state.model) {
+    alert('暂无保单分析数据，请先上传保单检视报告 (PDF) 后再生成体检卡！');
+    return;
+  }
+  const captureEl = document.getElementById('health-card-capture');
+  if (captureEl) {
+    captureEl.innerHTML = buildHealthCardHtml(state.model);
+  }
+  const modal = document.getElementById('healthCardModal');
+  if (modal) {
+    modal.style.display = 'flex';
+  }
+};
+
+window.closeHealthCardModal = function () {
+  const modal = document.getElementById('healthCardModal');
+  if (modal) {
+    modal.style.display = 'none';
+  }
+};
+
+window.downloadHealthCardImage = function () {
+  const el = document.getElementById('health-card-capture');
+  if (!el || !state.model) return;
+  const btn = document.getElementById('btn-download-health-card');
+  const origHtml = btn ? btn.innerHTML : '📥 下载体检卡图片';
+  if (btn) {
+    btn.innerHTML = '⏳ 正在生成...';
+    btn.disabled = true;
+  }
+  const rawClient = state.model?.meta?.客户姓名 || state.model?.person?.name || '客户';
+  const clientName = getMaskedName(rawClient);
+  const todayStr = new Date().toISOString().slice(0, 10);
+
+  html2canvas(el, {
+    scale: 3,
+    useCORS: true,
+    backgroundColor: '#FFFFFF',
+    logging: false,
+    windowWidth: 780,
+  }).then(canvas => {
+    const a = document.createElement('a');
+    a.href = canvas.toDataURL('image/png');
+    a.download = `${clientName}_家庭保单体检卡_${todayStr}.png`;
+    a.click();
+  }).catch(err => {
+    console.error('下载体检卡失败:', err);
+    alert('生成体检卡图片失败，请稍后重试');
+  }).finally(() => {
+    if (btn) {
+      btn.innerHTML = origHtml;
+      btn.disabled = false;
+    }
+  });
 };
 
 window.triggerAvatarUpload = function () {
@@ -7786,6 +8280,9 @@ function renderInsurersLibraryList() {
       case "setLifecycleRange": window.setLifecycleRange?.(arg); break;
       case "setLifecycleMember": window.setLifecycleMember?.(idx); break;
       case "exportPage": window.exportPage?.(); break;
+      case "openHealthCardModal": window.openHealthCardModal?.(); break;
+      case "closeHealthCardModal": window.closeHealthCardModal?.(); break;
+      case "downloadHealthCardImage": window.downloadHealthCardImage?.(); break;
       case "setPageWidth": window.setPageWidth?.(arg); break;
       case "toggleToolsDropdown": window.toggleToolsDropdown?.(e); break;
       case "closeToolsDropdown": window.closeToolsDropdown?.(); break;
