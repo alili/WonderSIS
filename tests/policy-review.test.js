@@ -2066,3 +2066,236 @@ test('Policy Review completeness bullet bars align benchmark line at left 1/3 wi
   // tax: 7200 / 14400 = 0.5 => 16.67% width, warn (amber)
   assert.ok(html.includes('bullet-fill warn" style="width:16.67%;"'));
 });
+
+test('Policy Review detail modal omits holistic banner, separates policies into tabs, and structures core coverage', () => {
+  const vm = require('node:vm');
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'src/poi/index.html'), 'utf8');
+  const appSrc = fs.readFileSync(path.join(ROOT, 'src/poi/static/app.js'), 'utf8');
+
+  assert.equal(indexHtml.includes('.dimension-holistic-banner'), false, 'index.html must remove .dimension-holistic-banner');
+  assert.ok(indexHtml.includes('.policy-detail-tabs'), 'index.html must define .policy-detail-tabs');
+  assert.ok(indexHtml.includes('.core-duty-grid'), 'index.html must define .core-duty-grid');
+  assert.equal(/\sonclick\s*=/.test(indexHtml), false, 'index.html must not contain inline onclick handlers');
+
+  const makeClassList = (initial = []) => {
+    const set = new Set(initial);
+    return {
+      add: (...cls) => cls.forEach(c => set.add(c)),
+      remove: (...cls) => cls.forEach(c => set.delete(c)),
+      contains: (c) => set.has(c),
+      toggle: (c, force) => {
+        if (force === undefined) {
+          if (set.has(c)) { set.delete(c); return false; }
+          set.add(c); return true;
+        }
+        if (force) set.add(c); else set.delete(c);
+        return !!force;
+      }
+    };
+  };
+
+  const tabNodes = [];
+  const panelNodes = [];
+  const rowNodes = [];
+
+  const makeFakeNode = (id = '') => {
+    const node = {
+      id,
+      innerHTML: '',
+      textContent: '',
+      style: {},
+      classList: makeClassList(),
+      querySelector: () => null,
+      querySelectorAll: (selector) => {
+        if (id === 'modalBody') {
+          if (selector === '.policy-detail-tab-btn') return tabNodes;
+          if (selector === '.policy-detail-panel') return panelNodes;
+          if (selector === '.policy-modal-row') return rowNodes;
+        }
+        return [];
+      },
+      addEventListener() {},
+      appendChild() {},
+      setAttribute() {},
+      getAttribute: () => null
+    };
+    return node;
+  };
+
+  const els = new Map();
+  for (const id of ['policyModal', 'modalTitle', 'modalBody']) {
+    els.set(id, makeFakeNode(id));
+  }
+
+  const fakeDoc = {
+    documentElement: { style: { setProperty() {} } },
+    body: makeFakeNode('body'),
+    getElementById: (id) => els.get(id) || null,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener() {},
+    createElement: () => makeFakeNode()
+  };
+
+  const sandbox = {
+    console, Math, Date, Set, Map, Array, Object, String, Number, Boolean, JSON, RegExp,
+    parseInt, parseFloat, isNaN, encodeURIComponent, decodeURIComponent,
+    setTimeout: () => 0, clearTimeout: () => {},
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    indexedDB: undefined,
+    document: fakeDoc,
+    navigator: { userAgent: 'node' },
+    location: { search: '', href: 'http://localhost/' },
+    addEventListener() {}, removeEventListener() {},
+    echarts: { init: () => ({ setOption() {}, resize() {}, dispose() {} }), graphic: { LinearGradient: function () {} } }
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(appSrc, sandbox);
+  vm.runInContext('globalThis.state = state;', sandbox);
+
+  assert.equal(typeof sandbox.generateDimensionHolisticAnalysis, 'undefined', 'generateDimensionHolisticAnalysis must be removed');
+  assert.equal(typeof sandbox.toggleSinglePolicyDetailCard, 'undefined', 'toggleSinglePolicyDetailCard must be removed');
+  assert.equal(typeof sandbox.toggleAllPolicyDetailCards, 'undefined', 'toggleAllPolicyDetailCards must be removed');
+  assert.equal(typeof sandbox.switchPolicyDetailTab, 'function', 'switchPolicyDetailTab must be exposed');
+
+  sandbox.state.model = {
+    meta: { 客户姓名: '王道含' },
+    is_family: false,
+    person: {
+      name: '王道含',
+      personal: [
+        {
+          保单号: 'P-MULTI',
+          公司: '友邦人寿',
+          保险条款名称: '友邦传世重疾',
+          险种类别: '健康-疾病保险',
+          身故受益人: '法定',
+          团个: '个人',
+          生效日期: '2022-01-01',
+          满期日期: '终身',
+          主附险: '主险',
+          保障责任: [
+            { 序号: '01', 责任: '重大疾病保险金', 金额: '300,000.00' },
+            { 序号: '02', 责任: '轻症疾病保险金', 金额: '90,000.00' },
+            { 序号: '03', 责任: '特定医疗津贴', 金额: '5,000.00' },
+            { 序号: '04', 责任: '阶段给付保险金', 金额: '100,000.00-300,000.00*' },
+            { 序号: '05', 责任: '被保人轻症豁免保费', 金额: '-' }
+          ],
+          详情: {
+            保障项: [
+              {
+                主附险: '主险',
+                条款名称: '友邦传世重疾',
+                保障责任: [
+                  { 序号: '01', 责任: '重大疾病保险金', 金额: '300,000.00' },
+                  { 序号: '02', 责任: '轻症疾病保险金', 金额: '90,000.00' }
+                ]
+              },
+              {
+                主附险: '附加险',
+                条款名称: '附加重疾豁免',
+                保障责任: [
+                  { 序号: '01', 责任: '被保人轻症豁免保费', 金额: '-' }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          保单号: 'P-SINGLE',
+          公司: '平安人寿',
+          保险条款名称: '平安福重疾',
+          险种类别: '健康-疾病保险',
+          身故受益人: '配偶 100%',
+          团个: '个人',
+          生效日期: '2023-05-01',
+          满期日期: '终身',
+          主附险: '主险',
+          保障责任: [
+            { 序号: '01', 责任: '重大疾病保险金', 金额: '200,000.00' }
+          ]
+        },
+        {
+          保单号: 'P-EMPTY',
+          公司: '泰康人寿',
+          保险条款名称: '团体补充重疾',
+          险种类别: '健康-疾病保险',
+          身故受益人: '',
+          团个: '团体',
+          生效日期: '2024-01-01',
+          满期日期: '2025-01-01',
+          主附险: '主险',
+          保障责任: []
+        }
+      ],
+      group: [],
+      applicant: []
+    },
+    coverage_detail: {},
+    coverage_summary: {}
+  };
+
+  sandbox.openPolicyDetailModal('重疾/疾病');
+  assert.equal(els.get('modalTitle').textContent, '【重疾/疾病】包含保单详情（共 3 件）');
+
+  const html = els.get('modalBody').innerHTML;
+  // 去掉保障全景与折叠按钮
+  assert.equal(html.includes('保障全景'), false, 'modal must not render 保障全景');
+  assert.equal(html.includes('dimension-holistic-banner'), false, 'modal must not render dimension-holistic-banner');
+  assert.equal(html.includes('toggleAllPolicyDetailCards'), false, 'modal must not render toggleAllPolicyDetailCards');
+
+  // 单品透视按保单分 Tab 页
+  assert.equal((html.match(/role="tab"/g) || []).length, 3, 'should render 3 policy tabs');
+  assert.equal((html.match(/role="tabpanel"/g) || []).length, 3, 'should render 3 policy tab panels');
+  assert.ok(html.includes('id="policy-detail-tab-0"'));
+  assert.ok(html.includes('id="policy-detail-tab-1"'));
+  assert.ok(html.includes('id="policy-detail-tab-2"'));
+  assert.ok(html.includes('class="policy-detail-tab-btn active"'));
+  assert.ok(html.includes('id="policy-detail-panel-0"'));
+  assert.ok(html.includes('id="policy-detail-panel-1"') && html.includes('style="display:none;"'));
+
+  // 结构化核心责任与金额格式化
+  assert.ok(html.includes('class="core-coverage-box"'));
+  assert.ok(html.includes('class="core-duty-group-head"'), 'multi-item policy should render group headers');
+  assert.ok(html.includes('30 万元'));
+  assert.ok(html.includes('9 万元'));
+  assert.ok(html.includes('按合同约定'));
+  assert.ok(html.includes('class="core-duty-grid is-single"'), 'single-duty policy should use is-single grid');
+  assert.ok(html.includes('保单报告未列出逐项责任明细'), 'empty-duty policy should show fallback description');
+
+  // 测试直接格式化的辅助函数
+  assert.equal(sandbox.formatCoreDutyAmount('5,000.00').text, '5,000 元');
+  assert.equal(sandbox.formatCoreDutyAmount('100,000.00-300,000.00*').text, '10 万元 ~ 30 万元*');
+
+  // 验证 switchPolicyDetailTab 状态切换
+  for (let i = 0; i < 3; i++) {
+    const attrs = { 'data-idx': String(i), 'aria-selected': i === 0 ? 'true' : 'false' };
+    tabNodes.push({
+      classList: makeClassList(i === 0 ? ['policy-detail-tab-btn', 'active'] : ['policy-detail-tab-btn']),
+      setAttribute: (k, v) => { attrs[k] = v; },
+      getAttribute: (k) => attrs[k] ?? null,
+      attrs
+    });
+    panelNodes.push({
+      classList: makeClassList(i === 0 ? ['policy-detail-panel', 'active'] : ['policy-detail-panel']),
+      style: { display: i === 0 ? 'block' : 'none' },
+      getAttribute: (k) => (k === 'data-idx' ? String(i) : null)
+    });
+    rowNodes.push({
+      classList: makeClassList(i === 0 ? ['policy-modal-row', 'is-active'] : ['policy-modal-row']),
+      getAttribute: (k) => (k === 'data-idx' ? String(i) : null)
+    });
+  }
+
+  sandbox.switchPolicyDetailTab(1);
+  assert.equal(tabNodes[0].classList.contains('active'), false);
+  assert.equal(tabNodes[0].attrs['aria-selected'], 'false');
+  assert.equal(tabNodes[1].classList.contains('active'), true);
+  assert.equal(tabNodes[1].attrs['aria-selected'], 'true');
+  assert.equal(panelNodes[0].style.display, 'none');
+  assert.equal(panelNodes[1].style.display, 'block');
+  assert.equal(rowNodes[0].classList.contains('is-active'), false);
+  assert.equal(rowNodes[1].classList.contains('is-active'), true);
+});

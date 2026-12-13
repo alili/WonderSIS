@@ -529,10 +529,9 @@ function openPolicyDetailModal(categoryKey, memberIdx = null) {
     body.innerHTML = `<div style="text-align:center;padding:30px 0;color:var(--gray);">当前客户暂未配置【${categoryKey}】类别的保单。</div>`;
   } else {
     const aiBenefits = [];
-    const holistic = generateDimensionHolisticAnalysis(categoryKey, filtered, m);
 
     body.innerHTML = `
-      <!-- 表格区域（带横向自适应滚动容器） -->
+      <!-- 表格区域（带横向自适应滚动容器，点击行可联动切换下方保单 Tab） -->
       <div class="policy-modal-table-wrap">
         <table class="policy-modal-table">
           <thead>
@@ -548,7 +547,7 @@ function openPolicyDetailModal(categoryKey, memberIdx = null) {
             </tr>
           </thead>
           <tbody>
-            ${filtered.map(p => `<tr>
+            ${filtered.map((p, idx) => `<tr class="policy-modal-row${idx === 0 ? ' is-active' : ''}" data-poi-click="switchPolicyDetailTab" data-idx="${idx}">
               ${m.is_family ? `<td><span class="tag tag-mid member-tag" style="white-space:nowrap;">${esc(p.member_name || "本人")}</span></td>` : ""}
               <td style="white-space:nowrap;"><b>${esc(p.公司)}</b></td>
               <td><span style="font-weight:700;color:var(--deep);">${esc(p.保险条款名称)}</span></td>
@@ -562,93 +561,76 @@ function openPolicyDetailModal(categoryKey, memberIdx = null) {
         </table>
       </div>
 
-      <!-- 🧠 维度综合深度全景剖析看板（配置充足度 / 交叉重叠 / 风险防御画像） -->
-      <div class="dimension-holistic-banner">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:6px;">
-          <div style="font-weight:800;font-size:13.5px;color:var(--deep);display:flex;align-items:center;gap:6px;">
-            <span class="ai-badge">保障全景</span> 【${esc(categoryKey)}】维度配置全景透视与深度剖析
-          </div>
-          <span style="font-size:11.5px;color:var(--gray);">定位：<b>${esc(holistic.keyTheme)}</b></span>
-        </div>
-
-        <div class="holistic-stats-grid">
-          <div class="holistic-stat-item">
-            <div style="font-size:11px;color:var(--gray);">🛡️ 维度构成规模</div>
-            <div style="font-size:12.5px;font-weight:800;color:var(--deep);margin-top:2px;">
-              ${holistic.totalCount} 份 (个人 ${holistic.personalCount} | 团体 ${holistic.groupCount})
-            </div>
-          </div>
-          <div class="holistic-stat-item">
-            <div style="font-size:11px;color:var(--gray);">📊 配置状态评估</div>
-            <div style="font-size:12px;font-weight:800;color:var(--deep);margin-top:2px;">
-              ${esc(holistic.configStatus)}
-            </div>
-          </div>
-          <div class="holistic-stat-item">
-            <div style="font-size:11px;color:var(--gray);">${holistic.isMedical ? '⚖️ 险种理赔属性' : '⚖️ 受益人架构'}</div>
-            <div style="font-size:12px;font-weight:800;margin-top:2px;">
-              ${holistic.isMedical
-        ? `<span style="color:#0284C7;">报销补偿型（给付本人）</span>`
-        : (holistic.legalBenCount > 0 ? `<span style="color:#DC2626;">⚠️ ${holistic.legalBenCount} 份法定受益人</span>` : `<span style="color:#059669;">✓ 全部已明确指定</span>`)}
-            </div>
-          </div>
-        </div>
-
-        <div style="font-size:12px;color:var(--deep);line-height:1.65;margin-bottom:10px;padding:8px 12px;background:var(--card);border-radius:8px;border:1px solid var(--line);">
-          ${holistic.overviewText}
-        </div>
-
-        <div style="display:flex;flex-direction:column;gap:6px;">
-          <div class="ai-pill-block ai-pill-green">
-            <div class="ai-pill-label">🟢 维度优势与保障效能:</div>
-            <div>${esc(holistic.highlightPoint)}</div>
-          </div>
-          <div class="ai-pill-block ai-pill-amber">
-            <div class="ai-pill-label">🟡 维度关注要点与交叉审查:</div>
-            <div>${esc(holistic.cautionPoint)}</div>
-          </div>
-          <div class="ai-pill-block ai-pill-blue">
-            <div class="ai-pill-label">💡 综合防御建议:</div>
-            <div>${esc(holistic.strategyPoint)}</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 单张保单单品透视（带一键折叠与结构化卡片排版） -->
-      <div style="display:flex;justify-content:space-between;align-items:center;margin:16px 0 10px;flex-wrap:wrap;gap:8px;">
+      <!-- 单张保单单品透视（按保单分 Tab 页展示） -->
+      <div class="policy-detail-section-head">
         <h4 style="font-size:13px;margin:0;display:flex;align-items:center;gap:6px;color:var(--ink);font-weight:800;">
-          <span class="ai-badge">单品透视</span> 在案保单单品特点与专业评价
+          <span class="ai-badge">单品透视</span> <span>在案保单单品详情</span>
         </h4>
-        <button class="policy-toggle-expand-btn" id="btn-toggle-all-policy-details" data-poi-click="toggleAllPolicyDetailCards">
-          <span id="txt-toggle-all-policy-details">➕ 展开详细条款</span>
-        </button>
+        <span class="policy-detail-section-hint">共 ${filtered.length} 份保单${filtered.length > 1 ? ' · 点击标签切换查看' : ''}</span>
       </div>
 
-      <div style="display:flex;flex-direction:column;gap:10px;">
+      <div class="policy-detail-tabs" role="tablist">
+        ${filtered.map((p, idx) => `
+          <button
+            type="button"
+            class="policy-detail-tab-btn${idx === 0 ? ' active' : ''}"
+            id="policy-detail-tab-${idx}"
+            role="tab"
+            aria-selected="${idx === 0 ? 'true' : 'false'}"
+            aria-controls="policy-detail-panel-${idx}"
+            data-poi-click="switchPolicyDetailTab"
+            data-idx="${idx}"
+            title="${esc(p.公司 || '')} · ${esc(p.保险条款名称 || '')}">
+            <span class="policy-detail-tab-meta">
+              <span class="policy-detail-tab-index">${idx + 1}</span>
+              <span class="policy-detail-tab-company">${esc(p.公司 || '在案保司')}</span>
+              ${p.团个 === '团体' ? '<span class="policy-detail-tab-group">团</span>' : ''}
+            </span>
+            <span class="policy-detail-tab-name">${esc(p.保险条款名称 || `保单 ${idx + 1}`)}</span>
+          </button>
+        `).join("")}
+      </div>
+
+      <div class="policy-detail-panels">
         ${filtered.map((p, idx) => {
           const ai = aiBenefits.find(b =>
             (b.policy_name && p.保险条款名称 && (b.policy_name.includes(p.保险条款名称) || p.保险条款名称.includes(b.policy_name))) ||
             (b.company === p.公司 && b.policy_name && p.保险条款名称 && b.policy_name.slice(0, 4) === p.保险条款名称.slice(0, 4))
           ) || {};
 
-          return `
-            <div class="ai-compact-policy-card" id="policy-card-${idx}">
-              <div class="ai-compact-header" style="cursor:pointer;" data-poi-click="toggleSinglePolicyDetailCard" data-idx="${idx}">
-                <div class="ai-compact-title">
-                  <span>📄 <b>${esc(p.公司)}</b> · ${esc(p.保险条款名称)}</span>
-                </div>
-                <div style="display:flex;gap:6px;align-items:center;">
-                  ${p.主附险 === '附加险' || p.is_rider ? '<span class="tag-rider">附</span>' : ''}
-                  ${p.团个 === '团体' ? "<span class='tag tag-mid tag-nowrap'>团体</span>" : "<span class='tag tag-ok tag-nowrap'>个人</span>"}
-                  ${getBeneficiaryBadgeHtml(p.身故受益人, p)}
-                  <button class="policy-toggle-expand-btn" style="margin-left:4px;" data-poi-click="toggleSinglePolicyDetailCard" data-idx="${idx}" data-stop="1">
-                    <span id="arrow-policy-detail-${idx}">▾ 详情</span>
-                  </button>
-                </div>
-              </div>
+          const metaParts = [];
+          if (m.is_family && p.member_name) metaParts.push(`<span>被保成员：<b>${esc(p.member_name)}</b></span>`);
+          if (p.保单号) metaParts.push(`<span>保单号：<b>${esc(p.保单号)}</b></span>`);
+          if (p.生效日期) metaParts.push(`<span>生效：<b>${esc(p.生效日期)}</b></span>`);
+          if (p.满期日期) metaParts.push(`<span>满期：<b>${esc(p.满期日期)}</b></span>`);
 
-              <div style="padding:2px 0;">
-                ${getPolicySingleFeatureHtml(p, ai, idx)}
+          return `
+            <div
+              class="policy-detail-panel${idx === 0 ? ' active' : ''}"
+              id="policy-detail-panel-${idx}"
+              role="tabpanel"
+              aria-labelledby="policy-detail-tab-${idx}"
+              data-idx="${idx}"
+              style="${idx === 0 ? '' : 'display:none;'}">
+              <div class="ai-compact-policy-card policy-detail-card" id="policy-card-${idx}">
+                <div class="ai-compact-header policy-detail-card-head">
+                  <div class="policy-detail-card-title-group">
+                    <div class="ai-compact-title">
+                      <span>📄 <b>${esc(p.公司)}</b> · ${esc(p.保险条款名称)}</span>
+                    </div>
+                    ${metaParts.length > 0 ? `<div class="policy-detail-meta-strip">${metaParts.join("")}</div>` : ''}
+                  </div>
+                  <div class="policy-detail-card-badges">
+                    ${getCategoryBadgeHtml(p.险种类别)}
+                    ${p.主附险 === '附加险' || p.is_rider ? '<span class="tag-rider">附</span>' : ''}
+                    ${p.团个 === '团体' ? "<span class='tag tag-mid tag-nowrap'>团体</span>" : "<span class='tag tag-ok tag-nowrap'>个人</span>"}
+                    ${getBeneficiaryBadgeHtml(p.身故受益人, p)}
+                  </div>
+                </div>
+
+                <div class="policy-detail-card-body">
+                  ${getPolicySingleFeatureHtml(p, ai, idx)}
+                </div>
               </div>
             </div>
           `;
@@ -660,198 +642,242 @@ function openPolicyDetailModal(categoryKey, memberIdx = null) {
   modal.classList.add("active");
 }
 
-window.toggleSinglePolicyDetailCard = function (idx) {
-  const body = document.getElementById(`policy-detail-body-${idx}`);
-  const arrow = document.getElementById(`arrow-policy-detail-${idx}`);
-  if (!body) return;
-  const isHide = body.style.display === 'none' || body.style.display === '';
-  body.style.display = isHide ? 'block' : 'none';
-  if (arrow) arrow.textContent = isHide ? '▴ 收起' : '▾ 详情';
+window.switchPolicyDetailTab = function (idx) {
+  const targetIdx = Number(idx);
+  if (isNaN(targetIdx)) return;
+  const root = document.getElementById("modalBody") || document;
+
+  root.querySelectorAll(".policy-detail-tab-btn").forEach((btn, i) => {
+    const bIdx = btn.getAttribute("data-idx");
+    const active = (bIdx !== null ? Number(bIdx) : i) === targetIdx;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-selected", active ? "true" : "false");
+  });
+
+  root.querySelectorAll(".policy-detail-panel").forEach((panel, i) => {
+    const pIdx = panel.getAttribute("data-idx");
+    const active = (pIdx !== null ? Number(pIdx) : i) === targetIdx;
+    panel.classList.toggle("active", active);
+    panel.style.display = active ? "block" : "none";
+  });
+
+  root.querySelectorAll(".policy-modal-row").forEach((row, i) => {
+    const rIdx = row.getAttribute("data-idx");
+    const active = (rIdx !== null ? Number(rIdx) : i) === targetIdx;
+    row.classList.toggle("is-active", active);
+  });
 };
 
-window.toggleAllPolicyDetailCards = function () {
-  const allBodies = document.querySelectorAll('[id^="policy-detail-body-"]');
-  const btnTxt = document.getElementById('txt-toggle-all-policy-details');
-  if (allBodies.length === 0) return;
-
-  const anyHide = Array.from(allBodies).some(b => b.style.display === 'none' || b.style.display === '');
-  const nextDisplay = anyHide ? 'block' : 'none';
-
-  allBodies.forEach(b => {
-    b.style.display = nextDisplay;
-  });
-
-  document.querySelectorAll('[id^="arrow-policy-detail-"]').forEach(arrow => {
-    arrow.textContent = anyHide ? '▴ 收起' : '▾ 详情';
-  });
-
-  if (btnTxt) {
-    btnTxt.textContent = anyHide ? '➖ 折叠详细条款' : '➕ 展开详细条款';
+function formatSingleDutyNumber(rawToken) {
+  const cleaned = String(rawToken || "").trim();
+  const hasStar = cleaned.endsWith("*");
+  const numStr = cleaned.replace(/\*$/, "").replace(/,/g, "");
+  const num = Number(numStr);
+  if (!numStr || isNaN(num) || num <= 0) return null;
+  if (num >= 10000) {
+    const w = num / 10000;
+    const wStr = (w % 1 === 0 ? String(w) : w.toFixed(2).replace(/\.?0+$/, ""));
+    return `${wStr} 万元${hasStar ? "*" : ""}`;
   }
-};
+  return `${num.toLocaleString()} 元${hasStar ? "*" : ""}`;
+}
+
+function formatCoreDutyAmount(rawAmt) {
+  if (rawAmt === undefined || rawAmt === null) {
+    return { text: "按合同约定", title: "", isMuted: true };
+  }
+  const s = String(rawAmt).trim();
+  if (!s || s === "-" || s === "—" || s === "是" || s === "0" || s === "0.00") {
+    return { text: "按合同约定", title: "", isMuted: true };
+  }
+  if (/[万元]/.test(s)) {
+    return { text: s, title: s, isMuted: false };
+  }
+  const rangeMatch = s.match(/^([\d,]+(?:\.\d+)?\*?)\s*[-~～—]\s*([\d,]+(?:\.\d+)?\*?)$/);
+  if (rangeMatch) {
+    const left = formatSingleDutyNumber(rangeMatch[1]);
+    const right = formatSingleDutyNumber(rangeMatch[2]);
+    if (left && right) {
+      return { text: `${left} ~ ${right}`, title: `${s} 元`, isMuted: false };
+    }
+  }
+  const single = formatSingleDutyNumber(s);
+  if (single) {
+    return { text: single, title: `${s} 元`, isMuted: false };
+  }
+  return { text: s, title: s, isMuted: false };
+}
+
+function extractPolicyDutyGroups(p) {
+  const rawItems = Array.isArray(p?.详情?.保障项) ? p.详情.保障项 : [];
+  const validGroups = rawItems
+    .map(item => ({
+      title: String(item?.条款名称 || p?.保险条款名称 || "").trim(),
+      isRider: item?.主附险 === "附加险",
+      duties: Array.isArray(item?.保障责任) ? item.保障责任.filter(r => r && (r.责任 || r.名称)) : []
+    }))
+    .filter(g => g.duties.length > 0);
+
+  if (validGroups.length > 1) {
+    return validGroups;
+  }
+
+  const flatDuties = Array.isArray(p?.保障责任) ? p.保障责任.filter(r => r && (r.责任 || r.名称)) : [];
+  if (flatDuties.length > 0) {
+    return [{ title: "", isRider: false, duties: flatDuties }];
+  }
+  return [];
+}
+
+function renderCoreCoverageHtml(p, ai) {
+  const groups = extractPolicyDutyGroups(p);
+  const totalCount = groups.reduce((acc, g) => acc + g.duties.length, 0);
+
+  if (groups.length > 0) {
+    const multiGroup = groups.length > 1;
+    const groupsHtml = groups.map(group => {
+      const groupHead = multiGroup ? `
+        <div class="core-duty-group-head">
+          <span class="${group.isRider ? 'tag-rider' : 'tag-main'}">${group.isRider ? '附加险' : '主险'}</span>
+          <span class="core-duty-group-title">${esc(group.title)}</span>
+          <span class="core-duty-group-count">${group.duties.length} 项</span>
+        </div>
+      ` : '';
+
+      const itemsHtml = group.duties.map((r, i) => {
+        const seq = String(r.序号 || (i + 1)).padStart(2, "0");
+        const dutyName = String(r.责任 || r.名称 || "").trim();
+        const amtInfo = formatCoreDutyAmount(r.金额);
+        return `
+          <div class="core-duty-item">
+            <div class="core-duty-main">
+              <span class="core-duty-seq">${esc(seq)}</span>
+              <span class="core-duty-name">${esc(dutyName)}</span>
+            </div>
+            <span class="core-duty-amt${amtInfo.isMuted ? ' is-muted' : ''}"${amtInfo.title ? ` title="${esc(amtInfo.title)}"` : ''}>${esc(amtInfo.text)}</span>
+          </div>
+        `;
+      }).join("");
+
+      return `
+        <div class="core-duty-group">
+          ${groupHead}
+          <div class="core-duty-grid${group.duties.length === 1 ? ' is-single' : ''}">
+            ${itemsHtml}
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    return `
+      <div class="core-coverage-box">
+        <div class="core-coverage-head">
+          <span class="core-coverage-title">核心责任</span>
+          <span class="core-coverage-count">共 ${totalCount} 项责任</span>
+        </div>
+        ${groupsHtml}
+      </div>
+    `;
+  }
+
+  const aiText = String(ai?.core_coverage || "").trim();
+  if (aiText) {
+    const parts = aiText.split(/[；;\n]+/).map(s => s.trim()).filter(Boolean);
+    if (parts.length > 1) {
+      return `
+        <div class="core-coverage-box">
+          <div class="core-coverage-head">
+            <span class="core-coverage-title">核心责任</span>
+            <span class="core-coverage-count">共 ${parts.length} 项说明</span>
+          </div>
+          <div class="core-duty-grid">
+            ${parts.map((part, i) => `
+              <div class="core-duty-item">
+                <div class="core-duty-main">
+                  <span class="core-duty-seq">${String(i + 1).padStart(2, "0")}</span>
+                  <span class="core-duty-name">${esc(part)}</span>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      `;
+    }
+    return `
+      <div class="core-coverage-box">
+        <div class="core-coverage-head">
+          <span class="core-coverage-title">核心责任</span>
+        </div>
+        <div class="core-coverage-fallback">${esc(aiText)}</div>
+      </div>
+    `;
+  }
+
+  return `
+    <div class="core-coverage-box">
+      <div class="core-coverage-head">
+        <span class="core-coverage-title">核心责任</span>
+      </div>
+      <div class="core-coverage-fallback">涵盖该险种标准合同责任约定（保单报告未列出逐项责任明细）。</div>
+    </div>
+  `;
+}
 
 function getPolicySingleFeatureHtml(p, ai, idx) {
   const isDeath = hasDeathBenefit(p);
   const isLegalBen = isDeath && String(p.身故受益人 || '').includes('法定');
 
-  const core = ai?.core_coverage || (p.保障责任?.[0]?.责任 ? p.保障责任.map(r => r.责任 + (r.金额 ? ' ' + r.金额 : '')).join('；') : "涵盖该险种标准合同责任约定。");
   const highlight = ai?.rights_highlights || "";
   const caveat = ai?.caveats || "";
   const advice = ai?.action_advice || "";
 
-  return `
-    <div>
-      <!-- 🟢 核心保障（直观常驻展示） -->
-      <div style="font-size:12.5px;line-height:1.6;color:var(--deep);padding:4px 6px;background:rgba(16,185,129,0.06);border-radius:6px;border-left:3px solid #10B981;margin-bottom:6px;">
-        <span style="color:#047857;font-weight:800;">【核心责任】</span>
-        <span>${esc(core)}</span>
+  const notes = [];
+  if (highlight) {
+    notes.push(`
+      <div class="ai-pill-block ai-pill-green">
+        <div class="ai-pill-label">✨ 亮点与权益特征:</div>
+        <div>${esc(highlight)}</div>
       </div>
-
-      <!-- 折叠详细剖析区域 -->
-      <div id="policy-detail-body-${idx}" style="display:none;margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);">
-        <div style="display:flex;flex-direction:column;gap:6px;">
-          ${highlight ? `
-            <div class="ai-pill-block ai-pill-green">
-              <div class="ai-pill-label">✨ 亮点与权益特征:</div>
-              <div>${esc(highlight)}</div>
-            </div>
-          ` : ''}
-
-          ${caveat ? `
-            <div class="ai-pill-block ai-pill-amber">
-              <div class="ai-pill-label">⚠️ 注意事项与免责/等待期:</div>
-              <div>${esc(caveat)}</div>
-            </div>
-          ` : ''}
-
-          ${isLegalBen ? `
-            <div class="ai-pill-block ai-pill-red">
-              <div class="ai-pill-label">🚨 身故受益人法定义务提醒:</div>
-              <div>保单注明为法定受益人，理赔金将进入遗产继承与债务清偿程序，建议尽快联系保司明确指定受益人及份额。</div>
-            </div>
-          ` : ''}
-
-          ${advice ? `
-            <div class="ai-pill-block ai-pill-blue">
-              <div class="ai-pill-label">💡 专家配置建议:</div>
-              <div>${esc(advice)}</div>
-            </div>
-          ` : (isDeath && p.身故受益人 ? `
-            <div class="ai-pill-block ai-pill-blue">
-              <div class="ai-pill-label">💡 专家配置建议:</div>
-              <div>受益人架构完备，按期足额缴费以确保持续有效。</div>
-            </div>
-          ` : '')}
-        </div>
+    `);
+  }
+  if (caveat) {
+    notes.push(`
+      <div class="ai-pill-block ai-pill-amber">
+        <div class="ai-pill-label">⚠️ 注意事项与免责/等待期:</div>
+        <div>${esc(caveat)}</div>
       </div>
-    </div>
-  `;
-}
-
-function generateDimensionHolisticAnalysis(categoryKey, filtered, m) {
-  const totalCount = filtered.length;
-  const personalCount = filtered.filter(p => p.团个 !== '团体').length;
-  const groupCount = filtered.filter(p => p.团个 === '团体').length;
-  const companies = Array.from(new Set(filtered.map(p => p.公司).filter(Boolean)));
-
-  // 仅统计明确识别到「法定」的保单
-  const deathPolicies = filtered.filter(p => hasDeathBenefit(p));
-  const legalBenCount = deathPolicies.filter(p => {
-    const ben = String(p.身故受益人 || '').trim();
-    return ben.includes('法定');
-  }).length;
-
-  let keyTheme = '综合人身保障';
-  let configStatus = '配置适度';
-  let overviewText = '';
-  let highlightPoint = '';
-  let cautionPoint = '';
-  let strategyPoint = '';
-
-  const k = String(categoryKey || '');
-
-  if (k.includes('医疗') || k.includes('住院')) {
-    keyTheme = '医疗开支报销与自费费用补偿';
-
-    // 医疗险交叉重叠与充足度分析
-    if (totalCount >= 2) {
-      configStatus = '⚠️ 存在多份医疗交叉 · 留意补偿原则与保费重叠';
-      overviewText = `本维度配置 ${totalCount} 份医疗保险（个人 ${personalCount} 份 / 团险 ${groupCount} 份）。<b>特别提示：</b>商业医疗险属于“损失补偿型”险种，以实际就医发票为报销上限，不能多份重复获赔。当前在案存在 ${totalCount} 份医疗保单，若多份均为高免赔额百万医疗险，将存在保费重叠与保障冗余风险。`;
-      highlightPoint = `社保外靶向药、院外特药与住院自费耗材报销覆盖充分，大额医疗支出防御能力强。`;
-      cautionPoint = `【交叉重叠审查】重点排查各医疗险的年度免赔额（如1万元）是否可相互抵扣；建议形成“0免赔小额普通医疗/团险 + 高额保证续保百万医疗”互补梯队，避免重复投保同质百万医疗险。`;
-      strategyPoint = groupCount > 0 && personalCount === 0
-        ? `当前完全依赖雇主团体医疗，一旦离职或退休保障将即时失效，强烈建议补充一份保证续保20年的个人百万医疗险。`
-        : `若已有保证续保的优质百万医疗，可优化清理重复的短期非保证续保医疗险以节约保费支出。`;
-    } else {
-      configStatus = '✅ 精简适度 · 无同质重复交叉';
-      overviewText = `本维度配置 1 份医疗保险，架构精炼，无保费冗余与同质交叉。核心功能在于兜底百万级大病自费医疗开支，拦截家庭巨额刚性现金流流出。`;
-      highlightPoint = `有效弥补医保起付线以上及乙类自负/丙类全自费药品盲区。`;
-      cautionPoint = `重点留意合同的保证续保期限、通用年度免赔额与院外特药直付申请流程。`;
-      strategyPoint = `日常注意保留就医单据发票，合理利用社保先行报销以获得100%全额赔付比例。`;
-    }
-  } else if (k.includes('重疾') || k.includes('疾病')) {
-    keyTheme = '重大疾病给付与收入损失补偿';
-    overviewText = `本维度由 ${companies.join('、') || '承保保司'} 共 ${totalCount} 份重疾保单构筑防御城墙（个人 ${personalCount} 份，团体 ${groupCount} 份）。核心用于对冲重大疾病发生后 3~5 年康复期的巨额收入中断与长期护理支出。`;
-
-    configStatus = totalCount >= 2 ? '✅ 多家保司阶梯配置 · 分散核保风控' : '✅ 核心大病定额防御';
-    highlightPoint = `重疾确诊即定额给付，资金自由支配，与报销型医疗险形成“发票报销 + 现金收入补偿”的双层防御闭环。`;
-    cautionPoint = `注意核对各保单的等待期限制（90天/180天）、特定疾病确诊标准与轻中症豁免保费权益。`;
-    strategyPoint = legalBenCount > 0
-      ? `⚠️ 发现在案 ${legalBenCount} 份带身故责任重疾险受益人为「法定」，建议尽快指定第一顺位受益人；定期检视总保额是否达到家庭年收入的 3~5 倍。`
-      : `受益人结构清晰，建议保持扣款账户通畅，适时根据通胀与家庭负债水平检视保额充足度。`;
-  } else if (k.includes('意外')) {
-    keyTheme = '突发意外伤残与高杠杆人身防线';
-    configStatus = '✅ 高杠杆阶梯防御';
-    overviewText = `本维度配置 ${totalCount} 份意外保单（个人 ${personalCount} 份 / 团体 ${groupCount} 份），覆盖意外身故、1~10级伤残阶梯比例给付及突发意外医疗，以低保费撬动高额人身突发风险抵御杠杆。`;
-    highlightPoint = `意外杠杆极高，覆盖交通工具意外、综合人身意外及伤残阶梯赔付，全天候防御外部突发冲击。`;
-    cautionPoint = `意外险多为一年期短期保障，务必关注到期续保，避免脱保断档；注意高风险运动或职业类别变更申报。`;
-    strategyPoint = `注意排查意外医疗是否包含社保外自费药；若身故受益人为法定，建议联系保司指定受益人以避免遗产继承纠纷。`;
-  } else if (k.includes('寿') || k.includes('身故')) {
-    keyTheme = '家庭顶梁柱与债务对冲防线';
-    configStatus = '✅ 家庭责任刚性对冲';
-    overviewText = `本维度包含 ${totalCount} 份寿险保障（个人 ${personalCount} 份 / 团体 ${groupCount} 份），核心功能在于对冲家庭中长期负债（房贷/车贷）、维持未成年子女抚养与长辈赡养资金链。`;
-    highlightPoint = `身故责任确切，可直接实现家庭顶梁柱生命资产价值的现金资本化锁定。`;
-    cautionPoint = `重点关注免责条款（如投保后2年内自杀等法定除外）以及保单缴费年期与保额形态。`;
-    strategyPoint = legalBenCount > 0
-      ? `⚠️ 发现 ${legalBenCount} 份寿险身故受益人为「法定」，理赔金易被作为遗产处理并优先清偿债务，强烈建议立即指定明确身故受益人。`
-      : `受益人架构规范，资产传承与债务隔离属性良好，建议按十年家庭负债周期定期复盘保额。`;
-  } else if (k.includes('年金') || k.includes('养老') || k.includes('教育') || k.includes('生存')) {
-    keyTheme = '确定性现金流与中长期资产储备';
-    configStatus = '✅ 跨周期确定储备';
-    overviewText = `本维度配置 ${totalCount} 份年金/生存金保单，具有刚性兑付、长期复利增值及锁定终身确定现金流的金融属性，精准匹配未来高品质养老或子女教育刚需。`;
-    highlightPoint = `现金流穿越经济周期，不受短期金融市场波动影响，提供可预期的源源不断现金流注入。`;
-    cautionPoint = `前期现金价值较低，早期退保存在本金损失，需秉持长期主义持有，不宜用短期应急资金投保。`;
-    strategyPoint = `建议结合未来退休年龄与生活品质目标，测算月度养老替代率，科学规划领取年龄与减保/质押贷款流动性。`;
-  } else if (k.includes('税优') || k.includes('个人养老金')) {
-    keyTheme = '政策性个税抵扣与专属健康养老';
-    configStatus = '✅ 政策红利税前抵扣';
-    overviewText = `本维度包含国家政策支持的税收优惠保单，兼具当期抵扣个人所得税与长期专属人身/医疗保障双重价值。`;
-    highlightPoint = `享受每年最高 14,400 元税前扣除额度（个人养老金 1.2 万 + 税优健康险 2400 元），实质提升综合年化收益。`;
-    cautionPoint = `税延养老金在未来领取时需按规定缴纳优惠税率（3%），税优健康险不得因病史拒保或恶意次年拒保。`;
-    strategyPoint = `建议每年在个税汇算清缴前及时录入保单税优凭证识别码，用足个人税收减免政策红利。`;
-  } else {
-    keyTheme = '人身综合风险防御';
-    configStatus = '✅ 基础风险转嫁';
-    overviewText = `本维度共配置 ${totalCount} 份保单，由 ${companies.join('、') || '各承保公司'} 协同提供人身与财务保障。`;
-    highlightPoint = `多保单协同形成基础保障网络，提供多层次风险转移与对冲。`;
-    cautionPoint = `留意不同条款之间的衔接与重复理赔约定。`;
-    strategyPoint = `定期检视保单缴费状态与家庭资产负债结构匹配度。`;
+    `);
+  }
+  if (isLegalBen) {
+    notes.push(`
+      <div class="ai-pill-block ai-pill-red">
+        <div class="ai-pill-label">🚨 身故受益人法定义务提醒:</div>
+        <div>保单注明为法定受益人，理赔金将进入遗产继承与债务清偿程序，建议尽快联系保司明确指定受益人及份额。</div>
+      </div>
+    `);
+  }
+  if (advice) {
+    notes.push(`
+      <div class="ai-pill-block ai-pill-blue">
+        <div class="ai-pill-label">💡 专家配置建议:</div>
+        <div>${esc(advice)}</div>
+      </div>
+    `);
+  } else if (isDeath && p.身故受益人) {
+    notes.push(`
+      <div class="ai-pill-block ai-pill-blue">
+        <div class="ai-pill-label">💡 专家配置建议:</div>
+        <div>受益人架构完备，按期足额缴费以确保持续有效。</div>
+      </div>
+    `);
   }
 
-  return {
-    keyTheme,
-    configStatus,
-    overviewText,
-    highlightPoint,
-    cautionPoint,
-    strategyPoint,
-    totalCount,
-    personalCount,
-    groupCount,
-    companies,
-    legalBenCount,
-    isMedical: k.includes('医疗') || k.includes('住院'),
-  };
+  return `
+    <div class="policy-single-feature">
+      ${renderCoreCoverageHtml(p, ai)}
+      ${notes.length > 0 ? `<div class="policy-detail-notes">${notes.join("")}</div>` : ''}
+    </div>
+  `;
 }
 
 function closePolicyModal() {
@@ -7606,8 +7632,7 @@ function renderInsurersLibraryList() {
       case "saveCustomColorsAndBenchmarks": window.saveCustomColorsAndBenchmarks?.(); break;
       case "closeClientBirthdayModal": window.closeClientBirthdayModal?.(); break;
       case "saveClientBirthdayFromModal": window.saveClientBirthdayFromModal?.(); break;
-      case "toggleAllPolicyDetailCards": window.toggleAllPolicyDetailCards?.(); break;
-      case "toggleSinglePolicyDetailCard": window.toggleSinglePolicyDetailCard?.(idx); break;
+      case "switchPolicyDetailTab": window.switchPolicyDetailTab?.(idx); break;
       case "toggleMainRiderRows": window.toggleMainRiderRows?.(arg, e); break;
       case "openPolicyDetailModal": window.openPolicyDetailModal?.(arg, idxStr !== null ? idx : null); break;
       case "toggleCompanyCard": window.toggleCompanyCard?.(idx); break;
