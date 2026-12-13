@@ -3856,7 +3856,7 @@ export function computeConfigCompleteness(dims = {}, personal = [], benchmarks =
   };
 }
 
-export function buildLifecycleTimeline({ personal = [], dims = {}, annual = {}, survivalDetail = {}, currentYear = null } = {}) {
+export function buildLifecycleTimeline({ personal = [], dims = {}, annual = {}, survivalDetail = {}, currentYear = null, cvTotal = 0, paidBase = 0 } = {}) {
   const startYear = currentYear || new Date().getFullYear();
   const yearSet = new Set([startYear]);
 
@@ -4012,6 +4012,46 @@ export function buildLifecycleTimeline({ personal = [], dims = {}, annual = {}, 
     }
   }
 
+  // 3.5 当年现金价值（按在案个人主险现金价值与满期日推演，并与权威现价合计校准）
+  const cash_value_series = new Array(years.length).fill(0);
+  for (const p of mainPersonal) {
+    const cvAmt = parse_amount(p.现金价值 ?? p.详情?.属性?.现金价值 ?? 0);
+    if (cvAmt <= 0) continue;
+    const effMatch = String(p.生效日期 || '').match(/((?:19|20)\d{2})/);
+    const effY = effMatch ? parseInt(effMatch[1], 10) : startYear;
+    const matStr = String(p.满期日期 || '');
+    let hasFiniteMat = false;
+    let matY = endYear;
+    if (matStr && !matStr.includes('终身')) {
+      const matMatch = matStr.match(/((?:19|20|21)\d{2})/);
+      if (matMatch) {
+        hasFiniteMat = true;
+        matY = parseInt(matMatch[1], 10);
+      }
+    }
+    for (let i = 0; i < years.length; i++) {
+      const y = years[i];
+      if (hasFiniteMat ? (y >= effY && y < matY) : (y >= effY && y <= endYear)) {
+        cash_value_series[i] += cvAmt;
+      }
+    }
+  }
+  const targetCurCv = Math.max(0, Number(cvTotal) || 0);
+  const cvDelta = Math.max(0, targetCurCv - (cash_value_series[0] || 0));
+  if (cvDelta > 0) {
+    for (let i = 0; i < years.length; i++) cash_value_series[i] += cvDelta;
+  }
+
+  // 3.6 累计收益、生存总利益（累计领取+现价）、保险总利益（累计领取+身故）
+  const survival_total_series = new Array(years.length).fill(0);
+  const insurance_total_series = new Array(years.length).fill(0);
+  let runOut = 0;
+  for (let i = 0; i < years.length; i++) {
+    runOut += care_payouts[i] + annuity_payouts[i] + maturity_payouts[i];
+    survival_total_series[i] = Math.round((runOut + cash_value_series[i]) * 100) / 100;
+    insurance_total_series[i] = Math.round((runOut + pure_death_series[i]) * 100) / 100;
+  }
+
   // 4. 关键里程碑提取
   let lastPayYear = null;
   let firstPayoutYear = null;
@@ -4045,11 +4085,15 @@ export function buildLifecycleTimeline({ personal = [], dims = {}, annual = {}, 
     startYear,
     endYear,
     years,
+    paid_base: Math.round(Math.max(0, Number(paidBase) || 0) * 100) / 100,
     premiums: premiums.map(v => Math.round(v * 100) / 100),
     premiumEstimatedFlags,
     care_payouts: care_payouts.map(v => Math.round(v * 100) / 100),
     annuity_payouts: annuity_payouts.map(v => Math.round(v * 100) / 100),
     maturity_payouts: maturity_payouts.map(v => Math.round(v * 100) / 100),
+    cash_value_series: cash_value_series.map(v => Math.round(v * 100) / 100),
+    survival_total_series,
+    insurance_total_series,
     pure_death_series: pure_death_series.map(v => Math.round(v * 100) / 100),
     accident_death_series: accident_death_series.map(v => Math.round(v * 100) / 100),
     milestones: {
@@ -4062,6 +4106,9 @@ export function buildLifecycleTimeline({ personal = [], dims = {}, annual = {}, 
     summary: {
       totalFuturePremium: Math.round(totalFuturePremium * 100) / 100,
       totalFuturePayout: Math.round(totalFuturePayout * 100) / 100,
+      currentCashValue: Math.round((cash_value_series[0] || 0) * 100) / 100,
+      finalSurvivalTotal: survival_total_series[survival_total_series.length - 1] || 0,
+      finalInsuranceTotal: insurance_total_series[insurance_total_series.length - 1] || 0,
       currentPureDeath: pure_death_series[0] || 0,
       currentAccDeath: accident_death_series[0] || 0,
       peakPureDeath: Math.max(0, ...pure_death_series),
@@ -5048,6 +5095,8 @@ export function build(raw) {
       dims,
       annual,
       survivalDetail: raw?.future_detail || raw?.coverage_detail?.['生存金责任'] || {},
+      cvTotal: Math.max(cv_total, (parseFloat(overview['现金价值万元']) || 0) * 10000),
+      paidBase: Math.max(paid_total, (parseFloat(overview['累计已交保费万元']) || 0) * 10000),
     }),
     source_file: raw?.source_file,
     members_models: (raw?.is_family && raw?.raw_reports?.length > 1)

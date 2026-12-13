@@ -4035,19 +4035,23 @@ function buildFallbackLifecycleFromModel(targetModel) {
   fillP(surv['未来满期保险金明细'], maturity_payouts);
   const pureAmt = dims['身故']?.pure_amount ?? dims['身故']?.amount ?? 0;
   const accAmt = dims['身故']?.accident_amount ?? pureAmt;
+  const cvAmt = Math.max(Number(targetModel?.financials?.['现金价值合计']) || 0, (parseFloat(targetModel?.overview?.['现金价值万元']) || 0) * 10000);
+  const paidBaseAmt = Math.max(Number(targetModel?.financials?.['已交保费合计']) || 0, (parseFloat(targetModel?.overview?.['累计已交保费万元']) || 0) * 10000);
   return {
     startYear: curY,
     endYear: endY,
     years,
+    paid_base: paidBaseAmt,
     premiums,
     premiumEstimatedFlags: new Array(years.length).fill(false),
     care_payouts,
     annuity_payouts,
     maturity_payouts,
+    cash_value_series: new Array(years.length).fill(cvAmt),
     pure_death_series: new Array(years.length).fill(pureAmt),
     accident_death_series: new Array(years.length).fill(accAmt),
     milestones: { lastPayYear: null, firstPayoutYear: null, peakMaturityYear: null, peakMaturityAmt: 0, deathDropYears: [] },
-    summary: { currentPureDeath: pureAmt, currentAccDeath: accAmt, totalFuturePremium: premiums.reduce((a, b) => a + b, 0), totalFuturePayout: 0 },
+    summary: { currentPureDeath: pureAmt, currentAccDeath: accAmt, currentCashValue: cvAmt, totalFuturePremium: premiums.reduce((a, b) => a + b, 0), totalFuturePayout: 0 },
   };
 }
 
@@ -4142,29 +4146,37 @@ function renderLifecycleTimeline() {
   const careRaw = sliceAbs(tl.care_payouts);
   const annRaw = sliceAbs(tl.annuity_payouts);
   const matRaw = sliceAbs(tl.maturity_payouts);
+  const pureRaw = sliceAbs(tl.pure_death_series);
   const estFlags = (tl.premiumEstimatedFlags || []).slice(0, sliceLen);
 
-  // 累计缴费与累计收益（按当前所选时间跨度逐年累加）
+  const fallbackCv = Math.max(Number(targetModel?.financials?.['现金价值合计']) || 0, (parseFloat(targetModel?.overview?.['现金价值万元']) || 0) * 10000);
+  const cashValueRaw = (Array.isArray(tl.cash_value_series) && tl.cash_value_series.length >= sliceLen)
+    ? sliceAbs(tl.cash_value_series)
+    : new Array(sliceLen).fill(fallbackCv);
+  const paidBase = typeof tl.paid_base === 'number'
+    ? Math.max(0, tl.paid_base)
+    : Math.max(Number(targetModel?.financials?.['已交保费合计']) || 0, (parseFloat(targetModel?.overview?.['累计已交保费万元']) || 0) * 10000);
+
+  // 累计缴费、累计收益、生存总利益（领取+现价）、保险总利益（领取+身故）
   const payoutTotals = years.map((_, i) => careRaw[i] + annRaw[i] + matRaw[i]);
   const cumPayRaw = [];
   const cumPayoutRaw = [];
-  let runPay = 0;
+  const survivalTotalRaw = [];
+  const insuranceTotalRaw = [];
+  let runPay = paidBase;
   let runPayout = 0;
   for (let i = 0; i < years.length; i++) {
     runPay += payRaw[i];
     runPayout += payoutTotals[i];
     cumPayRaw.push(+runPay.toFixed(2));
     cumPayoutRaw.push(+runPayout.toFixed(2));
+    survivalTotalRaw.push(+(runPayout + (cashValueRaw[i] || 0)).toFixed(2));
+    insuranceTotalRaw.push(+(runPayout + (pureRaw[i] || 0)).toFixed(2));
   }
 
-  // 上轨（累计缴费 vs 累计收益）单位与双轴决策
-  const maxCumPayoutYuan = Math.max(0, ...cumPayoutRaw);
-  const maxCumPayYuan = Math.max(0, ...cumPayRaw);
-  const hasBothCum = maxCumPayYuan > 0 && maxCumPayoutYuan > 0;
-  const splitCumAxis = hasBothCum && (Math.max(maxCumPayYuan, maxCumPayoutYuan) / Math.min(maxCumPayYuan, maxCumPayoutYuan) > 6);
-  const cumPayoutScale = chooseLifecycleScale(maxCumPayoutYuan);
-  const cumPayScale = chooseLifecycleScale(maxCumPayYuan);
-  const sharedCumScale = chooseLifecycleScale(Math.max(maxCumPayYuan, maxCumPayoutYuan));
+  // 上轨统一共享纵轴，保证 保险总利益 >= 生存总利益 >= 累计收益 与 累计缴费 的同尺对比
+  const maxUpperYuan = Math.max(0, ...cumPayRaw, ...cumPayoutRaw, ...survivalTotalRaw, ...insuranceTotalRaw);
+  const upperScale = chooseLifecycleScale(maxUpperYuan);
 
   // 下轨（年度收支）单位与双轴决策
   const maxPayoutYuan = Math.max(0, ...payoutTotals);
@@ -4181,10 +4193,10 @@ function renderLifecycleTimeline() {
     return +scaled.toFixed(4);
   });
 
-  const cumPayoutDivisor = splitCumAxis ? cumPayoutScale.divisor : (hasBothCum ? sharedCumScale.divisor : cumPayoutScale.divisor);
-  const cumPayDivisor = splitCumAxis ? cumPayScale.divisor : (hasBothCum ? sharedCumScale.divisor : cumPayScale.divisor);
-  const cumPayoutSeriesData = cumPayoutRaw.map(v => +((v / cumPayoutDivisor).toFixed(4)));
-  const cumPaySeriesData = cumPayRaw.map(v => +((v / cumPayDivisor).toFixed(4)));
+  const cumPayoutSeriesData = cumPayoutRaw.map(v => +((v / upperScale.divisor).toFixed(4)));
+  const cumPaySeriesData = cumPayRaw.map(v => +((v / upperScale.divisor).toFixed(4)));
+  const survivalTotalSeriesData = survivalTotalRaw.map(v => +((v / upperScale.divisor).toFixed(4)));
+  const insuranceTotalSeriesData = insuranceTotalRaw.map(v => +((v / upperScale.divisor).toFixed(4)));
 
   const posDivisor = splitCashAxis ? posScale.divisor : (hasBothCash ? sharedCashScale.divisor : posScale.divisor);
   const negDivisor = splitCashAxis ? negScale.divisor : (hasBothCash ? sharedCashScale.divisor : negScale.divisor);
@@ -4196,9 +4208,13 @@ function renderLifecycleTimeline() {
   const msBar = document.getElementById('lifecycle-milestones-bar');
   if (msBar) {
     const ms = tl.milestones || {};
+    const finalSurv = survivalTotalRaw[survivalTotalRaw.length - 1] || 0;
+    const finalIns = insuranceTotalRaw[insuranceTotalRaw.length - 1] || 0;
     const pills = [
       `<span class="lifecycle-milestone-pill is-pay">💳 累计缴费：${fmtCompShortAmt(runPay)}</span>`,
       `<span class="lifecycle-milestone-pill is-payout">💰 累计收益：${fmtCompShortAmt(runPayout)}</span>`,
+      `<span class="lifecycle-milestone-pill is-surv">💎 生存总利益：${fmtCompShortAmt(finalSurv)}</span>`,
+      `<span class="lifecycle-milestone-pill is-ins">🛡️ 保险总利益：${fmtCompShortAmt(finalIns)}</span>`,
     ];
     if (ms.lastPayYear) {
       const age = calcAgeForYear(ms.lastPayYear, targetBirthday);
@@ -4219,10 +4235,9 @@ function renderLifecycleTimeline() {
   if (footnoteEl) {
     const hasEst = estFlags.some(Boolean);
     const axisNotes = [];
-    if (splitCumAxis) axisNotes.push('累计区左右纵轴独立刻度（左轴累计收益/右轴累计缴费）');
     if (splitCashAxis) axisNotes.push('年度收支区左右纵轴独立刻度（左轴领取/右轴缴费）');
     footnoteEl.innerHTML = `
-      <span>注：上轨展示所选跨度内累计缴费与累计收益（含关爱/特别金、年金及满期给付）折线面积，下轨展示各年度缴费与收益明细${hasEst ? '；10 年后保费含按条款交费期间推算值' : ''}${axisNotes.length ? `；${axisNotes.join('；')}` : ''}。</span>
+      <span>注：上轨展示累计缴费、累计收益（折线面积）及生存总利益（累计领取+现价）、保险总利益（累计领取+身故保额）曲线，下轨展示各年度收支明细；现金价值与身故保额按当前在案有效保单及满期日保守推演（未计未来增额/分红复利）${hasEst ? '；10 年后保费含按条款交费期间推算值' : ''}${axisNotes.length ? `；${axisNotes.join('；')}` : ''}。</span>
       <span>时间跨度：${years[0]}年 ~ ${years[years.length - 1]}年（共 ${years.length} 年）</span>
     `;
   }
@@ -4243,40 +4258,20 @@ function renderLifecycleTimeline() {
     markAreas.push([{ xAxis: payoutIndices[0], itemStyle: { color: 'rgba(16, 185, 129, 0.04)' } }, { xAxis: payoutIndices[payoutIndices.length - 1] }]);
   }
 
-  // 构建 yAxis 列表（保持 yAxis[0] 为上轨左轴、yAxis[1] 为下轨左轴）
+  // 构建 yAxis 列表（yAxis[0] 为上轨共享纵轴、yAxis[1] 为下轨左轴）
   const yAxes = [];
-  if (splitCumAxis) {
-    const cumPayoutNice = niceAxisStep(maxCumPayoutYuan / cumPayoutScale.divisor, 3);
-    yAxes.push({
-      type: 'value',
-      gridIndex: 0,
-      name: `累计收益(${cumPayoutScale.unit})`,
-      min: 0,
-      max: cumPayoutNice.max,
-      interval: cumPayoutNice.step,
-      nameTextStyle: { fontSize: 10, color: '#059669', fontWeight: 700 },
-      axisLabel: { fontSize: 10, color: '#059669', formatter: fmtAxisTick },
-      splitLine: { lineStyle: { type: 'dashed', color: '#E2E8F0' } },
-    });
-  } else {
-    const cumDiv = hasBothCum ? sharedCumScale.divisor : (maxCumPayoutYuan > 0 ? cumPayoutScale.divisor : cumPayScale.divisor);
-    const cumUnit = hasBothCum ? sharedCumScale.unit : (maxCumPayoutYuan > 0 ? cumPayoutScale.unit : cumPayScale.unit);
-    const cumAxisName = hasBothCum
-      ? `累计收支(${cumUnit})`
-      : (maxCumPayoutYuan > 0 ? `累计收益(${cumUnit})` : `累计缴费(${cumUnit})`);
-    const cumNice = niceAxisStep(Math.max(maxCumPayYuan, maxCumPayoutYuan) / cumDiv, 3);
-    yAxes.push({
-      type: 'value',
-      gridIndex: 0,
-      name: cumAxisName,
-      min: 0,
-      max: cumNice.max,
-      interval: cumNice.step,
-      nameTextStyle: { fontSize: 10, color: pal.textMain },
-      axisLabel: { fontSize: 10, color: pal.textMain, formatter: fmtAxisTick },
-      splitLine: { lineStyle: { type: 'dashed', color: '#E2E8F0' } },
-    });
-  }
+  const upperNice = niceAxisStep(maxUpperYuan / upperScale.divisor, 3);
+  yAxes.push({
+    type: 'value',
+    gridIndex: 0,
+    name: `总利益/累计(${upperScale.unit})`,
+    min: 0,
+    max: upperNice.max,
+    interval: upperNice.step,
+    nameTextStyle: { fontSize: 10, color: pal.textMain },
+    axisLabel: { fontSize: 10, color: pal.textMain, formatter: fmtAxisTick },
+    splitLine: { lineStyle: { type: 'dashed', color: '#E2E8F0' } },
+  });
 
   if (splitCashAxis) {
     const posNice = niceAxisStep(maxPayoutYuan / posScale.divisor, 2);
@@ -4346,24 +4341,6 @@ function renderLifecycleTimeline() {
     });
   }
 
-  let cumRightAxisIdx = 0;
-  if (splitCumAxis) {
-    const cumPayNice = niceAxisStep(maxCumPayYuan / cumPayScale.divisor, 3);
-    cumRightAxisIdx = yAxes.length;
-    yAxes.push({
-      type: 'value',
-      gridIndex: 0,
-      position: 'right',
-      name: `累计缴费(${cumPayScale.unit})`,
-      min: 0,
-      max: cumPayNice.max,
-      interval: cumPayNice.step,
-      nameTextStyle: { fontSize: 10, color: '#D31145', fontWeight: 700 },
-      axisLabel: { fontSize: 10, color: '#D31145', formatter: fmtAxisTick },
-      splitLine: { show: false },
-    });
-  }
-
   let cashRightAxisIdx = 1;
   if (splitCashAxis) {
     const negNice = niceAxisStep(maxPayYuan / negScale.divisor, 2);
@@ -4382,7 +4359,7 @@ function renderLifecycleTimeline() {
     });
   }
 
-  const hasRightAxis = splitCumAxis || splitCashAxis;
+  const hasRightAxis = splitCashAxis;
   const gridLeft = 62;
   const gridRight = hasRightAxis ? 62 : 24;
   const showZoom = years.length > 18;
@@ -4419,9 +4396,15 @@ function renderLifecycleTimeline() {
         const matVal = matRaw[idx] || 0;
         const cumPayVal = cumPayRaw[idx] || 0;
         const cumPayoutVal = cumPayoutRaw[idx] || 0;
+        const cvVal = cashValueRaw[idx] || 0;
+        const survTotVal = survivalTotalRaw[idx] || 0;
+        const insTotVal = insuranceTotalRaw[idx] || 0;
         const lines = [
           `<div style="font-weight:800;margin-bottom:4px;">${y}年${age ? ` (${age})` : ''}</div>`,
+          `<div style="color:#6D28D9;">🛡️ 保险总利益（领取+身故）：<b>${fmtLifecycleExactAmt(insTotVal)}</b></div>`,
+          `<div style="color:#1D4ED8;">💎 生存总利益（领取+现价）：<b>${fmtLifecycleExactAmt(survTotVal)}</b></div>`,
           `<div style="color:#059669;">📈 累计收益：<b>${fmtLifecycleExactAmt(cumPayoutVal)}</b></div>`,
+          ...(cvVal > 0 ? [`<div style="color:#0F766E;">🏦 当年现价：<b>${fmtLifecycleExactAmt(cvVal)}</b></div>`] : []),
           `<div style="color:#E11D48;">📉 累计缴费：<b>${fmtLifecycleExactAmt(cumPayVal)}</b></div>`,
         ];
         if (payVal > 0) lines.push(`<div style="color:#E11D48;">💳 年度缴费：<b>-${fmtLifecycleExactAmt(payVal)}</b>${estFlags[idx] ? ' (推算)' : ''}</div>`);
@@ -4437,7 +4420,7 @@ function renderLifecycleTimeline() {
       itemWidth: 12,
       itemHeight: 8,
       textStyle: { fontSize: 11, color: pal.textMain },
-      data: ['累计收益', '累计缴费', '年度缴费', '关爱/特别金', '年金领取', '满期给付'],
+      data: ['保险总利益', '生存总利益', '累计收益', '累计缴费', '年度缴费', '关爱/特别金', '年金领取', '满期给付'],
     },
     axisPointer: { link: [{ xAxisIndex: 'all' }] },
     grid: [
@@ -4468,6 +4451,29 @@ function renderLifecycleTimeline() {
     ] : [],
     series: [
       {
+        name: '保险总利益',
+        type: 'line',
+        xAxisIndex: 0,
+        yAxisIndex: 0,
+        smooth: 0.2,
+        symbol: 'none',
+        lineStyle: { width: 2, color: '#7C3AED' },
+        itemStyle: { color: '#7C3AED' },
+        data: insuranceTotalSeriesData,
+      },
+      {
+        name: '生存总利益',
+        type: 'line',
+        xAxisIndex: 0,
+        yAxisIndex: 0,
+        smooth: 0.25,
+        symbol: 'none',
+        lineStyle: { width: 2.2, color: '#2563EB' },
+        itemStyle: { color: '#2563EB' },
+        areaStyle: { color: mkAreaFill('rgba(37, 99, 235, 0.14)', 'rgba(37, 99, 235, 0.01)', 'rgba(37, 99, 235, 0.09)') },
+        data: survivalTotalSeriesData,
+      },
+      {
         name: '累计收益',
         type: 'line',
         xAxisIndex: 0,
@@ -4476,19 +4482,19 @@ function renderLifecycleTimeline() {
         symbol: 'none',
         lineStyle: { width: 2.2, color: '#10B981' },
         itemStyle: { color: '#10B981' },
-        areaStyle: { color: mkAreaFill('rgba(16, 185, 129, 0.28)', 'rgba(16, 185, 129, 0.03)', 'rgba(16, 185, 129, 0.16)') },
+        areaStyle: { color: mkAreaFill('rgba(16, 185, 129, 0.26)', 'rgba(16, 185, 129, 0.03)', 'rgba(16, 185, 129, 0.16)') },
         data: cumPayoutSeriesData,
       },
       {
         name: '累计缴费',
         type: 'line',
         xAxisIndex: 0,
-        yAxisIndex: cumRightAxisIdx,
+        yAxisIndex: 0,
         smooth: 0.25,
         symbol: 'none',
         lineStyle: { width: 2, color: '#D31145' },
         itemStyle: { color: '#D31145' },
-        areaStyle: { color: mkAreaFill('rgba(211, 17, 69, 0.22)', 'rgba(211, 17, 69, 0.02)', 'rgba(211, 17, 69, 0.14)') },
+        areaStyle: { color: mkAreaFill('rgba(211, 17, 69, 0.18)', 'rgba(211, 17, 69, 0.02)', 'rgba(211, 17, 69, 0.12)') },
         data: cumPaySeriesData,
       },
       {
