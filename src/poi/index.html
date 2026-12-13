@@ -3263,11 +3263,24 @@
       width: 100%;
     }
 
+    /* 中等桌面视口左右并排时切换为 2 列，确保每张保障额度卡片有充足宽度完整显示保单名称 */
+    @media (min-width: 992px) and (max-width: 1279px) {
+      #page:not(.page-compact) .coverage-gap-subblock .dim-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
     /* 窄视口 / 平板 / 移动端：自动切换为 2*3 (2列 x 3行) 布局 */
     @media (max-width: 768px) {
       .coverage-gap-subblock .dim-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
         gap: 8px;
+      }
+    }
+
+    @media (max-width: 520px) {
+      .coverage-gap-subblock .dim-grid {
+        grid-template-columns: 1fr !important;
       }
     }
 
@@ -3281,21 +3294,21 @@
       background: rgba(0, 0, 0, 0.025);
       border: 1px dashed rgba(0, 0, 0, 0.1);
       border-radius: 6px;
-      max-height: 85px;
-      overflow-y: auto;
+      max-height: none;
+      overflow: visible;
       box-sizing: border-box;
     }
 
     .dim-product-row {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       gap: 5px;
       font-size: 11px;
-      line-height: 1.35;
+      line-height: 1.4;
       text-align: left;
       width: 100%;
       min-width: 0;
-      padding: 1px 2px;
+      padding: 2px 2px;
       border-radius: 4px;
       transition: background 0.15s ease;
       cursor: default;
@@ -3327,13 +3340,19 @@
       line-height: 1.35;
     }
 
+    .dim-product-row .dim-prod-company {
+      margin-top: 1px;
+    }
+
     .dim-prod-name {
       color: var(--ink);
       font-weight: 600;
       font-size: 11px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      overflow: visible;
+      text-overflow: clip;
+      white-space: normal;
+      word-break: break-word;
+      overflow-wrap: anywhere;
       text-align: left;
       flex: 1;
       min-width: 0;
@@ -3347,7 +3366,7 @@
       white-space: nowrap;
       flex-shrink: 0;
       font-size: 11px;
-      text-align: left;
+      text-align: right;
     }
 
     .dim-prod-group {
@@ -3793,6 +3812,7 @@
       z-index: 1;
       display: flex;
       flex-direction: column;
+      flex: 1;
       height: 100%;
     }
 

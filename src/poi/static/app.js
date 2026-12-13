@@ -5397,6 +5397,15 @@ window.exportPage = function () {
             overflow: hidden !important;
             box-sizing: border-box !important;
           }
+          .dim-products-list {
+            max-height: none !important;
+            overflow: visible !important;
+          }
+          .dim-prod-name {
+            white-space: normal !important;
+            overflow: visible !important;
+            text-overflow: clip !important;
+          }
           .footer-qrcode-img {
             width: 96px !important;
             height: 96px !important;

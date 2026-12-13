@@ -429,3 +429,27 @@ test('Extension version, manifest web_accessible_resources, popup, and iOS confi
   const war = manifest.web_accessible_resources || [];
   assert.ok(war.some((entry) => Array.isArray(entry.resources) && entry.resources.includes('src/poi/*')));
 });
+
+test('Policy Review coverage amount policy list displays completely without scroll clipping or ellipsis', () => {
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'src/poi/index.html'), 'utf8');
+  const appJs = fs.readFileSync(path.join(ROOT, 'src/poi/static/app.js'), 'utf8');
+
+  const listBlock = indexHtml.match(/\.dim-products-list\s*\{[\s\S]*?\}/);
+  assert.ok(listBlock, 'index.html must define .dim-products-list');
+  assert.ok(listBlock[0].includes('max-height: none'));
+  assert.ok(listBlock[0].includes('overflow: visible'));
+  assert.equal(listBlock[0].includes('max-height: 85px'), false);
+  assert.equal(listBlock[0].includes('overflow-y: auto'), false);
+
+  const nameBlock = indexHtml.match(/(?:^|\n)\s*\.dim-prod-name\s*\{[\s\S]*?\}/);
+  assert.ok(nameBlock, 'index.html must define .dim-prod-name');
+  assert.ok(nameBlock[0].includes('white-space: normal'));
+  assert.ok(nameBlock[0].includes('overflow: visible'));
+  assert.equal(nameBlock[0].includes('text-overflow: ellipsis'), false);
+  assert.equal(nameBlock[0].includes('white-space: nowrap'), false);
+
+  const exportBlock = appJs.match(/window\.exportPage\s*=\s*function[\s\S]*?onclone:\s*\(clonedDoc\)\s*=>\s*\{[\s\S]*?overrideStyle\.innerHTML\s*=\s*`([\s\S]*?)`;/);
+  assert.ok(exportBlock, 'app.js exportPage must define overrideStyle');
+  assert.ok(exportBlock[1].includes('.dim-products-list') && exportBlock[1].includes('max-height: none !important'));
+  assert.ok(exportBlock[1].includes('.dim-prod-name') && exportBlock[1].includes('white-space: normal !important'));
+});
