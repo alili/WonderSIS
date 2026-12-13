@@ -3183,7 +3183,7 @@ export function getSummary() {
   return _INSURERS_DATA.summary || _DEFAULT_SUMMARY;
 }
 
-export const ENGINE_VERSION = '2026.12.13-8';
+export const ENGINE_VERSION = '2026.12.14-1';
 export const CONFIG_SCHEMA = 'wondersis.poi.config';
 export const CONFIG_SCHEMA_VERSION = '1.0.0';
 
@@ -4174,14 +4174,16 @@ export function build(raw) {
     const isMedicalOnly = isMedicalOnlyPolicy(name, cat);
     const isPureAccMed = isPureAccidentMedical(name, cat);
 
+    const hasManualPyramidCat = Boolean(p.pyramid_category && String(p.pyramid_category).trim());
+
     // 名字中有「意外伤害」或「意外」的保险，且未手动覆盖险种类别时，划归意外险
-    if ((name.includes("意外伤害") || name.includes("意外") || cat.includes("意外伤害") || cat.includes("意外")) && (!cat || cat === '其他' || cat === '在案险种')) {
+    if (!hasManualPyramidCat && (name.includes("意外伤害") || name.includes("意外") || cat.includes("意外伤害") || cat.includes("意外")) && (!cat || cat === '其他' || cat === '在案险种')) {
       cat = '意外伤害保险';
       p.险种类别 = '意外伤害保险';
     }
 
     // 名字中有「护理」或「岁岁享」的保险，且未手动覆盖险种类别时，划归护理保险
-    if ((name.includes("护理") || name.includes("岁岁享") || cat.includes("护理")) && (!cat || cat === '其他' || cat === '在案险种')) {
+    if (!hasManualPyramidCat && (name.includes("护理") || name.includes("岁岁享") || cat.includes("护理")) && (!cat || cat === '其他' || cat === '在案险种')) {
       cat = '健康-护理保险';
       p.险种类别 = '健康-护理保险';
     }
@@ -4258,17 +4260,31 @@ export function build(raw) {
     ));
     if (Array.isArray(p.custom_dims)) {
       p.covered_dims = normalizeDimList(p.custom_dims);
-      // custom_dims 包含「节税」时同步 is_tax_advantaged，确保节税模块实时更新
-      if (p.custom_dims.includes('节税') || isTaxAdvantaged) {
+      if (p.is_tax_override) {
+        if (isTaxAdvantaged) {
+          if (!p.covered_dims.includes('节税')) p.covered_dims.push('节税');
+          if (!p.custom_dims.includes('节税')) p.custom_dims = [...p.custom_dims, '节税'];
+          p.is_tax_advantaged = true;
+        } else {
+          p.covered_dims = p.covered_dims.filter(d => d !== '节税');
+          p.custom_dims = p.custom_dims.filter(d => d !== '节税');
+          p.is_tax_advantaged = false;
+        }
+      } else if (p.custom_dims.includes('节税') || isTaxAdvantaged) {
         if (!p.covered_dims.includes('节税')) p.covered_dims.push('节税');
         p.is_tax_advantaged = true;
         isTaxAdvantaged = true;
-      } else if (p.is_tax_override) {
-        p.is_tax_advantaged = isTaxAdvantaged;
       }
     } else if (Array.isArray(p.covered_dims)) {
       p.covered_dims = normalizeDimList(p.covered_dims);
-      if (isTaxAdvantaged && !p.covered_dims.includes('节税')) {
+      if (p.is_tax_override) {
+        if (isTaxAdvantaged) {
+          if (!p.covered_dims.includes('节税')) p.covered_dims.push('节税');
+        } else {
+          p.covered_dims = p.covered_dims.filter(d => d !== '节税');
+        }
+        p.is_tax_advantaged = isTaxAdvantaged;
+      } else if (isTaxAdvantaged && !p.covered_dims.includes('节税')) {
         p.covered_dims.push('节税');
       }
     } else {
@@ -4683,6 +4699,7 @@ export function build(raw) {
   };
 
   for (const p of policies) {
+    if (p.is_tax_override && !p.is_tax_advantaged) continue;
     const isTax = p.is_tax_advantaged || (p.covered_dims || []).includes('节税') || (p.custom_dims || []).includes('节税');
     if (!isTax) continue;
 
