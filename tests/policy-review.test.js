@@ -1987,6 +1987,7 @@ test('Policy Review completeness bullet bars align benchmark line at left 1/3 wi
   assert.ok(indexHtml.includes('grid-template-columns: 76px minmax(120px, 1fr) auto;'), '.bullet-list must share a unified 3-column grid so tracks align vertically');
   assert.ok(indexHtml.includes('.bullet-row {\n      display: contents;'), '.bullet-row must use display: contents on desktop');
   assert.ok(indexHtml.includes('left: 33.3333%;'), '.bullet-target-mark must sit at left 1/3');
+  assert.ok(indexHtml.includes('top: 1px;') && indexHtml.includes('bottom: 1px;') && indexHtml.includes('width: 1.5px;') && indexHtml.includes('rgba(71, 85, 105, 0.42)'), '.bullet-target-mark must be a subtle contained hairline inside the track');
   assert.ok(indexHtml.includes('.bullet-fill.ok { background: var(--gap-ok, #10B981); }'), 'compliant bullet fill must be green');
 
   const els = new Map();
