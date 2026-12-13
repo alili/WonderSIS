@@ -1978,3 +1978,90 @@ test('POI parse_future_annuity_maturity ignores earlier 保障责任汇总, pars
   const covDetail = await engine.parse_coverage_detail(covDoc);
   assert.equal(covDetail['生存金责任']['关爱金/特别保险金']['金额'], '0.00');
 });
+
+test('Policy Review completeness bullet bars align benchmark line at left 1/3 with proportional widths and green compliant fills', () => {
+  const vm = require('node:vm');
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'src/poi/index.html'), 'utf8');
+  const appSrc = fs.readFileSync(path.join(ROOT, 'src/poi/static/app.js'), 'utf8');
+
+  assert.ok(indexHtml.includes('grid-template-columns: 76px minmax(120px, 1fr) auto;'), '.bullet-list must share a unified 3-column grid so tracks align vertically');
+  assert.ok(indexHtml.includes('.bullet-row {\n      display: contents;'), '.bullet-row must use display: contents on desktop');
+  assert.ok(indexHtml.includes('left: 33.3333%;'), '.bullet-target-mark must sit at left 1/3');
+  assert.ok(indexHtml.includes('.bullet-fill.ok { background: var(--gap-ok, #10B981); }'), 'compliant bullet fill must be green');
+
+  const els = new Map();
+  const makeFakeNode = (id = '') => ({
+    id, innerHTML: '', textContent: '', style: {},
+    classList: { add() {}, remove() {}, contains: () => false, toggle() {} },
+    querySelector: () => null, querySelectorAll: () => [],
+    addEventListener() {}, appendChild() {}, setAttribute() {}, getAttribute: () => null
+  });
+  els.set('coverage-overview-container', makeFakeNode('coverage-overview-container'));
+  const fakeDoc = {
+    documentElement: { style: { setProperty() {} } },
+    body: makeFakeNode('body'),
+    getElementById: (id) => els.get(id) || null,
+    querySelector: () => null, querySelectorAll: () => [],
+    addEventListener() {}, createElement: () => makeFakeNode()
+  };
+  const sandbox = {
+    console, Math, Date, Set, Map, Array, Object, String, Number, Boolean, JSON, RegExp,
+    parseInt, parseFloat, isNaN, encodeURIComponent, decodeURIComponent,
+    setTimeout: () => 0, clearTimeout: () => {},
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    indexedDB: undefined,
+    document: fakeDoc,
+    navigator: { userAgent: 'node' },
+    location: { search: '', href: 'http://localhost/' },
+    addEventListener() {}, removeEventListener() {},
+    echarts: { init: () => ({ setOption() {}, resize() {}, dispose() {} }), graphic: { LinearGradient: function () {} } }
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(appSrc, sandbox);
+  vm.runInContext('globalThis.state = state;', sandbox);
+
+  sandbox.state.model = {
+    meta: { 客户姓名: '王道含' },
+    is_family: false,
+    person: {
+      name: '王道含',
+      personal: [{ 保单号: 'P1', 公司: '友邦人寿', 保险条款名称: '友邦重疾', 险种类别: '健康-疾病保险', 团个: '个人', 被保人: '本人', 主附险: '主险' }],
+      group: [],
+      applicant: [],
+      dimensions: {
+        身故: { pure_amount: 2620000, pure_text: '262万', accident_amount: 7700000, accident_text: '770万', amount: 2620000, text: '262万', policies: ['P1'], group_policies: [] },
+        疾病: { amount: 450000, text: '45万', policies: ['P1'], group_policies: [] },
+        医疗: { amount: 8000000, text: '800万', policies: ['P1'], group_policies: [] },
+        生存金: { amount: 100000, text: '10万', policies: ['P1'], group_policies: [] },
+        节税: { amount: 7200, text: '7200元', policies: ['P1'], group_policies: [] }
+      }
+    },
+    coverage_detail: {},
+    coverage_summary: {},
+    financials: { 现金价值合计: 100000 }
+  };
+
+  sandbox.renderCoverageOverview();
+  const html = els.get('coverage-overview-container').innerHTML;
+
+  // All 6 rows must render the aligned benchmark mark
+  assert.equal((html.match(/class="bullet-target-mark"/g) || []).length, 6);
+
+  // pure_death: 262万 / 100万 = 2.62 => 87.33% width, ok (green)
+  assert.ok(html.includes('data-comp-key="pure_death"'));
+  assert.ok(html.includes('bullet-fill ok" style="width:87.33%;"'));
+
+  // accident_death: 770万 / 200万 = 3.85 => capped at 100% width, ok (green)
+  assert.ok(html.includes('bullet-fill ok" style="width:100%;"'));
+
+  // disease: 45万 / 30万 = 1.5 => 50% width, ok (green)
+  assert.ok(html.includes('bullet-fill ok" style="width:50%;"'));
+
+  // survival: ratio 1 => 33.33% width (flush with left 1/3 line), ok (green)
+  assert.ok(html.includes('bullet-fill ok" style="width:33.33%;"'));
+
+  // tax: 7200 / 14400 = 0.5 => 16.67% width, warn (amber)
+  assert.ok(html.includes('bullet-fill warn" style="width:16.67%;"'));
+});

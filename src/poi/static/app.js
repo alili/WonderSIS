@@ -3727,11 +3727,16 @@ function generateCompletenessHtml(targetModel) {
     ? 'var(--gap-ok, #10B981)'
     : (comp.score >= 50 ? 'var(--gap-warn, #F59E0B)' : 'var(--gap-bad, #EF4444)');
 
+  const STANDARD_MARK_PCT = 100 / 3;
   const rowsHtml = comp.items.map(it => {
     const isFlag = it.key === 'survival';
-    const barPct = isFlag
-      ? Math.round(it.ratio * 100)
-      : Math.min(100, Math.round((it.rawRatio / 1.25) * 100));
+    const effectiveRatio = isFlag
+      ? it.ratio
+      : (it.groupOnly ? Math.max(it.rawRatio, it.ratio) : it.rawRatio);
+    const barPct = Math.min(100, Math.max(0, +(effectiveRatio * STANDARD_MARK_PCT).toFixed(2)));
+    const pctTitle = (!isFlag && it.rawRatio > 1)
+      ? `${it.label}：达到标准额度的 ${Math.round(it.rawRatio * 100)}%（已达标）`
+      : `${it.label}：完成度 ${Math.round(it.ratio * 100)}%`;
 
     let metaHtml = '';
     if (isFlag) {
@@ -3749,9 +3754,9 @@ function generateCompletenessHtml(targetModel) {
     return `
       <div class="bullet-row" data-comp-key="${it.key}">
         <div class="bullet-label">${esc(it.label)}</div>
-        <div class="bullet-track" title="${esc(it.label)}：完成度 ${Math.round(it.ratio * 100)}%">
+        <div class="bullet-track" title="${esc(pctTitle)}">
           <div class="bullet-fill ${it.status}" style="width:${barPct}%;"></div>
-          ${!isFlag ? '<div class="bullet-target-mark" title="达标基准线 (100%)"></div>' : ''}
+          <div class="bullet-target-mark" title="达标基准线 (100%)"></div>
         </div>
         <div class="bullet-meta">${metaHtml}</div>
       </div>
