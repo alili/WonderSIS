@@ -3197,12 +3197,10 @@ function renderCompanyStructureView(allPolicies, m) {
                   </div>
                   ${fullName ? `<div class="company-name-sub">${esc(fullName)} · 总部：${esc(hq)}</div>` : `<div class="company-name-sub">总部：${esc(hq)}</div>`}
                 </div>
-                <div class="company-head-metrics" title="最新披露偿付能力与监管资质（点击卡片展开详情）">
+                <div class="company-head-metrics" title="最新披露偿付能力（点击卡片展开详情）">
                   ${solvencyPeriod ? `<span class="comp-metric-period">${esc(solvencyPeriod)}</span>` : ''}
                   <span class="comp-metric-chip" title="核心偿付能力充足率：${esc(core)}"><span class="comp-metric-k">核心</span><b class="comp-metric-v">${esc(coreCompact.value)}</b></span>
                   <span class="comp-metric-chip" title="综合偿付能力充足率：${esc(comp)}"><span class="comp-metric-k">综合</span><b class="comp-metric-v">${esc(compCompact.value)}</b></span>
-                  <span class="comp-metric-chip" title="监管风险综合评级：${esc(rating)}"><span class="comp-metric-k">评级</span><span class="tag ${tagCls}" style="padding:0 6px;font-size:11px;font-weight:800;line-height:1.5;">${esc(ratingLetter)}</span></span>
-                  <span class="comp-metric-chip"><span class="comp-metric-k">注册资本</span><b class="comp-metric-v">${esc(regCap)}</b></span>
                 </div>
               </div>
 

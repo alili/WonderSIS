@@ -4298,7 +4298,11 @@ test('Policy Review updates 2026 solvency metrics and displays compact metrics i
 
   const headPart = html.split('class="company-struct-body"')[0];
   assert.ok(headPart.includes('2026Q3') && headPart.includes('225.02%') && headPart.includes('317.40%'), 'AIA header must show compact 2026Q3 solvency');
-  assert.ok(headPart.includes('核心') && headPart.includes('综合') && headPart.includes('评级') && headPart.includes('注册资本'));
+  assert.ok(headPart.includes('核心') && headPart.includes('综合'));
+  assert.equal(html.includes('注册资本'), false, 'company analysis must not display 注册资本');
+  const metricsHtml = headPart.split('class="company-head-metrics"')[1] || '';
+  assert.equal(metricsHtml.includes('评级'), false, 'company-head-metrics must not duplicate 评级 already shown in watermark');
+  assert.ok(headPart.includes('comp-watermark-rating'), 'watermark rating must remain displayed');
 });
 
 test('Safari compatibility: bootstrap, pdf.js, and worker polyfill ReadableStream asyncIterator and URL.parse; poi_engine falls back cleanly', async () => {
