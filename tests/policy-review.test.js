@@ -924,8 +924,12 @@ test('Policy Review removes Noninsurance branding and unifies AIA Red (#D31145) 
 
   assert.ok(indexHtml.includes('<html lang="zh-CN" data-theme="red">'));
   assert.ok(insurersHtml.includes('<html lang="zh-CN" data-theme="red">'));
+  assert.ok(indexHtml.includes('--deep: #141821;'));
+  assert.ok(insurersHtml.includes('--deep: #141821;'));
   assert.ok(indexHtml.includes('--primary: #D31145;'));
   assert.ok(insurersHtml.includes('--primary: #D31145;'));
+  assert.ok(appJs.includes("textMain: '#1F2328'"));
+  assert.equal(appJs.includes("textMain: '#D31145'"), false);
   assert.equal(indexHtml.includes('[data-theme="yellow"]'), false);
   assert.equal(insurersHtml.includes('[data-theme="yellow"]'), false);
   assert.equal(indexHtml.includes('id="theme-selector-group"'), false);
@@ -935,5 +939,9 @@ test('Policy Review removes Noninsurance branding and unifies AIA Red (#D31145) 
   assert.ok(widthBtnActive && widthBtnActive[0].includes('color: var(--primary-text)'));
   const navBtnActive = indexHtml.match(/nav button\.active\s*\{[\s\S]*?\}/);
   assert.ok(navBtnActive && navBtnActive[0].includes('color: var(--primary-text)'));
+  const gapTabActive = indexHtml.match(/\.gap-tab-btn\.active\s*\{[\s\S]*?\}/);
+  assert.ok(gapTabActive && gapTabActive[0].includes('background: var(--primary)') && gapTabActive[0].includes('color: var(--primary-text)'));
+  const listTabActive = indexHtml.match(/\.list-tab-btn\.active\s*\{[\s\S]*?\}/);
+  assert.ok(listTabActive && listTabActive[0].includes('background: var(--primary)') && listTabActive[0].includes('color: var(--primary-text)'));
   assert.ok(appJs.includes('.footer-agent-qrcode-wrap.is-empty'));
 });

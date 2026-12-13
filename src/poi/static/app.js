@@ -1600,7 +1600,7 @@ const THEME_PALETTES = {
     line: '#C8A15C',
     radarArea: 'rgba(211, 17, 69, 0.25)',
     radarLine: '#D31145',
-    textMain: '#D31145',
+    textMain: '#1F2328',
   },
 };
 
@@ -4665,7 +4665,7 @@ function renderHealthRadar() {
         center: ['50%', '50%'],
         splitNumber: 4,
         axisName: {
-          color: pal.textMain || '#D31145',
+          color: pal.textMain || '#1F2328',
           fontWeight: 700,
           fontSize: 11.5,
           formatter: (value) => {
