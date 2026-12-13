@@ -1596,14 +1596,25 @@ test('Policy Review lifecycle timeline uses adaptive units and independent dual 
   };
   sandbox.renderLifecycleTimeline();
 
-  assert.equal(lastLifecycleOption.yAxis[0].name, '纯身故(万)');
+  assert.equal(lastLifecycleOption.series.some(s => /身故身价/.test(s.name)), false, 'lifecycle chart must not render death coverage series');
+  assert.equal(lastLifecycleOption.legend.data.some(n => /身故身价/.test(n)), false, 'legend must not include death coverage');
+
+  // 累计缴费=10万, 累计收益=30.5万 (ratio 3.05 <= 6) => upper track shares single axis 累计收支(万)
+  assert.equal(lastLifecycleOption.yAxis[0].name, '累计收支(万)');
   assert.equal(lastLifecycleOption.yAxis[1].name, '领取(万)');
   assert.equal(lastLifecycleOption.yAxis[1].min, -lastLifecycleOption.yAxis[1].max, 'left cash axis must align zero at midpoint');
-  const deathRightAxis = lastLifecycleOption.yAxis.find(a => a.gridIndex === 0 && a.position === 'right');
   const cashRightAxis = lastLifecycleOption.yAxis.find(a => a.gridIndex === 1 && a.position === 'right');
-  assert.ok(deathRightAxis && deathRightAxis.name === '意外身故(千万)', 'grid 0 must split accident death onto right axis in 千万');
   assert.ok(cashRightAxis && cashRightAxis.name === '缴费(万)', 'grid 1 must split premiums onto right axis');
   assert.equal(cashRightAxis.min, -cashRightAxis.max, 'right cash axis must align zero at midpoint');
+
+  const cumPayoutSeries = lastLifecycleOption.series.find(s => s.name === '累计收益');
+  const cumPaySeries = lastLifecycleOption.series.find(s => s.name === '累计缴费');
+  assert.ok(cumPayoutSeries && cumPayoutSeries.type === 'line' && cumPayoutSeries.areaStyle, '累计收益 must be an area line series');
+  assert.ok(cumPaySeries && cumPaySeries.type === 'line' && cumPaySeries.areaStyle, '累计缴费 must be an area line series');
+  assert.equal(cumPaySeries.data[4], 10, '5 years * 20k = 10万 cumulative pay');
+  assert.equal(cumPaySeries.data[9], 10, 'cumulative pay stays 10万 after pay period');
+  assert.equal(cumPayoutSeries.data[1], 0.5, 'year 1 care 5k = 0.5万 cumulative payout');
+  assert.equal(cumPayoutSeries.data[9], 30.5, 'total cumulative payout = 30.5万');
 
   const paySeries = lastLifecycleOption.series.find(s => s.name === '年度缴费');
   const careSeries = lastLifecycleOption.series.find(s => s.name === '关爱/特别金');
@@ -1613,18 +1624,31 @@ test('Policy Review lifecycle timeline uses adaptive units and independent dual 
   assert.equal(careSeries.barMinHeight, 3);
 
   const tipHtml = lastLifecycleOption.tooltip.formatter([{ dataIndex: 1 }]);
-  assert.ok(tipHtml.includes('50 万元') && tipHtml.includes('2500 万元') && tipHtml.includes('5,000 元'));
+  assert.ok(tipHtml.includes('累计收益') && tipHtml.includes('累计缴费') && tipHtml.includes('5,000 元'));
+  assert.equal(tipHtml.includes('身故身价'), false);
   const footnoteHtml = els.get('lifecycle-footnote').innerHTML;
-  assert.ok(footnoteHtml.includes('收支区左右纵轴独立刻度') && footnoteHtml.includes('身价区左右纵轴独立刻度'));
+  assert.ok(footnoteHtml.includes('年度收支区左右纵轴独立刻度'));
+  assert.equal(footnoteHtml.includes('身价'), false);
 
-  // 3. Close cashflow ratio (20k pay vs 25k annuity) keeps single shared lower yAxis
+  // 3. Large cumulative gap (10万 pay vs 200万 payout => ratio 20 > 6) splits upper axis into 累计收益(万) + 累计缴费(万)
+  sandbox.state.model.lifecycle_timeline.maturity_payouts = Array.from({ length: 10 }, (_, i) => (i === 9 ? 2000000 : 0));
+  sandbox.renderLifecycleTimeline();
+  const cumRightAxis = lastLifecycleOption.yAxis.find(a => a.gridIndex === 0 && a.position === 'right');
+  assert.equal(lastLifecycleOption.yAxis[0].name, '累计收益(万)');
+  assert.ok(cumRightAxis && cumRightAxis.name === '累计缴费(万)', 'grid 0 must split cumulative pay onto right axis when ratio > 6');
+
+  // 4. Close cashflow ratio (20k pay vs 25k annuity) keeps single shared lower yAxis and single shared upper yAxis
   sandbox.state.model.lifecycle_timeline.care_payouts = new Array(10).fill(0);
   sandbox.state.model.lifecycle_timeline.maturity_payouts = new Array(10).fill(0);
   sandbox.state.model.lifecycle_timeline.annuity_payouts = Array.from({ length: 10 }, (_, i) => (i >= 5 ? 25000 : 0));
-  sandbox.state.model.lifecycle_timeline.accident_death_series = new Array(10).fill(1000000);
   sandbox.renderLifecycleTimeline();
   assert.equal(lastLifecycleOption.yAxis.length, 2, 'close ratios must keep single yAxis per grid');
+  assert.equal(lastLifecycleOption.yAxis[0].name, '累计收支(万)');
   assert.equal(lastLifecycleOption.yAxis[1].name, '收支(万)');
+
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'src/poi/index.html'), 'utf8');
+  assert.ok(indexHtml.includes('<span class="lifecycle-sub-tag">年度收支 · 累计缴费 · 累计收益</span>'));
+  assert.equal(indexHtml.includes('缴费期 · 领取期 · 当年身价'), false);
 });
 
 test('Policy Review Bento Grid, side-by-side survival/payment layout, and 产品名 ellipsis column', () => {

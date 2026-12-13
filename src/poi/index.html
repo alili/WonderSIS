@@ -5136,7 +5136,7 @@
     .matrix-cell-pill.warn { color: var(--gap-warn, #B45309); background: rgba(var(--gap-warn-rgb, 245, 158, 11), 0.15); border: 1px solid rgba(var(--gap-warn-rgb, 245, 158, 11), 0.30); }
     .matrix-cell-pill.bad { color: var(--gap-bad, #DC2626); background: rgba(var(--gap-bad-rgb, 239, 68, 68), 0.13); border: 1px solid rgba(var(--gap-bad-rgb, 239, 68, 68), 0.28); }
 
-    /* ---------- 全生命周期时间轴（缴费期 · 领取期 · 当年身价） ---------- */
+    /* ---------- 全生命周期时间轴（年度收支 · 累计缴费 · 累计收益） ---------- */
     .lifecycle-sub-tag {
       font-size: 11.5px;
       font-weight: 700;
@@ -5625,13 +5625,13 @@
         <!-- 1. 保障概览（整合 保障维度金字塔 与 保障额度·医疗责任 Bento Grid） -->
         <div id="coverage-overview-container"></div>
 
-        <!-- 1.5 全生命周期时间轴（缴费期 · 领取期 · 当年身价） -->
+        <!-- 1.5 全生命周期时间轴（年度收支 · 累计缴费 · 累计收益） -->
         <div class="card lifecycle-card" id="card-lifecycle-timeline" style="margin-bottom:12px;">
           <div class="card-header-row" style="flex-wrap:wrap;gap:8px;">
             <div class="card-title-wrap" data-poi-click="toggleBlockCollapse" data-arg="block-lifecycle-timeline">
               <button class="block-collapse-btn" title="收起/展开"><span class="collapse-icon">▾</span></button>
               <h3>全生命周期时间轴</h3>
-              <span class="lifecycle-sub-tag">缴费期 · 领取期 · 当年身价</span>
+              <span class="lifecycle-sub-tag">年度收支 · 累计缴费 · 累计收益</span>
             </div>
             <div class="lifecycle-toolbar no-export">
               <div id="lifecycle-member-tabs" class="lifecycle-seg-group" style="display:none;"></div>
