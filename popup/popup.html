@@ -14,7 +14,7 @@
         <div class="brand-meta">
           <div class="brand-title-row">
             <h1 class="brand-title">WonderSIS</h1>
-            <span id="versionPill" class="version-pill">v1.1.38</span>
+            <span id="versionPill" class="version-pill">v1.2.0</span>
           </div>
           <p class="brand-subtitle">友邦 NewSIS 计划书增强助手</p>
         </div>
@@ -26,6 +26,16 @@
     </header>
 
     <main class="popup-body">
+      <section class="card account-card" id="popupAccountCard">
+        <div class="account-card-top">
+          <div>
+            <div class="account-id-line">工号：<strong id="popupAgentCode">未同步</strong> <span id="popupTierBadge" class="account-tier-badge">7天试用</span></div>
+            <div class="account-meta-line" id="popupAccountMeta">积分：-- · 保单检视余次：--</div>
+          </div>
+          <button type="button" id="openAccountCenterBtn" class="btn-mini">名片/订阅</button>
+        </div>
+      </section>
+
       <section class="card master-card">
         <div class="toggle-row">
           <div class="toggle-info">
@@ -182,8 +192,8 @@
       </div>
     </main>
 
-    <footer class="popup-footer">
-      <span>纯本地浏览器端运算与加密存储，不上传任何保单或账号数据</span>
+    <footer class="popup-footer popup-privacy-banner">
+      <span>🔒 本系统不上传任何客户隐私信息到服务器，所有计算均在本地 iPad 完成</span>
     </footer>
   </div>
   <script src="popup.js"></script>

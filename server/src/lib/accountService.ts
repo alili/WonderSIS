@@ -1,0 +1,547 @@
+import { generateId, generateReadableCode } from './crypto.ts';
+import { isWechatPayConfigured, type WechatPayEnv } from './wechatPay.ts';
+
+export const DAY_MS = 24 * 60 * 60 * 1000;
+export const CYCLE_DAYS_MS = 30 * DAY_MS;
+
+export interface AppEnv extends WechatPayEnv {
+  DB: D1Database;
+  ASSETS_BUCKET?: R2Bucket;
+  ADMIN_API_KEY?: string;
+  TRIAL_DAYS?: string;
+  FREE_POI_CREDITS?: string;
+  POINTS_PER_CNY?: string;
+  REFERRAL_INVITER_POINTS?: string;
+  REFERRAL_INVITEE_POINTS?: string;
+}
+
+export function normalizeAgentCode(raw: string): string {
+  return String(raw || '')
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, '');
+}
+
+export function isValidAgentCode(code: string): boolean {
+  return /^[A-Z0-9_-]{3,32}$/.test(code);
+}
+
+export function getTrialDays(env: Partial<AppEnv>): number {
+  const n = Number(env.TRIAL_DAYS || 7);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 7;
+}
+
+export function getFreePoiCredits(env: Partial<AppEnv>): number {
+  const n = Number(env.FREE_POI_CREDITS || 3);
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 3;
+}
+
+export function getReferralPoints(env: Partial<AppEnv>): { inviter: number; invitee: number } {
+  const inviter = Number(env.REFERRAL_INVITER_POINTS || 1000);
+  const invitee = Number(env.REFERRAL_INVITEE_POINTS || 1000);
+  return {
+    inviter: Number.isFinite(inviter) && inviter > 0 ? Math.floor(inviter) : 1000,
+    invitee: Number.isFinite(invitee) && invitee > 0 ? Math.floor(invitee) : 1000,
+  };
+}
+
+export function buildMediaUrl(origin: string, key: string): string {
+  if (!key) return '';
+  const cleanOrigin = origin.replace(/\/+$/, '');
+  const encodedKey = key
+    .split('/')
+    .map((s) => encodeURIComponent(s))
+    .join('/');
+  return `${cleanOrigin}/api/v1/media/${encodedKey}`;
+}
+
+export async function generateUniqueInviteCode(db: D1Database): Promise<string> {
+  for (let i = 0; i < 8; i++) {
+    const code = generateReadableCode('WS', [6]);
+    const exists = await db
+      .prepare('SELECT id FROM users WHERE invite_code = ?')
+      .bind(code)
+      .first();
+    if (!exists) return code;
+  }
+  return generateReadableCode('WS', [4, 4]);
+}
+
+export async function generateUniqueShareCode(db: D1Database): Promise<string> {
+  for (let i = 0; i < 8; i++) {
+    const code = generateReadableCode('WSPK', [4, 4]);
+    const exists = await db
+      .prepare('SELECT id FROM review_packs WHERE share_code = ?')
+      .bind(code)
+      .first();
+    if (!exists) return code;
+  }
+  return generateReadableCode('WSPK', [4, 4, 4]);
+}
+
+export async function refreshActiveSubscriptionCycle(
+  db: D1Database,
+  userId: string,
+  now = Date.now()
+): Promise<void> {
+  // 过期订阅自动标记为 expired
+  await db
+    .prepare(
+      `UPDATE subscriptions
+       SET status = 'expired'
+       WHERE user_id = ? AND status = 'active' AND expires_at <= ?`
+    )
+    .bind(userId, now)
+    .run();
+
+  const { results } = await db
+    .prepare(
+      `SELECT id, cycle_poi_quota, cycle_reset_at, expires_at
+       FROM subscriptions
+       WHERE user_id = ? AND status = 'active' AND expires_at > ? AND cycle_poi_quota > 0 AND cycle_reset_at IS NOT NULL AND cycle_reset_at <= ?`
+    )
+    .bind(userId, now, now)
+    .all<{ id: string; cycle_poi_quota: number; cycle_reset_at: number; expires_at: number }>();
+
+  for (const sub of results || []) {
+    let nextReset = Number(sub.cycle_reset_at);
+    while (nextReset <= now && nextReset < Number(sub.expires_at)) {
+      nextReset += CYCLE_DAYS_MS;
+    }
+    const finalReset = nextReset < Number(sub.expires_at) ? nextReset : null;
+    await db
+      .prepare(
+        `UPDATE subscriptions
+         SET cycle_poi_remaining = ?, cycle_reset_at = ?
+         WHERE id = ? AND status = 'active'`
+      )
+      .bind(Number(sub.cycle_poi_quota), finalReset, sub.id)
+      .run();
+  }
+}
+
+export async function grantPointsAtomic(
+  db: D1Database,
+  params: {
+    userId: string;
+    delta: number;
+    bizType: string;
+    refId?: string;
+    amountFen?: number;
+    remark?: string;
+    now?: number;
+  }
+): Promise<number> {
+  const now = params.now ?? Date.now();
+  const delta = Math.floor(params.delta);
+  if (delta <= 0) {
+    const row = await db
+      .prepare('SELECT points_balance FROM users WHERE id = ?')
+      .bind(params.userId)
+      .first<{ points_balance: number }>();
+    return Number(row?.points_balance || 0);
+  }
+
+  await db
+    .prepare(
+      `UPDATE users
+       SET points_balance = points_balance + ?, updated_at = ?
+       WHERE id = ?`
+    )
+    .bind(delta, now, params.userId)
+    .run();
+
+  const updated = await db
+    .prepare('SELECT points_balance FROM users WHERE id = ?')
+    .bind(params.userId)
+    .first<{ points_balance: number }>();
+  const balanceAfter = Number(updated?.points_balance || 0);
+
+  await db
+    .prepare(
+      `INSERT INTO points_ledger (id, user_id, delta, balance_after, biz_type, ref_id, amount_fen, remark, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .bind(
+      generateId('ptx'),
+      params.userId,
+      delta,
+      balanceAfter,
+      params.bizType,
+      params.refId || '',
+      params.amountFen || 0,
+      params.remark || '',
+      now
+    )
+    .run();
+
+  return balanceAfter;
+}
+
+export async function deductPointsAtomic(
+  db: D1Database,
+  params: {
+    userId: string;
+    cost: number;
+    bizType: string;
+    refId?: string;
+    remark?: string;
+    now?: number;
+  }
+): Promise<{ ok: boolean; balanceAfter: number }> {
+  const now = params.now ?? Date.now();
+  const cost = Math.floor(params.cost);
+  if (cost <= 0) {
+    const row = await db
+      .prepare('SELECT points_balance FROM users WHERE id = ?')
+      .bind(params.userId)
+      .first<{ points_balance: number }>();
+    return { ok: true, balanceAfter: Number(row?.points_balance || 0) };
+  }
+
+  const res = await db
+    .prepare(
+      `UPDATE users
+       SET points_balance = points_balance - ?, updated_at = ?
+       WHERE id = ? AND points_balance >= ?`
+    )
+    .bind(cost, now, params.userId, cost)
+    .run();
+
+  if (!res.meta || res.meta.changes !== 1) {
+    const row = await db
+      .prepare('SELECT points_balance FROM users WHERE id = ?')
+      .bind(params.userId)
+      .first<{ points_balance: number }>();
+    return { ok: false, balanceAfter: Number(row?.points_balance || 0) };
+  }
+
+  const updated = await db
+    .prepare('SELECT points_balance FROM users WHERE id = ?')
+    .bind(params.userId)
+    .first<{ points_balance: number }>();
+  const balanceAfter = Number(updated?.points_balance || 0);
+
+  await db
+    .prepare(
+      `INSERT INTO points_ledger (id, user_id, delta, balance_after, biz_type, ref_id, amount_fen, remark, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)`
+    )
+    .bind(
+      generateId('ptx'),
+      params.userId,
+      -cost,
+      balanceAfter,
+      params.bizType,
+      params.refId || '',
+      params.remark || '',
+      now
+    )
+    .run();
+
+  return { ok: true, balanceAfter };
+}
+
+export async function creditPaymentOrderAtomic(
+  db: D1Database,
+  params: {
+    outTradeNo: string;
+    transactionId?: string;
+    paidAtMs?: number;
+  }
+): Promise<{ creditedNow: boolean; order: Record<string, unknown> | null }> {
+  const now = params.paidAtMs ?? Date.now();
+  const updateRes = await db
+    .prepare(
+      `UPDATE payment_orders
+       SET status = 'paid',
+           transaction_id = COALESCE(NULLIF(?, ''), transaction_id),
+           paid_at = COALESCE(paid_at, ?),
+           updated_at = ?
+       WHERE out_trade_no = ? AND status = 'pending'`
+    )
+    .bind(params.transactionId || '', now, now, params.outTradeNo)
+    .run();
+
+  const order = await db
+    .prepare('SELECT * FROM payment_orders WHERE out_trade_no = ?')
+    .bind(params.outTradeNo)
+    .first<Record<string, unknown>>();
+
+  if (!order) {
+    return { creditedNow: false, order: null };
+  }
+
+  if (updateRes.meta && updateRes.meta.changes === 1) {
+    const totalPoints = Number(order.points_to_grant || 0);
+    await grantPointsAtomic(db, {
+      userId: String(order.user_id),
+      delta: totalPoints,
+      bizType: 'payment_order',
+      refId: params.outTradeNo,
+      amountFen: Number(order.amount_fen || 0),
+      remark: `微信充值到账 (${String(order.package_id)})`,
+      now,
+    });
+    return { creditedNow: true, order };
+  }
+
+  return { creditedNow: false, order };
+}
+
+export async function bindReferralInternal(
+  db: D1Database,
+  env: Partial<AppEnv>,
+  params: {
+    inviteeUserId: string;
+    inviteCode: string;
+    now?: number;
+  }
+): Promise<{ ok: boolean; error?: string; inviterPoints?: number; inviteePoints?: number }> {
+  const now = params.now ?? Date.now();
+  const cleanCode = String(params.inviteCode || '').trim().toUpperCase();
+  if (!cleanCode) {
+    return { ok: false, error: '请输入有效的邀请码' };
+  }
+
+  const invitee = await db
+    .prepare('SELECT id, invited_by, created_at FROM users WHERE id = ?')
+    .bind(params.inviteeUserId)
+    .first<{ id: string; invited_by: string | null; created_at: number }>();
+
+  if (!invitee) {
+    return { ok: false, error: '当前用户不存在' };
+  }
+  if (invitee.invited_by) {
+    return { ok: false, error: '该工号已绑定过邀请码，不可重复领取' };
+  }
+  if (now - Number(invitee.created_at) > 7 * DAY_MS) {
+    return { ok: false, error: '仅限新工号首次建档 7 天内绑定邀请码' };
+  }
+
+  const inviter = await db
+    .prepare('SELECT id, invite_code FROM users WHERE invite_code = ?')
+    .bind(cleanCode)
+    .first<{ id: string; invite_code: string }>();
+
+  if (!inviter) {
+    return { ok: false, error: '邀请码不存在，请核对后重试' };
+  }
+  if (inviter.id === invitee.id) {
+    return { ok: false, error: '不能使用自己的邀请码' };
+  }
+
+  const rewardCfg = getReferralPoints(env);
+  const updateInvitee = await db
+    .prepare(
+      `UPDATE users
+       SET invited_by = ?, invited_at = ?, updated_at = ?
+       WHERE id = ? AND invited_by IS NULL`
+    )
+    .bind(inviter.id, now, now, invitee.id)
+    .run();
+
+  if (!updateInvitee.meta || updateInvitee.meta.changes !== 1) {
+    return { ok: false, error: '该工号已绑定过邀请码' };
+  }
+
+  await db
+    .prepare(
+      `INSERT INTO referral_rewards (id, inviter_user_id, invitee_user_id, inviter_points, invitee_points, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`
+    )
+    .bind(generateId('ref'), inviter.id, invitee.id, rewardCfg.inviter, rewardCfg.invitee, now)
+    .run();
+
+  await grantPointsAtomic(db, {
+    userId: inviter.id,
+    delta: rewardCfg.inviter,
+    bizType: 'referral_inviter',
+    refId: invitee.id,
+    remark: `邀请同事 ${invitee.id} 注册奖励`,
+    now,
+  });
+
+  await grantPointsAtomic(db, {
+    userId: invitee.id,
+    delta: rewardCfg.invitee,
+    bizType: 'referral_invitee',
+    refId: inviter.id,
+    remark: `受邀注册奖励（邀请人 ${inviter.id}）`,
+    now,
+  });
+
+  return {
+    ok: true,
+    inviterPoints: rewardCfg.inviter,
+    inviteePoints: rewardCfg.invitee,
+  };
+}
+
+export async function buildUserSnapshot(
+  db: D1Database,
+  userId: string,
+  origin: string,
+  env: Partial<AppEnv>,
+  now = Date.now()
+) {
+  await refreshActiveSubscriptionCycle(db, userId, now);
+
+  const user = await db
+    .prepare('SELECT * FROM users WHERE id = ?')
+    .bind(userId)
+    .first<Record<string, unknown>>();
+  if (!user) return null;
+
+  const { results: activeSubs } = await db
+    .prepare(
+      `SELECT * FROM subscriptions
+       WHERE user_id = ? AND status = 'active' AND expires_at > ?
+       ORDER BY CASE WHEN tier = 'pro' THEN 2 ELSE 1 END DESC, expires_at DESC`
+    )
+    .bind(userId, now)
+    .all<Record<string, unknown>>();
+
+  const subs = activeSubs || [];
+  let subscriptionTier: 'none' | 'basic' | 'pro' = 'none';
+  let subscriptionExpiresAt = 0;
+  let subscriptionPoiRemaining = 0;
+  for (const s of subs) {
+    const t = String(s.tier || '');
+    const exp = Number(s.expires_at || 0);
+    if (t === 'pro') {
+      subscriptionTier = 'pro';
+      subscriptionExpiresAt = Math.max(subscriptionExpiresAt, exp);
+      subscriptionPoiRemaining += Math.max(0, Number(s.cycle_poi_remaining || 0));
+    } else if (t === 'basic' && subscriptionTier === 'none') {
+      subscriptionTier = 'basic';
+      subscriptionExpiresAt = Math.max(subscriptionExpiresAt, exp);
+    }
+  }
+
+  const trialExpiresAt = Number(user.trial_expires_at || 0);
+  const trialActive = trialExpiresAt > now;
+  const trialDaysLeft = trialActive ? Math.max(1, Math.ceil((trialExpiresAt - now) / DAY_MS)) : 0;
+  const proposalProActive = trialActive || subscriptionTier === 'basic' || subscriptionTier === 'pro';
+
+  const { results: ownPacks } = await db
+    .prepare(
+      `SELECT id, pack_code, label, share_code, share_enabled, per_member_limit, total_credits, remaining_credits, status, created_at
+       FROM review_packs
+       WHERE owner_user_id = ? AND status = 'active' AND remaining_credits > 0
+       ORDER BY created_at ASC`
+    )
+    .bind(userId)
+    .all<Record<string, unknown>>();
+
+  const { results: sharedPacks } = await db
+    .prepare(
+      `SELECT p.id, p.owner_user_id, p.pack_code, p.label, p.share_code, p.share_enabled, p.per_member_limit,
+              p.total_credits, p.remaining_credits, m.used_credits AS my_used_credits, m.member_limit AS my_member_limit,
+              u.display_name AS owner_name, u.title AS owner_title
+       FROM review_pack_members m
+       JOIN review_packs p ON p.id = m.pack_id
+       JOIN users u ON u.id = p.owner_user_id
+       WHERE m.user_id = ? AND m.status = 'active' AND p.status = 'active' AND p.share_enabled = 1 AND p.remaining_credits > 0 AND p.owner_user_id != ?
+       ORDER BY m.joined_at ASC`
+    )
+    .bind(userId, userId)
+    .all<Record<string, unknown>>();
+
+  const ownPacksRemaining = (ownPacks || []).reduce((acc, p) => acc + Math.max(0, Number(p.remaining_credits || 0)), 0);
+
+  const availablePacks: Array<Record<string, unknown>> = [];
+  for (const p of ownPacks || []) {
+    availablePacks.push({
+      id: String(p.id),
+      scope: 'own',
+      label: String(p.label || '我的补充包'),
+      ownerUserId: userId,
+      remainingCredits: Number(p.remaining_credits || 0),
+      totalCredits: Number(p.total_credits || 0),
+      shareCode: String(p.share_code || ''),
+    });
+  }
+
+  let sharedPacksRemaining = 0;
+  for (const p of sharedPacks || []) {
+    const packRem = Math.max(0, Number(p.remaining_credits || 0));
+    const effLimit =
+      p.my_member_limit !== null && p.my_member_limit !== undefined
+        ? Number(p.my_member_limit)
+        : p.per_member_limit !== null && p.per_member_limit !== undefined
+          ? Number(p.per_member_limit)
+          : null;
+    const myUsed = Math.max(0, Number(p.my_used_credits || 0));
+    const usable = effLimit !== null ? Math.max(0, Math.min(packRem, effLimit - myUsed)) : packRem;
+    if (usable > 0) {
+      sharedPacksRemaining += usable;
+      availablePacks.push({
+        id: String(p.id),
+        scope: 'shared',
+        label: String(p.label || `${String(p.owner_name || p.owner_user_id)} 的团队包`),
+        ownerUserId: String(p.owner_user_id),
+        ownerName: String(p.owner_name || ''),
+        ownerTitle: String(p.owner_title || ''),
+        remainingCredits: packRem,
+        usableCredits: usable,
+        myUsedCredits: myUsed,
+        myMemberLimit: effLimit,
+      });
+    }
+  }
+
+  const freeRemaining = Math.max(0, Number(user.free_poi_remaining || 0));
+  const totalPoiRemaining = freeRemaining + subscriptionPoiRemaining + ownPacksRemaining + sharedPacksRemaining;
+
+  const refCountRow = await db
+    .prepare('SELECT COUNT(*) AS cnt, COALESCE(SUM(inviter_points), 0) AS total_pts FROM referral_rewards WHERE inviter_user_id = ?')
+    .bind(userId)
+    .first<{ cnt: number; total_pts: number }>();
+
+  const avatarKey = String(user.avatar_key || '');
+  const qrcodeKey = String(user.qrcode_key || '');
+
+  return {
+    user: {
+      agentCode: String(user.id),
+      companyCode: String(user.company_code || ''),
+      pointsBalance: Number(user.points_balance || 0),
+      createdAt: Number(user.created_at || 0),
+    },
+    profile: {
+      displayName: String(user.display_name || ''),
+      title: String(user.title || ''),
+      contact: String(user.contact || ''),
+      bio: String(user.bio || ''),
+      avatarKey,
+      qrcodeKey,
+      avatarUrl: buildMediaUrl(origin, avatarKey),
+      qrcodeUrl: buildMediaUrl(origin, qrcodeKey),
+    },
+    entitlements: {
+      proposalProActive,
+      trialActive,
+      trialDaysLeft,
+      trialStartedAt: Number(user.trial_started_at || 0),
+      trialExpiresAt,
+      subscriptionTier,
+      subscriptionExpiresAt,
+    },
+    poiQuota: {
+      total: totalPoiRemaining,
+      freeRemaining,
+      subscriptionRemaining: subscriptionPoiRemaining,
+      ownPacksRemaining,
+      sharedPacksRemaining,
+      availablePacks,
+    },
+    referral: {
+      inviteCode: String(user.invite_code || ''),
+      invitedBy: user.invited_by ? String(user.invited_by) : null,
+      invitedCount: Number(refCountRow?.cnt || 0),
+      totalEarnedPoints: Number(refCountRow?.total_pts || 0),
+    },
+    wechatPayConfigured: isWechatPayConfigured(env),
+  };
+}

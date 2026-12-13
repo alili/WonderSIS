@@ -7,6 +7,8 @@
   var LoginEnhancer = WS.LoginEnhancer;
   var CreationEnhancer = WS.CreationEnhancer;
   var PolicyReviewEnhancer = WS.PolicyReviewEnhancer;
+  var AccountClient = WS.AccountClient;
+  var AccountCenter = WS.AccountCenter;
   var BenefitTableEnhancer = WS.BenefitTableEnhancer;
 
   if (!Settings) return;
@@ -69,6 +71,13 @@
       } else {
         PolicyReviewEnhancer.destroy();
       }
+    }
+
+    if (page !== 'login' && AccountClient && typeof AccountClient.ensureSession === 'function') {
+      AccountClient.ensureSession().catch(function () {});
+    }
+    if (page !== 'login' && AccountCenter && typeof AccountCenter.init === 'function') {
+      AccountCenter.init(page, settings);
     }
 
     if (settings.creationEnhance && CreationEnhancer) {

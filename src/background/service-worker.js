@@ -579,6 +579,41 @@
         return true;
       }
 
+      if (message.type === 'WS_API_REQUEST') {
+        var reqUrl = String(message.url || '');
+        var allowedUrl = /^https:\/\/[a-z0-9.-]+(?::\d+)?\//i.test(reqUrl) ||
+          /^http:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?\//i.test(reqUrl);
+        if (!allowedUrl) {
+          sendResponse({ ok: false, status: 400, networkError: true, error: '非法 API 地址' });
+          return false;
+        }
+        fetch(reqUrl, {
+          method: message.method || 'GET',
+          headers: message.headers || {},
+          body: message.body
+        })
+          .then(function (resp) {
+            return resp.text().then(function (txt) {
+              var parsed = null;
+              try {
+                parsed = JSON.parse(txt);
+              } catch (e) {
+                parsed = { raw: txt };
+              }
+              sendResponse({ ok: resp.ok, status: resp.status, data: parsed });
+            });
+          })
+          .catch(function (err) {
+            sendResponse({
+              ok: false,
+              status: 0,
+              networkError: true,
+              error: err && err.message ? err.message : '网络请求失败'
+            });
+          });
+        return true;
+      }
+
       return false;
     });
   }

@@ -1,0 +1,417 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { DatabaseSync } from 'node:sqlite';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const SERVER_ROOT = path.resolve(__dirname, '..');
+
+// 轻量 D1 内存适配器（基于 Node 24 内置 node:sqlite）
+function createMockD1() {
+  const sqlite = new DatabaseSync(':memory:');
+  sqlite.exec('PRAGMA foreign_keys = ON;');
+  const migrationSql = fs.readFileSync(path.join(SERVER_ROOT, 'migrations/0001_init.sql'), 'utf8');
+  sqlite.exec(migrationSql);
+
+  function makeStatement(sql, bound = []) {
+    return {
+      bind(...args) {
+        return makeStatement(sql, args);
+      },
+      async first(colName) {
+        const stmt = sqlite.prepare(sql);
+        const row = stmt.get(...bound);
+        if (!row) return null;
+        if (colName) return row[colName] ?? null;
+        return row;
+      },
+      async all() {
+        const stmt = sqlite.prepare(sql);
+        const results = stmt.all(...bound);
+        return { results, success: true };
+      },
+      async run() {
+        const stmt = sqlite.prepare(sql);
+        const info = stmt.run(...bound);
+        return {
+          success: true,
+          meta: {
+            changes: Number(info.changes || 0),
+            last_row_id: Number(info.lastInsertRowid || 0),
+          },
+        };
+      },
+    };
+  }
+
+  return {
+    prepare(sql) {
+      return makeStatement(sql);
+    },
+    async batch(stmts) {
+      const out = [];
+      for (const s of stmts) out.push(await s.run());
+      return out;
+    },
+    _raw: sqlite,
+  };
+}
+
+function createMockR2() {
+  const store = new Map();
+  return {
+    async put(key, value, opts = {}) {
+      const bytes = value instanceof Uint8Array ? new Uint8Array(value) : new Uint8Array(value);
+      store.set(key, { bytes, httpMetadata: opts.httpMetadata || {} });
+    },
+    async get(key) {
+      const item = store.get(key);
+      if (!item) return null;
+      return {
+        body: item.bytes,
+        httpMetadata: item.httpMetadata,
+      };
+    },
+    async delete(key) {
+      store.delete(key);
+    },
+    _store: store,
+  };
+}
+
+// 借助 ts/js 或直接导入由 tsc 编译？我们用 node --experimental-strip-types 或直接加载
+import { createApp } from '../src/app.ts';
+
+function createTestHarness(envOverrides = {}) {
+  const DB = createMockD1();
+  const ASSETS_BUCKET = createMockR2();
+  const app = createApp();
+  const env = {
+    DB,
+    ASSETS_BUCKET,
+    ADMIN_API_KEY: 'test-admin-secret-123',
+    TRIAL_DAYS: '7',
+    FREE_POI_CREDITS: '3',
+    POINTS_PER_CNY: '100',
+    REFERRAL_INVITER_POINTS: '1000',
+    REFERRAL_INVITEE_POINTS: '1000',
+    ...envOverrides,
+  };
+
+  async function req(method, urlPath, { token, adminKey, body } = {}) {
+    const headers = {};
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    if (adminKey) headers['X-Admin-Key'] = adminKey;
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    const request = new Request(`https://api.wondersis.test${urlPath}`, {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+    const res = await app.fetch(request, env, { waitUntil() {}, passThroughOnException() {} });
+    const text = await res.text();
+    let json = null;
+    try {
+      json = JSON.parse(text);
+    } catch {
+      json = text;
+    }
+    return { status: res.status, headers: res.headers, data: json };
+  }
+
+  return { DB, ASSETS_BUCKET, env, req };
+}
+
+test('1. 工号建档发放 7 天试用 + 3 次免费检视，并支持顾问名片与 R2 头像/二维码上传', async () => {
+  const { req } = createTestHarness();
+
+  const login = await req('POST', '/api/v1/auth/session', {
+    body: { agentCode: 'cn88001', companyCode: '01', deviceId: 'dev-1', clientType: 'chrome-ext' },
+  });
+  assert.equal(login.status, 200);
+  assert.equal(login.data.isNewUser, true);
+  assert.equal(login.data.snapshot.user.agentCode, 'CN88001');
+  assert.equal(login.data.snapshot.entitlements.trialActive, true);
+  assert.equal(login.data.snapshot.entitlements.trialDaysLeft, 7);
+  assert.equal(login.data.snapshot.entitlements.proposalProActive, true);
+  assert.equal(login.data.snapshot.poiQuota.freeRemaining, 3);
+  assert.equal(login.data.snapshot.poiQuota.total, 3);
+
+  const token = login.data.token;
+
+  // 更新名片（含 Title）
+  const prof = await req('PUT', '/api/v1/profile', {
+    token,
+    body: {
+      displayName: '王顾问',
+      title: '资深家族办公室顾问 · MDRT',
+      contact: '13800138000',
+      bio: '专注高净值家庭风险隔离与养老现金流规划',
+    },
+  });
+  assert.equal(prof.status, 200);
+  assert.equal(prof.data.snapshot.profile.title, '资深家族办公室顾问 · MDRT');
+
+  // 上传 1x1 PNG 头像与二维码
+  const tinyPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+  const upAvatar = await req('POST', '/api/v1/profile/avatar', { token, body: { dataUrl: tinyPng } });
+  assert.equal(upAvatar.status, 200);
+  assert.ok(upAvatar.data.url.includes('/api/v1/media/advisors/CN88001/avatar_'));
+
+  const upQr = await req('POST', '/api/v1/profile/qrcode', { token, body: { dataUrl: tinyPng } });
+  assert.equal(upQr.status, 200);
+  assert.ok(upQr.data.url.includes('/api/v1/media/advisors/CN88001/qrcode_'));
+
+  // 读取媒体带 CORS 头
+  const mediaPath = new URL(upAvatar.data.url).pathname;
+  const mediaRes = await req('GET', mediaPath);
+  assert.equal(mediaRes.status, 200);
+  assert.equal(mediaRes.headers.get('Access-Control-Allow-Origin'), '*');
+});
+
+test('2. 微信充值（沙箱 + AES-GCM 回调解密防重入）与卡密兑换积分', async () => {
+  const { req } = createTestHarness();
+  const login = await req('POST', '/api/v1/auth/session', { body: { agentCode: 'CN10002' } });
+  const token = login.data.token;
+
+  // 沙箱下单 + 模拟确认
+  const createOrder = await req('POST', '/api/v1/pay/wechat/create', {
+    token,
+    body: { packageId: 'recharge_30' },
+  });
+  assert.equal(createOrder.status, 201);
+  assert.equal(createOrder.data.mode, 'sandbox');
+  assert.equal(createOrder.data.amountFen, 3000);
+  assert.equal(createOrder.data.points, 3200);
+
+  const confirm1 = await req('POST', '/api/v1/pay/wechat/sandbox-confirm', {
+    token,
+    body: { outTradeNo: createOrder.data.outTradeNo },
+  });
+  assert.equal(confirm1.status, 200);
+  assert.equal(confirm1.data.creditedNow, true);
+  assert.equal(confirm1.data.snapshot.user.pointsBalance, 3200);
+
+  // 重复确认幂等不重复入账
+  const confirm2 = await req('POST', '/api/v1/pay/wechat/sandbox-confirm', {
+    token,
+    body: { outTradeNo: createOrder.data.outTradeNo },
+  });
+  assert.equal(confirm2.data.creditedNow, false);
+  assert.equal(confirm2.data.snapshot.user.pointsBalance, 3200);
+
+  // 管理员生成卡密并兑换
+  const gen = await req('POST', '/api/v1/admin/cards/generate', {
+    adminKey: 'test-admin-secret-123',
+    body: { points: 5000, count: 1 },
+  });
+  assert.equal(gen.status, 201);
+  const cardCode = gen.data.codes[0];
+
+  const redeem = await req('POST', '/api/v1/points/redeem-card', {
+    token,
+    body: { code: cardCode },
+  });
+  assert.equal(redeem.status, 200);
+  assert.equal(redeem.data.snapshot.user.pointsBalance, 8200);
+
+  // 二次兑换同一卡密被拒
+  const redeemAgain = await req('POST', '/api/v1/points/redeem-card', {
+    token,
+    body: { code: cardCode },
+  });
+  assert.equal(redeemAgain.status, 409);
+});
+
+test('3. 微信支付 API v3 AES-GCM 回调验签金额校验与幂等入账', async () => {
+  const apiV3Key = '12345678901234567890123456789012'; // 32 bytes
+  const { DB, req } = createTestHarness({
+    WECHAT_PAY_MCH_ID: '1900000001',
+    WECHAT_PAY_APP_ID: 'wx1234567890abcdef',
+    WECHAT_PAY_SERIAL_NO: 'SERIAL123',
+    WECHAT_PAY_PRIVATE_KEY: 'DUMMY',
+    WECHAT_PAY_APIV3_KEY: apiV3Key,
+  });
+
+  const login = await req('POST', '/api/v1/auth/session', { body: { agentCode: 'CN10003' } });
+  const now = Date.now();
+  const outTradeNo = 'ws_live_order_001';
+  await DB.prepare(
+    `INSERT INTO payment_orders (out_trade_no, user_id, package_id, provider, amount_fen, points_to_grant, bonus_points, status, code_url, transaction_id, created_at, updated_at)
+     VALUES (?, 'CN10003', 'recharge_100', 'wechat_v3', 10000, 11000, 1000, 'pending', 'weixin://wxpay/test', '', ?, ?)`
+  ).bind(outTradeNo, now, now).run();
+
+  // 使用 AES-GCM 加密构造真实回调密文
+  const nonce = '123456789012';
+  const aad = 'transaction';
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(apiV3Key), 'AES-GCM', false, ['encrypt']);
+  const payload = JSON.stringify({
+    out_trade_no: outTradeNo,
+    transaction_id: 'WX_TX_999888',
+    trade_state: 'SUCCESS',
+    amount: { total: 10000 },
+  });
+  const cipherBuf = await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv: new TextEncoder().encode(nonce), additionalData: new TextEncoder().encode(aad) },
+    key,
+    new TextEncoder().encode(payload)
+  );
+  const ciphertext = Buffer.from(cipherBuf).toString('base64');
+
+  const notifyRes = await req('POST', '/api/v1/pay/wechat/notify', {
+    body: { resource: { nonce, associated_data: aad, ciphertext } },
+  });
+  assert.equal(notifyRes.status, 200);
+  assert.equal(notifyRes.data.code, 'SUCCESS');
+
+  const me = await req('GET', '/api/v1/me', { token: login.data.token });
+  assert.equal(me.data.snapshot.user.pointsBalance, 11000);
+});
+
+test('4. 基础与进阶订阅购买、续费顺延、试用到期门控与检视扣次优先级', async () => {
+  const { DB, req } = createTestHarness();
+  const login = await req('POST', '/api/v1/auth/session', { body: { agentCode: 'CN20001' } });
+  const token = login.data.token;
+
+  // 模拟 7 天试用到期
+  DB._raw.prepare('UPDATE users SET trial_expires_at = ? WHERE id = ?').run(Date.now() - 1000, 'CN20001');
+  const expiredMe = await req('GET', '/api/v1/me', { token });
+  assert.equal(expiredMe.data.snapshot.entitlements.trialActive, false);
+  assert.equal(expiredMe.data.snapshot.entitlements.proposalProActive, false);
+
+  // 发分并购买进阶订阅 (6900 积分 -> 含 10 次保单检视)
+  await req('POST', '/api/v1/admin/points/grant', {
+    adminKey: 'test-admin-secret-123',
+    body: { agentCode: 'CN20001', delta: 10000 },
+  });
+  const buySub = await req('POST', '/api/v1/subscriptions/purchase', {
+    token,
+    body: { planCode: 'pro_monthly' },
+  });
+  assert.equal(buySub.status, 201);
+  assert.equal(buySub.data.snapshot.entitlements.proposalProActive, true);
+  assert.equal(buySub.data.snapshot.entitlements.subscriptionTier, 'pro');
+  assert.equal(buySub.data.snapshot.poiQuota.subscriptionRemaining, 10);
+  assert.equal(buySub.data.snapshot.poiQuota.freeRemaining, 3);
+  assert.equal(buySub.data.snapshot.poiQuota.total, 13);
+
+  // 保单检视扣次：优先扣减订阅周期次数，且同指纹 24h 去重不重复扣
+  const c1 = await req('POST', '/api/v1/poi/consume', {
+    token,
+    body: { reportHash: 'hash_abc_1', fileCount: 2 },
+  });
+  assert.equal(c1.status, 200);
+  assert.equal(c1.data.charged, true);
+  assert.equal(c1.data.sourceType, 'subscription');
+  assert.equal(c1.data.snapshot.poiQuota.subscriptionRemaining, 9);
+
+  const c1Dup = await req('POST', '/api/v1/poi/consume', {
+    token,
+    body: { reportHash: 'hash_abc_1', fileCount: 2 },
+  });
+  assert.equal(c1Dup.status, 200);
+  assert.equal(c1Dup.data.charged, false);
+  assert.equal(c1Dup.data.deduplicated, true);
+  assert.equal(c1Dup.data.snapshot.poiQuota.subscriptionRemaining, 9);
+});
+
+test('5. 检视补充包多人共享、主管成员用量看板与限额/停用控制', async () => {
+  const { DB, req } = createTestHarness();
+
+  // 主管 & 2 名组员登录
+  const mgr = await req('POST', '/api/v1/auth/session', { body: { agentCode: 'MGR001' } });
+  const m1 = await req('POST', '/api/v1/auth/session', { body: { agentCode: 'MEM001' } });
+  const m2 = await req('POST', '/api/v1/auth/session', { body: { agentCode: 'MEM002' } });
+
+  await req('PUT', '/api/v1/profile', { token: m1.data.token, body: { displayName: '张三', title: '高级顾问' } });
+  await req('PUT', '/api/v1/profile', { token: m2.data.token, body: { displayName: '李四', title: '资深顾问' } });
+
+  // 清空组员免费额度，测试必须依赖团队共享包
+  DB._raw.prepare('UPDATE users SET free_poi_remaining = 0 WHERE id IN (?, ?)').run('MEM001', 'MEM002');
+
+  // 主管充值买 10 次补充包，设置默认单人限额 2 次
+  await req('POST', '/api/v1/admin/points/grant', {
+    adminKey: 'test-admin-secret-123',
+    body: { agentCode: 'MGR001', delta: 5000 },
+  });
+  const buyPack = await req('POST', '/api/v1/packs/purchase', {
+    token: mgr.data.token,
+    body: { packCode: 'pack_10', label: '营业部3月共享包', perMemberLimit: 2 },
+  });
+  assert.equal(buyPack.status, 201);
+  const packId = buyPack.data.pack.id;
+  const shareCode = buyPack.data.pack.shareCode;
+
+  // 两名组员登记券码
+  const join1 = await req('POST', '/api/v1/packs/redeem', { token: m1.data.token, body: { shareCode } });
+  const join2 = await req('POST', '/api/v1/packs/redeem', { token: m2.data.token, body: { shareCode } });
+  assert.equal(join1.status, 200);
+  assert.equal(join2.status, 200);
+  assert.equal(join1.data.snapshot.poiQuota.sharedPacksRemaining, 2); // 受单人限额 2 约束
+
+  // 张三使用 2 次成功，第 3 次触发限额拦截返回 402
+  const u1 = await req('POST', '/api/v1/poi/consume', { token: m1.data.token, body: { reportHash: 'm1_r1', fileCount: 1 } });
+  const u2 = await req('POST', '/api/v1/poi/consume', { token: m1.data.token, body: { reportHash: 'm1_r2', fileCount: 3 } });
+  const u3 = await req('POST', '/api/v1/poi/consume', { token: m1.data.token, body: { reportHash: 'm1_r3', fileCount: 1 } });
+  assert.equal(u1.status, 200);
+  assert.equal(u2.status, 200);
+  assert.equal(u3.status, 402);
+
+  // 主管暂停李四权限，李四无法使用
+  await req('PATCH', `/api/v1/packs/${packId}/members/MEM002`, {
+    token: mgr.data.token,
+    body: { status: 'revoked' },
+  });
+  const m2Fail = await req('POST', '/api/v1/poi/consume', { token: m2.data.token, body: { reportHash: 'm2_r1', fileCount: 1 } });
+  assert.equal(m2Fail.status, 402);
+
+  // 主管查看用量看板
+  const usage = await req('GET', `/api/v1/packs/${packId}/usage`, { token: mgr.data.token });
+  assert.equal(usage.status, 200);
+  assert.equal(usage.data.pack.remainingCredits, 8);
+  assert.equal(usage.data.pack.usedCredits, 2);
+  assert.equal(usage.data.members.length, 2);
+  const zhangsan = usage.data.members.find((x) => x.userId === 'MEM001');
+  assert.equal(zhangsan.displayName, '张三');
+  assert.equal(zhangsan.usedCredits, 2);
+  assert.equal(usage.data.logs.length, 2);
+});
+
+test('6. 双边邀请奖励（禁止自邀、禁止重复绑定，双方均入账积分）', async () => {
+  const { req } = createTestHarness();
+  const inviter = await req('POST', '/api/v1/auth/session', { body: { agentCode: 'INVITER1' } });
+  const inviteCode = inviter.data.snapshot.referral.inviteCode;
+
+  // 自邀被拒
+  const selfBind = await req('POST', '/api/v1/referrals/bind', {
+    token: inviter.data.token,
+    body: { inviteCode },
+  });
+  assert.equal(selfBind.status, 400);
+
+  // 新工号携带邀请码首次登录
+  const invitee = await req('POST', '/api/v1/auth/session', {
+    body: { agentCode: 'INVITEE1', inviteCode },
+  });
+  assert.equal(invitee.status, 200);
+  assert.equal(invitee.data.referralBound.ok, true);
+  assert.equal(invitee.data.snapshot.user.pointsBalance, 1000);
+
+  // 邀请人到账 +1000 且有明细
+  const inviterSummary = await req('GET', '/api/v1/referrals/summary', { token: inviter.data.token });
+  assert.equal(inviterSummary.status, 200);
+  assert.equal(inviterSummary.data.records.length, 1);
+  assert.equal(inviterSummary.data.records[0].inviteeUserId, 'INVITEE1');
+
+  const inviterMe = await req('GET', '/api/v1/me', { token: inviter.data.token });
+  assert.equal(inviterMe.data.snapshot.user.pointsBalance, 1000);
+
+  // 被邀请人重复绑定被拒
+  const dupBind = await req('POST', '/api/v1/referrals/bind', {
+    token: invitee.data.token,
+    body: { inviteCode },
+  });
+  assert.equal(dupBind.status, 400);
+});

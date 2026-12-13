@@ -18,6 +18,118 @@
   var dockFocused = false;
   var dockListenersBound = false;
   var currentSettingsRef = null;
+  var sessionChangeBound = false;
+
+  function getAccountClient() {
+    return root && root.WonderSIS && root.WonderSIS.AccountClient ? root.WonderSIS.AccountClient : null;
+  }
+
+  function getProposalProGateState() {
+    var client = getAccountClient();
+    if (!client || typeof client.getCachedSnapshot !== 'function') {
+      return { allowed: true, mode: 'local', snapshot: null };
+    }
+    var snapshot = client.getCachedSnapshot();
+    if (!snapshot || !snapshot.entitlements) {
+      return { allowed: true, mode: 'local', snapshot: null };
+    }
+    var allowed = typeof client.isProposalProAllowed === 'function'
+      ? client.isProposalProAllowed(snapshot)
+      : Boolean(snapshot.entitlements.proposalProActive);
+    return { allowed: allowed, mode: 'cloud', snapshot: snapshot };
+  }
+
+  function createPrivacyNoticeBar() {
+    var client = getAccountClient();
+    var text = (client && client.PRIVACY_NOTICE_TEXT) || '本系统不上传任何客户隐私信息到服务器，所有计算均在本地 iPad 完成';
+    return createEl('div', {
+      className: 'ws-suite-privacy-bar',
+      style: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: '6px',
+        padding: '7px 12px',
+        marginTop: '10px',
+        borderRadius: '8px',
+        background: '#ECFDF5',
+        border: '1px solid #A7F3D0',
+        color: '#065F46',
+        fontSize: '12px',
+        fontWeight: '700'
+      },
+      textContent: '🔒 ' + text
+    });
+  }
+
+  function createLockedSuiteForTable(blockEl, tableEl, gate) {
+    var sig = computeTableSignature(tableEl);
+    var state = {
+      tableEl: tableEl,
+      blockEl: blockEl,
+      signature: sig,
+      proAllowed: false,
+      injectCols: false,
+      suiteEl: null,
+      toolbarEl: null,
+      chartInstance: null
+    };
+    clearInjectedCols(tableEl);
+
+    var card = createEl('section', {
+      className: 'ws-analytics-suite ws-pro-lock-card',
+      style: {
+        padding: '18px 20px',
+        borderRadius: '14px',
+        border: '1.5px solid #FECDD3',
+        background: 'linear-gradient(135deg, #FFF8F9 0%, #FFFFFF 100%)',
+        marginBottom: '14px'
+      }
+    }, [
+      createEl('div', {
+        style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }
+      }, [
+        createEl('div', { style: { flex: '1', minWidth: '240px' } }, [
+          createEl('div', {
+            style: { fontSize: '15px', fontWeight: '800', color: '#881337', marginBottom: '4px' },
+            textContent: '🔒 建议书进阶分析功能已到期（7 天免费试用已结束）'
+          }),
+          createEl('div', {
+            style: { fontSize: '12.5px', color: '#475569', lineHeight: '1.6' },
+            textContent: '开通基础订阅（2,900 积分/月）或进阶订阅即可解锁：保证/红利 IRR & 单利测算、表内 IRR 列、红利实现率模拟、交互式图表、导出 JPG 图片与下载 Excel。'
+          })
+        ]),
+        createEl('button', {
+          type: 'button',
+          className: 'ws-btn ws-btn-primary ws-unlock-pro-btn',
+          textContent: '立即开通基础订阅'
+        })
+      ]),
+      createPrivacyNoticeBar()
+    ]);
+
+    var unlockBtn = card.querySelector('.ws-unlock-pro-btn');
+    if (unlockBtn) {
+      unlockBtn.addEventListener('click', function () {
+        var ac = root && root.WonderSIS && root.WonderSIS.AccountCenter;
+        if (ac && typeof ac.open === 'function') {
+          ac.open('subscription');
+        }
+      });
+    }
+
+    if (blockEl && blockEl.insertBefore) {
+      blockEl.insertBefore(card, blockEl.firstChild);
+    }
+    state.suiteEl = card;
+    void gate;
+    return {
+      state: state,
+      destroy: function () {
+        if (card.parentNode) card.parentNode.removeChild(card);
+      },
+      setInjectCols: function () {}
+    };
+  }
 
   function findExceedPremiumNode(rows, scenarioKey) {
     if (!rows || !rows.length) return null;
@@ -677,7 +789,8 @@
       injectCols: Boolean(settings.injectTableIrrCols),
       chartInstance: null,
       suiteEl: null,
-      toolbarEl: null
+      toolbarEl: null,
+      proAllowed: true
     };
 
     function recompute() {
@@ -777,6 +890,7 @@
     suite.appendChild(header);
 
     var body = createEl('div', { className: 'ws-suite-body' });
+    body.appendChild(createPrivacyNoticeBar());
 
     // KPI Grid
     var kpiGrid = createEl('div', { className: 'ws-kpi-grid' });
@@ -1535,15 +1649,19 @@
       return;
     }
 
-    // Check if existing instances still match current DOM tables & signatures
+    var gate = getProposalProGateState();
+
+    // Check if existing instances still match current DOM tables & signatures & entitlement state
     var matchesExisting = activeSuiteInstances.length === candidates.length &&
       activeSuiteInstances.every(function (inst, idx) {
         return inst.state.tableEl === candidates[idx].table &&
           document.body.contains(inst.state.suiteEl) &&
+          Boolean(inst.state.proAllowed) === Boolean(gate.allowed) &&
           inst.state.signature === computeTableSignature(candidates[idx].table);
       });
 
     if (matchesExisting) {
+      if (!gate.allowed) return;
       activeSuiteInstances.forEach(function (inst) {
         if ((fromSettingsUpdate || !inst.state.userToggledInjectCols) &&
             inst.state.injectCols !== Boolean(settings.injectTableIrrCols)) {
@@ -1559,7 +1677,9 @@
 
     destroyAllSuites();
     candidates.forEach(function (c, idx) {
-      var inst = createAnalyticsSuiteForTable(c.block, c.table, idx, candidates.length, settings);
+      var inst = gate.allowed
+        ? createAnalyticsSuiteForTable(c.block, c.table, idx, candidates.length, settings)
+        : createLockedSuiteForTable(c.block, c.table, gate);
       activeSuiteInstances.push(inst);
     });
   }
@@ -1572,6 +1692,14 @@
     var debouncedScan = Settings.debounce(function () {
       scanAndEnhance(currentSettingsRef);
     }, 160);
+
+    var acClient = getAccountClient();
+    if (!sessionChangeBound && acClient && typeof acClient.onSessionChange === 'function') {
+      sessionChangeBound = true;
+      acClient.onSessionChange(function () {
+        scanAndEnhance(currentSettingsRef);
+      });
+    }
 
     var container = document.getElementById('newContain') || document.body;
     if (container && !mainObserver) {

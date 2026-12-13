@@ -19,6 +19,56 @@
   const VAULT_KEY_STORAGE_KEY = 'ws_login_vault_key_v1';
   const RUNTIME_STORAGE_KEY = 'ws_login_runtime_v1';
   const NEWSIS_LOGIN_URL = 'https://m.aia.com.cn/NewSIS/SIS/web/login/login.html';
+  const ACCOUNT_SESSION_KEY = 'ws_account_session_v1';
+
+  function renderAccountSummary(sess) {
+    const codeEl = getEl('popupAgentCode');
+    const badgeEl = getEl('popupTierBadge');
+    const metaEl = getEl('popupAccountMeta');
+    if (!codeEl || !badgeEl || !metaEl) return;
+
+    const snap = sess && sess.snapshot;
+    if (!snap || !snap.user) {
+      codeEl.textContent = '未登录/未同步';
+      badgeEl.textContent = '待连接';
+      metaEl.textContent = '打开 AIA NewSIS 或保单检视自动建档';
+      return;
+    }
+
+    codeEl.textContent = snap.user.agentCode || sess.agentCode || '已登录';
+    const ent = snap.entitlements || {};
+    if (ent.subscriptionTier === 'pro') {
+      badgeEl.textContent = '进阶订阅';
+    } else if (ent.subscriptionTier === 'basic') {
+      badgeEl.textContent = '基础订阅';
+    } else if (ent.trialActive) {
+      badgeEl.textContent = '试用剩 ' + ent.trialDaysLeft + ' 天';
+    } else {
+      badgeEl.textContent = '试用已到期';
+    }
+
+    const pts = Number(snap.user.pointsBalance || 0).toLocaleString();
+    const poiTotal = snap.poiQuota && typeof snap.poiQuota.total === 'number' ? snap.poiQuota.total : 0;
+    metaEl.textContent = '积分：' + pts + ' · 保单检视余次：' + poiTotal + ' 次';
+  }
+
+  function loadAccountSummary() {
+    if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+      try {
+        chrome.storage.local.get(ACCOUNT_SESSION_KEY, function (res) {
+          if (chrome.runtime && chrome.runtime.lastError) {
+            renderAccountSummary(null);
+            return;
+          }
+          renderAccountSummary(res ? res[ACCOUNT_SESSION_KEY] : null);
+        });
+        return;
+      } catch (e) {
+        // fallback
+      }
+    }
+    renderAccountSummary(null);
+  }
 
   function getEl(id) {
     return document.getElementById(id);
@@ -331,6 +381,7 @@
     detectActiveTab();
     loadCacheStats();
     loadSavedCredsStatus();
+    loadAccountSummary();
 
     let currentSettings = Object.assign({}, DEFAULT_SETTINGS);
     readSettings(function (loaded) {
@@ -465,6 +516,20 @@
         const poiUrl = (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.getURL === 'function')
           ? chrome.runtime.getURL('src/poi/index.html')
           : '../src/poi/index.html';
+        if (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.create) {
+          chrome.tabs.create({ url: poiUrl });
+        } else {
+          window.open(poiUrl, '_blank');
+        }
+      });
+    }
+
+    const openAccountBtn = getEl('openAccountCenterBtn');
+    if (openAccountBtn) {
+      openAccountBtn.addEventListener('click', function () {
+        const poiUrl = (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.getURL === 'function')
+          ? chrome.runtime.getURL('src/poi/index.html?account=1')
+          : '../src/poi/index.html?account=1';
         if (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.create) {
           chrome.tabs.create({ url: poiUrl });
         } else {

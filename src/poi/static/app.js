@@ -6923,6 +6923,7 @@ function collectCurrentPreferences() {
     if (fpRaw) familyProfile = JSON.parse(fpRaw);
   } catch {}
   const advisorName = localStorage.getItem("poi_agent_name") || "";
+  const advisorTitle = localStorage.getItem("poi_agent_title") || "";
   const advisorContact = localStorage.getItem("poi_agent_contact") || "";
   const advisorDesc = localStorage.getItem("poi_agent_desc") || "";
   return {
@@ -6930,6 +6931,7 @@ function collectCurrentPreferences() {
     family_profile: familyProfile,
     advisor: {
       name: advisorName,
+      title: advisorTitle,
       contact: advisorContact,
       desc: advisorDesc,
     },
@@ -6953,6 +6955,11 @@ function applyConfigPreferences(config, options = {}) {
   }
   if (prefs.advisor && typeof prefs.advisor === "object") {
     if (prefs.advisor.name) localStorage.setItem("poi_agent_name", String(prefs.advisor.name));
+    if (prefs.advisor.title !== undefined && prefs.advisor.title !== '') {
+      localStorage.setItem("poi_agent_title", String(prefs.advisor.title));
+      const titleEl = document.getElementById("footer-agent-title");
+      if (titleEl) titleEl.textContent = String(prefs.advisor.title);
+    }
     if (prefs.advisor.contact) localStorage.setItem("poi_agent_contact", String(prefs.advisor.contact));
     if (prefs.advisor.desc !== undefined && prefs.advisor.desc !== '') {
       localStorage.setItem("poi_agent_desc", String(prefs.advisor.desc));
@@ -7073,6 +7080,39 @@ async function uploadPdfFiles(files, explicitPwd = '') {
 
     updateUploadMaskProgress(45, "阶段 1/2：正在提取保单数据并生成结构化配置文件...");
     const engine = await (window.__loadPoiEngine ? window.__loadPoiEngine() : import("./static/poi_engine.js"));
+
+    if (validFiles.length > 0 && pdfjsLib && typeof pdfjsLib.getDocument === "function") {
+      const firstBuf = await validFiles[0].arrayBuffer();
+      await pdfjsLib.getDocument({ data: firstBuf, password: explicitPwd || undefined }).promise;
+    }
+
+    const acClient = window.WonderSIS && window.WonderSIS.AccountClient;
+    if (acClient && acClient.getCachedSessionSync && acClient.getCachedSessionSync()?.token) {
+      updateUploadMaskProgress(52, "正在校验保单检视额度...");
+      const reportHash = await acClient.computeFilesFingerprint(validFiles);
+      const preferredPackId = localStorage.getItem(acClient.PREFERRED_PACK_KEY || 'ws_preferred_poi_pack_v1') || '';
+      try {
+        const consumeRes = await acClient.consumePoiCredit({
+          reportHash,
+          fileCount: validFiles.length,
+          preferredPackId: preferredPackId || undefined,
+        });
+        if (typeof window.refreshPoiAccountBadge === "function") window.refreshPoiAccountBadge();
+        if (consumeRes && consumeRes.charged && window.WonderSIS?.Settings?.showToast) {
+          const left = consumeRes.snapshot?.poiQuota?.total ?? '';
+          window.WonderSIS.Settings.showToast(`已使用 1 次检视额度（剩余 ${left} 次）`, 'info');
+        }
+      } catch (consumeErr) {
+        if (consumeErr && (consumeErr.code === 'INSUFFICIENT_CREDITS' || consumeErr.status === 402)) {
+          hideUploadMask();
+          if (confirm('保单检视可用次数不足，是否前往账户中心购买补充包或登记团队共享券码？')) {
+            window.WonderSIS?.AccountCenter?.open?.('packs');
+          }
+          return;
+        }
+      }
+    }
+
     const { config } = await engine.parsePdfFilesToConfig(validFiles, explicitPwd, (p, text) => {
       updateUploadMaskProgress(p, text);
     }, pdfjsLib, {
@@ -7807,6 +7847,7 @@ function buildHealthCardHtml(model) {
 
   // 专属顾问信息（与页面底部同步）
   const agentName = (document.getElementById('footer-agent-name')?.textContent || '专属保险规划顾问').trim();
+  const agentTitle = (document.getElementById('footer-agent-title')?.textContent || '资深保险规划顾问').trim();
   const agentContact = (document.getElementById('footer-agent-contact')?.textContent || '138-0000-0000').trim();
   const agentDesc = (document.getElementById('footer-agent-desc')?.textContent || '').trim() || '理赔协助 · 保单保全 · 年度家庭保障检视服务';
   const agentAvatar = document.getElementById('footer-agent-avatar-img')?.getAttribute('src') || './static/agent_avatar.png';
@@ -7938,7 +7979,7 @@ function buildHealthCardHtml(model) {
         <div class="hc-advisor-left">
           <img src="${esc(agentAvatar)}" alt="专属顾问头像" class="hc-advisor-avatar">
           <div>
-            <div style="font-size:13.5px;font-weight:800;color:#0F172A;">${esc(agentName)}</div>
+            <div style="font-size:13.5px;font-weight:800;color:#0F172A;">${esc(agentName)} <span style="font-size:11px;font-weight:700;color:#BE123C;background:#FFF1F2;border:1px solid #FECDD3;border-radius:999px;padding:1px 7px;margin-left:4px;">${esc(agentTitle)}</span></div>
             <div style="font-size:12px;color:#334155;margin-top:2px;">📱 专属顾问联系方式：<b>${esc(agentContact)}</b></div>
             <div style="font-size:10.5px;color:#64748B;margin-top:2px;">${esc(agentDesc)}</div>
           </div>
@@ -8024,6 +8065,12 @@ window.handleAgentAvatarUpload = function (e) {
     } catch (err) {
       console.warn('头像数据过大，无法存入 localStorage');
     }
+    const acClient = window.WonderSIS && window.WonderSIS.AccountClient;
+    if (acClient && acClient.getCachedSessionSync?.()?.token) {
+      acClient.uploadMedia('avatar', dataUrl).then((res) => {
+        if (res?.url && imgEl) imgEl.src = res.url;
+      }).catch(() => {});
+    }
   };
   reader.readAsDataURL(file);
 };
@@ -8066,34 +8113,93 @@ window.handleAgentQrUpload = function (e) {
     } catch (err) {
       console.warn('二维码数据过大，无法存入 localStorage');
     }
+    const acClient = window.WonderSIS && window.WonderSIS.AccountClient;
+    if (acClient && acClient.getCachedSessionSync?.()?.token) {
+      acClient.uploadMedia('qrcode', dataUrl).then((res) => {
+        if (res?.url) setAgentQrDisplay(res.url);
+      }).catch(() => {});
+    }
   };
   reader.readAsDataURL(file);
 };
 
 const DEFAULT_AGENT_DESC = '专注家庭重疾、医疗防线与年金财富传承规划，提供独立客观中立的保单检视咨询';
+const DEFAULT_AGENT_TITLE = '资深保险规划顾问';
+
+let cloudProfileSyncTimer = null;
+function scheduleCloudProfileSync() {
+  const acClient = window.WonderSIS && window.WonderSIS.AccountClient;
+  if (!acClient || !acClient.getCachedSessionSync?.()?.token) return;
+  if (cloudProfileSyncTimer) clearTimeout(cloudProfileSyncTimer);
+  cloudProfileSyncTimer = setTimeout(() => {
+    const nameEl = document.getElementById('footer-agent-name');
+    const titleEl = document.getElementById('footer-agent-title');
+    const contactEl = document.getElementById('footer-agent-contact');
+    const descEl = document.getElementById('footer-agent-desc');
+    acClient.updateProfile({
+      displayName: nameEl ? nameEl.textContent.trim() : '',
+      title: titleEl ? titleEl.textContent.trim() : '',
+      contact: contactEl ? contactEl.textContent.trim() : '',
+      bio: descEl ? descEl.textContent.trim() : '',
+    }).catch(() => {});
+  }, 600);
+}
+
+window.refreshPoiAccountBadge = function () {
+  const badgeEl = document.getElementById('poi-account-badge-text');
+  if (!badgeEl) return;
+  const acClient = window.WonderSIS && window.WonderSIS.AccountClient;
+  const snap = acClient && acClient.getCachedSnapshot ? acClient.getCachedSnapshot() : null;
+  if (!snap || !snap.user) {
+    badgeEl.textContent = '账户 / 名片';
+    return;
+  }
+  const total = snap.poiQuota && typeof snap.poiQuota.total === 'number' ? snap.poiQuota.total : 0;
+  badgeEl.textContent = `${snap.user.agentCode} · 余 ${total} 次`;
+};
+
+function applyCloudProfileToFooter(profile) {
+  if (!profile || typeof profile !== 'object') return;
+  const nameEl = document.getElementById('footer-agent-name');
+  const titleEl = document.getElementById('footer-agent-title');
+  const contactEl = document.getElementById('footer-agent-contact');
+  const descEl = document.getElementById('footer-agent-desc');
+  const avatarImg = document.getElementById('footer-agent-avatar-img');
+  if (profile.displayName && nameEl) nameEl.textContent = profile.displayName;
+  if (profile.title && titleEl) titleEl.textContent = profile.title;
+  if (profile.contact && contactEl) contactEl.textContent = profile.contact;
+  if (profile.bio && descEl) descEl.textContent = profile.bio;
+  if (profile.avatarUrl && avatarImg) avatarImg.src = profile.avatarUrl;
+  if (profile.qrcodeUrl) setAgentQrDisplay(profile.qrcodeUrl);
+}
 
 window.resetAgentInfo = function () {
-  if (!confirm('确定重置顾问名片（头像、姓名、电话、简介与个人二维码）为默认值吗？')) return;
+  if (!confirm('确定重置顾问名片（头像、姓名、头衔、电话、简介与个人二维码）为默认值吗？')) return;
   localStorage.removeItem('poi_agent_name');
+  localStorage.removeItem('poi_agent_title');
   localStorage.removeItem('poi_agent_contact');
   localStorage.removeItem('poi_agent_desc');
   localStorage.removeItem('poi_agent_avatar');
   localStorage.removeItem('poi_agent_qrcode');
 
   const nameEl = document.getElementById('footer-agent-name');
+  const titleEl = document.getElementById('footer-agent-title');
   const contactEl = document.getElementById('footer-agent-contact');
   const descEl = document.getElementById('footer-agent-desc');
   const avatarImg = document.getElementById('footer-agent-avatar-img');
 
   if (nameEl) nameEl.textContent = '专属保险规划顾问';
+  if (titleEl) titleEl.textContent = DEFAULT_AGENT_TITLE;
   if (contactEl) contactEl.textContent = '138-0000-0000';
   if (descEl) descEl.textContent = DEFAULT_AGENT_DESC;
   if (avatarImg) avatarImg.src = './static/agent_avatar.png';
   setAgentQrDisplay('');
+  scheduleCloudProfileSync();
 };
 
 function initAgentInfo() {
   const nameEl = document.getElementById('footer-agent-name');
+  const titleEl = document.getElementById('footer-agent-title');
   const contactEl = document.getElementById('footer-agent-contact');
   const descEl = document.getElementById('footer-agent-desc');
   const avatarImg = document.getElementById('footer-agent-avatar-img');
@@ -8103,9 +8209,23 @@ function initAgentInfo() {
     if (savedName) nameEl.textContent = savedName;
     nameEl.addEventListener('input', () => {
       localStorage.setItem('poi_agent_name', nameEl.textContent.trim());
+      scheduleCloudProfileSync();
     });
     nameEl.addEventListener('blur', () => {
       localStorage.setItem('poi_agent_name', nameEl.textContent.trim());
+      scheduleCloudProfileSync();
+    });
+  }
+  if (titleEl) {
+    const savedTitle = localStorage.getItem('poi_agent_title');
+    if (savedTitle !== null && savedTitle !== '') titleEl.textContent = savedTitle;
+    titleEl.addEventListener('input', () => {
+      localStorage.setItem('poi_agent_title', titleEl.textContent.trim());
+      scheduleCloudProfileSync();
+    });
+    titleEl.addEventListener('blur', () => {
+      localStorage.setItem('poi_agent_title', titleEl.textContent.trim());
+      scheduleCloudProfileSync();
     });
   }
   if (contactEl) {
@@ -8113,9 +8233,11 @@ function initAgentInfo() {
     if (savedContact) contactEl.textContent = savedContact;
     contactEl.addEventListener('input', () => {
       localStorage.setItem('poi_agent_contact', contactEl.textContent.trim());
+      scheduleCloudProfileSync();
     });
     contactEl.addEventListener('blur', () => {
       localStorage.setItem('poi_agent_contact', contactEl.textContent.trim());
+      scheduleCloudProfileSync();
     });
   }
   if (descEl) {
@@ -8123,9 +8245,11 @@ function initAgentInfo() {
     if (savedDesc !== null) descEl.textContent = savedDesc;
     descEl.addEventListener('input', () => {
       localStorage.setItem('poi_agent_desc', descEl.textContent.trim());
+      scheduleCloudProfileSync();
     });
     descEl.addEventListener('blur', () => {
       localStorage.setItem('poi_agent_desc', descEl.textContent.trim());
+      scheduleCloudProfileSync();
     });
   }
   if (avatarImg) {
@@ -8134,7 +8258,43 @@ function initAgentInfo() {
   }
   const savedQr = localStorage.getItem('poi_agent_qrcode');
   setAgentQrDisplay(savedQr || '');
+
+  const acClient = window.WonderSIS && window.WonderSIS.AccountClient;
+  if (acClient) {
+    acClient.loadSession().then((sess) => {
+      if (sess && sess.snapshot) {
+        applyCloudProfileToFooter(sess.snapshot.profile);
+        window.refreshPoiAccountBadge();
+      }
+      if (sess && sess.token) {
+        acClient.refreshMe().then((next) => {
+          if (next && next.snapshot) {
+            applyCloudProfileToFooter(next.snapshot.profile);
+            window.refreshPoiAccountBadge();
+          }
+        }).catch(() => {});
+      }
+    });
+    acClient.onSessionChange((sess) => {
+      if (sess && sess.snapshot) {
+        applyCloudProfileToFooter(sess.snapshot.profile);
+      }
+      window.refreshPoiAccountBadge();
+    });
+  }
 }
+
+window.addEventListener('message', (e) => {
+  if (e && e.data && e.data.type === 'WS_ACCOUNT_SYNC' && e.data.session) {
+    const acClient = window.WonderSIS && window.WonderSIS.AccountClient;
+    if (acClient && typeof acClient.saveSession === 'function') {
+      acClient.saveSession(e.data.session).then(() => {
+        if (e.data.session.snapshot) applyCloudProfileToFooter(e.data.session.snapshot.profile);
+        window.refreshPoiAccountBadge();
+      });
+    }
+  }
+});
 
 // 初始化（刷新或进入页面时：自动恢复已解析数据，若无数据则展示居中上传卡片）
 window.addEventListener('DOMContentLoaded', () => {
@@ -8142,6 +8302,11 @@ window.addEventListener('DOMContentLoaded', () => {
   const savedWidth = localStorage.getItem('poi_page_width') || 'wide';
   setPageWidth(savedWidth);
   initAgentInfo();
+  window.refreshPoiAccountBadge();
+
+  if (typeof window.location !== 'undefined' && window.location.search.includes('account=1')) {
+    setTimeout(() => { window.WonderSIS?.AccountCenter?.open?.('profile'); }, 150);
+  }
 
   loadData();
 });
@@ -9311,6 +9476,7 @@ function renderInsurersLibraryList() {
     const subIdx = Number(el.getAttribute("data-subidx") || "0");
 
     switch (action) {
+      case "openAccountCenter": window.WonderSIS?.AccountCenter?.open?.('profile'); break;
       case "toggleClientNameMask": window.toggleClientNameMask?.(); break;
       case "setLifecycleRange": window.setLifecycleRange?.(arg); break;
       case "setLifecycleMember": window.setLifecycleMember?.(idx); break;

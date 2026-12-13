@@ -248,6 +248,25 @@
         src: resolvePoiUrl(),
         title: '保单检视工作台'
       });
+      var syncSessionToFrame = function (session) {
+        try {
+          if (iframe.contentWindow && session) {
+            iframe.contentWindow.postMessage({ type: 'WS_ACCOUNT_SYNC', session: session }, '*');
+          }
+        } catch (e) {
+          // ignore
+        }
+      };
+      iframe.addEventListener('load', function () {
+        var ac = root && root.WonderSIS && root.WonderSIS.AccountClient;
+        if (ac && typeof ac.loadSession === 'function') {
+          ac.loadSession().then(syncSessionToFrame);
+        }
+      });
+      var acClient = root && root.WonderSIS && root.WonderSIS.AccountClient;
+      if (acClient && typeof acClient.onSessionChange === 'function') {
+        acClient.onSessionChange(syncSessionToFrame);
+      }
       wrap.appendChild(iframe);
       document.body.appendChild(wrap);
     } else {

@@ -514,3 +514,54 @@ body {
   font-size: 11px;
   color: #9CA3AF;
 }
+
+.account-card {
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  background: linear-gradient(135deg, #FFF8F9 0%, #FFFFFF 100%);
+  border-color: #FECDD3;
+}
+
+.account-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.account-id-line {
+  font-size: 12.5px;
+  color: var(--ws-text);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.account-tier-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #FFF1F2;
+  color: var(--ws-crimson);
+  border: 1px solid #FECDD3;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.account-meta-line {
+  font-size: 11px;
+  color: var(--ws-muted);
+  margin-top: 2px;
+}
+
+.popup-privacy-banner {
+  margin: 0 12px 10px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: #ECFDF5;
+  border: 1px solid #A7F3D0;
+  color: #065F46;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.35;
+}

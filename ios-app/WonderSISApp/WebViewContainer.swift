@@ -28,6 +28,7 @@ struct WebViewContainer: UIViewRepresentable {
         let contentController = WKUserContentController()
         contentController.add(context.coordinator, name: "wsDownload")
         contentController.add(context.coordinator, name: "wsPolicyReview")
+        contentController.add(context.coordinator, name: "wsAccountSync")
         injectWonderSISScripts(into: contentController, settings: settings)
         config.userContentController = contentController
 
@@ -163,6 +164,7 @@ struct WebViewContainer: UIViewRepresentable {
 
         let endScripts = [
             "src/core/settings.js",
+            "src/core/account-client.js",
             "src/core/asset-cache.js",
             "src/core/table-parser.js",
             "src/core/finance.js",
@@ -171,6 +173,7 @@ struct WebViewContainer: UIViewRepresentable {
             "src/features/login-enhancer.js",
             "src/features/creation-enhancer.js",
             "src/features/policy-review-enhancer.js",
+            "src/features/account-center.js",
             "src/features/benefit-table-enhancer.js",
             "src/content/main.js"
         ]
@@ -247,6 +250,16 @@ struct WebViewContainer: UIViewRepresentable {
 
         // MARK: - WKScriptMessageHandler (File Export / Share & Policy Review)
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+            if message.name == "wsAccountSync",
+               let body = message.body as? [String: Any],
+               let action = body["action"] as? String,
+               action == "save",
+               let sessionObj = body["session"],
+               let jsonData = try? JSONSerialization.data(withJSONObject: sessionObj) {
+                UserDefaults.standard.set(jsonData, forKey: "ws_native_account_session")
+                return
+            }
+
             if message.name == "wsPolicyReview",
                let body = message.body as? [String: Any],
                let action = body["action"] as? String {
@@ -433,6 +446,12 @@ struct PolicyReviewWebView: UIViewRepresentable {
 
         let controller = WKUserContentController()
         controller.add(context.coordinator, name: "wsDownload")
+        controller.add(context.coordinator, name: "wsAccountSync")
+        if let savedSessionData = UserDefaults.standard.data(forKey: "ws_native_account_session"),
+           let savedSessionJson = String(data: savedSessionData, encoding: .utf8) {
+            let sessionInject = "window.__wsNativeAccountSession = \(savedSessionJson);"
+            controller.addUserScript(WKUserScript(source: sessionInject, injectionTime: .atDocumentStart, forMainFrameOnly: false))
+        }
         let downloadBridge = """
         (function() {
           if (window.__wsPoiDownloadBridge) return;

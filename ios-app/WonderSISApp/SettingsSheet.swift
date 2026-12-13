@@ -16,6 +16,18 @@ struct SettingsSheet: View {
     var body: some View {
         NavigationView {
             Form {
+                Section {
+                    HStack(alignment: .top, spacing: 10) {
+                        Image(systemName: "lock.shield.fill")
+                            .foregroundColor(Color(red: 5/255, green: 150/255, blue: 105/255))
+                            .font(.title3)
+                        Text("本系统不上传任何客户隐私信息到服务器，所有计算均在本地 iPad 完成")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundColor(Color(red: 6/255, green: 95/255, blue: 70/255))
+                    }
+                    .padding(.vertical, 4)
+                }
+
                 Section(header: Text("核心控制")) {
                     Toggle("启用 WonderSIS 增强", isOn: $settings.enabled)
                     Toggle("现代界面主题（私人银行风）", isOn: $settings.modernTheme)
