@@ -10,7 +10,7 @@ struct SettingsSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     private var appVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.1.3"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.1.4"
     }
 
     var body: some View {

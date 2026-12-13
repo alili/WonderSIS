@@ -833,6 +833,8 @@ test('Policy Review app.js unifies policy buckets, pyramid counts, scope pills, 
   sandbox.renderCoverageOverview();
   const overviewHtml = els.get('coverage-overview-container').innerHTML;
   assert.ok(overviewHtml.includes('本人被保 3 件 · 不含家人 1 件'), 'single mode with family policies must show scope pill');
+  assert.ok(overviewHtml.includes('为家人投保 1 份'), 'single mode with family policies must show family badge');
+  assert.equal(overviewHtml.includes('不含为家人投保'), false);
 
   // 点击重疾/疾病格子：应仅含 P001，不含家人 F001
   sandbox.openPolicyDetailModal('重疾/疾病');
@@ -844,6 +846,7 @@ test('Policy Review app.js unifies policy buckets, pyramid counts, scope pills, 
   const noFamHtml = els.get('coverage-overview-container').innerHTML;
   assert.ok(noFamHtml.includes('本人被保 3 件'));
   assert.equal(noFamHtml.includes('不含家人'), false);
+  assert.equal(noFamHtml.includes('为家人投保'), false);
 
   // 3. 多被保人家庭模式：点击不同成员的同一维度，弹窗应按对应成员隔离过滤
   const famMember1 = {

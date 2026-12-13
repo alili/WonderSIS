@@ -3653,7 +3653,7 @@ function renderCoverageOverview() {
                 <span class="tag" style="background:${memStyle.bg};color:${memStyle.color};border:1px solid ${memStyle.border};font-size:11.5px;">
                   本人被保 ${memInsuredCnt} 份 (个人 ${memPersonalCnt} · 团体 ${memGroupCnt})
                 </span>
-                ${memFamilyCnt > 0 ? `<span class="tag tag-family" style="font-size:11.5px;" title="客户作为投保人为家人投保的保单不计入本人保障概览，可在下方「保单清单 → 家人」查看">不含为家人投保 ${memFamilyCnt} 份</span>` : ''}
+                ${memFamilyCnt > 0 ? `<span class="tag tag-family" style="font-size:11.5px;" title="客户作为投保人为家人投保的保单不计入本人保障概览，可在下方「保单清单 → 家人」查看">为家人投保 ${memFamilyCnt} 份</span>` : ''}
               </div>
             </div>
           </div>
@@ -3743,7 +3743,7 @@ function renderCoverageOverview() {
               <span class="tag tag-ok" style="font-size:11.5px;">
                 本人被保 ${insuredCnt} 份 (个人 ${personalCnt} · 团体 ${groupCnt})
               </span>
-              ${familyCnt > 0 ? `<span class="tag tag-family" style="font-size:11.5px;" title="客户作为投保人为家人投保的保单不计入本人保障概览，可在下方「保单清单 → 家人」查看">不含为家人投保 ${familyCnt} 份</span>` : ''}
+              ${familyCnt > 0 ? `<span class="tag tag-family" style="font-size:11.5px;" title="客户作为投保人为家人投保的保单不计入本人保障概览，可在下方「保单清单 → 家人」查看">为家人投保 ${familyCnt} 份</span>` : ''}
             </div>
           </div>
         </div>
