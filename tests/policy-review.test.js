@@ -1234,8 +1234,8 @@ test('Policy Review app.js renders 4 coverage cards + 3 split medical cards with
   assert.equal(html.includes('data-dim="医疗"'), false);
   assert.equal(html.includes('data-dim="意外"'), false);
   assert.ok(html.includes('class="med-cat-card cat-general"'), 'split general medical card must always render');
-  assert.ok(html.includes('class="med-cat-card cat-accident"'), 'split accident medical card must always render');
-  assert.ok(html.includes('class="med-cat-card cat-other"'), 'split other medical card must always render');
+  assert.ok(html.includes('class="med-cat-card cat-critical"'), 'split critical medical card must render');
+  assert.ok(html.includes('class="med-cat-card cat-cancer"'), 'split cancer medical card must render');
   assert.ok(html.includes('纯身故'));
   assert.ok(html.includes('意外身故'));
   assert.ok(html.includes('50万'));
@@ -1749,8 +1749,21 @@ test('Policy Review Bento Grid, side-by-side survival/payment layout, and 产品
   assert.ok(overviewHtml.includes('class="bento-coverage-grid"'), 'coverage overview must render Bento Grid');
   assert.equal(overviewHtml.includes('data-dim="医疗"'), false, 'standalone medical dim card must be removed');
   assert.ok(overviewHtml.includes('class="med-cat-card cat-general"') && overviewHtml.includes('一般医疗'), 'Bento Grid must include 一般医疗');
-  assert.ok(overviewHtml.includes('class="med-cat-card cat-accident"') && overviewHtml.includes('意外医疗'), 'Bento Grid must include 意外医疗');
-  assert.ok(overviewHtml.includes('class="med-cat-card cat-other"') && overviewHtml.includes('其他特定医疗'), 'Bento Grid must include 其他特定医疗');
+  assert.ok(overviewHtml.includes('class="med-cat-card cat-accident"') && overviewHtml.includes('意外医疗'), 'Bento Grid must include 意外医疗 when explicit accident medical exists');
+  assert.ok(overviewHtml.includes('class="med-cat-card cat-critical"') && overviewHtml.includes('重疾医疗'), 'Bento Grid must include 重疾医疗');
+
+  // 标准银保信医疗结构（无独立意外医疗项）应渲染一般医疗/重疾医疗/恶性肿瘤医疗，不误显暂无意外医疗
+  sandbox.state.model.coverage_detail['医疗责任'] = {
+    '一般医疗-费用补偿': { 金额: '8002000.00', 三级: { '一般医疗-住院': '8000000.00' } },
+    '重大疾病医疗-费用补偿': { 金额: '0.00', 三级: {} },
+    '恶性肿瘤医疗-费用补偿': { 金额: '0.00', 三级: {} }
+  };
+  sandbox.renderCoverageOverview();
+  const stdHtml = els.get('coverage-overview-container').innerHTML;
+  assert.ok(stdHtml.includes('class="med-cat-card cat-general"') && stdHtml.includes('含疾病及意外一般医疗'));
+  assert.ok(stdHtml.includes('class="med-cat-card cat-critical"') && stdHtml.includes('重疾医疗'));
+  assert.ok(stdHtml.includes('class="med-cat-card cat-cancer"') && stdHtml.includes('恶性肿瘤医疗'));
+  assert.equal(stdHtml.includes('暂无在案意外医疗责任'), false);
   assert.equal(overviewHtml.includes('class="dim-products-list"'), false, 'coverage quota cards must not show product list details');
   assert.equal(overviewHtml.includes('class="dim-detail-adv"'), false, 'coverage quota cards must not show advice detail text');
   assert.equal(overviewHtml.includes('💰 生存责任'), false, 'survival responsibility must be moved out of coverage overview');
@@ -1824,4 +1837,144 @@ test('Policy Review omits applicant waiver diagnosis and removes six-dim health 
   assert.equal(indexHtml.includes('id="ch-radar"'), false);
   assert.equal(indexHtml.includes('六维保障健康度评估'), false);
   assert.equal(appJs.includes('function renderHealthRadar'), false);
+});
+
+test('POI parse_future_annuity_maturity ignores earlier 保障责任汇总, parses multi-page annuity across chart pages, and normalizes CJK radicals & footnotes', async () => {
+  const engineUrl = pathToFileURL(path.join(ROOT, 'src/poi/static/poi_engine.js')).href;
+  const engine = await import(engineUrl);
+
+  assert.equal(engine.normalizeCjkRadicals('特殊⻔诊 营运⻋辆 众⺠保 账戶'), '特殊门诊 营运车辆 众民保 账户');
+
+  const pageHeight = 800;
+  const makeItem = (str, x, yTop) => ({
+    str,
+    width: str.length * 8,
+    height: 10,
+    transform: [1, 0, 0, 1, x, pageHeight - yTop - 10]
+  });
+
+  // Page 1: 保障责任汇总（含 生存金责任 与 保障责任-二级，必须被跳过）
+  const summaryPage = {
+    getViewport: () => ({ height: pageHeight }),
+    getTextContent: async () => ({
+      items: [
+        makeItem('保障责任汇总', 60, 30),
+        makeItem('保障责任-一级', 60, 60),
+        makeItem('保障责任-二级', 260, 60),
+        makeItem('生存金责任', 60, 200),
+        makeItem('年金', 260, 200),
+        makeItem('100,000.00', 400, 200)
+      ]
+    })
+  };
+
+  // Page 2: 附录一 保单详情（过去会触发 break）
+  const detailPage = {
+    getViewport: () => ({ height: pageHeight }),
+    getTextContent: async () => ({
+      items: [
+        makeItem('附录一 保单详情', 60, 30),
+        makeItem('保单号：P000**1234', 60, 60)
+      ]
+    })
+  };
+
+  // Page 3: 附录三 生存金责任 + 未来年金明细（含 ⻔/⻋ 偏旁与表注污染测试）
+  const survIntroPage = {
+    getViewport: () => ({ height: pageHeight }),
+    getTextContent: async () => ({
+      items: [
+        makeItem('生存金责任', 60, 30),
+        makeItem('保障责任-二级', 60, 60),
+        makeItem('保障金额-二级', 180, 60),
+        makeItem('保障责任-三级', 300, 60),
+        makeItem('保障金额-三级', 420, 60),
+        makeItem('年金', 60, 100),
+        makeItem('100,000.00', 180, 100),
+        makeItem('普通年金', 300, 100),
+        makeItem('100,000.00', 420, 100),
+        makeItem('关爱金/特别保险金', 60, 130),
+        makeItem('0.00', 180, 130),
+        makeItem('<保障金额-二级>如显示“0.00”,指您可解读的保险条款未覆盖该项责任。', 60, 152),
+        makeItem('未来年金明细', 60, 300),
+        makeItem('年度', 60, 330),
+        makeItem('2026年', 140, 330),
+        makeItem('2027年', 220, 330),
+        makeItem('保障金额', 60, 355),
+        makeItem('13.06', 140, 355),
+        makeItem('24,000.00', 220, 355)
+      ]
+    })
+  };
+
+  // Page 4: 跨页续表
+  const survContPage = {
+    getViewport: () => ({ height: pageHeight }),
+    getTextContent: async () => ({
+      items: [
+        makeItem('年度', 60, 80),
+        makeItem('2028年', 140, 80),
+        makeItem('保障金额', 60, 105),
+        makeItem('24,000.00', 140, 105)
+      ]
+    })
+  };
+
+  // Page 5: 纯图表过渡页（无表格行，不应提前 break）
+  const chartOnlyPage = {
+    getViewport: () => ({ height: pageHeight }),
+    getTextContent: async () => ({
+      items: [
+        makeItem('未来保障趋势图', 60, 60)
+      ]
+    })
+  };
+
+  // Page 6: 未来满期保险金明细
+  const maturityPage = {
+    getViewport: () => ({ height: pageHeight }),
+    getTextContent: async () => ({
+      items: [
+        makeItem('未来满期保险金明细', 60, 200),
+        makeItem('年度', 60, 230),
+        makeItem('2034年', 140, 230),
+        makeItem('保障金额', 60, 255),
+        makeItem('73,660.00', 140, 255)
+      ]
+    })
+  };
+
+  const pages = [summaryPage, detailPage, survIntroPage, survContPage, chartOnlyPage, maturityPage];
+  const mockDoc = {
+    numPages: pages.length,
+    getPage: async (n) => pages[n - 1]
+  };
+
+  const future = await engine.parse_future_annuity_maturity(mockDoc);
+  assert.deepEqual(future['未来年金明细']?.年度, ['2026年', '2027年', '2028年']);
+  assert.deepEqual(future['未来年金明细']?.金额, [13.06, 24000, 24000]);
+  assert.deepEqual(future['未来满期保险金明细']?.年度, ['2034年']);
+  assert.deepEqual(future['未来满期保险金明细']?.金额, [73660]);
+
+  const covDoc = {
+    numPages: 1,
+    getPage: async () => ({
+      getViewport: () => ({ height: pageHeight }),
+      getTextContent: async () => ({
+        items: [
+          makeItem('保障责任精读', 60, 20),
+          makeItem('生存金责任', 60, 40),
+          makeItem('保障责任-二级', 60, 60),
+          makeItem('保障金额-二级', 180, 60),
+          makeItem('保障责任-三级', 300, 60),
+          makeItem('保障金额-三级', 420, 60),
+          makeItem('关爱金/特别保险金', 60, 100),
+          makeItem('0.00', 180, 100),
+          makeItem('<保障金额-二级>如显示“0.00”,指您可解读的保险条款未覆盖该项责任。', 60, 122)
+        ]
+      })
+    })
+  };
+  const covDetail = await engine.parse_coverage_detail(covDoc);
+  assert.equal(covDetail['生存金责任']['关爱金/特别保险金']['金额'], '0.00');
 });

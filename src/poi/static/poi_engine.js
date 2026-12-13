@@ -6665,8 +6665,22 @@ const WATERMARK_TEXTS = new Set(['友邦保险', '中国银保信', '保单检�
 const SECTION_HEADERS = ['您同时作为投保人和被保人的保单详情如下', '您仅是被保人的保单详情如下'];
 let _GEN_DATE = null; // 报告生成日期（水印日期），解析前设置
 
+const CJK_RADICAL_MAP = {
+  '\u2EA0': '民', '\u2EC0': '⻀', '\u2EC1': '民', '\u2ED4': '门', '\u2ECB': '车', '\u2EC6': '民', '\u2EDB': '风', '\u2ED1': '长',
+  '\u2EC5': '见', '\u2EC9': '贝', '\u2EDC': '飞', '\u2EE2': '马', '\u2EE5': '鱼', '\u2EE6': '鸟',
+  '\u2EE8': '麦', '\u2EE9': '黄', '\u2EEC': '齐', '\u2EEE': '齿', '\u2EF0': '龙', '\u2EC6': '民',
+  '\u2EC2': '角', '\u2ECA': '足', '\u2ED5': '谷', '\u2ED9': '韦', '\u2EE1': '页', '\u2EDD': '食',
+  '\u2EE0': '饣', '\u2EE3': '骨', '\u2EE4': '鬼', '\u2EE7': '卤', '\u2EEA': '黾', '\u2EEB': '齐',
+  '\u2EED': '齿', '\u2EEF': '龙', '\u2EF1': '龟', '\u2EF3': '龟', '\u6236': '户'
+};
+const CJK_RADICAL_RE = new RegExp('[' + Object.keys(CJK_RADICAL_MAP).join('') + ']', 'g');
+
+export function normalizeCjkRadicals(s) {
+  return String(s || '').normalize('NFKC').replace(CJK_RADICAL_RE, ch => CJK_RADICAL_MAP[ch] || ch);
+}
+
 export function norm(s) {
-  return (s || '').normalize('NFKC').replace(/\s+/g, '');
+  return normalizeCjkRadicals(s).replace(/\s+/g, '');
 }
 
 export function to_num(s) {
@@ -6751,7 +6765,7 @@ export async function words_of(page) {
   const rawItems = [];
 
   for (const item of textContent.items) {
-    const str = stripControlChars((item.str || '').normalize('NFKC'));
+    const str = stripControlChars(normalizeCjkRadicals(item.str || ''));
     if (!str) continue;
     const tx = item.transform[4];
     const ty = item.transform[5];
@@ -6774,7 +6788,7 @@ export async function words_of(page) {
 
 export async function page_text(page) {
   const textContent = await page.getTextContent();
-  return textContent.items.map(i => (i.str || '').normalize('NFKC')).join(' ');
+  return textContent.items.map(i => normalizeCjkRadicals(i.str || '')).join(' ');
 }
 
 export async function find_pages(doc, keyword) {
@@ -7759,14 +7773,16 @@ export async function parse_coverage_detail(doc) {
     const lv2 = [];
     for (const r of rows) {
       if (r.col0) {
-        // 过滤“未来年金明细 / 未来满期保险金明细”等子表误并入的列头/行（如 年度2054年/保障金额27,156.00）
-        if (/^(年度(?:19|20|21)\d{2}年|^年度$|保障金额|未来.*明细|各年度.*明细|保险期间|缴费期间)/.test(r.col0)) continue;
+        // 过滤“未来年金明细 / 未来满期保险金明细”等子表误并入的列头/行及表底注释行
+        if (/^(年度(?:19|20|21)\d{2}年|^年度$|保障金额|未来.*明细|各年度.*明细|保险期间|缴费期间|<|\d+\.)/.test(r.col0)) continue;
+        if (/如显示/.test(r.col0)) continue;
         lv2.push([r.col0, r.col1 || '', r.y]);
       }
     }
     lv2.sort((a, b) => a[2] - b[2]);
     if (!lv2.length) continue;
     const out = {};
+    const isFootnotePart = (txt) => /^<|如显示|保障金额-|可解读的保险条款|指您可解读/.test(txt);
     for (let idx = 0; idx < lv2.length; idx++) {
       const [name2, rawAmt2, y2] = lv2[idx];
       const yMin = idx === 0 ? y2 - 12 : (lv2[idx - 1][2] + y2) / 2;
@@ -7775,8 +7791,9 @@ export async function parse_coverage_detail(doc) {
         .filter(r => r.col1 && r.y >= yMin && r.y < yMax && (!r.col0 || r.col0 === name2))
         .sort((r1, r2) => r1.y - r2.y)
         .map(r => r.col1.trim())
-        .filter(Boolean);
-      out[name2] = { '金额': col1Parts.join('') || rawAmt2 || '', '三级': {} };
+        .filter(t => t && !isFootnotePart(t));
+      const cleanRawAmt2 = isFootnotePart(rawAmt2.trim()) ? '' : rawAmt2;
+      out[name2] = { '金额': col1Parts.join('') || cleanRawAmt2 || '', '三级': {} };
     }
     // 三级归属：名称前缀 → 金额求和 → 位置兜底
     // （三级行可能排在对应二级的上方/夹层，单靠位置不可靠；生存金“年金”由普通年金+养老年金求和得出）
@@ -7874,7 +7891,7 @@ async function page_raw_words(page) {
   const H = vp.height;
   const raw = [];
   for (const it of tc.items) {
-    const str = stripControlChars((it.str || '').normalize('NFKC'));
+    const str = stripControlChars(normalizeCjkRadicals(it.str || ''));
     if (!str || !str.trim()) continue;
     const tx = it.transform;
     const height = it.height || Math.abs(tx[3]) || 10;
@@ -8095,25 +8112,38 @@ export async function parse_future_annuity_maturity(doc) {
     '未来满期保险金明细': new Map(),
   };
 
-  let startPage = null;
+  let survivalDetailPage = null;
   const headerPages = [];
   for (let pi = 0; pi < doc.numPages; pi++) {
     const page = await doc.getPage(pi + 1);
     const t = norm(await page_text(page));
-    if (startPage === null && t.includes('生存金责任') && (t.includes('保障责任精读') || t.includes('保障责任-二级'))) {
-      startPage = pi;
+    if (
+      survivalDetailPage === null
+      && t.includes('生存金责任')
+      && !t.includes('保障责任汇总')
+      && !t.includes('保障责任-一级')
+      && (t.includes('保障责任精读') || t.includes('保障责任-二级'))
+    ) {
+      survivalDetailPage = pi;
     }
     const words = await page_raw_words(page);
     const headers = find_future_section_headers(words);
     if (headers.length > 0) {
       headerPages.push(pi);
-      if (startPage === null || pi < startPage) {
-        startPage = pi;
-      }
     }
   }
 
+  let startPage = null;
+  if (headerPages.length > 0) {
+    startPage = (survivalDetailPage !== null && survivalDetailPage <= headerPages[0] && headerPages[0] - survivalDetailPage <= 2)
+      ? survivalDetailPage
+      : headerPages[0];
+  } else if (survivalDetailPage !== null) {
+    startPage = survivalDetailPage;
+  }
+
   if (startPage === null) return {};
+  const lastHeaderPage = headerPages.length > 0 ? headerPages[headerPages.length - 1] : startPage;
 
   const addBlocksToBucket = (bucket, blocks) => {
     const map = bucketMaps[bucket];
@@ -8127,8 +8157,8 @@ export async function parse_future_annuity_maturity(doc) {
   for (let pi = startPage; pi < doc.numPages; pi++) {
     const page = await doc.getPage(pi + 1);
     const t = norm(await page_text(page));
-    // 遇到后续非生存金精读章节，结束扫描
-    if (pi > startPage && (
+    // 仅在最后一个已知未来明细标题页之后，遇到后续非生存金精读章节才结束扫描
+    if (pi > lastHeaderPage && (
       t.includes('保单详情') ||
       t.includes('您同时作为投保人') ||
       t.includes('您仅是被保人') ||
@@ -8160,7 +8190,7 @@ export async function parse_future_annuity_maturity(doc) {
       const contBlocks = collect_year_amount_blocks_from_words(words, 0, 1e9);
       if (contBlocks.length > 0) {
         addBlocksToBucket(currentBucket, contBlocks);
-      } else if (!t.includes('生存金责任')) {
+      } else if (pi > lastHeaderPage && !t.includes('生存金责任')) {
         break;
       }
     } else if (t.includes('生存金责任')) {

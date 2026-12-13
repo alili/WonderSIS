@@ -4769,11 +4769,12 @@ function parseAmtNum(amt) {
 function generateMedicalResponsibilityBentoCardsHtml(medical, medicalSum) {
   const entries = Object.entries(medical || {});
 
-  // 按 一般医疗 / 意外医疗 / 其他医疗 分栏归类
+  // 按银保信标准二级医疗分类归类：一般医疗 / 重疾医疗 / 恶性肿瘤医疗（兼容显式意外医疗）
   const cats = {
     general: { name: '一般医疗', icon: '🩺', cls: 'cat-general', items: [], sum: 0 },
+    critical: { name: '重疾医疗', icon: '🧬', cls: 'cat-critical', items: [], sum: 0 },
+    cancer: { name: '恶性肿瘤医疗', icon: '🎗️', cls: 'cat-cancer', items: [], sum: 0 },
     accident: { name: '意外医疗', icon: '⚡', cls: 'cat-accident', items: [], sum: 0 },
-    other: { name: '其他特定医疗', icon: '🛡️', cls: 'cat-other', items: [], sum: 0 },
   };
 
   entries.forEach(([name, v]) => {
@@ -4783,13 +4784,15 @@ function generateMedicalResponsibilityBentoCardsHtml(medical, medicalSum) {
     // 如果金额为0且无三级明细，跳过该项
     if (amtNum === 0 && subs.length === 0) return;
 
-    let targetCat = 'other';
-    if (name.includes('意外')) {
+    let targetCat = 'general';
+    if (/恶性肿瘤|癌症|防癌/.test(name)) {
+      targetCat = 'cancer';
+    } else if (/重大疾病|重疾|特疾|特定疾病/.test(name)) {
+      targetCat = 'critical';
+    } else if (name.includes('意外')) {
       targetCat = 'accident';
-    } else if (name.includes('一般') || name.includes('普通') || name.includes('基础') || name.includes('住院医疗')) {
-      targetCat = 'general';
     } else {
-      targetCat = 'other';
+      targetCat = 'general';
     }
 
     cats[targetCat].items.push({ name, ...v, amtNum, subs });
@@ -4801,17 +4804,34 @@ function generateMedicalResponsibilityBentoCardsHtml(medical, medicalSum) {
   Object.entries(sec).forEach(([sn, sv]) => {
     const sNum = parseAmtNum(sv);
     if (sNum <= 0) return;
-    if (sn.includes('意外') && cats.accident.items.length === 0) {
+    if (/恶性肿瘤|癌症|防癌/.test(sn) && cats.cancer.items.length === 0) {
+      cats.cancer.sum = Math.max(cats.cancer.sum, sNum);
+    } else if (/重大疾病|重疾|特疾|特定疾病/.test(sn) && cats.critical.items.length === 0) {
+      cats.critical.sum = Math.max(cats.critical.sum, sNum);
+    } else if (sn.includes('意外') && cats.accident.items.length === 0) {
       cats.accident.sum = Math.max(cats.accident.sum, sNum);
     } else if ((sn.includes('一般') || sn.includes('普通')) && cats.general.items.length === 0) {
       cats.general.sum = Math.max(cats.general.sum, sNum);
     }
   });
 
-  const catList = [cats.general, cats.accident, cats.other];
+  const hasAccident = cats.accident.items.length > 0 || cats.accident.sum > 0;
+  let catList = [cats.general, cats.critical, cats.cancer];
+  if (hasAccident) {
+    if (cats.cancer.items.length === 0 && cats.cancer.sum === 0) {
+      catList = [cats.general, cats.accident, cats.critical];
+    } else if (cats.critical.items.length === 0 && cats.critical.sum === 0) {
+      catList = [cats.general, cats.accident, cats.cancer];
+    } else {
+      catList = [cats.general, cats.critical, cats.cancer, cats.accident];
+    }
+  }
 
   return catList.map(cat => {
     const hasItems = cat.items.length > 0;
+    const generalHint = (cat.cls === 'cat-general' && (cat.sum >= 1000000 || hasItems))
+      ? '<div class="med-cat-hint">含疾病及意外一般医疗</div>'
+      : '';
     return `
       <div class="med-cat-card ${cat.cls}">
         <div class="med-cat-head">
@@ -4823,6 +4843,7 @@ function generateMedicalResponsibilityBentoCardsHtml(medical, medicalSum) {
             ${cat.sum > 0 ? respFmtAmt(cat.sum) : (hasItems ? '在案保障' : '未配置')}
           </div>
         </div>
+        ${generalHint}
         ${hasItems ? `
           <div class="med-items-list">
             ${cat.items.map(item => `
