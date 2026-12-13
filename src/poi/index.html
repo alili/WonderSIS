@@ -831,6 +831,52 @@
       margin-top: 4px;
     }
 
+    /* 顶部 5 张 KPI 卡片语义化分色 */
+    .kpi.kpi-policies {
+      border-color: rgba(37, 99, 235, 0.22);
+      border-left-color: #2563EB;
+      background: linear-gradient(135deg, rgba(37, 99, 235, 0.055), #FFFFFF 70%);
+    }
+    .kpi.kpi-policies .v {
+      color: #1E3A8A;
+    }
+
+    .kpi.kpi-paid {
+      border-color: rgba(217, 119, 6, 0.24);
+      border-left-color: #D97706;
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.075), #FFFFFF 70%);
+    }
+    .kpi.kpi-paid .v {
+      color: #92400E;
+    }
+
+    .kpi.kpi-due {
+      border-color: rgba(225, 29, 72, 0.22);
+      border-left-color: #E11D48;
+      background: linear-gradient(135deg, rgba(225, 29, 72, 0.055), #FFFFFF 70%);
+    }
+    .kpi.kpi-due .v {
+      color: #BE123C;
+    }
+
+    .kpi.kpi-annuity {
+      border-color: rgba(5, 150, 105, 0.24);
+      border-left-color: #059669;
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.07), #FFFFFF 70%);
+    }
+    .kpi.kpi-annuity .v {
+      color: #065F46;
+    }
+
+    .kpi.kpi-cv {
+      border-color: rgba(124, 58, 237, 0.24);
+      border-left-color: #7C3AED;
+      background: linear-gradient(135deg, rgba(124, 58, 237, 0.065), #FFFFFF 70%);
+    }
+    .kpi.kpi-cv .v {
+      color: #5B21B6;
+    }
+
     .grid2 {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -2571,6 +2617,57 @@
       color: #059669;
       border-color: #A7F3D0;
       box-shadow: 0 1px 2px rgba(16, 185, 129, 0.1);
+    }
+
+    .tax-toggle-btn.is-compact {
+      padding: 2px 8px;
+      font-size: 11px;
+      white-space: nowrap;
+    }
+
+    .dim-edit-entry-btn {
+      padding: 2px 9px;
+      font-size: 11.5px;
+      font-weight: 700;
+      border-radius: 999px;
+      border: 1px solid #CBD5E1;
+      background: #FFFFFF;
+      color: var(--deep);
+    }
+
+    .dim-edit-entry-btn:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+      background: #FFF1F2;
+    }
+
+    .pyr-tax-badge {
+      flex: 0 0 auto;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: #ECFDF5;
+      color: #047857;
+      border: 1px solid #A7F3D0;
+      line-height: 1.5;
+      margin-left: auto;
+    }
+
+    .policy-inline-cat-select {
+      padding: 2px 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      border-radius: 6px;
+      border: 1px solid #CBD5E1;
+      background: #FFFFFF;
+      color: var(--ink);
+      cursor: pointer;
+    }
+
+    .policy-inline-cat-select:focus {
+      outline: none;
+      border-color: var(--primary);
     }
 
     .dim-chips-container {
@@ -6929,8 +7026,8 @@
         <div style="display:flex;align-items:center;gap:10px;">
           <span style="font-size:22px;">🏷️</span>
           <div>
-            <div class="modal-title" style="font-size:17px;font-weight:800;color:var(--deep);">产品标签与险种分类管理</div>
-            <div style="font-size:11.5px;color:var(--gray);margin-top:2px;">可视化调整在案保单险种类别（如重疾险 ⇄ 医疗险）、增减保障维度、以及一键切换税优标签
+            <div class="modal-title" style="font-size:17px;font-weight:800;color:var(--deep);">保障维度类别与节税标记管理</div>
+            <div style="font-size:11.5px;color:var(--gray);margin-top:2px;">手动调整在案保单所属保障维度类别、增减保障维度、以及一键切换是否节税标记
             </div>
           </div>
         </div>
@@ -6969,8 +7066,8 @@
               <th style="width:90px;white-space:nowrap;">保司</th>
               <th style="min-width:180px;">保险条款名称</th>
               <th style="width:125px;">保单号</th>
-              <th style="width:145px;">险种大类 (分类)</th>
-              <th style="width:125px;">税优政策标签</th>
+              <th style="width:145px;">所属保障类别</th>
+              <th style="width:125px;">是否节税</th>
               <th style="min-width:240px;">覆盖保障维度</th>
             </tr>
           </thead>

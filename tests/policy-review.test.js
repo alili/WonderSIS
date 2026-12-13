@@ -3327,11 +3327,17 @@ test('Policy Review header KPI row renders 5-column layout with pending annuity 
     sandbox
   );
 
-  // 1. clearAllExistingContent() skeleton has 5 cards including 待领取年金总额
+  // 1. clearAllExistingContent() skeleton has 5 cards in expected order with semantic classes
   sandbox.clearAllExistingContent();
   const skeletonHtml = els.get('kpi-row').innerHTML;
-  assert.equal((skeletonHtml.match(/class="kpi"/g) || []).length, 5);
+  assert.equal((skeletonHtml.match(/class="kpi(?:\s|")/g) || []).length, 5);
   assert.ok(skeletonHtml.includes('待领取年金总额'));
+  const expectedLabels = ['有效保单', '累计已缴保费', '未来待缴保费', '待领取年金总额', '保单现金价值'];
+  const skeletonOrder = [...skeletonHtml.matchAll(/<div class="k">([^<]+)<\/div>/g)].map(m => m[1]);
+  assert.deepEqual(skeletonOrder, expectedLabels);
+  for (const cls of ['kpi-policies', 'kpi-paid', 'kpi-due', 'kpi-annuity', 'kpi-cv']) {
+    assert.ok(skeletonHtml.includes(cls), `skeleton must include ${cls}`);
+  }
 
   const baseModel = (overrides = {}) => ({
     meta: { 客户姓名: '王测试', 生成日期: '2026-12-13' },
@@ -3360,9 +3366,25 @@ test('Policy Review header KPI row renders 5-column layout with pending annuity 
   assert.ok(html1.includes('待领取年金总额'));
   assert.ok(html1.includes('248.53<span class="unit">万元</span>'));
   assert.ok(html1.includes('id="kpi-spark-annuity"'));
+  const renderOrder = [...html1.matchAll(/<div class="k">([^<]+)<\/div>/g)].map(m => m[1]);
+  assert.deepEqual(renderOrder, expectedLabels, 'cash value KPI card must be placed last');
+  for (const [cls, color] of [
+    ['kpi-policies', '#2563EB'],
+    ['kpi-paid', '#D97706'],
+    ['kpi-due', '#E11D48'],
+    ['kpi-annuity', '#059669'],
+    ['kpi-cv', '#7C3AED'],
+  ]) {
+    assert.ok(html1.includes(cls), `rendered KPI row must include ${cls}`);
+    const cssMatch = indexHtml.match(new RegExp(`\\.kpi\\.${cls}\\s*\\{([^}]+)\\}`));
+    assert.ok(cssMatch && cssMatch[1].includes(`border-left-color: ${color}`), `${cls} must define border-left-color ${color}`);
+  }
   const annSpark1 = sparkCalls.find(c => c.id === 'kpi-spark-annuity');
   assert.ok(annSpark1, 'kpi-spark-annuity chart must be rendered');
   assert.deepEqual(annSpark1.opt.series[0].data, [10, 20, 30]);
+  assert.equal(annSpark1.opt.series[0].lineStyle.color, '#10B981');
+  assert.equal(sparkCalls.find(c => c.id === 'kpi-spark-due')?.opt.series[0].lineStyle.color, '#E11D48');
+  assert.equal(sparkCalls.find(c => c.id === 'kpi-spark-cv')?.opt.series[0].lineStyle.color, '#7C3AED');
 
   // 3. Fallback to 未来年金明细 sum when summary is absent (small amount 8,500元)
   sparkCalls.length = 0;
@@ -3476,4 +3498,149 @@ test('Policy Review coverage amount cards use enlarged tabular numeric typograph
   const medItemAmtMatch = indexHtml.match(/\.med-item-amt\s*\{([^}]+)\}/);
   assert.ok(medItemAmtMatch, '.med-item-amt rule must exist');
   assert.match(medItemAmtMatch[1], /font-size:\s*13\.5px/);
+});
+
+test('Policy Review supports manual coverage dimension category override and tax-advantaged toggle', async () => {
+  const vm = require('node:vm');
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'src/poi/index.html'), 'utf8');
+  const appSrc = fs.readFileSync(path.join(ROOT, 'src/poi/static/app.js'), 'utf8');
+  const engineUrl = pathToFileURL(path.join(ROOT, 'src/poi/static/poi_engine.js')).href;
+  const engine = await import(engineUrl);
+
+  assert.ok(indexHtml.includes('保障维度类别与节税标记管理'), 'productTagModal title must be updated');
+  assert.ok(indexHtml.includes('所属保障类别') && indexHtml.includes('是否节税'), 'productTagModal headers must be updated');
+  assert.equal(/\sonclick\s*=|\sonchange\s*=/.test(indexHtml), false, 'index.html must satisfy MV3 CSP');
+
+  // 1. 引擎层：手动指定 pyramid_category 透传 + 默认税优产品手动关闭节税
+  const rawBase = {
+    meta: { 客户姓名: '王道含', 生成日期: '2026-12-14' },
+    overview: { 有效保单件数: '2', 累计已交保费万元: '10.00', 现金价值万元: '5.00' },
+    insured_policies: [
+      { 保单号: 'P001**01', 公司: '友邦人寿', 保险条款名称: '友邦优享年年年金保险', 险种类别: '年金-年金保险', 团个: '个人', 主附险: '主险', pyramid_category: '养老年金', is_tax_override: true, is_tax_advantaged: false, custom_dims: ['生存金', '节税'] },
+      { 保单号: 'P002**01', 公司: '招商信诺', 保险条款名称: '招商信诺和瑞五号终身寿险(分红型)', 险种类别: '人寿-终身寿险', 团个: '个人', 主附险: '主险', pyramid_category: '教育金/年金', is_tax_override: true, is_tax_advantaged: true, custom_dims: ['身故'] },
+    ],
+    applicant_policies: [],
+    policy_details: [
+      { 保单号: 'P001**01', 公司: '友邦人寿', 条款名称: '友邦优享年年年金保险', 主附险: '主险', 年度保费: { '2026': 12000 }, 保障责任: [] },
+      { 保单号: 'P002**01', 公司: '招商信诺', 条款名称: '招商信诺和瑞五号终身寿险(分红型)', 主附险: '主险', 年度保费: { '2026': 50000 }, 保障责任: [] },
+    ],
+    coverage_summary: {},
+    coverage_detail: {},
+    future_detail: {},
+    monthly: [],
+    annual: { years: [2026], values: [62000], details: {} },
+  };
+  const cfg = engine.generateStructuredConfig(rawBase);
+  const built = engine.buildFromConfig(cfg);
+  const p1 = built.person.personal.find(x => x.保单号 === 'P001**01');
+  const p2 = built.person.personal.find(x => x.保单号 === 'P002**01');
+  assert.equal(p1.pyramid_category, '养老年金');
+  assert.equal(p1.is_tax_advantaged, false, 'default tax product must turn off tax when is_tax_override=true & false');
+  assert.equal(p1.covered_dims.includes('节税'), false);
+  assert.equal(p2.pyramid_category, '教育金/年金');
+  assert.equal(p2.is_tax_advantaged, true);
+  assert.equal(p2.covered_dims.includes('节税'), true);
+  assert.deepEqual(built.person.dimensions['节税'].policies, ['P002**01']);
+
+  // 2. 前端：保障概览入口按钮、金字塔分类优先与节税徽标、详情弹窗行内修改 & 家庭报告同步
+  const els = new Map();
+  const makeNode = (id = '') => ({
+    id,
+    value: '',
+    innerHTML: '',
+    textContent: '',
+    title: '',
+    disabled: false,
+    style: {},
+    classList: { add() {}, remove() {}, contains: () => false, toggle() {} },
+    getAttribute: () => null,
+    setAttribute() {},
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    appendChild() {},
+    addEventListener() {},
+  });
+  for (const id of [
+    'coverage-overview-container', 'policyModal', 'modalTitle', 'modalBody',
+    'productTagModal', 'ptag-table-body', 'ptag-member-filters', 'ptag-search-input',
+    'btn-ptag-no-dims', 'ptag-no-dims-badge', 'ptag-stats-info', 'btn-save-ptags',
+    'head-client-name', 'head-sub', 'head-birthday-btn', 'head-birthday-text', 'head-config-btn', 'head-config-text',
+  ]) {
+    els.set(id, makeNode(id));
+  }
+
+  const fakeDoc = {
+    documentElement: { style: { setProperty() {} } },
+    body: makeNode('body'),
+    title: '',
+    getElementById: (id) => {
+      if (!els.has(id)) els.set(id, makeNode(id));
+      return els.get(id);
+    },
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener() {},
+    createElement: (tag) => makeNode(tag),
+  };
+
+  const sandbox = {
+    console, Math, Date, Set, Map, Array, Object, String, Number, Boolean, JSON, RegExp,
+    parseInt, parseFloat, isNaN, encodeURIComponent, decodeURIComponent,
+    setTimeout: (fn) => { if (typeof fn === 'function') fn(); return 0; },
+    clearTimeout: () => {},
+    alert: () => {},
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    indexedDB: undefined,
+    document: fakeDoc,
+    navigator: { userAgent: 'node' },
+    location: { search: '', href: 'http://localhost/' },
+    getComputedStyle: () => ({ getPropertyValue: () => '' }),
+    addEventListener() {}, removeEventListener() {},
+    echarts: { init: () => ({ setOption() {}, resize() {}, dispose() {} }), graphic: { LinearGradient: function () {} } },
+    __loadPoiEngine: async () => engine,
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(appSrc, sandbox);
+  vm.runInContext('globalThis.state = state; globalThis.classifyPyramidCategory = classifyPyramidCategory; globalThis.renderCoverageOverview = renderCoverageOverview; globalThis.openPolicyDetailModal = openPolicyDetailModal;', sandbox);
+
+  // 家庭多成员场景验证 raw_reports 同步
+  const famRaw = engine.mergeFamilyRawReports([
+    {
+      meta: { 客户姓名: '王道含', 生成日期: '2026-12-14' },
+      overview: { 有效保单件数: '1', 累计已交保费万元: '5.00', 现金价值万元: '3.00' },
+      insured_policies: [{ 保单号: 'F100**01', 公司: '友邦人寿', 保险条款名称: '友邦优享年年年金保险', 险种类别: '年金-年金保险', 团个: '个人', 主附险: '主险' }],
+      applicant_policies: [],
+      policy_details: [{ 保单号: 'F100**01', 公司: '友邦人寿', 条款名称: '友邦优享年年年金保险', 主附险: '主险', 年度保费: { '2026': 12000 }, 保障责任: [] }],
+      coverage_summary: {}, coverage_detail: {}, future_detail: {}, monthly: [], annual: { years: [2026], values: [12000], details: {} },
+    },
+    {
+      meta: { 客户姓名: '张配偶', 生成日期: '2026-12-14' },
+      overview: { 有效保单件数: '1', 累计已交保费万元: '4.00', 现金价值万元: '2.00' },
+      insured_policies: [{ 保单号: 'F200**01', 公司: '招商信诺', 保险条款名称: '招商信诺和瑞五号终身寿险(分红型)', 险种类别: '人寿-终身寿险', 团个: '个人', 主附险: '主险' }],
+      applicant_policies: [],
+      policy_details: [{ 保单号: 'F200**01', 公司: '招商信诺', 条款名称: '招商信诺和瑞五号终身寿险(分红型)', 主附险: '主险', 年度保费: { '2026': 20000 }, 保障责任: [] }],
+      coverage_summary: {}, coverage_detail: {}, future_detail: {}, monthly: [], annual: { years: [2026], values: [20000], details: {} },
+    },
+  ]);
+
+  await sandbox.renderFromConfig(engine.generateStructuredConfig(famRaw), { skipRender: true });
+  sandbox.renderCoverageOverview();
+  const covHtml = els.get('coverage-overview-container').innerHTML;
+  assert.ok(covHtml.includes('🏷️ 调整类别 / 节税') && covHtml.includes('no-export'), 'dimension header must show manual edit button');
+  assert.ok(covHtml.includes('pyr-tax-badge'), 'pyramid must show tax badge for tax-advantaged policy');
+
+  // 详情弹窗行内修改类别与节税
+  sandbox.openPolicyDetailModal('终身寿险', 1);
+  const modalHtml = els.get('modalBody').innerHTML;
+  assert.ok(modalHtml.includes('quickUpdatePolicyCategory') && modalHtml.includes('quickTogglePolicyTax'), 'detail modal must render inline category select & tax toggle');
+
+  await sandbox.quickUpdatePolicyCategory(0, '养老年金');
+  assert.equal(sandbox.classifyPyramidCategory(sandbox.state.model.members_models[1].person.personal[0]), '养老年金');
+  assert.equal(sandbox.state.config.members_configs[1].policies.insured[0].pyramid_category, '养老年金');
+
+  await sandbox.quickTogglePolicyTax(0);
+  assert.equal(sandbox.state.model.members_models[1].person.personal[0].is_tax_advantaged, true);
+  assert.equal(sandbox.state.config.members_configs[1].policies.insured[0].is_tax_advantaged, true);
 });

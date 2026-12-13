@@ -116,11 +116,11 @@ function clearAllExistingContent() {
   const kpiRow = document.getElementById("kpi-row");
   if (kpiRow) {
     kpiRow.innerHTML = `
-      <div class="kpi"><div class="k">有效保单</div><div class="v">-</div><div class="s">正在解析新数据...</div></div>
-      <div class="kpi"><div class="k">累计已缴保费</div><div class="v">-</div><div class="s">正在解析新数据...</div></div>
-      <div class="kpi"><div class="k">保单现金价值</div><div class="v">-</div><div class="s">正在解析新数据...</div></div>
-      <div class="kpi"><div class="k">未来待缴保费</div><div class="v">-</div><div class="s">正在解析新数据...</div></div>
-      <div class="kpi"><div class="k">待领取年金总额</div><div class="v">-</div><div class="s">正在解析新数据...</div></div>
+      <div class="kpi kpi-policies"><div class="k">有效保单</div><div class="v">-</div><div class="s">正在解析新数据...</div></div>
+      <div class="kpi kpi-paid"><div class="k">累计已缴保费</div><div class="v">-</div><div class="s">正在解析新数据...</div></div>
+      <div class="kpi kpi-due"><div class="k">未来待缴保费</div><div class="v">-</div><div class="s">正在解析新数据...</div></div>
+      <div class="kpi kpi-annuity"><div class="k">待领取年金总额</div><div class="v">-</div><div class="s">正在解析新数据...</div></div>
+      <div class="kpi kpi-cv"><div class="k">保单现金价值</div><div class="v">-</div><div class="s">正在解析新数据...</div></div>
     `;
   }
 
@@ -619,6 +619,7 @@ function openPolicyDetailModal(categoryKey, memberIdx = null) {
   }
   const { insuredMain } = getModelPolicyBuckets(targetModel, ownerName);
   const filtered = insuredMain.filter(p => classifyPyramidCategory(p) === categoryKey);
+  state._policyModalContext = { categoryKey, memberIdx, policies: filtered };
 
   const modal = document.getElementById("policyModal");
   const title = document.getElementById("modalTitle");
@@ -641,7 +642,8 @@ function openPolicyDetailModal(categoryKey, memberIdx = null) {
               ${m.is_family ? "<th style='white-space:nowrap;'>所属成员</th>" : ""}
               <th style="white-space:nowrap;">保险公司</th>
               <th style="min-width:180px;">保险条款</th>
-              <th style="white-space:nowrap;">险种类别</th>
+              <th style="white-space:nowrap;">所属保障类别</th>
+              <th style="white-space:nowrap;">是否节税</th>
               <th style="white-space:nowrap;">现金价值</th>
               <th style="white-space:nowrap;">身故受益人</th>
               <th style="white-space:nowrap;">团/个</th>
@@ -653,11 +655,22 @@ function openPolicyDetailModal(categoryKey, memberIdx = null) {
             ${filtered.map((p, idx) => {
               const rowCv = parsePolicyMoneyVal(p.现金价值 ?? p.详情?.属性?.现金价值);
               const rowCvTitle = rowCv > 0 ? `${rowCv.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} 元` : '';
+              const curPyramidCat = classifyPyramidCategory(p);
+              const isTax = !!(p.is_tax_advantaged || (p.covered_dims || []).includes('节税'));
               return `<tr class="policy-modal-row${idx === 0 ? ' is-active' : ''}" data-poi-click="switchPolicyDetailTab" data-idx="${idx}">
               ${m.is_family ? `<td><span class="tag tag-mid member-tag" style="white-space:nowrap;">${esc(p.member_name || "本人")}</span></td>` : ""}
               <td style="white-space:nowrap;"><b>${esc(p.公司)}</b></td>
               <td><span style="font-weight:700;color:var(--deep);">${esc(p.保险条款名称)}</span></td>
-              <td>${getCategoryBadgeHtml(p.险种类别)}</td>
+              <td style="white-space:nowrap;">
+                <select class="policy-inline-cat-select" data-poi-change="quickUpdatePolicyCategory" data-idx="${idx}" title="手动调整所属保障维度类别">
+                  ${PYRAMID_CATEGORY_META.map(c => `<option value="${esc(c.key)}" ${curPyramidCat === c.key ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}
+                </select>
+              </td>
+              <td style="white-space:nowrap;">
+                <button type="button" class="tax-toggle-btn is-compact ${isTax ? 'active' : ''}" data-poi-click="quickTogglePolicyTax" data-idx="${idx}" data-stop="1" title="点击切换是否享受税收优惠政策">
+                  ${isTax ? '🟢 节税' : '⚪ 非节税'}
+                </button>
+              </td>
               <td style="white-space:nowrap;font-weight:700;color:${rowCv > 0 ? '#047857' : 'var(--gray)'};"${rowCvTitle ? ` title="${esc(rowCvTitle)}"` : ''}>${rowCv > 0 ? esc(fmtPolicyValueDisplay(rowCv)) : '—'}</td>
               <td>${getBeneficiaryBadgeHtml(p.身故受益人, p)}</td>
               <td>${p.团个 === "团体" ? "<span class='tag tag-mid tag-nowrap'>团体</span>" : "<span class='tag tag-ok tag-nowrap'>个人</span>"}</td>
@@ -2233,8 +2246,22 @@ function renderStructureChart() {
   renderCompanyStructureView(allDedup, m);
 }
 
+const PYRAMID_CATEGORY_META = [
+  { key: '终身寿险', value: '终身寿险', label: '🏛️ 终身寿险', defaultCat: '人寿-终身寿险', defDim: '身故' },
+  { key: '养老年金', value: '养老年金', label: '⏳ 养老年金', defaultCat: '年金-养老年金', defDim: '生存金' },
+  { key: '教育金/年金', value: '教育金/年金', label: '🎓 教育金/年金', defaultCat: '年金-年金保险', defDim: '生存金' },
+  { key: '意外伤害', value: '意外伤害', label: '⚡ 意外伤害', defaultCat: '意外伤害保险', defDim: '身故' },
+  { key: '重疾/疾病', value: '重疾/疾病', label: '🛡️ 重疾/疾病', defaultCat: '健康-疾病保险', defDim: '疾病' },
+  { key: '医疗保险', value: '医疗保险', label: '🏥 医疗保险', defaultCat: '健康-医疗保险', defDim: '医疗' },
+  { key: '定期寿险', value: '定期寿险', label: '☂️ 定期寿险', defaultCat: '人寿-定期寿险', defDim: '身故' },
+];
+const VALID_PYRAMID_CATS = new Set(PYRAMID_CATEGORY_META.map(c => c.key));
+
 // 统一金字塔保障维度互斥分类（供保障维度金字塔与点击详情弹窗共用）
 function classifyPyramidCategory(p) {
+  if (p?.pyramid_category && VALID_PYRAMID_CATS.has(p.pyramid_category)) {
+    return p.pyramid_category;
+  }
   const cat = p.险种类别 || '';
   const name = p.保险条款名称 || p.条款名称 || '';
 
@@ -2302,12 +2329,16 @@ function generatePyramidHtml(allPolicies, memberIdx = null, ownerName = '') {
 
     const listHtml = count > 0 ? `
       <div class="cat-policies-list">
-        ${item.policies.map(p => `
+        ${item.policies.map(p => {
+          const isTax = !!(p.is_tax_advantaged || (p.covered_dims || []).includes('节税'));
+          return `
           <div class="policy-row-item">
             <span class="company-highlight">${esc(p.公司)}</span>
             <span class="policy-name-text" title="${esc(p.保险条款名称)}">${esc(p.保险条款名称)}</span>
+            ${isTax ? '<span class="pyr-tax-badge" title="已标记为节税保单">节税</span>' : ''}
           </div>
-        `).join("")}
+        `;
+        }).join("")}
       </div>
     ` : `<div class="cat-empty-tip">暂无配置</div>`;
 
@@ -3032,7 +3063,7 @@ function renderOverview() {
   const annuitySummary = calcPendingAnnuitySummary(m);
 
   document.getElementById('kpi-row').innerHTML = `
-    <div class="kpi" style="position:relative;overflow:hidden;">
+    <div class="kpi kpi-policies" data-kpi="policies" style="position:relative;overflow:hidden;">
       <div style="display:flex;justify-content:space-between;align-items:center;min-width:0;width:100%;">
         <div class="kpi-text-wrap">
           <div class="k">有效保单</div>
@@ -3045,22 +3076,13 @@ function renderOverview() {
         </div>
       </div>
     </div>
-    <div class="kpi">
+    <div class="kpi kpi-paid" data-kpi="paid">
       <div class="kpi-text-wrap">
         <div class="k">累计已缴保费</div>
         <div class="v">${esc(paidVal)}<span class="unit">万元</span></div>
       </div>
     </div>
-    <div class="kpi">
-      <div class="kpi-with-spark">
-        <div class="kpi-text-wrap">
-          <div class="k">保单现金价值</div>
-          <div class="v">${esc(cvVal)}<span class="unit">万元</span></div>
-        </div>
-        <div class="kpi-sparkline" id="kpi-spark-cv"></div>
-      </div>
-    </div>
-    <div class="kpi">
+    <div class="kpi kpi-due" data-kpi="due">
       <div class="kpi-with-spark">
         <div class="kpi-text-wrap">
           <div class="k">未来待缴保费</div>
@@ -3075,7 +3097,7 @@ function renderOverview() {
         <div class="kpi-sparkline" id="kpi-spark-due"></div>
       </div>
     </div>
-    <div class="kpi" data-kpi="pending-annuity">
+    <div class="kpi kpi-annuity" data-kpi="pending-annuity">
       <div class="kpi-with-spark">
         <div class="kpi-text-wrap">
           <div class="k">待领取年金总额</div>
@@ -3084,17 +3106,26 @@ function renderOverview() {
         ${annuitySummary.trendWan.length >= 2 ? '<div class="kpi-sparkline" id="kpi-spark-annuity"></div>' : ''}
       </div>
     </div>
+    <div class="kpi kpi-cv" data-kpi="cash-value">
+      <div class="kpi-with-spark">
+        <div class="kpi-text-wrap">
+          <div class="k">保单现金价值</div>
+          <div class="v">${esc(cvVal)}<span class="unit">万元</span></div>
+        </div>
+        <div class="kpi-sparkline" id="kpi-spark-cv"></div>
+      </div>
+    </div>
   `;
 
   setTimeout(() => {
-    mkSparkline("kpi-spark-cv", cvTrend, pal.barPrimary || "#D31145");
-    mkSparkline("kpi-spark-due", dueTrend, "#E63946");
+    mkSparkline("kpi-spark-due", dueTrend, "#E11D48");
     if (annuitySummary.trendWan.length >= 2) {
       mkSparkline("kpi-spark-annuity", annuitySummary.trendWan, "#10B981");
     } else if (state.charts["kpi-spark-annuity"]) {
       try { state.charts["kpi-spark-annuity"].dispose(); } catch { }
       delete state.charts["kpi-spark-annuity"];
     }
+    mkSparkline("kpi-spark-cv", cvTrend, "#7C3AED");
   }, 40);
 
   // 渲染清单表格
@@ -5046,7 +5077,10 @@ function renderCoverageOverview() {
               <div class="coverage-sub-block coverage-dim-subblock">
                 <div class="coverage-sub-header">
                   <span class="sub-title">🏛️ 保障维度</span>
-                  <span class="coverage-scope-pill" title="仅统计本人作为被保人的主险保单">${memScopeText}</span>
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <span class="coverage-scope-pill" title="仅统计本人作为被保人的主险保单">${memScopeText}</span>
+                    <button type="button" class="mini-btn no-export dim-edit-entry-btn" data-poi-click="openProductTagModal" title="手动修改每张保单所属的保障维度类别与是否节税标记">🏷️ 调整类别 / 节税</button>
+                  </div>
                 </div>
                 ${generatePyramidHtml(memBuckets.insuredMain, idx, mem.name)}
               </div>
@@ -5105,7 +5139,10 @@ function renderCoverageOverview() {
             <div class="coverage-sub-block coverage-dim-subblock">
               <div class="coverage-sub-header">
                 <span class="sub-title">🏛️ 保障维度</span>
-                <span class="coverage-scope-pill" title="仅统计本人作为被保人的主险保单">${scopeText}</span>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <span class="coverage-scope-pill" title="仅统计本人作为被保人的主险保单">${scopeText}</span>
+                  <button type="button" class="mini-btn no-export dim-edit-entry-btn" data-poi-click="openProductTagModal" title="手动修改每张保单所属的保障维度类别与是否节税标记">🏷️ 调整类别 / 节税</button>
+                </div>
               </div>
               ${generatePyramidHtml(buckets.insuredMain, null, rawClient)}
             </div>
@@ -8212,19 +8249,8 @@ window.saveSkillContent = async function () {
   }
 };
 
-/* ---------- 产品标签与险种分类可视化管理 Modal ---------- */
-const PRODUCT_CATEGORIES = [
-  { value: '重大疾病保险', label: '🛡️ 重大疾病保险', defDim: '疾病' },
-  { value: '医疗保险', label: '🏥 医疗保险', defDim: '医疗' },
-  { value: '人寿保险', label: '🕊️ 人寿保险', defDim: '身故' },
-  { value: '意外伤害保险', label: '⚡ 意外伤害保险', defDim: '身故' },
-  { value: '年金保险', label: '💰 年金/养老保险', defDim: '生存金' },
-  { value: '两全保险', label: '🔄 两全保险', defDim: '身故' },
-  { value: '长期护理保险', label: '🩺 长期护理保险', defDim: '护理' },
-  { value: '防癌保险', label: '🎗️ 防癌保险', defDim: '疾病' },
-  { value: '税优健康保险', label: '🌿 税优健康保险', defDim: '节税' },
-  { value: '其他', label: '📋 其他险种', defDim: '' },
-];
+/* ---------- 产品标签与保障维度分类可视化管理 Modal ---------- */
+const PRODUCT_CATEGORIES = PYRAMID_CATEGORY_META;
 
 const EDITABLE_DIMS = ['身故', '疾病', '医疗', '生存金', '节税', '护理'];
 
@@ -8246,14 +8272,17 @@ window.openProductTagModal = function () {
     if (!p) return;
     const exists = allList.some(item => item.保单号 === p.保单号 && item.保险条款名称 === p.保险条款名称);
     if (!exists) {
+      const dims = Array.isArray(p.covered_dims) ? [...p.covered_dims] : [];
+      const isTax = !!(p.is_tax_advantaged || dims.includes('节税'));
       allList.push({
         保单号: p.保单号 || '',
         公司: p.公司 || '',
         保险条款名称: p.保险条款名称 || p.条款名称 || '未知产品',
         is_rider: !!(p.is_rider || p.主附险 === '附加险'),
         险种类别: p.险种类别 || '',
-        is_tax_advantaged: !!p.is_tax_advantaged,
-        covered_dims: Array.isArray(p.covered_dims) ? [...p.covered_dims] : [],
+        pyramid_category: classifyPyramidCategory(p),
+        is_tax_advantaged: isTax,
+        covered_dims: dims,
         member_name: memberName || p.member_name || p.被保人 || '本人',
         被保人: p.被保人 || memberName || '本人',
         团个: p.团个 || '个人',
@@ -8393,7 +8422,7 @@ window.renderProductTagList = function () {
   tbody.innerHTML = filtered.map(p => {
     const idx = p._idx;
     const isRider = p.is_rider;
-    const cat = p.险种类别 || '';
+    const curPyramidCat = p.pyramid_category || classifyPyramidCategory(p);
     const dims = p.covered_dims || [];
     const memStyle = getMemberStyle(p.member_name);
 
@@ -8419,15 +8448,15 @@ window.renderProductTagList = function () {
         <td>
           <select class="cat-select" data-poi-change="onProductCategoryChange" data-idx="${idx}">
             ${PRODUCT_CATEGORIES.map(c => `
-              <option value="${c.value}" ${cat === c.value || (c.value === '重大疾病保险' && (cat.includes('重疾') || cat.includes('疾病'))) || (c.value === '医疗保险' && (cat.includes('医疗') || cat.includes('住院'))) || (c.value === '人寿保险' && cat.includes('寿')) || (c.value === '意外伤害保险' && cat.includes('意外')) || (c.value === '年金保险' && (cat.includes('年金') || cat.includes('养老'))) || (c.value === '长期护理保险' && cat.includes('护理')) || (c.value === '防癌保险' && cat.includes('防癌')) ? 'selected' : ''}>
-                ${c.label}
+              <option value="${esc(c.value)}" ${curPyramidCat === c.value ? 'selected' : ''}>
+                ${esc(c.label)}
               </option>
             `).join('')}
           </select>
         </td>
         <td>
           <button type="button" class="tax-toggle-btn ${p.is_tax_advantaged ? 'active' : ''}" data-poi-click="toggleProductTaxTag" data-idx="${idx}" title="点击切换是否享受税收优惠政策">
-            ${p.is_tax_advantaged ? '🟢 税优已生效' : '⚪ 非税优'}
+            ${p.is_tax_advantaged ? '🟢 节税保单' : '⚪ 非节税'}
           </button>
         </td>
         <td>
@@ -8444,21 +8473,17 @@ window.renderProductTagList = function () {
   }).join('');
 };
 
-window.onProductCategoryChange = function (idx, newCat) {
+window.onProductCategoryChange = function (idx, newPyramidCat) {
   if (!state._ptagDraft || !state._ptagDraft[idx]) return;
   const p = state._ptagDraft[idx];
-  p.险种类别 = newCat;
+  p.pyramid_category = newPyramidCat;
 
-  // 根据分类自动建议添加对应维度
-  const catObj = PRODUCT_CATEGORIES.find(c => c.value === newCat);
-  if (catObj && catObj.defDim && !p.covered_dims.includes(catObj.defDim)) {
-    p.covered_dims.push(catObj.defDim);
-  }
-
-  // 若选择税优险，自动勾选税优与节税
-  if (newCat === '税优健康保险' || newCat.includes('税优')) {
-    p.is_tax_advantaged = true;
-    if (!p.covered_dims.includes('节税')) p.covered_dims.push('节税');
+  const catObj = PRODUCT_CATEGORIES.find(c => c.key === newPyramidCat);
+  if (catObj) {
+    if (catObj.defaultCat) p.险种类别 = catObj.defaultCat;
+    if (catObj.defDim && !p.covered_dims.includes(catObj.defDim)) {
+      p.covered_dims.push(catObj.defDim);
+    }
   }
 
   renderProductTagList();
@@ -8493,6 +8518,176 @@ window.resetProductTagsModal = function () {
   openProductTagModal();
 };
 
+async function applyPolicyTagUpdates(updates) {
+  if (!Array.isArray(updates) || updates.length === 0) return;
+
+  const updateMap = new Map();
+  updates.forEach(u => {
+    const key = (u.policy_no || '') + '::' + (u.name || '');
+    updateMap.set(key, u);
+  });
+
+  const applyToPolicyList = (list) => {
+    if (!Array.isArray(list)) return;
+    for (const p of list) {
+      const key = (p.保单号 || '') + '::' + (p.保险条款名称 || p.条款名称 || '');
+      const u = updateMap.get(key) || updates.find(item => item.policy_no === p.保单号 && item.name === (p.保险条款名称 || p.条款名称));
+      if (u) {
+        if (u.pyramid_category) p.pyramid_category = u.pyramid_category;
+        if (u.category) p.险种类别 = u.category;
+        if (u.is_tax_advantaged !== undefined) {
+          p.is_tax_advantaged = !!u.is_tax_advantaged;
+          p.is_tax_override = true;
+        }
+        if (Array.isArray(u.covered_dims)) {
+          const nextDims = u.is_tax_advantaged
+            ? Array.from(new Set([...u.covered_dims, '节税']))
+            : u.covered_dims.filter(d => d !== '节税');
+          p.custom_dims = nextDims;
+          p.covered_dims = nextDims;
+        }
+      }
+    }
+  };
+
+  // 1. 确保并更新 state.raw
+  if (!state.raw && state.model) {
+    state.raw = {
+      meta: state.model.meta || {},
+      is_family: state.model.is_family,
+      family_members: state.model.family_members,
+      insured_policies: [
+        ...(state.model.person?.personal || []),
+        ...(state.model.person?.group || []),
+      ],
+      applicant_policies: state.model.person?.applicant || [],
+      policy_details: state.model.policies || [],
+    };
+  }
+
+  if (state.raw) {
+    applyToPolicyList(state.raw.insured_policies);
+    applyToPolicyList(state.raw.applicant_policies);
+    if (Array.isArray(state.raw.policy_details)) {
+      applyToPolicyList(state.raw.policy_details);
+    }
+    if (Array.isArray(state.raw.members_raw)) {
+      state.raw.members_raw.forEach(mr => {
+        applyToPolicyList(mr.insured_policies);
+        applyToPolicyList(mr.applicant_policies);
+        applyToPolicyList(mr.policy_details);
+      });
+    }
+    if (Array.isArray(state.raw.raw_reports)) {
+      state.raw.raw_reports.forEach(rr => {
+        applyToPolicyList(rr.insured_policies);
+        applyToPolicyList(rr.applicant_policies);
+        applyToPolicyList(rr.policy_details);
+      });
+    }
+  }
+
+  // 2. 本地同步更新当前 state.model 的保单对象
+  if (state.model) {
+    applyToPolicyList(state.model.person?.personal);
+    applyToPolicyList(state.model.person?.group);
+    applyToPolicyList(state.model.person?.applicant);
+    applyToPolicyList(state.model.policies);
+    if (Array.isArray(state.model.members_models)) {
+      state.model.members_models.forEach(mm => {
+        applyToPolicyList(mm.person?.personal);
+        applyToPolicyList(mm.person?.group);
+        applyToPolicyList(mm.person?.applicant);
+        applyToPolicyList(mm.policies);
+      });
+    }
+  }
+
+  // 3. 本地调用 POI_ENGINE 同步结构化配置并重新全景分析
+  try {
+    const engine = await (window.__loadPoiEngine ? window.__loadPoiEngine() : import("./static/poi_engine.js"));
+    if (state.raw) {
+      if (typeof engine.generateStructuredConfig === 'function' && typeof engine.buildFromConfig === 'function') {
+        state.config = engine.generateStructuredConfig(state.raw, {
+          generatedAt: state.config?.generated_at,
+          birthday: getClientBirthday(),
+          preferences: collectCurrentPreferences(),
+        });
+        state.model = engine.buildFromConfig(state.config);
+      } else {
+        const newModel = engine.build(state.raw);
+        state.model = engine.enrichModel(newModel);
+      }
+    }
+  } catch (e) {
+    console.warn("本地重新分析模块调用失败，尝试向服务端同步:", e);
+  }
+
+  // 4. 清除已有图表缓存，确保新分析维度和险种分类完全重新绘制
+  Object.values(state.charts || {}).forEach(c => {
+    try { c.dispose(); } catch { }
+  });
+  state.charts = {};
+
+  // 重置 JSON 视图缓存
+  if (typeof jsonState !== 'undefined') {
+    jsonState.configData = state.config || null;
+    jsonState.rawData = state.raw || null;
+    jsonState.analysisData = state.model;
+  }
+
+  await poiStore.save({ config: state.config || null, raw: state.raw || null, model: state.model });
+  renderAll();
+  if (typeof recomputePortfolioEvaluation === 'function') {
+    recomputePortfolioEvaluation({ silent: true });
+  }
+}
+
+window.quickUpdatePolicyCategory = async function (idx, newPyramidCat) {
+  const ctx = state._policyModalContext;
+  const p = ctx?.policies?.[idx];
+  if (!p || !newPyramidCat) return;
+  const catObj = PYRAMID_CATEGORY_META.find(c => c.key === newPyramidCat);
+  const curDims = Array.isArray(p.covered_dims) ? [...p.covered_dims] : [];
+  if (catObj?.defDim && !curDims.includes(catObj.defDim)) curDims.push(catObj.defDim);
+
+  await applyPolicyTagUpdates([{
+    policy_no: p.保单号,
+    name: p.保险条款名称 || p.条款名称,
+    pyramid_category: newPyramidCat,
+    category: catObj?.defaultCat || p.险种类别,
+    is_tax_advantaged: !!(p.is_tax_advantaged || curDims.includes('节税')),
+    covered_dims: curDims,
+  }]);
+
+  const nextBucket = getModelPolicyBuckets(state.model).insuredMain || [];
+  const remainInOld = nextBucket.some(item => classifyPyramidCategory(item) === ctx.categoryKey);
+  openPolicyDetailModal(remainInOld ? ctx.categoryKey : newPyramidCat, ctx.memberIdx);
+};
+
+window.quickTogglePolicyTax = async function (idx, e) {
+  if (e && e.stopPropagation) e.stopPropagation();
+  const ctx = state._policyModalContext;
+  const p = ctx?.policies?.[idx];
+  if (!p) return;
+  const curDims = Array.isArray(p.covered_dims) ? [...p.covered_dims] : [];
+  const nextTax = !(p.is_tax_advantaged || curDims.includes('节税'));
+  const nextDims = nextTax
+    ? Array.from(new Set([...curDims, '节税']))
+    : curDims.filter(d => d !== '节税');
+
+  await applyPolicyTagUpdates([{
+    policy_no: p.保单号,
+    name: p.保险条款名称 || p.条款名称,
+    pyramid_category: classifyPyramidCategory(p),
+    category: p.险种类别,
+    is_tax_advantaged: nextTax,
+    covered_dims: nextDims,
+  }]);
+
+  openPolicyDetailModal(ctx.categoryKey, ctx.memberIdx);
+};
+
 window.saveProductTagsModal = async function () {
   if (!state._ptagDraft || state._ptagDraft.length === 0) return;
   const saveBtn = document.getElementById('btn-save-ptags');
@@ -8505,126 +8700,19 @@ window.saveProductTagsModal = async function () {
     const updates = state._ptagDraft.map(p => ({
       policy_no: p.保单号,
       name: p.保险条款名称,
+      pyramid_category: p.pyramid_category || classifyPyramidCategory(p),
       category: p.险种类别,
       is_tax_advantaged: !!p.is_tax_advantaged,
       covered_dims: Array.isArray(p.covered_dims) ? [...p.covered_dims] : [],
     }));
 
-    const updateMap = new Map();
-    updates.forEach(u => {
-      const key = (u.policy_no || '') + '::' + (u.name || '');
-      updateMap.set(key, u);
-    });
-
-    const applyToPolicyList = (list) => {
-      if (!Array.isArray(list)) return;
-      for (const p of list) {
-        const key = (p.保单号 || '') + '::' + (p.保险条款名称 || p.条款名称 || '');
-        const u = updateMap.get(key) || updates.find(item => item.policy_no === p.保单号 && item.name === (p.保险条款名称 || p.条款名称));
-        if (u) {
-          if (u.category) p.险种类别 = u.category;
-          p.is_tax_advantaged = !!u.is_tax_advantaged;
-          p.is_tax_override = true;
-          p.custom_dims = [...u.covered_dims];
-          p.covered_dims = [...u.covered_dims];
-        }
-      }
-    };
-
-    // 1. 确保并更新 state.raw
-    if (!state.raw && state.model) {
-      state.raw = {
-        meta: state.model.meta || {},
-        is_family: state.model.is_family,
-        family_members: state.model.family_members,
-        insured_policies: [
-          ...(state.model.person?.personal || []),
-          ...(state.model.person?.group || []),
-        ],
-        applicant_policies: state.model.person?.applicant || [],
-        policy_details: state.model.policies || [],
-      };
-    }
-
-    if (state.raw) {
-      applyToPolicyList(state.raw.insured_policies);
-      applyToPolicyList(state.raw.applicant_policies);
-      if (Array.isArray(state.raw.policy_details)) {
-        applyToPolicyList(state.raw.policy_details);
-      }
-      if (Array.isArray(state.raw.members_raw)) {
-        state.raw.members_raw.forEach(mr => {
-          applyToPolicyList(mr.insured_policies);
-          applyToPolicyList(mr.applicant_policies);
-          applyToPolicyList(mr.policy_details);
-        });
-      }
-      if (Array.isArray(state.raw.raw_reports)) {
-        state.raw.raw_reports.forEach(rr => {
-          applyToPolicyList(rr.insured_policies);
-          applyToPolicyList(rr.applicant_policies);
-          applyToPolicyList(rr.policy_details);
-        });
-      }
-    }
-
-    // 2. 本地同步更新当前 state.model 的保单对象
-    if (state.model) {
-      applyToPolicyList(state.model.person?.personal);
-      applyToPolicyList(state.model.person?.group);
-      applyToPolicyList(state.model.person?.applicant);
-      applyToPolicyList(state.model.policies);
-      if (Array.isArray(state.model.members_models)) {
-        state.model.members_models.forEach(mm => {
-          applyToPolicyList(mm.person?.personal);
-          applyToPolicyList(mm.person?.group);
-          applyToPolicyList(mm.person?.applicant);
-          applyToPolicyList(mm.policies);
-        });
-      }
-    }
-
-    // 3. 本地调用 POI_ENGINE 同步结构化配置并重新全景分析
-    try {
-      const engine = await (window.__loadPoiEngine ? window.__loadPoiEngine() : import("./static/poi_engine.js"));
-      if (state.raw) {
-        if (typeof engine.generateStructuredConfig === 'function' && typeof engine.buildFromConfig === 'function') {
-          state.config = engine.generateStructuredConfig(state.raw, {
-            generatedAt: state.config?.generated_at,
-            birthday: getClientBirthday(),
-            preferences: collectCurrentPreferences(),
-          });
-          state.model = engine.buildFromConfig(state.config);
-        } else {
-          const newModel = engine.build(state.raw);
-          state.model = engine.enrichModel(newModel);
-        }
-      }
-    } catch (e) {
-      console.warn("本地重新分析模块调用失败，尝试向服务端同步:", e);
-    }
-
-    // 4. 清除已有图表缓存，确保新分析维度和险种分类完全重新绘制
-    Object.values(state.charts || {}).forEach(c => {
-      try { c.dispose(); } catch { }
-    });
-    state.charts = {};
-
-    // 重置 JSON 视图缓存
-    if (typeof jsonState !== 'undefined') {
-      jsonState.configData = state.config || null;
-      jsonState.rawData = state.raw || null;
-      jsonState.analysisData = state.model;
-    }
-
-    await poiStore.save({ config: state.config || null, raw: state.raw || null, model: state.model });
+    await applyPolicyTagUpdates(updates);
     closeProductTagModal();
-    renderAll();
 
     // 提示成功
     const toast = document.createElement('div');
     toast.style.cssText = `position:fixed;bottom:28px;right:28px;background:#10B981;color:#ffffff;font-size:14px;font-weight:700;padding:12px 22px;border-radius:10px;box-shadow:0 8px 24px rgba(16,185,129,0.35);z-index:10000;display:flex;align-items:center;gap:8px;animation:fadeIn 0.3s ease;`;
-    toast.innerHTML = `<span>🎉</span><span>险种分类与税优标签已保存，保障维度与节税额度已实时更新！</span>`;
+    toast.innerHTML = `<span>🎉</span><span>保障维度类别与节税标记已保存，保障概览与节税额度已实时更新！</span>`;
     document.body.appendChild(toast);
     setTimeout(() => { toast.remove(); }, 3200);
 
@@ -9016,7 +9104,11 @@ function renderInsurersLibraryList() {
       case "saveCustomColorsAndBenchmarks": window.saveCustomColorsAndBenchmarks?.(); break;
       case "closeClientBirthdayModal": window.closeClientBirthdayModal?.(); break;
       case "saveClientBirthdayFromModal": window.saveClientBirthdayFromModal?.(); break;
-      case "switchPolicyDetailTab": window.switchPolicyDetailTab?.(idx); break;
+      case "switchPolicyDetailTab":
+        if (e.target && e.target.closest && e.target.closest('.policy-inline-cat-select, .tax-toggle-btn')) break;
+        window.switchPolicyDetailTab?.(idx);
+        break;
+      case "quickTogglePolicyTax": window.quickTogglePolicyTax?.(idx, e); break;
       case "toggleMainRiderRows": window.toggleMainRiderRows?.(arg, e); break;
       case "openPolicyDetailModal": window.openPolicyDetailModal?.(arg, idxStr !== null ? idx : null); break;
       case "toggleCompanyCard": window.toggleCompanyCard?.(idx); break;
@@ -9040,6 +9132,7 @@ function renderInsurersLibraryList() {
     else if (action === "handleConfigFileImport") window.handleConfigFileImport?.(e);
     else if (action === "toggleColumnVisibility") window.toggleColumnVisibility?.(el.getAttribute("data-arg") || "");
     else if (action === "onProductCategoryChange") window.onProductCategoryChange?.(Number(el.getAttribute("data-idx") || "0"), el.value);
+    else if (action === "quickUpdatePolicyCategory") window.quickUpdatePolicyCategory?.(Number(el.getAttribute("data-idx") || "0"), el.value);
   });
 
   document.addEventListener("input", (e) => {
