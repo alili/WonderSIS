@@ -3163,6 +3163,7 @@ test('Policy Review health card deduplicates insurer hotline per event category 
     classList: { add() {}, remove() {}, contains: () => false, toggle() {} },
     getAttribute: () => null,
     setAttribute() {},
+    removeAttribute() {},
     querySelector: () => null,
     querySelectorAll: () => [],
     appendChild() {},
@@ -3555,6 +3556,7 @@ test('Policy Review supports manual coverage dimension category override and tax
     classList: { add() {}, remove() {}, contains: () => false, toggle() {} },
     getAttribute: () => null,
     setAttribute() {},
+    removeAttribute() {},
     querySelector: () => null,
     querySelectorAll: () => [],
     appendChild() {},
@@ -3643,4 +3645,102 @@ test('Policy Review supports manual coverage dimension category override and tax
   await sandbox.quickTogglePolicyTax(0);
   assert.equal(sandbox.state.model.members_models[1].person.personal[0].is_tax_advantaged, true);
   assert.equal(sandbox.state.config.members_configs[1].policies.insured[0].is_tax_advantaged, true);
+});
+
+test('Policy Review footer advisor description is editable, persisted, synced with health card and config', async () => {
+  const vm = require('node:vm');
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'src/poi/index.html'), 'utf8');
+  const appSrc = fs.readFileSync(path.join(ROOT, 'src/poi/static/app.js'), 'utf8');
+  const engineUrl = pathToFileURL(path.join(ROOT, 'src/poi/static/poi_engine.js')).href;
+  const engine = await import(engineUrl);
+
+  assert.ok(indexHtml.includes('id="footer-agent-desc" contenteditable="true"'), 'footer-agent-desc must be contenteditable');
+  assert.ok(indexHtml.includes('.footer-agent-desc:hover'), 'footer-agent-desc must have hover/focus edit styling');
+
+  const els = new Map();
+  const listeners = new Map();
+  const makeNode = (id = '') => ({
+    id,
+    innerHTML: '',
+    textContent: '',
+    style: {},
+    classList: { add() {}, remove() {}, contains: () => false, toggle() {} },
+    getAttribute: () => null,
+    setAttribute() {},
+    removeAttribute() {},
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    appendChild() {},
+    addEventListener(evt, fn) {
+      if (!listeners.has(id)) listeners.set(id, {});
+      listeners.get(id)[evt] = fn;
+    },
+  });
+  for (const id of ['footer-agent-name', 'footer-agent-contact', 'footer-agent-desc', 'footer-agent-avatar-img', 'footer-agent-qrcode-wrap', 'footer-agent-qrcode-img', 'health-card-capture', 'healthCardModal']) {
+    els.set(id, makeNode(id));
+  }
+  els.get('footer-agent-desc').textContent = '专注家庭重疾、医疗防线与年金财富传承规划，提供独立客观中立的保单检视咨询';
+
+  const store = new Map([['poi_agent_desc', '独立第三方家庭保障与税务规划顾问']]);
+  const fakeDoc = {
+    documentElement: { style: { setProperty() {} } },
+    body: makeNode('body'),
+    title: '',
+    getElementById: (id) => els.get(id) || null,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener() {},
+    createElement: (tag) => makeNode(tag),
+  };
+
+  const sandbox = {
+    console, Math, Date, Set, Map, Array, Object, String, Number, Boolean, JSON, RegExp,
+    parseInt, parseFloat, isNaN, encodeURIComponent, decodeURIComponent,
+    setTimeout: (fn) => { if (typeof fn === 'function') fn(); return 0; },
+    clearTimeout: () => {},
+    alert: () => {},
+    confirm: () => true,
+    localStorage: {
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(k, String(v)),
+      removeItem: (k) => store.delete(k),
+    },
+    indexedDB: undefined,
+    document: fakeDoc,
+    navigator: { userAgent: 'node' },
+    location: { search: '', href: 'http://localhost/' },
+    getComputedStyle: () => ({ getPropertyValue: () => '' }),
+    addEventListener() {}, removeEventListener() {},
+    echarts: { init: () => ({ setOption() {}, resize() {}, dispose() {} }), graphic: { LinearGradient: function () {} } },
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(appSrc, sandbox);
+  vm.runInContext('globalThis.initAgentInfo = initAgentInfo; globalThis.buildHealthCardHtml = buildHealthCardHtml; globalThis.collectCurrentPreferences = collectCurrentPreferences;', sandbox);
+
+  sandbox.initAgentInfo();
+  assert.equal(els.get('footer-agent-desc').textContent, '独立第三方家庭保障与税务规划顾问');
+
+  els.get('footer-agent-desc').textContent = '十年资深核保与理赔规划专家';
+  listeners.get('footer-agent-desc').input();
+  assert.equal(store.get('poi_agent_desc'), '十年资深核保与理赔规划专家');
+  assert.equal(sandbox.collectCurrentPreferences().advisor.desc, '十年资深核保与理赔规划专家');
+
+  const cardHtml = sandbox.buildHealthCardHtml({
+    meta: { 客户姓名: '王道含', 生成日期: '2026-12-14' },
+    overview: { 现金价值万元: '10.00' },
+    person: { name: '王道含', personal: [], group: [], applicant: [], dimensions: {} },
+    coverage_detail: {},
+    financials: { 现金价值合计: 100000, monthly: [], annual: { years: [], values: [], details: {} } },
+    company_catalog: {},
+  });
+  assert.ok(cardHtml.includes('十年资深核保与理赔规划专家'), 'health card must sync custom advisor description');
+
+  const cfg = engine.generateStructuredConfig({ meta: { 客户姓名: '王道含' } }, { preferences: sandbox.collectCurrentPreferences() });
+  assert.equal(cfg.preferences.advisor.desc, '十年资深核保与理赔规划专家');
+
+  sandbox.resetAgentInfo();
+  assert.equal(store.has('poi_agent_desc'), false);
+  assert.equal(els.get('footer-agent-desc').textContent, '专注家庭重疾、医疗防线与年金财富传承规划，提供独立客观中立的保单检视咨询');
 });

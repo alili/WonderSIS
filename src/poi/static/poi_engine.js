@@ -8943,6 +8943,7 @@ export function generateStructuredConfig(mergedRaw, options = {}) {
         advisor: {
           name: options.preferences?.advisor?.name || '',
           contact: options.preferences?.advisor?.contact || '',
+          desc: options.preferences?.advisor?.desc || '',
         },
       };
     }
@@ -9010,6 +9011,7 @@ export function generateStructuredConfig(mergedRaw, options = {}) {
       advisor: {
         name: prefs.advisor?.name || '',
         contact: prefs.advisor?.contact || '',
+        desc: prefs.advisor?.desc || '',
       },
     },
     members_configs: (raw.is_family && Array.isArray(raw.raw_reports) && raw.raw_reports.length > 1)

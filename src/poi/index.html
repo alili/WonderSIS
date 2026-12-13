@@ -2917,6 +2917,15 @@
       font-size: 11.5px;
       color: var(--gray);
       line-height: 1.4;
+      outline: none;
+      border-bottom: 1px dashed transparent;
+      padding: 0 2px;
+      cursor: text;
+    }
+
+    .footer-agent-desc:focus,
+    .footer-agent-desc:hover {
+      border-bottom-color: var(--primary);
     }
 
     .footer-qrcode-box {
@@ -6637,7 +6646,8 @@
               </div>
               <div class="footer-agent-detail">📱 联系方式：<span id="footer-agent-contact" contenteditable="true"
                   title="点击直接修改联系方式">138-0000-0000</span></div>
-              <div class="footer-agent-desc">专注家庭重疾、医疗防线与年金财富传承规划，提供独立客观中立的保单检视咨询</div>
+              <div class="footer-agent-desc" id="footer-agent-desc" contenteditable="true"
+                title="点击直接修改顾问简介">专注家庭重疾、医疗防线与年金财富传承规划，提供独立客观中立的保单检视咨询</div>
             </div>
             <div class="footer-qrcode-box footer-agent-qrcode-wrap is-empty" id="footer-agent-qrcode-wrap" data-poi-click="triggerQrUpload" title="点击上传个人微信二维码">
               <img id="footer-agent-qrcode-img" alt="代理人二维码" class="footer-qrcode-img" style="display:none;">
