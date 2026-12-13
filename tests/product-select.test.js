@@ -484,3 +484,78 @@ test('wondersis-theme.css styles expanded product sections and ws-category-grid'
   assert.match(css, /#wsProductSections/);
   assert.match(css, /ul\.ws-category-grid/);
 });
+
+test('CreationEnhancer preserves Product Express directData auto-selection on step-product and supports manual expand', async () => {
+  const dom = createProductDom();
+  const prevDoc = global.document;
+  const prevMO = global.MutationObserver;
+  const prevLS = global.localStorage;
+
+  const lsStore = new Map([
+    ['directData', JSON.stringify({
+      category: { code: 'CATEG_0009', name: '财富', type: 'C' },
+      optionalType: 'G',
+      optionalCode: 'G_CSXX'
+    })]
+  ]);
+  global.localStorage = {
+    getItem: (k) => (lsStore.has(k) ? lsStore.get(k) : null),
+    setItem: (k, v) => lsStore.set(k, String(v)),
+    removeItem: (k) => lsStore.delete(k)
+  };
+  global.document = dom.doc;
+  global.MutationObserver = dom.MockMutationObserver;
+
+  let tabAutoClicks = 0;
+  dom.tagsEl.querySelectorAll('li[data-categorycode]').forEach((t) => {
+    const origClick = t.click.bind(t);
+    t.click = () => {
+      tabAutoClicks += 1;
+      origClick();
+    };
+  });
+
+  try {
+    CreationEnhancer.init('step-product');
+    for (let i = 0; i < 6; i++) {
+      await Promise.resolve();
+    }
+
+    // Direct express mode must NOT expand all tabs or auto-click other category tabs
+    assert.equal(tabAutoClicks, 0, 'must not auto-click category tabs when directData is present');
+    assert.equal(dom.productShow.classList.contains('ws-tabs-expanded'), false);
+    const sectionsRoot = dom.doc.getElementById('wsProductSections');
+    assert.equal(sectionsRoot.hidden, true);
+
+    const expandBtn = dom.doc.getElementById('wsExpandAllTabsBtn');
+    assert.ok(expandBtn, 'must offer manual expand-all button in direct express mode');
+
+    // Simulate native 1_New_proposal_2_p2.js lasterOutType() -> lasterOut() -> li[data-code="G_CSXX"].click()
+    const wealthTab = dom.tagsEl.querySelector('li[data-categorycode="CATEG_0009"]');
+    wealthTab.click();
+    const targetLi = dom.listsEl.querySelector('li[data-code="G_CSXX"]');
+    assert.ok(targetLi);
+    targetLi.click();
+    for (let i = 0; i < 6; i++) {
+      await Promise.resolve();
+    }
+
+    assert.equal(targetLi.classList.contains('active'), true);
+    const nativeSubList = dom.listsEl.querySelector('.product_sub_list_tab');
+    assert.ok(nativeSubList, 'native .product_sub_list_tab must remain intact in visible listsEl');
+
+    // Clicking manual expand button clears directData and switches to 4-category expanded view
+    expandBtn.click();
+    for (let i = 0; i < 10; i++) {
+      await Promise.resolve();
+    }
+    assert.equal(lsStore.has('directData'), false, 'manual expand must clear localStorage.directData');
+    assert.equal(dom.productShow.classList.contains('ws-tabs-expanded'), true);
+    assert.equal(sectionsRoot.hidden, false);
+    assert.equal(sectionsRoot.querySelectorAll('.ws-category-section').length, 4);
+  } finally {
+    global.document = prevDoc;
+    global.MutationObserver = prevMO;
+    global.localStorage = prevLS;
+  }
+});

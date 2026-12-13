@@ -260,26 +260,43 @@ test('Settings.detectPage maps productModemIndex.html to product-express and mai
 
 test('CreationEnhancer._enhanceProductExpress injects header, toolbar, card footers, cleans empty nodes, and is idempotent', () => {
   const { doc, proc1, procEmpty, tabEmpty, li1, liEmpty, img1 } = setupProductExpressDom();
+  const prevLS = global.localStorage;
+  const lsMap = new Map([['directData', '{"optionalCode":"G_PPB"}']]);
+  global.localStorage = {
+    getItem: (k) => (lsMap.has(k) ? lsMap.get(k) : null),
+    setItem: (k, v) => lsMap.set(k, String(v)),
+    removeItem: (k) => lsMap.delete(k)
+  };
 
-  CreationEnhancer._enhanceProductExpress();
-  CreationEnhancer._enhanceProductExpress();
+  try {
+    CreationEnhancer._enhanceProductExpress();
+    CreationEnhancer._enhanceProductExpress();
 
-  assert.equal(doc.querySelectorAll('#wsProductExpressHeader').length, 1);
-  assert.equal(doc.querySelectorAll('#wsProductExpressToolbar').length, 1);
-  assert.equal(doc.querySelectorAll('#wsProductExpressEmpty').length, 1);
+    assert.equal(doc.querySelectorAll('#wsProductExpressHeader').length, 1);
+    assert.equal(doc.querySelectorAll('#wsProductExpressToolbar').length, 1);
+    assert.equal(doc.querySelectorAll('#wsProductExpressEmpty').length, 1);
 
-  assert.equal(proc1.classList.contains('ws-empty-process'), false);
-  assert.equal(procEmpty.classList.contains('ws-empty-process'), true);
-  assert.equal(tabEmpty.classList.contains('ws-empty-tab'), true);
-  assert.equal(liEmpty.classList.contains('ws-empty-item'), true);
+    assert.equal(proc1.classList.contains('ws-empty-process'), false);
+    assert.equal(procEmpty.classList.contains('ws-empty-process'), true);
+    assert.equal(tabEmpty.classList.contains('ws-empty-tab'), true);
+    assert.equal(liEmpty.classList.contains('ws-empty-item'), true);
 
-  assert.equal(li1.classList.contains('ws-express-card'), true);
-  const footer = li1.querySelector('.ws-express-card-footer');
-  assert.ok(footer);
-  assert.equal(footer.querySelector('.ws-express-card-code').textContent, 'G_PPB');
-  assert.equal(img1.parentNode, footer.querySelector('.ws-express-card-action'));
+    assert.equal(li1.classList.contains('ws-express-card'), true);
+    const footer = li1.querySelector('.ws-express-card-footer');
+    assert.ok(footer);
+    assert.equal(footer.querySelector('.ws-express-card-code').textContent, 'G_PPB');
+    assert.equal(footer.querySelector('.ws-express-card-action').textContent, '选择产品');
+    assert.equal(img1.parentNode, footer.querySelector('.ws-express-card-action'));
 
-  assert.equal(doc.getElementById('wsProductExpressCountBadge').textContent, '本类 2 项');
+    assert.equal(doc.getElementById('wsProductExpressCountBadge').textContent, '本类 2 项');
+
+    const newBtn = doc.querySelector('#wsProductExpressHeader .ws-proposals-new-btn');
+    assert.ok(newBtn);
+    newBtn.dispatchEvent({ type: 'click' });
+    assert.equal(lsMap.has('directData'), false, 'clicking + 新建建议书 must clear stale directData');
+  } finally {
+    global.localStorage = prevLS;
+  }
 });
 
 test('CreationEnhancer._enhanceProductExpress filters cards by name or code and toggles empty state', () => {

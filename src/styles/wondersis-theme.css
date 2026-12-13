@@ -4184,6 +4184,11 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-product"] .product_show.ws-tabs-e
   display: none !important;
 }
 
+html.ws-enabled.ws-theme-on[data-ws-page="step-product"] .product_show:not(.ws-tabs-expanded) #wsProductSections,
+html.ws-enabled.ws-theme-on[data-ws-page="step-product"] #wsProductSections[hidden] {
+  display: none !important;
+}
+
 html.ws-enabled.ws-theme-on[data-ws-page="step-product"] #wsProductSections {
   display: flex;
   flex-direction: column;

@@ -737,11 +737,7 @@
             className: 'ws-relation-status',
             textContent: '进行中'
           }),
-          createEl('a', {
-            className: 'ws-proposals-new-btn',
-            href: '../createRecommendation/createRecommendationIndex.html',
-            textContent: '+ 新建建议书'
-          })
+          createNewProposalLink()
         ])
       ]);
       if (container.insertBefore) {
@@ -1530,11 +1526,7 @@
             className: 'ws-relation-status',
             textContent: '本页 0 位客户'
           }),
-          createEl('a', {
-            className: 'ws-proposals-new-btn',
-            href: '../createRecommendation/createRecommendationIndex.html',
-            textContent: '+ 新建建议书'
-          })
+          createNewProposalLink()
         ])
       ]);
       if (container.insertBefore) {
@@ -1860,6 +1852,41 @@
     toast('已填充客户预设：' + preset.label, 'success');
   }
 
+  function readDirectProductData() {
+    try {
+      if (typeof localStorage === 'undefined' || !localStorage) return null;
+      var raw = localStorage.getItem('directData');
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && parsed.optionalCode) {
+        return parsed;
+      }
+    } catch (e) {
+      // Ignore malformed localStorage.directData
+    }
+    return null;
+  }
+
+  function clearDirectProductData() {
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage) {
+        localStorage.removeItem('directData');
+      }
+    } catch (e) {
+      // Ignore localStorage removal errors
+    }
+  }
+
+  function createNewProposalLink() {
+    var link = createEl('a', {
+      className: 'ws-proposals-new-btn',
+      href: '../createRecommendation/createRecommendationIndex.html',
+      textContent: '+ 新建建议书'
+    });
+    link.addEventListener('click', clearDirectProductData);
+    return link;
+  }
+
   function enhanceCustomerStep() {
     var container = document.querySelector('.main_contain');
     if (!container) return;
@@ -1895,12 +1922,16 @@
     }
 
     if (!document.getElementById('wsCustomerStepHeader')) {
+      var directData = readDirectProductData();
+      var stepSubText = directData
+        ? '产品直通车：填写投保人与被保险人基础信息后，将自动定位所选产品配置'
+        : '填写投保人与被保险人基础信息，随后进入产品配置与利益演示';
       var stepHeader = createEl('div', { id: 'wsCustomerStepHeader', className: 'ws-step-header' }, [
         createEl('div', { className: 'ws-step-header-left' }, [
           createEl('span', { className: 'ws-step-pill', textContent: 'STEP 1 / 4' }),
           createEl('div', {}, [
             createEl('h2', { textContent: '客户信息录入' }),
-            createEl('p', { textContent: '填写投保人与被保险人基础信息，随后进入产品配置与利益演示' })
+            createEl('p', { textContent: stepSubText })
           ])
         ]),
         createEl('span', { id: 'wsRelationStatus', className: 'ws-relation-status' })
@@ -2201,7 +2232,7 @@
               textContent: code || '产品组合'
             }));
             var actionWrap = createEl('span', { className: 'ws-express-card-action' }, [
-              createEl('span', { textContent: '展开组合' })
+              createEl('span', { textContent: '选择产品' })
             ]);
             var arrowImg = li.querySelector('img');
             if (arrowImg && arrowImg.parentNode !== actionWrap) {
@@ -2261,11 +2292,7 @@
             className: 'ws-relation-status',
             textContent: '本类 0 项'
           }),
-          createEl('a', {
-            className: 'ws-proposals-new-btn',
-            href: '../createRecommendation/createRecommendationIndex.html',
-            textContent: '+ 新建建议书'
-          })
+          createNewProposalLink()
         ])
       ]);
       if (container.insertBefore) {
@@ -2362,19 +2389,7 @@
 
     var tagsEl = productShow.querySelector('ul.product_sub_tags');
     var rootEl = document.querySelector('.contain2') || productShow.parentNode;
-    if (rootEl && !document.getElementById('wsProductStepHeader')) {
-      var stepHeader = createEl('div', { id: 'wsProductStepHeader', className: 'ws-step-header' }, [
-        createEl('div', { className: 'ws-step-header-left' }, [
-          createEl('span', { className: 'ws-step-pill', textContent: 'STEP 2 / 4' }),
-          createEl('div', {}, [
-            createEl('h2', { textContent: '选择主险产品' }),
-            createEl('p', { textContent: '已展开全部产品分类，支持跨分类关键词快筛与收藏' })
-          ])
-        ])
-      ]);
-      rootEl.insertBefore(stepHeader, rootEl.firstChild);
-    }
-
+    var initialDirectData = readDirectProductData();
     var state = productShow._wsProductState;
     if (!state) {
       state = {
@@ -2386,9 +2401,27 @@
         loadingCode: null,
         loadTimer: null,
         pendingClick: null,
-        activeSectionCard: null
+        activeSectionCard: null,
+        directExpressMode: Boolean(initialDirectData),
+        directData: initialDirectData
       };
       productShow._wsProductState = state;
+    }
+
+    if (rootEl && !document.getElementById('wsProductStepHeader')) {
+      var prodHeaderSub = state.directExpressMode
+        ? '产品直通车模式：正在自动定位所选产品并进入配置，也可切换分类或展开全部分类'
+        : '已展开全部产品分类，支持跨分类关键词快筛与收藏';
+      var stepHeader = createEl('div', { id: 'wsProductStepHeader', className: 'ws-step-header' }, [
+        createEl('div', { className: 'ws-step-header-left' }, [
+          createEl('span', { className: 'ws-step-pill', textContent: 'STEP 2 / 4' }),
+          createEl('div', {}, [
+            createEl('h2', { textContent: '选择主险产品' }),
+            createEl('p', { textContent: prodHeaderSub })
+          ])
+        ])
+      ]);
+      rootEl.insertBefore(stepHeader, rootEl.firstChild);
     }
 
     var toolbar = document.getElementById('wsProductToolbar');
@@ -2422,6 +2455,28 @@
       });
       toolbar.appendChild(favFilterBtn);
 
+      if (state.directExpressMode) {
+        var expandAllBtn = createEl('button', {
+          type: 'button',
+          id: 'wsExpandAllTabsBtn',
+          className: 'ws-chip-btn',
+          textContent: '展开全部分类'
+        });
+        expandAllBtn.addEventListener('click', function () {
+          clearDirectProductData();
+          state.directExpressMode = false;
+          state.directData = null;
+          expandAllBtn.hidden = true;
+          expandAllBtn.style.display = 'none';
+          var subEl = document.querySelector('#wsProductStepHeader p');
+          if (subEl) subEl.textContent = '已展开全部产品分类，支持跨分类关键词快筛与收藏';
+          var secRoot = document.getElementById('wsProductSections');
+          if (secRoot) secRoot.hidden = false;
+          processCategoryQueue();
+        });
+        toolbar.appendChild(expandAllBtn);
+      }
+
       countBadge = createEl('span', {
         className: 'ws-kpi-sub',
         textContent: ''
@@ -2436,6 +2491,7 @@
     var sectionsRoot = document.getElementById('wsProductSections');
     if (!sectionsRoot) {
       sectionsRoot = createEl('div', { id: 'wsProductSections', className: 'ws-product-sections' });
+      if (state.directExpressMode) sectionsRoot.hidden = true;
       listsEl.parentNode.insertBefore(sectionsRoot, listsEl);
     }
 
@@ -2677,6 +2733,11 @@
     }
 
     function processCategoryQueue() {
+      if (state.directExpressMode) {
+        applyProductCards();
+        return;
+      }
+
       var tabs = getVisibleCategoryTabs(tagsEl);
       if (tabs.length === 0) {
         applyProductCards();
@@ -2742,14 +2803,41 @@
     if (!listsEl.dataset.wsListObserver) {
       listsEl.dataset.wsListObserver = '1';
       var listObs = new MutationObserver(function () {
+        if (state.directExpressMode) {
+          applyProductCards();
+          var directSubTab = listsEl.querySelector('.product_sub_list_tab');
+          if (directSubTab && typeof directSubTab.scrollIntoView === 'function') {
+            try { directSubTab.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
+          }
+          return;
+        }
+
         var subTab = listsEl.querySelector('.product_sub_list_tab');
-        if (subTab && state.activeSectionCard && state.activeSectionCard.cardLi) {
-          var targetCard = state.activeSectionCard.cardLi;
-          Promise.resolve().then(function () {
-            if (subTab.parentNode === listsEl) {
-              mountSubListIntoSection(sectionsRoot, subTab, targetCard);
+        if (subTab) {
+          if (!state.activeSectionCard || !state.activeSectionCard.cardLi) {
+            var nativeActiveLi = listsEl.querySelector('li[data-code].active');
+            var activeProdCode = nativeActiveLi ? (nativeActiveLi.getAttribute('data-code') || '').trim() : '';
+            if (activeProdCode) {
+              var matchedCloneLi = sectionsRoot.querySelector('ul.ws-category-grid > li[data-code="' + activeProdCode + '"]');
+              var matchedSec = matchedCloneLi ? matchedCloneLi.closest('.ws-category-section') : null;
+              if (matchedCloneLi) {
+                matchedCloneLi.classList.add('active');
+                state.activeSectionCard = {
+                  categoryCode: matchedSec ? (matchedSec.getAttribute('data-categorycode') || '').trim() : '',
+                  productCode: activeProdCode,
+                  cardLi: matchedCloneLi
+                };
+              }
             }
-          });
+          }
+          if (state.activeSectionCard && state.activeSectionCard.cardLi) {
+            var targetCard = state.activeSectionCard.cardLi;
+            Promise.resolve().then(function () {
+              if (subTab.parentNode === listsEl) {
+                mountSubListIntoSection(sectionsRoot, subTab, targetCard);
+              }
+            });
+          }
         }
 
         if (listsEl.querySelector('li')) {
