@@ -6741,9 +6741,19 @@
                 <span class="head-age-unit">岁</span>
               </span>
               <button type="button" id="head-birthday-btn" class="head-birthday-pill is-empty"
-                data-poi-click="openClientBirthdayModal" title="点击配置客户生日，自动推算各年度年龄">
+                data-poi-click="openClientBirthdayModal" title="点击配置客户生日/年龄/性别/职业">
                 <span>🎂</span>
                 <span id="head-birthday-text">设置生日</span>
+              </button>
+              <button type="button" id="head-gender-btn" class="head-birthday-pill is-empty"
+                data-poi-click="openClientBirthdayModal" title="点击配置客户性别，同步至快捷创建计划书">
+                <span>⚧</span>
+                <span id="head-gender-text">设置性别</span>
+              </button>
+              <button type="button" id="head-occupation-btn" class="head-birthday-pill is-empty"
+                data-poi-click="openClientBirthdayModal" title="点击配置客户职业，同步至快捷创建计划书">
+                <span>💼</span>
+                <span id="head-occupation-text">设置职业</span>
               </button>
             </div>
             <div class="t2" id="head-sub">报告日期：--</div>
@@ -7689,30 +7699,68 @@
     </div>
   </div>
 
-  <!-- 客户生日快捷设置 Modal -->
+  <!-- 客户基础信息（生日/年龄/性别/职业）快捷设置 Modal -->
   <div class="modal-overlay" id="clientBirthdayModal" style="display:none;z-index:9999;">
     <div class="modal-card"
-      style="max-width:440px;border:1.5px solid var(--primary);padding:22px 26px;border-radius:16px;box-shadow:0 12px 36px rgba(0,0,0,0.18);">
-      <div class="modal-header" style="margin-bottom:14px;">
-        <div class="modal-title" style="font-size:16px;font-weight:800;color:var(--deep);">🎂 配置客户出生日期</div>
+      style="max-width:480px;border:1.5px solid var(--primary);padding:22px 26px;border-radius:16px;box-shadow:0 12px 36px rgba(0,0,0,0.18);">
+      <div class="modal-header" style="margin-bottom:12px;">
+        <div class="modal-title" style="font-size:16px;font-weight:800;color:var(--deep);">👤 配置客户基础信息</div>
         <button class="modal-close" data-poi-click="closeClientBirthdayModal">✕</button>
       </div>
-      <div style="font-size:12.5px;color:var(--gray);margin-bottom:16px;line-height:1.6;">
-        配置客户生日后，系统将在<b>领取计划时间轴</b>与<b>未来年度缴费计划</b>中，自动联动推算并展示当年的客户年龄。
+      <div style="font-size:12.5px;color:var(--gray);margin-bottom:14px;line-height:1.6;">
+        配置客户的生日/年龄、性别与职业后，将同步联动至<b>领取与缴费时间轴</b>及<b>快捷创建计划书</b>自动填表。
       </div>
-      <div style="margin-bottom:16px;">
-        <label style="display:block;font-size:12.5px;font-weight:700;color:var(--deep);margin-bottom:6px;">客户出生日期 /
-          年份：</label>
-        <input type="text" id="modal-client-birthday-input" class="json-search-input" placeholder="例如：1989-05-12 或 1989"
-          style="width:100%;box-sizing:border-box;padding:8px 12px;font-size:14px;border-radius:8px;font-weight:700;"
-          data-poi-input="previewModalBirthdayAge" data-poi-enter="saveClientBirthdayFromModal">
-        <div id="modal-client-birthday-preview"
-          style="font-size:12px;color:#1D4ED8;margin-top:6px;font-weight:700;min-height:18px;"></div>
+      <div style="display:grid;grid-template-columns:1fr 110px;gap:10px;margin-bottom:12px;">
+        <div>
+          <label style="display:block;font-size:12px;font-weight:700;color:var(--deep);margin-bottom:5px;">出生日期 / 年份：</label>
+          <input type="text" id="modal-client-birthday-input" class="json-search-input" placeholder="如：1989-05-12 或 1989"
+            style="width:100%;box-sizing:border-box;padding:8px 10px;font-size:13.5px;border-radius:8px;font-weight:700;"
+            data-poi-input="previewModalBirthdayAge" data-poi-enter="saveClientBirthdayFromModal">
+        </div>
+        <div>
+          <label style="display:block;font-size:12px;font-weight:700;color:var(--deep);margin-bottom:5px;">当前年龄：</label>
+          <input type="number" id="modal-client-age-input" class="json-search-input" min="0" max="105" step="1" placeholder="岁"
+            style="width:100%;box-sizing:border-box;padding:8px 10px;font-size:13.5px;border-radius:8px;font-weight:700;"
+            data-poi-input="previewModalAgeInput" data-poi-enter="saveClientBirthdayFromModal">
+        </div>
       </div>
-      <div style="display:flex;justify-content:flex-end;gap:10px;">
+      <div id="modal-client-birthday-preview"
+        style="font-size:12px;color:#1D4ED8;margin-bottom:12px;font-weight:700;min-height:18px;"></div>
+      <div style="display:grid;grid-template-columns:120px 1fr;gap:10px;margin-bottom:12px;">
+        <div>
+          <label style="display:block;font-size:12px;font-weight:700;color:var(--deep);margin-bottom:5px;">客户性别：</label>
+          <select id="modal-client-gender-select" class="json-search-input"
+            style="width:100%;box-sizing:border-box;padding:8px 10px;font-size:13px;border-radius:8px;font-weight:700;">
+            <option value="">默认 / 按保单</option>
+            <option value="M">男</option>
+            <option value="F">女</option>
+          </select>
+        </div>
+        <div>
+          <label style="display:block;font-size:12px;font-weight:700;color:var(--deep);margin-bottom:5px;">职业代码（可选）：</label>
+          <input type="text" id="modal-client-occupation-code" class="json-search-input" placeholder="如：AA1"
+            style="width:100%;box-sizing:border-box;padding:8px 10px;font-size:13px;border-radius:8px;font-weight:700;">
+        </div>
+      </div>
+      <div style="margin-bottom:12px;">
+        <label style="display:block;font-size:12px;font-weight:700;color:var(--deep);margin-bottom:5px;">客户职业名称：</label>
+        <input type="text" id="modal-client-occupation-input" class="json-search-input" placeholder="如：企业内勤人员(不从事危险工作)"
+          style="width:100%;box-sizing:border-box;padding:8px 10px;font-size:13px;border-radius:8px;font-weight:600;"
+          data-poi-enter="saveClientBirthdayFromModal">
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">
+          <button type="button" class="mini-btn" data-poi-click="selectClientOccupationPreset" data-arg="企业内勤人员(不从事危险工作)|AA1" style="font-size:11px;padding:3px 8px;">AA1 内勤</button>
+          <button type="button" class="mini-btn" data-poi-click="selectClientOccupationPreset" data-arg="计算机软件开发、网络工程技术人员|AA1" style="font-size:11px;padding:3px 8px;">AA1 IT/软件</button>
+          <button type="button" class="mini-btn" data-poi-click="selectClientOccupationPreset" data-arg="医师、护士|AA1" style="font-size:11px;padding:3px 8px;">AA1 医护</button>
+          <button type="button" class="mini-btn" data-poi-click="selectClientOccupationPreset" data-arg="大、中、小学教师|AA1" style="font-size:11px;padding:3px 8px;">AA1 教师</button>
+          <button type="button" class="mini-btn" data-poi-click="selectClientOccupationPreset" data-arg="私营企业主、个体工商户(不从事危险工作)|AA2" style="font-size:11px;padding:3px 8px;">AA2 企业主</button>
+          <button type="button" class="mini-btn" data-poi-click="selectClientOccupationPreset" data-arg="学龄前儿童、学生|AA1" style="font-size:11px;padding:3px 8px;">AA1 儿童/学生</button>
+          <button type="button" class="mini-btn" data-poi-click="selectClientOccupationPreset" data-arg="离、退休人员|AA1" style="font-size:11px;padding:3px 8px;">AA1 退休</button>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;">
         <button class="btn btn-line" data-poi-click="closeClientBirthdayModal" style="padding:6px 16px;">取消</button>
         <button class="btn btn-primary" data-poi-click="saveClientBirthdayFromModal" style="padding:6px 18px;">💾
-          保存并更新图表</button>
+          保存并更新报告</button>
       </div>
     </div>
   </div>
@@ -7745,7 +7793,7 @@
     </div>
     <div id="quickPickerClientBar" class="quick-picker-client-bar"></div>
     <div id="quickPopoverSearchWrap" class="quick-popover-search">
-      <input type="text" id="quickPickerSearchInput" class="json-search-input" placeholder="筛选产品直通车在售产品..."
+      <input type="text" id="quickPickerSearchInput" class="json-search-input" placeholder="筛选已收藏产品..."
         style="width:100%;box-sizing:border-box;padding:6px 10px;font-size:12px;border-radius:7px;"
         data-poi-input="filterQuickProposalProducts">
     </div>

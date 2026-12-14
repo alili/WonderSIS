@@ -587,3 +587,46 @@ test('CreationEnhancer._enhanceProductExpress does not re-trigger MutationObserv
     global.localStorage = prevLS;
   }
 });
+
+test('CreationEnhancer._enhanceProductExpress expands multi-tab sections, toggles favorites, and filters by favorites', () => {
+  const { doc, proc1, li1 } = setupProductExpressDom();
+  const prevLS = global.localStorage;
+  const lsMap = new Map();
+  global.localStorage = {
+    getItem: (k) => (lsMap.has(k) ? lsMap.get(k) : null),
+    setItem: (k, v) => lsMap.set(k, String(v)),
+    removeItem: (k) => lsMap.delete(k)
+  };
+
+  try {
+    const tab2 = doc.createElement('div');
+    tab2.textContent = '财富';
+    proc1.appendChild(tab2);
+
+    CreationEnhancer._enhanceProductExpress();
+
+    const sectionsRoot = doc.getElementById('wsProductExpressSections');
+    assert.ok(sectionsRoot);
+    assert.equal(sectionsRoot.hidden, false);
+    const sections = sectionsRoot.querySelectorAll('.ws-express-section');
+    assert.equal(sections.length, 2, 'must render expanded section for every visible tab');
+
+    const favBtn = sections[0].querySelector('.ws-fav-btn');
+    assert.ok(favBtn, 'expanded express card must include favorite button');
+    assert.equal(favBtn.textContent, '☆');
+
+    favBtn.dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} });
+    assert.equal(favBtn.textContent, '★');
+    const savedFavs = JSON.parse(lsMap.get('ws_favorite_products') || '[]');
+    assert.ok(savedFavs.includes('G_PPB'), 'favorite product code must be saved to ws_favorite_products');
+
+    const favFilterBtn = doc.getElementById('wsProductExpressFavBtn');
+    assert.ok(favFilterBtn);
+    favFilterBtn.dispatchEvent({ type: 'click' });
+    assert.equal(favFilterBtn.classList.contains('ws-chip-active'), true);
+    assert.equal(doc.getElementById('wsProductExpressCountBadge').textContent, '筛选 1 / 2 项');
+    assert.equal(li1.classList.contains('ws-card-hidden'), false);
+  } finally {
+    global.localStorage = prevLS;
+  }
+});

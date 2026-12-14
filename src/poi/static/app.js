@@ -2225,13 +2225,100 @@ function calcAgeForYear(yearVal, customBirthday) {
   return age >= 0 ? `${age}岁` : null;
 }
 
+function getClientGender() {
+  if (state.clientGender !== undefined && state.clientGender !== null && state.clientGender !== '') {
+    return state.clientGender;
+  }
+  const local = localStorage.getItem('poi_client_gender');
+  if (local === 'M' || local === 'F') return local;
+  const cfgGender = state.config?.client?.gender;
+  if (cfgGender === 'M' || cfgGender === 'F') return cfgGender;
+  const m = state.model;
+  const raw = m?.meta?.性别 || m?.person?.gender || m?.person?.性别 || '';
+  if (raw === '女' || raw === 'F' || raw === 'female') return 'F';
+  if (raw === '男' || raw === 'M' || raw === 'male') return 'M';
+  return '';
+}
+
+function getClientOccupation() {
+  if (state.clientOccupation !== undefined && state.clientOccupation !== null && state.clientOccupation !== '') {
+    return state.clientOccupation;
+  }
+  const local = localStorage.getItem('poi_client_occupation');
+  if (local) return local;
+  const cfgOcc = state.config?.client?.occupation;
+  if (cfgOcc) return String(cfgOcc).trim();
+  const m = state.model;
+  return m?.meta?.职业 || m?.person?.occupation || '';
+}
+
+function getClientOccupationCode() {
+  if (state.clientOccupationCode !== undefined && state.clientOccupationCode !== null && state.clientOccupationCode !== '') {
+    return state.clientOccupationCode;
+  }
+  const local = localStorage.getItem('poi_client_occupation_code');
+  if (local) return local;
+  const cfgCode = state.config?.client?.occupationCode;
+  if (cfgCode) return String(cfgCode).trim();
+  const m = state.model;
+  return m?.meta?.职业代码 || m?.person?.occupationCode || '';
+}
+
+function setClientGender(genderVal) {
+  const g = (genderVal === 'M' || genderVal === 'F') ? genderVal : '';
+  state.clientGender = g;
+  if (g) localStorage.setItem('poi_client_gender', g);
+  else localStorage.removeItem('poi_client_gender');
+  if (state.config && state.config.client) {
+    state.config.client.gender = g;
+    poiStore.save({ config: state.config, raw: state.raw || null, model: state.model || null });
+  }
+}
+
+function setClientOccupation(occName, occCode) {
+  const name = occName ? String(occName).trim() : '';
+  const code = occCode ? String(occCode).trim().toUpperCase() : '';
+  state.clientOccupation = name;
+  state.clientOccupationCode = code;
+  if (name) localStorage.setItem('poi_client_occupation', name);
+  else localStorage.removeItem('poi_client_occupation');
+  if (code) localStorage.setItem('poi_client_occupation_code', code);
+  else localStorage.removeItem('poi_client_occupation_code');
+  if (state.config && state.config.client) {
+    state.config.client.occupation = name;
+    state.config.client.occupationCode = code;
+    poiStore.save({ config: state.config, raw: state.raw || null, model: state.model || null });
+  }
+}
+
 window.openClientBirthdayModal = function () {
   if (typeof closeToolsDropdown === 'function') closeToolsDropdown();
   const inputEl = document.getElementById('modal-client-birthday-input');
+  const ageInputEl = document.getElementById('modal-client-age-input');
+  const genderEl = document.getElementById('modal-client-gender-select');
+  const occEl = document.getElementById('modal-client-occupation-input');
+  const occCodeEl = document.getElementById('modal-client-occupation-code');
   const bday = getClientBirthday();
+  const age = getClientAge();
+  const gender = getClientGender();
+  const occ = getClientOccupation();
+  const occCode = getClientOccupationCode();
+
   if (inputEl) {
     inputEl.value = bday || '';
     previewModalBirthdayAge(inputEl.value);
+  }
+  if (ageInputEl) {
+    ageInputEl.value = age !== null ? String(age) : '';
+  }
+  if (genderEl) {
+    genderEl.value = gender || '';
+  }
+  if (occEl) {
+    occEl.value = occ || '';
+  }
+  if (occCodeEl) {
+    occCodeEl.value = occCode || '';
   }
   const modal = document.getElementById('clientBirthdayModal');
   if (modal) modal.style.display = 'flex';
@@ -2245,25 +2332,72 @@ window.closeClientBirthdayModal = function () {
 
 window.previewModalBirthdayAge = function (val) {
   const prevEl = document.getElementById('modal-client-birthday-preview');
-  if (!prevEl) return;
+  const ageInputEl = document.getElementById('modal-client-age-input');
   const v = (val || '').trim();
   if (!v) {
-    prevEl.innerHTML = '<span style="color:var(--gray);">暂未设置生日，图表与时间轴将仅展示年份</span>';
+    if (prevEl) prevEl.innerHTML = '<span style="color:var(--gray);">暂未设置生日，图表与时间轴将仅展示年份</span>';
     return;
   }
   const curYear = new Date().getFullYear();
-  const age = calcAgeForYear(curYear, v);
-  if (age) {
-    prevEl.innerHTML = `当前(${curYear}年)年龄约为 <b>${age}</b>，已自动匹配各年度年龄推算！`;
-  } else {
+  const ageStr = calcAgeForYear(curYear, v);
+  if (ageStr) {
+    if (ageInputEl) {
+      const mYear = v.match(/(\d{4})/);
+      if (mYear) {
+        const num = curYear - parseInt(mYear[1], 10);
+        if (num >= 0 && num <= 105) ageInputEl.value = String(num);
+      }
+    }
+    if (prevEl) prevEl.innerHTML = `当前(${curYear}年)年龄约为 <b>${ageStr}</b>，已自动匹配各年度年龄推算！`;
+  } else if (prevEl) {
     prevEl.innerHTML = '<span style="color:var(--red);">未能解析年份，请输入如 1989-05-12 或 1989</span>';
   }
 };
 
+window.previewModalAgeInput = function (val) {
+  const bdayEl = document.getElementById('modal-client-birthday-input');
+  const prevEl = document.getElementById('modal-client-birthday-preview');
+  const trimmed = String(val ?? '').trim();
+  if (!trimmed) return;
+  const ageNum = parseInt(trimmed, 10);
+  if (!Number.isFinite(ageNum) || ageNum < 0 || ageNum > 105) return;
+  const curYear = new Date().getFullYear();
+  const birthYear = curYear - ageNum;
+  const prevBday = bdayEl ? bdayEl.value.trim() : '';
+  const mdMatch = prevBday.match(/^\d{4}(-\d{2}-\d{2})$/);
+  const nextBday = mdMatch ? `${birthYear}${mdMatch[1]}` : String(birthYear);
+  if (bdayEl) bdayEl.value = nextBday;
+  if (prevEl) prevEl.innerHTML = `已根据 ${ageNum} 岁推算出生年份为 <b>${nextBday}</b>`;
+};
+
+window.selectClientOccupationPreset = function (argStr) {
+  const parts = String(argStr || '').split('|');
+  const name = (parts[0] || '').trim();
+  const code = (parts[1] || '').trim();
+  const occEl = document.getElementById('modal-client-occupation-input');
+  const occCodeEl = document.getElementById('modal-client-occupation-code');
+  if (occEl) occEl.value = name;
+  if (occCodeEl) occCodeEl.value = code;
+};
+
 window.saveClientBirthdayFromModal = function () {
   const inputEl = document.getElementById('modal-client-birthday-input');
-  const val = (inputEl?.value || '').trim();
-  setClientBirthday(val);
+  const ageInputEl = document.getElementById('modal-client-age-input');
+  const genderEl = document.getElementById('modal-client-gender-select');
+  const occEl = document.getElementById('modal-client-occupation-input');
+  const occCodeEl = document.getElementById('modal-client-occupation-code');
+
+  let bdayVal = (inputEl?.value || '').trim();
+  const ageRaw = (ageInputEl?.value || '').trim();
+  if (!bdayVal && ageRaw) {
+    const ageNum = parseInt(ageRaw, 10);
+    if (Number.isFinite(ageNum) && ageNum >= 0 && ageNum <= 105) {
+      bdayVal = String(new Date().getFullYear() - ageNum);
+    }
+  }
+  if (genderEl) setClientGender(genderEl.value);
+  if (occEl || occCodeEl) setClientOccupation(occEl?.value || '', occCodeEl?.value || '');
+  setClientBirthday(bdayVal);
   closeClientBirthdayModal();
   if (typeof recomputePortfolioEvaluation === 'function') {
     recomputePortfolioEvaluation();
@@ -2301,6 +2435,32 @@ function updateHeaderClientName() {
     } else {
       bdayText.textContent = '设置生日';
       bdayBtn.classList.add('is-empty');
+    }
+  }
+  const genderBtn = document.getElementById('head-gender-btn');
+  const genderText = document.getElementById('head-gender-text');
+  if (genderBtn && genderText) {
+    const g = getClientGender();
+    if (g === 'M' || g === 'F') {
+      genderText.textContent = g === 'F' ? '女' : '男';
+      genderBtn.classList.remove('is-empty');
+    } else {
+      genderText.textContent = '设置性别';
+      genderBtn.classList.add('is-empty');
+    }
+  }
+  const occBtn = document.getElementById('head-occupation-btn');
+  const occText = document.getElementById('head-occupation-text');
+  if (occBtn && occText) {
+    const occ = getClientOccupation();
+    const occCode = getClientOccupationCode();
+    if (occ || occCode) {
+      const shortOcc = occ && occ.length > 8 ? occ.slice(0, 8) + '…' : occ;
+      occText.textContent = occCode && shortOcc ? `${shortOcc} (${occCode})` : (shortOcc || occCode);
+      occBtn.classList.remove('is-empty');
+    } else {
+      occText.textContent = '设置职业';
+      occBtn.classList.add('is-empty');
     }
   }
   syncHeaderAgeDisplay();
@@ -2398,15 +2558,68 @@ function refreshOpenQuickPopoverIfVisible() {
   }
 }
 
+function readFavoriteProducts() {
+  if (Array.isArray(state.favoriteProducts)) {
+    return state.favoriteProducts;
+  }
+  try {
+    if (typeof window !== 'undefined' && Array.isArray(window.__wsNativeFavoriteProducts)) {
+      state.favoriteProducts = window.__wsNativeFavoriteProducts.map((c) => String(c || '').trim()).filter(Boolean);
+      return state.favoriteProducts;
+    }
+  } catch (e) {
+    // ignore
+  }
+  try {
+    const raw = localStorage.getItem('ws_favorite_products');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        state.favoriteProducts = parsed.map((c) => String(c || '').trim()).filter(Boolean);
+        return state.favoriteProducts;
+      }
+    }
+  } catch (e) {
+    // ignore
+  }
+  return [];
+}
+
+function setFavoriteProducts(favList) {
+  if (!Array.isArray(favList)) return [];
+  const clean = favList.map((c) => String(c || '').trim()).filter(Boolean);
+  state.favoriteProducts = clean;
+  try {
+    localStorage.setItem('ws_favorite_products', JSON.stringify(clean));
+  } catch (e) {
+    // ignore
+  }
+  return clean;
+}
+
+function isFavoriteExpressProduct(product, favSet) {
+  if (!product || !favSet || favSet.size === 0) return false;
+  const code = String(product.code || '').trim();
+  const name = String(product.name || '').trim();
+  return Boolean((code && favSet.has(code)) || (name && favSet.has(name)));
+}
+
 function hydrateExpressProductsCacheAsync() {
   try {
     if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local && typeof chrome.storage.local.get === 'function') {
-      chrome.storage.local.get('ws_express_products_cache_v1', (res) => {
+      chrome.storage.local.get(['ws_express_products_cache_v1', 'ws_favorite_products'], (res) => {
         const cached = res && res.ws_express_products_cache_v1;
+        const favs = res && res.ws_favorite_products;
+        let changed = false;
         if (cached && typeof cached === 'object') {
           mergeExpressProductsCache(cached);
-          refreshOpenQuickPopoverIfVisible();
+          changed = true;
         }
+        if (Array.isArray(favs)) {
+          setFavoriteProducts(favs);
+          changed = true;
+        }
+        if (changed) refreshOpenQuickPopoverIfVisible();
       });
     }
   } catch (e) {
@@ -2417,12 +2630,15 @@ function hydrateExpressProductsCacheAsync() {
 function collectAllExpressProducts() {
   const cache = readExpressProductsCache();
   if (!cache || typeof cache !== 'object') return [];
+  const favSet = new Set(readFavoriteProducts());
+  if (favSet.size === 0) return [];
   const all = [];
   const seen = new Set();
   for (const [tabName, list] of Object.entries(cache)) {
     if (!Array.isArray(list)) continue;
     for (const item of list) {
       if (!item || !item.name) continue;
+      if (!isFavoriteExpressProduct(item, favSet)) continue;
       const key = `${item.code || ''}::${item.name}`;
       if (seen.has(key)) continue;
       seen.add(key);
@@ -2440,13 +2656,13 @@ function collectAllExpressProducts() {
 
 window.getQuickProposalProducts = function (planKey) {
   const rule = POI_QUICK_PROPOSAL_MAP[planKey] || { expressTab: '保障', searchHint: '', label: planKey || '产品计划书' };
-  const allReal = collectAllExpressProducts();
-  if (allReal.length === 0) return [];
+  const allFavs = collectAllExpressProducts();
+  if (allFavs.length === 0) return [];
 
   const hint = String(rule.searchHint || '').toLowerCase();
   const preferredTab = String(rule.expressTab || '');
 
-  const sameTab = allReal.filter((p) => !preferredTab || String(p.expressTab || '').includes(preferredTab));
+  const sameTab = allFavs.filter((p) => !preferredTab || String(p.expressTab || '').includes(preferredTab));
   if (sameTab.length > 0) {
     if (!hint) return sameTab;
     const hintMatched = [];
@@ -2460,11 +2676,11 @@ window.getQuickProposalProducts = function (planKey) {
   }
 
   if (hint) {
-    const crossMatched = allReal.filter((p) => `${p.name || ''} ${p.code || ''}`.toLowerCase().includes(hint));
+    const crossMatched = allFavs.filter((p) => `${p.name || ''} ${p.code || ''}`.toLowerCase().includes(hint));
     if (crossMatched.length > 0) return crossMatched;
   }
 
-  return allReal;
+  return allFavs;
 };
 
 function positionQuickPopover(popover, anchorEl) {
@@ -2506,18 +2722,24 @@ function renderQuickPickerList() {
   const searchWrap = document.getElementById('quickPopoverSearchWrap');
   if (!listEl) return;
 
+  const hasRawCache = Boolean(readExpressProductsCache());
+  const favCount = readFavoriteProducts().length;
   const hasAnyCache = (quickPickerContext.allExpressProducts || []).length > 0;
   if (searchWrap && searchWrap.style) {
     searchWrap.style.display = hasAnyCache ? '' : 'none';
   }
 
   const items = quickPickerContext.filteredProducts || [];
-  if (!hasAnyCache) {
-    listEl.innerHTML = `<div class="quick-popover-empty">暂未同步产品直通车在售清单<br>点击下方按钮前往「产品直通车」浏览后，将自动同步真实产品到此处</div>`;
+  if (!hasRawCache) {
+    listEl.innerHTML = `<div class="quick-popover-empty">暂未同步产品直通车在售清单<br>点击下方按钮前往「产品直通车」浏览并收藏产品后，将自动同步到此处</div>`;
+    return;
+  }
+  if (favCount === 0 || !hasAnyCache) {
+    listEl.innerHTML = `<div class="quick-popover-empty">仅展示已收藏产品<br>暂未收藏任何产品，请点击下方前往「产品直通车」点击 ☆ 收藏常用产品</div>`;
     return;
   }
   if (items.length === 0) {
-    listEl.innerHTML = `<div class="quick-popover-empty">未在已同步的产品直通车清单中找到匹配项，可清空关键词或点击下方前往产品直通车浏览全部</div>`;
+    listEl.innerHTML = `<div class="quick-popover-empty">未在已收藏产品中找到匹配项，可清空关键词或前往产品直通车收藏更多</div>`;
     return;
   }
   listEl.innerHTML = items.map((p, idx) => `
@@ -2574,8 +2796,10 @@ window.openQuickProposalPicker = function (planKey, planSource = 'pyramid', memb
     const hasAge = c.age !== null && c.age !== undefined;
     const ageStr = hasAge ? `${c.age} 岁` : '未设年龄';
     const genderStr = c.gender === 'F' ? '女' : (c.gender === 'M' ? '男' : '');
-    const clientSummary = genderStr ? `${esc(nameStr)}（${esc(genderStr)} · ${esc(ageStr)}）` : `${esc(nameStr)}（${esc(ageStr)}）`;
-    const fillHint = hasAge ? '自动填表 · AA1 · 本人' : `直通车：${esc(rule.expressTab)}`;
+    const occStr = c.occupationCode || '';
+    const metaParts = [genderStr, ageStr, occStr].filter(Boolean);
+    const clientSummary = `${esc(nameStr)}（${esc(metaParts.join(' · '))}）`;
+    const fillHint = hasAge ? `自动填表 · ${esc(occStr || 'AA1')} · 本人` : `直通车：${esc(rule.expressTab)}`;
     clientBarEl.innerHTML = `<span>👤 ${clientSummary}</span><span style="color:var(--primary);font-weight:700;">${fillHint}</span>`;
   }
   if (searchEl) searchEl.value = '';
@@ -2654,10 +2878,18 @@ window.buildQuickProposalPayload = function (planKey, planSource = 'dim', member
     }
   }
 
+  const isSelfTarget = !m?.is_family || memberIdx === null || memberIdx === undefined || memberIdx === '';
   const rawGender = targetModel?.meta?.性别 || targetModel?.person?.gender || m?.meta?.性别 || '';
   let gender = '';
   if (rawGender === '女' || rawGender === 'F' || rawGender === 'female') gender = 'F';
   else if (rawGender === '男' || rawGender === 'M' || rawGender === 'male') gender = 'M';
+  if (isSelfTarget) {
+    const customGender = getClientGender();
+    if (customGender === 'M' || customGender === 'F') gender = customGender;
+  }
+
+  const occupation = (isSelfTarget ? getClientOccupation() : '') || targetModel?.meta?.职业 || targetModel?.person?.occupation || '企业内勤人员(不从事危险工作)';
+  const occupationCode = (isSelfTarget ? getClientOccupationCode() : '') || targetModel?.meta?.职业代码 || targetModel?.person?.occupationCode || 'AA1';
 
   const rule = POI_QUICK_PROPOSAL_MAP[planKey] || { expressTab: '保障', searchHint: '', label: planKey || '产品计划书' };
   const prod = selectedProduct && typeof selectedProduct === 'object' ? selectedProduct : null;
@@ -2677,6 +2909,8 @@ window.buildQuickProposalPayload = function (planKey, planSource = 'dim', member
       age: resolvedAge,
       birthday: resolvedBday,
       gender,
+      occupation,
+      occupationCode,
     },
   };
 };
@@ -7333,6 +7567,21 @@ function applyConfigPreferences(config, options = {}) {
     state.clientBirthday = String(bday).trim();
     localStorage.setItem("poi_client_birthday", state.clientBirthday);
   }
+  const cGender = config.client?.gender;
+  if (cGender === 'M' || cGender === 'F') {
+    state.clientGender = cGender;
+    localStorage.setItem('poi_client_gender', cGender);
+  }
+  const cOcc = config.client?.occupation;
+  if (cOcc) {
+    state.clientOccupation = String(cOcc).trim();
+    localStorage.setItem('poi_client_occupation', state.clientOccupation);
+  }
+  const cOccCode = config.client?.occupationCode;
+  if (cOccCode) {
+    state.clientOccupationCode = String(cOccCode).trim();
+    localStorage.setItem('poi_client_occupation_code', state.clientOccupationCode);
+  }
   if (!options.applyPreferences || !config.preferences) return;
   const prefs = config.preferences;
   if (prefs.benchmarks && typeof prefs.benchmarks === "object" && typeof saveBenchmarks === "function") {
@@ -8694,8 +8943,12 @@ window.addEventListener('message', (e) => {
         window.refreshPoiAccountBadge();
       });
     }
-  } else if (e && e.data && e.data.type === 'WS_EXPRESS_PRODUCTS_SYNC' && e.data.productsCache) {
-    mergeExpressProductsCache(e.data.productsCache);
+  } else if (e && e.data && e.data.type === 'WS_EXPRESS_PRODUCTS_SYNC') {
+    if (e.data.productsCache) mergeExpressProductsCache(e.data.productsCache);
+    if (Array.isArray(e.data.favorites)) setFavoriteProducts(e.data.favorites);
+    refreshOpenQuickPopoverIfVisible();
+  } else if (e && e.data && e.data.type === 'WS_FAVORITE_PRODUCTS_SYNC' && Array.isArray(e.data.favorites)) {
+    setFavoriteProducts(e.data.favorites);
     refreshOpenQuickPopoverIfVisible();
   }
 });

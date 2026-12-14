@@ -3874,7 +3874,13 @@ test('Policy Review header age input syncs with birthday and coverage cards laun
   };
   for (const id of [
     'head-client-name', 'head-sub', 'head-age-wrap', 'head-age-input',
-    'head-birthday-btn', 'head-birthday-text', 'coverage-overview-container',
+    'head-birthday-btn', 'head-birthday-text',
+    'head-gender-btn', 'head-gender-text',
+    'head-occupation-btn', 'head-occupation-text',
+    'modal-client-birthday-input', 'modal-client-age-input', 'modal-client-birthday-preview',
+    'modal-client-gender-select', 'modal-client-occupation-input', 'modal-client-occupation-code',
+    'clientBirthdayModal',
+    'coverage-overview-container',
   ]) {
     els.set(id, makeNode(id));
   }
@@ -3972,11 +3978,11 @@ test('Policy Review header age input syncs with birthday and coverage cards laun
   assert.ok(covHtml.includes('⚡ 补充'));
   assert.ok(covHtml.includes('data-poi-click="openQuickProposalPicker"'));
 
-  // 3b. No fabricated products: empty express cache yields [], only real express cache items are shown
+  // 3b. No fabricated products: empty express cache yields [], and un-favorited express cache also yields []
   assert.equal(sandbox.getQuickProposalProducts('重疾/疾病').length, 0, 'must not fabricate products when express cache is empty');
   assert.equal(appSrc.includes('POI_PRODUCT_CATALOG'), false, 'fabricated POI_PRODUCT_CATALOG must be completely removed');
 
-  // Inject real Product Express cache into POI localStorage & test anchored popover open/toggle
+  // Inject real Product Express cache into POI localStorage without favorites -> must yield [] and prompt to favorite
   store.set('ws_express_products_cache_v1', JSON.stringify({
     '保障': [
       { code: 'G_YRYSX', name: '友邦友如意星享珍藏版重大疾病保险' },
@@ -3986,24 +3992,39 @@ test('Policy Review header age input syncs with birthday and coverage cards laun
       { code: 'G_KHMZ', name: '友邦康惠医疗保险' }
     ]
   }));
+  assert.equal(sandbox.getQuickProposalProducts('重疾/疾病').length, 0, 'must only show favorited products');
+
+  // Favorite G_YRYSX and verify only G_YRYSX is shown
+  store.set('ws_favorite_products', JSON.stringify(['G_YRYSX']));
   const pickerProducts = sandbox.getQuickProposalProducts('重疾/疾病');
-  assert.equal(pickerProducts.length, 2);
+  assert.equal(pickerProducts.length, 1);
   assert.equal(pickerProducts[0].name, '友邦友如意星享珍藏版重大疾病保险');
   assert.equal(pickerProducts[0].code, 'G_YRYSX');
+
+  // Test custom client info modal (gender + occupation + age/birthday)
+  els.get('modal-client-birthday-input').value = `${curYear - 28}-05-12`;
+  els.get('modal-client-age-input').value = '28';
+  els.get('modal-client-gender-select').value = 'F';
+  els.get('modal-client-occupation-input').value = '医师、护士';
+  els.get('modal-client-occupation-code').value = 'AA1';
+  sandbox.saveClientBirthdayFromModal();
+  assert.equal(els.get('head-gender-text').textContent, '女');
+  assert.ok(els.get('head-occupation-text').textContent.includes('AA1'));
 
   const anchorBtn = { getBoundingClientRect: () => ({ left: 120, right: 190, top: 200, bottom: 226 }) };
   sandbox.openQuickProposalPicker('重疾/疾病', 'pyramid', null, 'config', anchorBtn);
   const popover = els.get('quickProductPopover');
   assert.equal(popover.style.display, 'flex');
   assert.ok(popover.style.left && popover.style.top, 'popover must be anchored near button');
-  assert.ok(els.get('quickPickerList').innerHTML.includes('友邦如意悠享重疾保险'));
+  assert.ok(els.get('quickPickerList').innerHTML.includes('友邦友如意星享珍藏版重大疾病保险'));
+  assert.equal(els.get('quickPickerList').innerHTML.includes('友邦如意悠享重疾保险'), false, 'unfavorited product must not appear');
   // Clicking same anchor button again toggles popover closed
   sandbox.openQuickProposalPicker('重疾/疾病', 'pyramid', null, 'config', anchorBtn);
   assert.equal(popover.style.display, 'none');
 
   const picked = pickerProducts[0];
 
-  // 4. Launching quick proposal from picked product posts payload to parent window with unmasked client info
+  // 4. Launching quick proposal from picked product posts payload to parent window with custom client info
   const payload = sandbox.quickCreateProposalFromCard('重疾/疾病', 'pyramid', null, picked);
   assert.equal(payload.type, 'ws_poi_quick_proposal');
   assert.equal(payload.expressTab, picked.expressTab);
@@ -4011,7 +4032,9 @@ test('Policy Review header age input syncs with birthday and coverage cards laun
   assert.equal(payload.searchHint, picked.searchHint);
   assert.equal(payload.client.name, '王道含');
   assert.equal(payload.client.age, 28);
-  assert.equal(payload.client.gender, 'M');
+  assert.equal(payload.client.gender, 'F');
+  assert.equal(payload.client.occupation, '医师、护士');
+  assert.equal(payload.client.occupationCode, 'AA1');
   assert.equal(postedMessages.length, 1);
   assert.equal(postedMessages[0].msg.expressTab, picked.expressTab);
 

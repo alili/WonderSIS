@@ -259,27 +259,45 @@
       };
       var syncExpressProductsToFrame = function () {
         if (!iframe.contentWindow) return;
+        var localCache = null;
+        var localFavs = null;
         try {
           if (typeof localStorage !== 'undefined' && localStorage) {
             var raw = localStorage.getItem('ws_express_products_cache_v1');
             if (raw) {
               var parsed = JSON.parse(raw);
-              if (parsed && typeof parsed === 'object') {
-                iframe.contentWindow.postMessage({ type: 'WS_EXPRESS_PRODUCTS_SYNC', productsCache: parsed }, '*');
-                return;
-              }
+              if (parsed && typeof parsed === 'object') localCache = parsed;
+            }
+            var rawFav = localStorage.getItem('ws_favorite_products');
+            if (rawFav) {
+              var parsedFav = JSON.parse(rawFav);
+              if (Array.isArray(parsedFav)) localFavs = parsedFav;
             }
           }
         } catch (e) {
           // ignore
         }
+        if (localCache || localFavs) {
+          try {
+            iframe.contentWindow.postMessage({
+              type: 'WS_EXPRESS_PRODUCTS_SYNC',
+              productsCache: localCache,
+              favorites: localFavs
+            }, '*');
+          } catch (errPost) {}
+        }
         try {
           if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local && typeof chrome.storage.local.get === 'function') {
-            chrome.storage.local.get('ws_express_products_cache_v1', function (res) {
+            chrome.storage.local.get(['ws_express_products_cache_v1', 'ws_favorite_products'], function (res) {
               var cached = res && res.ws_express_products_cache_v1;
-              if (cached && typeof cached === 'object' && iframe.contentWindow) {
+              var favs = res && res.ws_favorite_products;
+              if (((cached && typeof cached === 'object') || Array.isArray(favs)) && iframe.contentWindow) {
                 try {
-                  iframe.contentWindow.postMessage({ type: 'WS_EXPRESS_PRODUCTS_SYNC', productsCache: cached }, '*');
+                  iframe.contentWindow.postMessage({
+                    type: 'WS_EXPRESS_PRODUCTS_SYNC',
+                    productsCache: cached && typeof cached === 'object' ? cached : localCache,
+                    favorites: Array.isArray(favs) ? favs : localFavs
+                  }, '*');
                 } catch (err) {}
               }
             });
@@ -337,11 +355,15 @@
       if (frameEl && frameEl.contentWindow) {
         try {
           var rawCache = typeof localStorage !== 'undefined' && localStorage ? localStorage.getItem('ws_express_products_cache_v1') : null;
-          if (rawCache) {
-            var parsedCache = JSON.parse(rawCache);
-            if (parsedCache && typeof parsedCache === 'object') {
-              frameEl.contentWindow.postMessage({ type: 'WS_EXPRESS_PRODUCTS_SYNC', productsCache: parsedCache }, '*');
-            }
+          var rawFavs = typeof localStorage !== 'undefined' && localStorage ? localStorage.getItem('ws_favorite_products') : null;
+          var parsedCache = rawCache ? JSON.parse(rawCache) : null;
+          var parsedFavs = rawFavs ? JSON.parse(rawFavs) : null;
+          if ((parsedCache && typeof parsedCache === 'object') || Array.isArray(parsedFavs)) {
+            frameEl.contentWindow.postMessage({
+              type: 'WS_EXPRESS_PRODUCTS_SYNC',
+              productsCache: parsedCache && typeof parsedCache === 'object' ? parsedCache : null,
+              favorites: Array.isArray(parsedFavs) ? parsedFavs : null
+            }, '*');
           }
         } catch (e) {
           // ignore
