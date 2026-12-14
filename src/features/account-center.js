@@ -131,19 +131,39 @@
       '.ws-ac-btn-green{background:#059669;color:#fff;}',
       '.ws-ac-btn-sm{padding:5px 10px;font-size:12px;border-radius:6px;}',
       '.ws-ac-btn-xs{padding:4px 8px;font-size:11.5px;border-radius:6px;white-space:nowrap;}',
-      '.ws-ac-kpi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;}',
-      '.ws-ac-kpi{background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #D31145;border-radius:10px;padding:10px 12px;}',
-      '.ws-ac-kpi-k{font-size:11.5px;color:#64748b;font-weight:600;}',
-      '.ws-ac-kpi-v{font-size:20px;font-weight:800;color:#0f172a;margin-top:3px;}',
+      '.ws-ac-kpi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px;}',
+      '.ws-ac-kpi{position:relative;overflow:hidden;background:linear-gradient(180deg,#ffffff 0%,#f8fafc 100%);border:1px solid #e2e8f0;border-top:3px solid #D31145;border-radius:12px;padding:11px 13px;box-shadow:0 2px 6px rgba(15,23,42,.04);}',
+      '.ws-ac-kpi.is-gold{border-color:#fde68a;border-top-color:#d97706;background:linear-gradient(180deg,#fffbeb 0%,#ffffff 100%);}',
+      '.ws-ac-kpi.is-emerald{border-color:#a7f3d0;border-top-color:#059669;background:linear-gradient(180deg,#ecfdf5 0%,#ffffff 100%);}',
+      '.ws-ac-kpi.is-slate{border-color:#cbd5e1;border-top-color:#475569;background:linear-gradient(180deg,#f8fafc 0%,#ffffff 100%);}',
+      '.ws-ac-kpi-head{display:flex;align-items:center;justify-content:space-between;gap:6px;}',
+      '.ws-ac-kpi-k{font-size:11.5px;color:#64748b;font-weight:700;display:inline-flex;align-items:center;gap:4px;}',
+      '.ws-ac-kpi-v{font-size:20px;font-weight:800;color:#0f172a;margin-top:4px;font-variant-numeric:tabular-nums;}',
+      '.ws-ac-tier-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:800;white-space:nowrap;}',
+      '.ws-ac-tier-pill.is-champion{background:linear-gradient(135deg,#b45309 0%,#d97706 52%,#f59e0b 100%);color:#fff;box-shadow:0 2px 6px rgba(217,119,6,.28);}',
+      '.ws-ac-tier-pill.is-elite{background:linear-gradient(135deg,#047857 0%,#059669 52%,#10b981 100%);color:#fff;box-shadow:0 2px 6px rgba(5,150,105,.24);}',
+      '.ws-ac-tier-pill.is-trial{background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;}',
+      '.ws-ac-tier-pill.is-expired{background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;}',
+      '.ws-ac-quota-chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:6px;}',
+      '.ws-ac-quota-chip{background:#f8fafc;border:1px solid #e2e8f0;border-radius:7px;padding:4px 7px;font-size:11px;color:#475569;display:flex;align-items:center;justify-content:space-between;gap:4px;}',
+      '.ws-ac-quota-chip b{color:#0f172a;font-weight:800;font-variant-numeric:tabular-nums;}',
+      '.ws-ac-streak-bar{height:4px;border-radius:999px;background:#e2e8f0;overflow:hidden;margin-top:5px;}',
+      '.ws-ac-streak-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#f59e0b,#d97706);}',
       '.ws-ac-kpi-row.is-compact{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;}',
-      '.ws-ac-kpi-row.is-compact .ws-ac-kpi{padding:7px 9px;border-left-width:3px;border-radius:8px;}',
+      '.ws-ac-kpi-row.is-compact .ws-ac-kpi{padding:8px 10px;border-top-width:2.5px;border-radius:9px;}',
       '.ws-ac-kpi-row.is-compact .ws-ac-kpi-k{font-size:10.5px;}',
-      '.ws-ac-kpi-row.is-compact .ws-ac-kpi-v{font-size:14px;margin-top:2px;line-height:1.3;}',
+      '.ws-ac-kpi-row.is-compact .ws-ac-kpi-v{font-size:15px;margin-top:2px;line-height:1.3;}',
       '.ws-ac-kpi-row.is-compact .ws-ac-kpi-sub{margin-top:3px !important;font-size:10.5px !important;line-height:1.3;}',
       '.ws-ac-kpi-row.is-compact .ws-ac-inline-status{padding:1px 6px;font-size:10px;}',
+      '.ws-ac-kpi-row.is-compact .ws-ac-quota-chips{gap:3px;margin-top:4px;}',
+      '.ws-ac-kpi-row.is-compact .ws-ac-quota-chip{padding:2px 5px;font-size:10px;}',
       '@media (max-width:720px){.ws-ac-kpi-row.is-compact{grid-template-columns:repeat(2,minmax(0,1fr));}}',
-      '.ws-ac-plan{border:1.5px solid #e2e8f0;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;background:#fff;}',
-      '.ws-ac-plan.is-featured{border-color:#D31145;background:#fff8f9;}',
+      '.ws-ac-plan{border:1.5px solid #e2e8f0;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;background:#fff;transition:transform .14s ease,box-shadow .14s ease;}',
+      '.ws-ac-plan:hover{transform:translateY(-1px);box-shadow:0 6px 16px rgba(15,23,42,.07);}',
+      '.ws-ac-plan.is-elite{border-color:#6ee7b7;background:linear-gradient(180deg,#ecfdf5 0%,#ffffff 100%);}',
+      '.ws-ac-plan.is-champion,.ws-ac-plan.is-featured{border-color:#fcd34d;background:linear-gradient(180deg,#fffbeb 0%,#ffffff 100%);box-shadow:0 4px 14px rgba(217,119,6,.10);}',
+      '.ws-ac-btn-gold{background:linear-gradient(135deg,#b45309 0%,#d97706 55%,#f59e0b 100%);color:#fff;}',
+      '.ws-ac-btn-gold:hover{filter:brightness(1.06);}',
       '.ws-ac-sku{border:1.5px solid #e2e8f0;border-radius:10px;padding:9px 11px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;background:#fff;transition:transform .14s ease,box-shadow .14s ease;}',
       '.ws-ac-sku:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(15,23,42,.08);}',
       '.ws-ac-sku-head{display:flex;align-items:center;justify-content:space-between;gap:6px;line-height:1.25;}',
@@ -394,10 +414,10 @@
   function getSubscriptionStatusText(ent) {
     ent = ent || {};
     if (ent.subscriptionTier === 'pro') {
-      return '进阶订阅中（至 ' + fmtDate(ent.subscriptionExpiresAt) + '）';
+      return '销冠会员（至 ' + fmtDate(ent.subscriptionExpiresAt) + '）';
     }
     if (ent.subscriptionTier === 'basic') {
-      return '基础订阅中（至 ' + fmtDate(ent.subscriptionExpiresAt) + '）';
+      return '精英会员（至 ' + fmtDate(ent.subscriptionExpiresAt) + '）';
     }
     if (ent.trialActive) {
       return '7 天免费试用中（剩余 ' + ent.trialDaysLeft + ' 天）';
@@ -416,7 +436,41 @@
     var streakDays = Number(checkin.streakDays || 0);
     var streakBonus = Number(checkin.streakBonusPoints || 60);
     var streakCycle = Number(checkin.streakCycleDays || 7);
-    var statusText = getSubscriptionStatusText(ent);
+    var streakPct = Math.min(100, Math.round(((streakDays % streakCycle) || (checkedToday && streakDays > 0 ? streakCycle : 0)) / streakCycle * 100));
+    if (checkedToday && streakDays > 0 && streakDays % streakCycle === 0) streakPct = 100;
+
+    var now = Date.now();
+    var expiresAt = ent.subscriptionExpiresAt ? Number(ent.subscriptionExpiresAt) : 0;
+    var tier = ent.subscriptionTier;
+    var subValid = (tier === 'pro' || tier === 'basic') && (!expiresAt || expiresAt > now);
+    var tierCardClass = 'is-slate';
+    var tierPillClass = 'is-expired';
+    var tierBadgeText = '未订阅';
+    var remainingMain = '试用已到期';
+    var remainingSub = '开通精英/销冠会员解锁全部权益';
+
+    if (subValid && tier === 'pro') {
+      tierCardClass = 'is-gold';
+      tierPillClass = 'is-champion';
+      tierBadgeText = '👑 销冠会员';
+      var proDays = expiresAt ? Math.max(0, Math.ceil((expiresAt - now) / 86400000)) : 0;
+      remainingMain = expiresAt ? ('剩余 ' + proDays + ' 天') : '有效期内';
+      remainingSub = expiresAt ? ('有效期至 ' + fmtDate(expiresAt)) : '尊享全量功能与周期检视';
+    } else if (subValid && tier === 'basic') {
+      tierCardClass = 'is-emerald';
+      tierPillClass = 'is-elite';
+      tierBadgeText = '✦ 精英会员';
+      var basicDays = expiresAt ? Math.max(0, Math.ceil((expiresAt - now) / 86400000)) : 0;
+      remainingMain = expiresAt ? ('剩余 ' + basicDays + ' 天') : '有效期内';
+      remainingSub = expiresAt ? ('有效期至 ' + fmtDate(expiresAt)) : '建议书进阶测算已激活';
+    } else if (ent.trialActive) {
+      tierCardClass = 'is-slate';
+      tierPillClass = 'is-trial';
+      tierBadgeText = '体验期';
+      remainingMain = '剩余 ' + Number(ent.trialDaysLeft || 0) + ' 天';
+      remainingSub = '7 天免费试用中';
+    }
+
     var checkinPillText = checkedToday
       ? ('✓ 今日已生成建议书（+' + checkinReward + ' 积分）')
       : (checkinReward >= 80
@@ -424,12 +478,32 @@
           : ('📄 今日生成建议书 +' + checkinReward + ' 积分'));
     return [
       '<div class="ws-ac-kpi-row' + (compact ? ' is-compact' : '') + '">',
-      '<div class="ws-ac-kpi"><div class="ws-ac-kpi-k">当前积分余额</div><div class="ws-ac-kpi-v">' + Number(snap.user.pointsBalance || 0).toLocaleString() + ' 积分</div>' +
-      '<div class="ws-ac-kpi-sub" style="margin-top:6px;"><span id="wsAcCheckinStatus" class="ws-ac-inline-status ' + (checkedToday ? 'is-success' : 'is-info') + '">' + checkinPillText + '</span>' +
-      '<div class="ws-ac-muted ws-ac-kpi-sub" style="margin-top:4px;font-size:11px;">已连签 ' + streakDays + ' 天 · 满 ' + streakCycle + ' 天额外 +' + streakBonus + ' 积分</div></div></div>',
-      '<div class="ws-ac-kpi"><div class="ws-ac-kpi-k">建议书优化状态</div><div class="ws-ac-kpi-v" style="font-size:' + (compact ? '12px' : '14px') + ';line-height:1.35;">' + esc(statusText) + '</div></div>',
-      '<div class="ws-ac-kpi"><div class="ws-ac-kpi-k">保单检视可用总次数</div><div class="ws-ac-kpi-v">' + Number(quota.total || 0) + ' 次</div></div>',
-      '<div class="ws-ac-kpi"><div class="ws-ac-kpi-k">检视次数明细</div><div class="ws-ac-kpi-v" style="font-size:' + (compact ? '11px' : '12px') + ';font-weight:600;line-height:1.45;">订阅 ' + Number(quota.subscriptionRemaining || 0) + ' 次 · 免费 ' + Number(quota.freeRemaining || 0) + ' 次<br>个人包 ' + Number(quota.ownPacksRemaining || 0) + ' 次 · 团队包 ' + Number(quota.sharedPacksRemaining || 0) + ' 次</div></div>',
+      '<div class="ws-ac-kpi ' + tierCardClass + '">',
+      '<div class="ws-ac-kpi-head"><span class="ws-ac-kpi-k">⏱️ 会员与剩余时间</span><span class="ws-ac-tier-pill ' + tierPillClass + '">' + tierBadgeText + '</span></div>',
+      '<div class="ws-ac-kpi-v">' + esc(remainingMain) + '</div>',
+      '<div class="ws-ac-muted ws-ac-kpi-sub" style="margin-top:5px;">' + esc(remainingSub) + '</div>',
+      '</div>',
+      '<div class="ws-ac-kpi">',
+      '<div class="ws-ac-kpi-head"><span class="ws-ac-kpi-k">💎 当前可用积分</span></div>',
+      '<div class="ws-ac-kpi-v">' + Number(snap.user.pointsBalance || 0).toLocaleString() + ' <span style="font-size:12px;font-weight:700;color:#64748b;">积分</span></div>',
+      '<div class="ws-ac-kpi-sub" style="margin-top:5px;"><span id="wsAcCheckinStatus" class="ws-ac-inline-status ' + (checkedToday ? 'is-success' : 'is-info') + '">' + checkinPillText + '</span>',
+      '<div class="ws-ac-streak-bar"><div class="ws-ac-streak-fill" style="width:' + streakPct + '%;"></div></div>',
+      '<div class="ws-ac-muted ws-ac-kpi-sub" style="margin-top:3px;font-size:11px;">已连签 ' + streakDays + ' 天 · 满 ' + streakCycle + ' 天额外 +' + streakBonus + ' 积分</div></div>',
+      '</div>',
+      '<div class="ws-ac-kpi is-emerald">',
+      '<div class="ws-ac-kpi-head"><span class="ws-ac-kpi-k">🛡️ 保单检视可用</span></div>',
+      '<div class="ws-ac-kpi-v">' + Number(quota.total || 0) + ' <span style="font-size:12px;font-weight:700;color:#64748b;">次</span></div>',
+      '<div class="ws-ac-muted ws-ac-kpi-sub" style="margin-top:5px;">24 小时内同份保单重复检视不重复扣次</div>',
+      '</div>',
+      '<div class="ws-ac-kpi is-slate">',
+      '<div class="ws-ac-kpi-head"><span class="ws-ac-kpi-k">📊 检视额度来源</span></div>',
+      '<div class="ws-ac-quota-chips">',
+      '<div class="ws-ac-quota-chip"><span>会员</span><b>' + Number(quota.subscriptionRemaining || 0) + '</b></div>',
+      '<div class="ws-ac-quota-chip"><span>免费</span><b>' + Number(quota.freeRemaining || 0) + '</b></div>',
+      '<div class="ws-ac-quota-chip"><span>个人包</span><b>' + Number(quota.ownPacksRemaining || 0) + '</b></div>',
+      '<div class="ws-ac-quota-chip"><span>团队包</span><b>' + Number(quota.sharedPacksRemaining || 0) + '</b></div>',
+      '</div>',
+      '</div>',
       '</div>'
     ].join('');
   }
@@ -505,23 +579,27 @@
     var recharges = catItems.filter(function (i) { return i.category === 'recharge'; });
 
     var plansHtml = subs.map(function (plan) {
-      var featured = plan.tier === 'pro';
+      var isChampion = plan.tier === 'pro';
       var cycleUnit = cycle === 'yearly' ? '/年' : '/月';
       var directFen = Number(plan.amountFen || 0) > 0 ? Number(plan.amountFen) : Number(plan.pointsPrice || 0);
+      var planCardCls = 'ws-ac-plan ' + (isChampion ? 'is-champion is-featured' : 'is-elite');
+      var tierPillHtml = '<span class="ws-ac-tier-pill ' + (isChampion ? 'is-champion' : 'is-elite') + '">' + (isChampion ? '👑 销冠会员' : '✦ 精英会员') + '</span>';
+      var priceColor = isChampion ? '#b45309' : '#047857';
+      var pointsBtnCls = isChampion ? 'ws-ac-btn ws-ac-btn-gold ws-ac-btn-sm ws-ac-buy-sub' : 'ws-ac-btn ws-ac-btn-green ws-ac-btn-sm ws-ac-buy-sub';
       return [
-        '<div class="ws-ac-plan' + (featured ? ' is-featured' : '') + '">',
+        '<div class="' + planCardCls + '">',
         '<div>',
-        '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">',
-        '<strong style="font-size:14px;">' + esc(plan.name) + '</strong>',
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">',
+        '<div style="display:flex;align-items:center;gap:6px;">' + tierPillHtml + '<strong style="font-size:14px;">' + esc(plan.name) + '</strong></div>',
         (plan.badge ? '<span class="ws-ac-preview-title-pill">' + esc(plan.badge) + '</span>' : ''),
         '</div>',
         '<p class="ws-ac-muted" style="margin:6px 0;">' + esc(plan.description) + '</p>',
         '</div>',
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px;flex-wrap:wrap;">',
-        '<div><span style="font-size:16px;font-weight:800;color:#D31145;">' + Number(plan.pointsPrice || 0).toLocaleString() + ' 积分</span><span class="ws-ac-muted">' + cycleUnit + '</span></div>',
+        '<div><span style="font-size:16px;font-weight:800;color:' + priceColor + ';">' + Number(plan.pointsPrice || 0).toLocaleString() + ' 积分</span><span class="ws-ac-muted">' + cycleUnit + '</span></div>',
         '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">',
-        '<button type="button" class="ws-ac-btn ws-ac-btn-primary ws-ac-btn-sm ws-ac-buy-sub" data-plan="' + esc(plan.code) + '">积分开通</button>',
-        '<button type="button" class="ws-ac-btn ws-ac-btn-green ws-ac-btn-sm ws-ac-direct-pay" data-pkg="' + esc(plan.code) + '">微信直付 ¥' + (directFen / 100).toFixed(0) + '</button>',
+        '<button type="button" class="' + pointsBtnCls + '" data-plan="' + esc(plan.code) + '">积分开通</button>',
+        '<button type="button" class="ws-ac-btn ws-ac-btn-ghost ws-ac-btn-sm ws-ac-direct-pay" data-pkg="' + esc(plan.code) + '">微信直付 ¥' + (directFen / 100).toFixed(0) + '</button>',
         '</div>',
         '</div>',
         '</div>'
@@ -1344,37 +1422,44 @@
     var planLabel = '未同步账号';
     var planClass = 'is-guest';
     var durationText = '点击右侧同步云端权益';
+    var durationSub = '';
 
     if (hasUser) {
       var tier = ent.subscriptionTier;
       var expiresAt = ent.subscriptionExpiresAt ? Number(ent.subscriptionExpiresAt) : 0;
       var subValid = (tier === 'pro' || tier === 'basic') && (!expiresAt || expiresAt > now);
       if (subValid && tier === 'pro') {
-        planLabel = '进阶会员';
+        planLabel = '👑 销冠会员';
         planClass = 'is-pro';
         if (expiresAt) {
           var proDays = Math.max(0, Math.ceil((expiresAt - now) / 86400000));
-          durationText = '剩余 ' + proDays + ' 天（至 ' + fmtDate(expiresAt) + '）';
+          durationText = '剩余 ' + proDays + ' 天';
+          durationSub = '至 ' + fmtDate(expiresAt);
         } else {
           durationText = '有效期内';
+          durationSub = '';
         }
       } else if (subValid && tier === 'basic') {
-        planLabel = '基础会员';
+        planLabel = '✦ 精英会员';
         planClass = 'is-basic';
         if (expiresAt) {
           var basicDays = Math.max(0, Math.ceil((expiresAt - now) / 86400000));
-          durationText = '剩余 ' + basicDays + ' 天（至 ' + fmtDate(expiresAt) + '）';
+          durationText = '剩余 ' + basicDays + ' 天';
+          durationSub = '至 ' + fmtDate(expiresAt);
         } else {
           durationText = '有效期内';
+          durationSub = '';
         }
       } else if (ent.trialActive) {
-        planLabel = '免费试用';
+        planLabel = '体验试用';
         planClass = 'is-trial';
         durationText = '剩余 ' + Number(ent.trialDaysLeft || 0) + ' 天';
+        durationSub = '7 天体验期';
       } else {
         planLabel = '未订阅';
         planClass = 'is-expired';
         durationText = '试用已到期';
+        durationSub = '';
       }
     }
 
@@ -1384,7 +1469,8 @@
       planLabel: planLabel,
       planClass: planClass,
       durationText: durationText,
-      pointsText: hasUser ? (Number(snap.user.pointsBalance || 0).toLocaleString() + ' 积分') : '--',
+      durationSub: typeof durationSub !== 'undefined' ? durationSub : '',
+      pointsText: hasUser ? Number(snap.user.pointsBalance || 0).toLocaleString() : '--',
       quotaText: hasUser ? (Number(quota.total || 0) + ' 次') : '--'
     };
   }
@@ -1405,20 +1491,29 @@
     if (!banner) {
       banner = document.createElement('div');
       banner.id = HOME_BANNER_ID;
-      banner.className = 'ws-home-account-banner';
       cont.insertBefore(banner, list);
     }
+    banner.className = 'ws-home-account-banner ' + summary.planClass;
 
     banner.innerHTML = [
       '<div class="ws-home-account-left">',
+      '<div class="ws-home-identity">',
       '<span class="ws-home-plan-badge ' + summary.planClass + '">' + esc(summary.planLabel) + '</span>',
       (summary.agentCode ? '<span class="ws-home-agent-code">工号 ' + esc(summary.agentCode) + '</span>' : ''),
+      '</div>',
       '<div class="ws-home-account-stats">',
-      '<span class="ws-home-stat-item"><span class="ws-home-stat-k">订阅时长</span><strong class="ws-home-stat-v">' + esc(summary.durationText) + '</strong></span>',
-      '<span class="ws-home-stat-sep" aria-hidden="true">·</span>',
-      '<span class="ws-home-stat-item"><span class="ws-home-stat-k">当前积分</span><strong class="ws-home-stat-v">' + esc(summary.pointsText) + '</strong></span>',
-      '<span class="ws-home-stat-sep" aria-hidden="true">·</span>',
-      '<span class="ws-home-stat-item"><span class="ws-home-stat-k">保单检视</span><strong class="ws-home-stat-v">' + esc(summary.quotaText) + '</strong></span>',
+      '<div class="ws-home-stat-pill is-time">',
+      '<span class="ws-home-stat-ico" aria-hidden="true">⏱️</span>',
+      '<div class="ws-home-stat-meta"><span class="ws-home-stat-k">剩余时间</span><strong class="ws-home-stat-v">' + esc(summary.durationText) + (summary.durationSub ? '<span class="ws-home-stat-sub"> · ' + esc(summary.durationSub) + '</span>' : '') + '</strong></div>',
+      '</div>',
+      '<div class="ws-home-stat-pill is-points">',
+      '<span class="ws-home-stat-ico" aria-hidden="true">💎</span>',
+      '<div class="ws-home-stat-meta"><span class="ws-home-stat-k">可用积分</span><strong class="ws-home-stat-v">' + esc(summary.pointsText) + '</strong></div>',
+      '</div>',
+      '<div class="ws-home-stat-pill is-quota">',
+      '<span class="ws-home-stat-ico" aria-hidden="true">🛡️</span>',
+      '<div class="ws-home-stat-meta"><span class="ws-home-stat-k">保单检视</span><strong class="ws-home-stat-v">' + esc(summary.quotaText) + '</strong></div>',
+      '</div>',
       '</div>',
       '</div>',
       '<div class="ws-home-account-actions">',

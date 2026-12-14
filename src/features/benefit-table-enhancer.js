@@ -261,13 +261,13 @@
           }),
           createEl('div', {
             style: { fontSize: '12.5px', color: '#475569', lineHeight: '1.6' },
-            textContent: '开通基础订阅（2,900 积分/月）或进阶订阅即可解锁：保证/红利 IRR & 单利测算、表内 IRR 列、红利实现率模拟、交互式图表、导出 JPG 图片与下载 Excel。'
+            textContent: '开通精英会员（2,900 积分/月）或销冠会员即可解锁：保证/非保证 IRR & 单利测算、表内 IRR 列、实现率模拟、交互式图表、导出 JPG 图片与下载 Excel。'
           })
         ]),
         createEl('button', {
           type: 'button',
           className: 'ws-btn ws-btn-primary ws-unlock-pro-btn',
-          textContent: '立即开通基础订阅'
+          textContent: '立即开通精英会员'
         })
       ]),
       createPrivacyNoticeBar(),

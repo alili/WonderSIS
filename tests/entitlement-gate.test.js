@@ -42,7 +42,7 @@ test('BenefitTableEnhancer locks advanced analytics when cloud snapshot trial is
   assert.ok(bteSrc.includes('getProposalProGateState'));
   assert.ok(bteSrc.includes('createLockedSuiteForTable'));
   assert.ok(bteSrc.includes('ws-pro-lock-card'));
-  assert.ok(bteSrc.includes('立即开通基础订阅'));
+  assert.ok(bteSrc.includes('立即开通精英会员'));
 });
 
 test('Left rail places 用户权益 and 开门红 toggle switch at bottom, and 用户权益 modal shows profile config even offline', async () => {
@@ -953,7 +953,7 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
     await new Promise(r => setTimeout(r, 20));
     assert.ok(modal.innerHTML.includes('用户信息配置已保存并同步云端'), 'must render persistent inline save success status');
     assert.ok(modal.innerHTML.includes('积分：8,000') && modal.innerHTML.includes('保单检视：3 次'), 'header must explicitly display points and POI review credits');
-    assert.ok(modal.innerHTML.includes('当前积分余额') && modal.innerHTML.includes('保单检视可用总次数'), 'profile tab must also display points and POI review quota summary');
+    assert.ok(modal.innerHTML.includes('当前可用积分') && modal.innerHTML.includes('保单检视可用'), 'profile tab must also display points and POI review quota summary');
     const toastEl = doc.getElementById('wsAcToast');
     assert.ok(toastEl && toastEl.textContent.includes('用户信息配置已保存并同步云端'), 'must display visible floating toast');
 
@@ -961,7 +961,8 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
     AccountCenter.open('wallet');
     await new Promise(r => setTimeout(r, 20));
     assert.equal(modal.querySelectorAll('.ws-ac-tab').length, 4, 'tabs must be consolidated to 4');
-    assert.ok(modal.innerHTML.includes('basic_monthly') && modal.innerHTML.includes('pro_monthly'), 'monthly plans visible by default');
+    assert.ok(modal.innerHTML.includes('精英会员') && modal.innerHTML.includes('销冠会员'), 'subscription tab must display 精英会员 and 销冠会员');
+    assert.ok(modal.innerHTML.includes('is-elite') && modal.innerHTML.includes('is-champion'), 'subscription plans must apply green elite and gold champion themes');
     assert.equal(modal.innerHTML.includes('basic_yearly'), false, 'yearly plans hidden when monthly is selected');
     assert.ok(modal.innerHTML.includes('ws-ac-buy-pack') && modal.innerHTML.includes('ws-ac-wechat-buy') && modal.innerHTML.includes('wsAcRedeemCardBtn'), 'pack purchase, wechat recharge, and card redeem must be on the same page');
     assert.ok(modal.innerHTML.includes('ws-ac-grid-4') && modal.innerHTML.includes('ws-ac-sku'), 'pack and recharge cards must use compact sku layout');
@@ -1108,17 +1109,25 @@ test('AccountCenter renders home membership banner with plan, points, and subscr
     const banner = doc.getElementById('wsHomeAccountBanner');
     assert.ok(banner, 'home membership banner must be mounted before ul.cle');
     assert.equal(cont.children[0], banner);
-    assert.ok(banner.innerHTML.includes('进阶会员'), 'banner must display membership tier');
-    assert.ok(banner.innerHTML.includes('3,450 积分'), 'banner must display points balance');
+    assert.ok(banner.innerHTML.includes('销冠会员'), 'banner must display 销冠会员');
+    assert.ok(banner.className.includes('is-pro'), 'banner must apply pro gold theme class');
+    assert.ok(banner.innerHTML.includes('3,450'), 'banner must display points balance');
     assert.ok(banner.innerHTML.includes('剩余 12 天'), 'banner must display subscription remaining days');
     assert.ok(banner.innerHTML.includes('18 次'), 'banner must display POI quota');
+
+    AccountCenter._renderHomeMembershipBanner({
+      user: { agentCode: 'CN88001', pointsBalance: 1200 },
+      entitlements: { subscriptionTier: 'basic', subscriptionExpiresAt: expiresAt, trialActive: false, trialDaysLeft: 0 },
+      poiQuota: { total: 6 }
+    });
+    assert.ok(banner.innerHTML.includes('精英会员') && banner.className.includes('is-basic'), 'banner must display 精英会员 and green theme class');
 
     AccountCenter._renderHomeMembershipBanner({
       user: { agentCode: 'CN88001', pointsBalance: 500 },
       entitlements: { subscriptionTier: null, trialActive: true, trialDaysLeft: 5 },
       poiQuota: { total: 2 }
     });
-    assert.ok(banner.innerHTML.includes('免费试用') && banner.innerHTML.includes('剩余 5 天') && banner.innerHTML.includes('500 积分'));
+    assert.ok(banner.innerHTML.includes('体验试用') && banner.innerHTML.includes('剩余 5 天') && banner.innerHTML.includes('500'));
   } finally {
     global.document = prevDoc;
     global.window = prevWin;

@@ -1423,7 +1423,7 @@ export function createApp() {
         {
           ok: false,
           code: 'INSUFFICIENT_CREDITS',
-          error: '保单检视可用次数不足，请购买补充包、升级进阶订阅或登记团队共享券码',
+          error: '保单检视可用次数不足，请购买补充包、升级销冠会员或登记团队共享券码',
           snapshot,
         },
         402

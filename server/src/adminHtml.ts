@@ -462,10 +462,10 @@ export function renderAdminPageHtml(): string {
       function statusBadge(u) {
         var now = Date.now();
         if (u.subscriptionTier === 'pro' && u.subscriptionExpiresAt > now) {
-          return '<span class="badge badge-crimson">进阶订阅 · 至 ' + fmtDate(u.subscriptionExpiresAt) + '</span>';
+          return '<span class="badge badge-amber">销冠会员 · 至 ' + fmtDate(u.subscriptionExpiresAt) + '</span>';
         }
         if (u.subscriptionTier === 'basic' && u.subscriptionExpiresAt > now) {
-          return '<span class="badge badge-green">基础订阅 · 至 ' + fmtDate(u.subscriptionExpiresAt) + '</span>';
+          return '<span class="badge badge-green">精英会员 · 至 ' + fmtDate(u.subscriptionExpiresAt) + '</span>';
         }
         if (u.trialExpiresAt > now) {
           return '<span class="badge badge-amber">试用中 · 至 ' + fmtDate(u.trialExpiresAt) + '</span>';
@@ -545,8 +545,8 @@ export function renderAdminPageHtml(): string {
           '<input id="uSearchInput" placeholder="搜索工号/姓名/联系方式" value="' + esc(u.q) + '" />',
           '<select id="uTierSelect">' +
             '<option value="all"' + (u.tier === 'all' ? ' selected' : '') + '>全部状态</option>' +
-            '<option value="pro"' + (u.tier === 'pro' ? ' selected' : '') + '>进阶订阅</option>' +
-            '<option value="basic"' + (u.tier === 'basic' ? ' selected' : '') + '>基础订阅</option>' +
+            '<option value="pro"' + (u.tier === 'pro' ? ' selected' : '') + '>销冠会员</option>' +
+            '<option value="basic"' + (u.tier === 'basic' ? ' selected' : '') + '>精英会员</option>' +
             '<option value="trial"' + (u.tier === 'trial' ? ' selected' : '') + '>试用期</option>' +
             '<option value="expired"' + (u.tier === 'expired' ? ' selected' : '') + '>已到期</option>' +
           '</select>',
@@ -812,7 +812,7 @@ export function renderAdminPageHtml(): string {
           btn.onclick = function () {
             var code = btn.getAttribute('data-code');
             openModal('赠送订阅：' + code, [
-              '<div class="field"><label class="label">订阅方案</label><select id="mSubPlan"><option value="basic_monthly">基础订阅（30天）</option><option value="basic_yearly">基础订阅（365天）</option><option value="pro_monthly" selected>进阶订阅（30天 + 12次检视）</option><option value="pro_yearly">进阶订阅（365天 + 每周期20次）</option></select></div>',
+              '<div class="field"><label class="label">订阅方案</label><select id="mSubPlan"><option value="basic_monthly">精英会员（30天）</option><option value="basic_yearly">精英会员（365天）</option><option value="pro_monthly" selected>销冠会员（30天 + 12次检视）</option><option value="pro_yearly">销冠会员（365天 + 每周期20次）</option></select></div>',
               '<div class="field"><label class="label">备注</label><input id="mSubRemark" value="管理员后台赠送订阅" /></div>',
               '<button id="mSubSubmit" type="button" class="btn btn-primary">确认赠送</button>'
             ].join(''));
