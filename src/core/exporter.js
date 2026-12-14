@@ -221,11 +221,12 @@
       { key: 'g_mult', group: 'WonderSIS 测算（保证）', label: '保证回报倍数', kind: 'multiple', scenario: 'guaranteed', field: 'multiple' }
     ];
     if (analysis && analysis.hasDividend) {
+      var ngLabel = analysis.nonGuaranteedLabel || '红利';
       cols.push(
-        { key: 'd_total', group: 'WonderSIS 测算（红利）', label: '红利生存总利益', kind: 'currency', scenario: 'dividend', field: 'totalLiving' },
-        { key: 'd_irr', group: 'WonderSIS 测算（红利）', label: '红利IRR(复利)', kind: 'percent', scenario: 'dividend', field: 'irr' },
-        { key: 'd_simple', group: 'WonderSIS 测算（红利）', label: '红利折合单利', kind: 'percent', scenario: 'dividend', field: 'simpleRate' },
-        { key: 'd_mult', group: 'WonderSIS 测算（红利）', label: '红利回报倍数', kind: 'multiple', scenario: 'dividend', field: 'multiple' }
+        { key: 'd_total', group: 'WonderSIS 测算（' + ngLabel + '）', label: ngLabel + '生存总利益', kind: 'currency', scenario: 'dividend', field: 'totalLiving' },
+        { key: 'd_irr', group: 'WonderSIS 测算（' + ngLabel + '）', label: ngLabel + 'IRR(复利)', kind: 'percent', scenario: 'dividend', field: 'irr' },
+        { key: 'd_simple', group: 'WonderSIS 测算（' + ngLabel + '）', label: ngLabel + '折合单利', kind: 'percent', scenario: 'dividend', field: 'simpleRate' },
+        { key: 'd_mult', group: 'WonderSIS 测算（' + ngLabel + '）', label: ngLabel + '回报倍数', kind: 'multiple', scenario: 'dividend', field: 'multiple' }
       );
     }
     if (analysis && analysis.hasSimulated) {
@@ -586,6 +587,7 @@
     var beG = analysis && analysis.breakeven && analysis.breakeven.guaranteed;
     var beD = analysis && analysis.breakeven && analysis.breakeven.dividend;
     var hasDividend = Boolean(analysis && analysis.hasDividend);
+    var ngLabel = (analysis && analysis.nonGuaranteedLabel) || '红利';
 
     var rowsXml = [];
     var r = 1;
@@ -613,7 +615,7 @@
       ['累计总保费', s.totalPremium || 0, 'currency'],
       ['交费期 / 演示期', (s.paymentYears || '—') + ' 年交 / 演示 ' + (s.maxPolicyYear || '—') + ' 年（至 ' + (s.endAge !== null && s.endAge !== undefined ? s.endAge + '岁' : '—') + '）'],
       ['保证利益≥累计保费年度', beG ? ('第 ' + beG.policyYear + ' 保单年度（' + beG.age + ' 岁）') : '演示期内未超累计保费'],
-      ['红利利益≥累计保费年度', hasDividend ? (beD ? ('第 ' + beD.policyYear + ' 保单年度（' + beD.age + ' 岁）') : '演示期内未超累计保费') : '无红利演示'],
+      [ngLabel + '利益≥累计保费年度', hasDividend ? (beD ? ('第 ' + beD.policyYear + ' 保单年度（' + beD.age + ' 岁）') : '演示期内未超累计保费') : '无非保证演示'],
       ['测算口径说明', (opts.premiumTiming === 'end' ? '年末交费' : '年初交费（行业标准）') + ' · ' + (opts.includeAnnuityFlow !== false ? '年金逐年现金流计入IRR' : '终值一次性口径')]
     ];
 
@@ -634,7 +636,7 @@
 
     var headers = ['保单年度', '年龄', '累计保费', '保证生存总利益', '保证IRR', '保证折合单利', '保证倍数'];
     if (hasDividend) {
-      headers.push('红利生存总利益', '红利IRR', '红利折合单利', '红利倍数');
+      headers.push(ngLabel + '生存总利益', ngLabel + 'IRR', ngLabel + '折合单利', ngLabel + '倍数');
     }
     var hdrCells = headers.map(function (h, idx) {
       return renderCellXml(r, idx, h, 1);
@@ -762,8 +764,9 @@
 
     var beG = analysis.breakeven && analysis.breakeven.guaranteed;
     var beD = analysis.breakeven && analysis.breakeven.dividend;
+    var ngLabel = (analysis && analysis.nonGuaranteedLabel) || '红利';
     if (analysis.hasDividend) {
-      lines.push('总利益≥累计保费：红利演示第 ' + (beD ? beD.policyYear + ' 年(' + beD.age + '岁)' : '—') + '｜保证利益第 ' + (beG ? beG.policyYear + ' 年(' + beG.age + '岁)' : '—'));
+      lines.push('总利益≥累计保费：' + ngLabel + '演示第 ' + (beD ? beD.policyYear + ' 年(' + beD.age + '岁)' : '—') + '｜保证利益第 ' + (beG ? beG.policyYear + ' 年(' + beG.age + '岁)' : '—'));
     } else {
       lines.push('总利益≥累计保费：第 ' + (beG ? beG.policyYear + ' 年(' + beG.age + '岁)' : '—'));
     }
@@ -773,7 +776,7 @@
       lines.push('▶ 当前关注节点（第 ' + focus.policyYear + ' 年 / ' + focus.age + ' 岁）：');
       lines.push('  • 保证总利益：' + formatCurrency(focus.guaranteed.totalLiving, 0) + ' 元（' + formatMultiple(focus.guaranteed.multiple) + '，IRR ' + formatPercent(focus.guaranteed.irr) + '，折合单利 ' + formatPercent(focus.guaranteed.simpleRate) + '）');
       if (analysis.hasDividend && focus.dividend) {
-        lines.push('  • 红利总利益：' + formatCurrency(focus.dividend.totalLiving, 0) + ' 元（' + formatMultiple(focus.dividend.multiple) + '，IRR ' + formatPercent(focus.dividend.irr) + '，折合单利 ' + formatPercent(focus.dividend.simpleRate) + '）');
+        lines.push('  • ' + ngLabel + '总利益：' + formatCurrency(focus.dividend.totalLiving, 0) + ' 元（' + formatMultiple(focus.dividend.multiple) + '，IRR ' + formatPercent(focus.dividend.irr) + '，折合单利 ' + formatPercent(focus.dividend.simpleRate) + '）');
       }
     }
 
@@ -786,7 +789,7 @@
       lines.push('▶ 关键节点速览：');
       keyMilestones.forEach(function (m) {
         if (analysis.hasDividend && m.dividend) {
-          lines.push('  • ' + m.age + '岁(第' + m.policyYear + '年)：红利总利益 ' + formatCurrency(m.dividend.totalLiving, 0) + '（IRR ' + formatPercent(m.dividend.irr) + '）｜保证 ' + formatCurrency(m.guaranteed.totalLiving, 0) + '（IRR ' + formatPercent(m.guaranteed.irr) + '）');
+          lines.push('  • ' + m.age + '岁(第' + m.policyYear + '年)：' + ngLabel + '总利益 ' + formatCurrency(m.dividend.totalLiving, 0) + '（IRR ' + formatPercent(m.dividend.irr) + '）｜保证 ' + formatCurrency(m.guaranteed.totalLiving, 0) + '（IRR ' + formatPercent(m.guaranteed.irr) + '）');
         } else {
           lines.push('  • ' + m.age + '岁(第' + m.policyYear + '年)：总利益 ' + formatCurrency(m.guaranteed.totalLiving, 0) + '（IRR ' + formatPercent(m.guaranteed.irr) + '，单利 ' + formatPercent(m.guaranteed.simpleRate) + '）');
         }

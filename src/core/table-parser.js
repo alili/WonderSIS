@@ -89,20 +89,42 @@
     });
   }
 
-  function classifyScenario(topGroup, path, hasDividendGroup) {
-    var tg = String(topGroup || '');
-    var isGuaranteedTop = /保证利益|保证演示|保底|最低保证/.test(tg);
-    var isDividendTop = /红利|演示利益|预期利益|中档|高档|非保证/.test(tg) && !isGuaranteedTop;
-    if (isDividendTop) return 'dividend';
-    if (isGuaranteedTop) return 'guaranteed';
+  function isGuaranteedLabel(text) {
+    var s = String(text || '').trim();
+    if (!s || /^保证(利益)?_/.test(s)) return false;
+    return /^(保证|保证利益|保证利益演示|保证演示|保底|最低保证|低档)$/.test(s) ||
+      /保证利益|保证演示|保底|最低保证/.test(s);
+  }
+
+  function isNonGuaranteedLabel(text) {
+    var s = String(text || '').trim();
+    if (!s || isGuaranteedLabel(s)) return false;
+    return /^(非保证|红利|红利利益演示|红利演示|演示利益|预期利益|中档|高档|乐观)$/.test(s) ||
+      /红利利益演示|演示利益|预期利益|中档|高档|非保证/.test(s);
+  }
+
+  function classifyScenarioFromPath(path, hasDividendGroup) {
+    for (var i = 0; i < path.length; i++) {
+      if (isNonGuaranteedLabel(path[i])) return 'dividend';
+      if (isGuaranteedLabel(path[i])) return 'guaranteed';
+    }
 
     var leaf = path.length ? path[path.length - 1] : '';
     var isBaseCol = path.length === 1 &&
-      /^(保单年度|年度|被保险人年龄|年龄|周岁|当年度?保险费|当年度?保费|累计保险费|累计保费|年交保费|年缴保费|期交保费)$/.test(leaf);
+      /^(保单年度|年度|被保险人年龄|年龄|周岁|当年度?保险费|当年度?保费|累计保险费|累计保费|年交保费|年缴保费|期交保费|追加保险费|保单管理费)$/.test(leaf);
     if (isBaseCol) return 'base';
-    if (/保单年度|被保险人年龄|当年度保险费|累计保险费/.test(leaf) && path.length === 1) return 'base';
+    if (/保单年度|被保险人年龄|当年度保险费|累计保险费|期交保险费|追加保险费/.test(leaf) && path.length === 1) return 'base';
 
     return hasDividendGroup ? 'base' : 'guaranteed';
+  }
+
+  function extractMetricLabel(path) {
+    for (var i = path.length - 1; i >= 0; i--) {
+      if (!isGuaranteedLabel(path[i]) && !isNonGuaranteedLabel(path[i])) {
+        return path[i];
+      }
+    }
+    return path.length ? path[path.length - 1] : '';
   }
 
   function flattenHeaderGrid(tableEl) {
@@ -148,13 +170,22 @@
     }
 
     var hasDividendGroup = false;
-    for (var c0 = 0; c0 < maxCols; c0++) {
-      var top = String(grid[0][c0] || '');
-      if (/红利|演示利益|预期利益|中档|高档|非保证/.test(top) && !/保证利益|保证演示/.test(top)) {
-        hasDividendGroup = true;
-        break;
+    var hasTopLevelDividend = false;
+    var sawNonGuaranteedWord = false;
+    var sawDividendWord = false;
+    for (var r0 = 0; r0 < rowCount; r0++) {
+      for (var c0 = 0; c0 < maxCols; c0++) {
+        var cellTxt = String(grid[r0][c0] || '');
+        if (isNonGuaranteedLabel(cellTxt)) {
+          hasDividendGroup = true;
+          if (r0 === 0) hasTopLevelDividend = true;
+          if (/非保证/.test(cellTxt)) sawNonGuaranteedWord = true;
+          if (/红利/.test(cellTxt)) sawDividendWord = true;
+        }
       }
     }
+    var isInterleavedLayout = hasDividendGroup && !hasTopLevelDividend;
+    var nonGuaranteedLabel = (sawNonGuaranteedWord && !sawDividendWord) ? '非保证' : '红利';
 
     var columns = [];
     for (var col = 0; col < maxCols; col++) {
@@ -167,13 +198,15 @@
       }
       var topGroup = grid[0][col] || (path[0] || '');
       var leafLabel = path.length ? path[path.length - 1] : '';
-      var scenario = classifyScenario(topGroup, path, hasDividendGroup);
+      var metricLabel = extractMetricLabel(path);
+      var scenario = classifyScenarioFromPath(path, hasDividendGroup);
       columns.push({
         index: col,
         topGroup: topGroup,
         path: path,
         label: leafLabel,
         leafLabel: leafLabel,
+        metricLabel: metricLabel,
         fullLabel: path.join(' / '),
         scenario: scenario
       });
@@ -183,7 +216,9 @@
       grid: grid,
       columns: columns,
       headerRowCount: rowCount,
-      hasDividendGroup: hasDividendGroup
+      hasDividendGroup: hasDividendGroup,
+      isInterleavedLayout: isInterleavedLayout,
+      nonGuaranteedLabel: nonGuaranteedLabel
     };
   }
 
@@ -205,59 +240,63 @@
       annualAnnuityCols: [],
       cumulativeAnnuity: null,
       totalLiving: null,
-      bonusCashValue: null
+      bonusCashValue: null,
+      cumulativePremium: null,
+      transferPremium: null,
+      annualCashDividend: null,
+      cumulativeCashDividend: null
     };
 
     if (!scenarioCols.length) return result;
+    var lblOf = function (c) { return c.metricLabel || c.leafLabel || ''; };
 
     // Bonus cash value (e.g. 累计增额红利的现金价值)
     result.bonusCashValue = findFirstCol(scenarioCols, [
-      function (c) { return /增额红利的现金价值|红利现金价值/.test(c.leafLabel); }
+      function (c) { return /增额红利的现金价值|红利现金价值/.test(lblOf(c)); }
     ]);
 
     // Cash value / surrender value
     // Must NOT match 保证利益_* inside dividend group or 增额红利的现金价值
     var isValidCashValue = function (c) {
-      var l = c.leafLabel;
-      if (/增额红利|红利现金价值|身故|年金|满期|生存总利益|总生存/.test(l)) return false;
+      var l = lblOf(c);
+      if (/增额红利|红利现金价值|身故|满期|生存总利益|总生存/.test(l)) return false;
+      if (/年金(?!险_)/.test(l)) return false;
       if (isDividend && /^保证(利益)?_/.test(l)) return false;
       return true;
     };
 
     result.cashValue = findFirstCol(scenarioCols, [
-      function (c) { return isValidCashValue(c) && /总退保|总现金价值/.test(c.leafLabel) && !/^保证(利益)?_/.test(c.leafLabel); },
-      function (c) { return isValidCashValue(c) && /^(退保金|退保给付|现金价值)/.test(c.leafLabel); },
-      function (c) { return isValidCashValue(c) && /退保|现金价值/.test(c.leafLabel) && !/^保证(利益)?_/.test(c.leafLabel); },
-      function (c) { return isValidCashValue(c) && /退保|现金价值/.test(c.leafLabel); }
+      function (c) { return isValidCashValue(c) && /总退保|总现金价值/.test(lblOf(c)) && !/^保证(利益)?_/.test(lblOf(c)); },
+      function (c) { return isValidCashValue(c) && /^(退保金|退保给付|现金价值)/.test(lblOf(c)); },
+      function (c) { return isValidCashValue(c) && /退保|现金价值/.test(lblOf(c)) && !/^保证(利益)?_/.test(lblOf(c)); },
+      function (c) { return isValidCashValue(c) && /退保|现金价值/.test(lblOf(c)); }
     ]);
 
     // Death benefit
     var isValidDeath = function (c) {
-      var l = c.leafLabel;
+      var l = lblOf(c);
       if (/增额红利|退保|现金价值|年金|满期|生存总利益/.test(l)) return false;
       if (isDividend && /^保证(利益)?_/.test(l)) return false;
       return true;
     };
 
     result.deathBenefit = findFirstCol(scenarioCols, [
-      function (c) { return isValidDeath(c) && /总身故/.test(c.leafLabel) && !/^保证(利益)?_/.test(c.leafLabel); },
-      function (c) { return isValidDeath(c) && /^(身故保险金|身故给付)/.test(c.leafLabel); },
-      function (c) { return isValidDeath(c) && /身故/.test(c.leafLabel) && !/^保证(利益)?_/.test(c.leafLabel); },
-      function (c) { return isValidDeath(c) && /身故/.test(c.leafLabel); }
+      function (c) { return isValidDeath(c) && /总身故/.test(lblOf(c)) && !/^保证(利益)?_/.test(lblOf(c)); },
+      function (c) { return isValidDeath(c) && /^(身故保险金|身故给付)/.test(lblOf(c)); },
+      function (c) { return isValidDeath(c) && /身故/.test(lblOf(c)) && !/^保证(利益)?_/.test(lblOf(c)); },
+      function (c) { return isValidDeath(c) && /身故/.test(lblOf(c)); }
     ]);
 
-    // Annual annuity / survival benefit
-    // Look for aggregate first (not a sub-type like 生存年金 vs 享老年金 when an aggregate total exists)
+    // Annual annuity / survival benefit (exclude internal transfers to universal account)
     var annualCandidates = scenarioCols.filter(function (c) {
-      var l = c.leafLabel;
-      if (/累计|红利|身故|退保|现金价值|生存总利益/.test(l)) return false;
+      var l = lblOf(c);
+      if (/累计|红利|身故|退保|现金价值|生存总利益|转入|万能|个人账户|进入/.test(l)) return false;
       return /(当年|当年度).*(年金|生存金|满期金|给付)/.test(l) || /^(年金|生存金|满期金)/.test(l);
     });
 
     if (annualCandidates.length > 0) {
       var aggregate = annualCandidates.filter(function (c) {
-        var l = c.leafLabel;
-        // Sub-type indicators when a broader total exists
+        var l = lblOf(c);
         var isSubType = /生存年金|享老年金|关爱金|特别生存金|祝寿金/.test(l) && !/总年金/.test(l);
         return !isSubType;
       });
@@ -272,40 +311,61 @@
 
     // Cumulative annuity
     result.cumulativeAnnuity = findFirstCol(scenarioCols, [
-      function (c) { return /累计(总)?(年金|生存金|满期金|生存年金|领取)/.test(c.leafLabel) && !/红利/.test(c.leafLabel); },
-      function (c) { return /累计.*(年金|满期金|生存金)/.test(c.leafLabel) && !/红利/.test(c.leafLabel); }
+      function (c) { return /累计(总)?(年金|生存金|满期金|生存年金|领取)/.test(lblOf(c)) && !/红利/.test(lblOf(c)); },
+      function (c) { return /累计.*(年金|满期金|生存金)/.test(lblOf(c)) && !/红利/.test(lblOf(c)); }
     ]);
 
     // Total living benefit
     result.totalLiving = findFirstCol(scenarioCols, [
-      function (c) { return /生存总利益|总生存利益|总生存给付/.test(c.leafLabel); }
+      function (c) { return /生存总利益|总生存利益|总生存给付/.test(lblOf(c)); }
+    ]);
+
+    // Scenario-specific premiums (e.g. universal rider 转入保险费 & 累计保险费)
+    result.cumulativePremium = findFirstCol(scenarioCols, [
+      function (c) { return /累计.*(保险费|保费)/.test(lblOf(c)); }
+    ]);
+    result.transferPremium = findFirstCol(scenarioCols, [
+      function (c) { return /转入.*(保险费|保费)/.test(lblOf(c)); }
+    ]);
+
+    // Cash dividend columns (for cash-dividend main policies)
+    result.annualCashDividend = findFirstCol(scenarioCols, [
+      function (c) { return /(当年|当年度).*现金红利/.test(lblOf(c)) && !/累计|转入/.test(lblOf(c)); }
+    ]);
+    result.cumulativeCashDividend = findFirstCol(scenarioCols, [
+      function (c) { return /累计.*现金红利/.test(lblOf(c)) && !/转入/.test(lblOf(c)); }
     ]);
 
     return result;
   }
 
-  function detectColumnMapping(columns) {
+  function detectColumnMapping(columns, headerMeta) {
+    var lblOf = function (c) { return c.metricLabel || c.leafLabel || ''; };
     var baseCols = columns.filter(function (c) { return c.scenario === 'base'; });
     var searchBase = baseCols.length ? baseCols : columns;
 
     var policyYear = findFirstCol(searchBase, [
-      function (c) { return /^(保单年度|年度)$/.test(c.leafLabel); },
-      function (c) { return /保单年度|年度/.test(c.leafLabel); }
+      function (c) { return /^(保单年度|年度)$/.test(lblOf(c)); },
+      function (c) { return /保单年度|年度/.test(lblOf(c)); }
     ]);
 
     var age = findFirstCol(searchBase, [
-      function (c) { return /^(被保险人年龄|年龄)$/.test(c.leafLabel); },
-      function (c) { return /被保险人年龄|年龄|周岁/.test(c.leafLabel); }
+      function (c) { return /^(被保险人年龄|年龄)$/.test(lblOf(c)); },
+      function (c) { return /被保险人年龄|年龄|周岁/.test(lblOf(c)); }
     ]);
 
     var annualPremium = findFirstCol(searchBase, [
-      function (c) { return /^(当年度保险费|当年度保费|年交保费|年缴保费)$/.test(c.leafLabel); },
-      function (c) { return /当年.*(保险费|保费)|年交保费|年缴保费|期交保费/.test(c.leafLabel) && !/累计/.test(c.leafLabel); }
+      function (c) { return /^(当年度保险费|当年度保费|年交保费|年缴保费|期交保险费)$/.test(lblOf(c)); },
+      function (c) { return /当年.*(保险费|保费)|年交保费|年缴保费|期交保费/.test(lblOf(c)) && !/累计|追加|转入/.test(lblOf(c)); }
     ]);
 
-    var cumulativePremium = findFirstCol(searchBase, [
-      function (c) { return /^(累计保险费|累计保费)$/.test(c.leafLabel); },
-      function (c) { return /累计.*(保险费|保费)|累计已交/.test(c.leafLabel); }
+    var extraPremiumCols = searchBase.filter(function (c) {
+      return c.index !== annualPremium && /追加.*(保险费|保费)/.test(lblOf(c));
+    }).map(function (c) { return c.index; });
+
+    var cumulativePremium = findFirstCol(baseCols, [
+      function (c) { return /^(累计保险费|累计保费)$/.test(lblOf(c)); },
+      function (c) { return /累计.*(保险费|保费)|累计已交/.test(lblOf(c)); }
     ]);
 
     var guaranteedCols = columns.filter(function (c) { return c.scenario === 'guaranteed'; });
@@ -325,22 +385,41 @@
     // Identify redundant / duplicate / always-zero columns for "精简核心列" view
     var redundantColIndices = [];
     var compactHiddenColIndices = [];
+    var hasGuarTotalCV = guaranteedCols.some(function (c) { return /总退保|总现金价值/.test(lblOf(c)); });
+    var hasDivTotalCV = dividendCols.some(function (c) { return /总退保|总现金价值/.test(lblOf(c)); });
+    var hasUniversalProcessCols = columns.some(function (c) {
+      return /初始费用|当年度进入个人账户|持续奖金|保单管理费|风险保险费/.test(lblOf(c));
+    });
+
     columns.forEach(function (c) {
-      if (/增额红利/.test(c.leafLabel) && !/现金价值/.test(c.leafLabel)) {
+      var lbl = lblOf(c);
+      if (/增额红利/.test(lbl) && !/现金价值/.test(lbl)) {
         compactHiddenColIndices.push(c.index);
       }
-      if (c.scenario === 'dividend' && hasDividend && /^保证(利益)?_/.test(c.leafLabel)) {
+      if (hasUniversalProcessCols && /初始费用|当年度进入个人账户|持续奖金|保单管理费|风险保险费/.test(lbl)) {
+        compactHiddenColIndices.push(c.index);
+      }
+      if (/个人账户价值/.test(lbl) && (guaranteed.cashValue !== null || dividend.cashValue !== null)) {
+        compactHiddenColIndices.push(c.index);
+      }
+      if (c.scenario === 'guaranteed' && hasGuarTotalCV && /^(年金险|主险|万能险)_.*(退保|现金价值)/.test(lbl)) {
+        compactHiddenColIndices.push(c.index);
+      }
+      if (c.scenario === 'dividend' && hasDivTotalCV && /^(年金险|主险|万能险)_.*(退保|现金价值)/.test(lbl)) {
+        compactHiddenColIndices.push(c.index);
+      }
+      if (c.scenario === 'dividend' && hasDividend && /^保证(利益)?_/.test(lbl)) {
         redundantColIndices.push(c.index);
         return;
       }
       if (c.scenario === 'guaranteed') {
-        if (/增额红利/.test(c.leafLabel)) {
+        if (/增额红利|现金红利/.test(lbl)) {
           redundantColIndices.push(c.index);
           return;
         }
-        if (/^保证(利益)?_/.test(c.leafLabel) &&
-            ((/退保|现金价值/.test(c.leafLabel) && guaranteed.cashValue !== null && guaranteed.cashValue !== c.index) ||
-             (/身故/.test(c.leafLabel) && guaranteed.deathBenefit !== null && guaranteed.deathBenefit !== c.index))) {
+        if (/^保证(利益)?_/.test(lbl) &&
+            ((/退保|现金价值/.test(lbl) && guaranteed.cashValue !== null && guaranteed.cashValue !== c.index) ||
+             (/身故/.test(lbl) && guaranteed.deathBenefit !== null && guaranteed.deathBenefit !== c.index))) {
           redundantColIndices.push(c.index);
         }
       }
@@ -350,11 +429,14 @@
       policyYear: policyYear,
       age: age,
       annualPremium: annualPremium,
+      extraPremiumCols: extraPremiumCols,
       cumulativePremium: cumulativePremium,
       guaranteed: guaranteed,
       dividend: dividend,
       hasDividend: hasDividend,
       hasAnnuity: hasAnnuity,
+      isInterleavedLayout: Boolean(headerMeta && headerMeta.isInterleavedLayout),
+      nonGuaranteedLabel: (headerMeta && headerMeta.nonGuaranteedLabel) || '红利',
       redundantColIndices: redundantColIndices,
       compactHiddenColIndices: compactHiddenColIndices
     };
@@ -407,13 +489,15 @@
 
   function parseTable(tableEl, customMapping) {
     var headerInfo = flattenHeaderGrid(tableEl);
-    var detected = detectColumnMapping(headerInfo.columns);
+    var detected = detectColumnMapping(headerInfo.columns, headerInfo);
     var mapping = mergeMapping(detected, customMapping);
     var bodyTrs = getBodyRows(tableEl);
 
     var rows = [];
     var rawRows = [];
     var prevCumPrem = 0;
+    var prevGuarCumPrem = 0;
+    var prevDivCumPrem = 0;
     var prevGuarCumAnn = 0;
     var prevDivCumAnn = 0;
 
@@ -438,17 +522,27 @@
         ? Math.round(readCellNumber(cells, mapping.age))
         : (Number.isFinite(ageAttr) ? ageAttr : null);
       if ((age === null || age === 0) && Number.isFinite(ageAttr) && ageAttr >= 0) {
-        // Note: age 0 is valid (newborn)! Only fallback if age cell was non-numeric or missing
         if (mapping.age === null || cleanCellText(cells[mapping.age]) === '') {
           age = ageAttr;
         }
       }
 
+      var extraPremSum = 0;
+      if (mapping.extraPremiumCols && mapping.extraPremiumCols.length) {
+        for (var ep = 0; ep < mapping.extraPremiumCols.length; ep++) {
+          extraPremSum += readCellNumber(cells, mapping.extraPremiumCols[ep]);
+        }
+      }
+      var hasBaseAnnPrem = mapping.annualPremium !== null;
+      var baseAnnPrem = hasBaseAnnPrem
+        ? (readCellNumber(cells, mapping.annualPremium) + extraPremSum)
+        : 0;
+
       var cumPrem = mapping.cumulativePremium !== null
         ? readCellNumber(cells, mapping.cumulativePremium)
         : 0;
-      var annPrem = mapping.annualPremium !== null
-        ? readCellNumber(cells, mapping.annualPremium)
+      var annPrem = hasBaseAnnPrem
+        ? baseAnnPrem
         : Math.max(0, cumPrem - prevCumPrem);
 
       if (mapping.cumulativePremium === null) {
@@ -458,6 +552,24 @@
 
       // Guaranteed fields
       var gMap = mapping.guaranteed;
+      var gHasScenPrem = gMap.cumulativePremium !== null || gMap.transferPremium !== null;
+      var gScenAnnPrem = null;
+      var gScenCumPrem = null;
+      if (gHasScenPrem) {
+        gScenCumPrem = gMap.cumulativePremium !== null
+          ? readCellNumber(cells, gMap.cumulativePremium)
+          : 0;
+        if (gMap.transferPremium !== null) {
+          gScenAnnPrem = baseAnnPrem + readCellNumber(cells, gMap.transferPremium);
+        } else {
+          gScenAnnPrem = Math.max(0, gScenCumPrem - prevGuarCumPrem);
+        }
+        if (gMap.cumulativePremium === null) {
+          gScenCumPrem = prevGuarCumPrem + gScenAnnPrem;
+        }
+        prevGuarCumPrem = gScenCumPrem;
+      }
+
       var gCV = readCellNumber(cells, gMap.cashValue);
       var gDeath = readCellNumber(cells, gMap.deathBenefit);
       var gCumAnn = gMap.cumulativeAnnuity !== null
@@ -474,20 +586,48 @@
         ? readCellNumber(cells, gMap.totalLiving)
         : (gCV + gCumAnn);
 
-      // Dividend fields
+      if (mapping.cumulativePremium === null && gScenCumPrem !== null) {
+        annPrem = gScenAnnPrem;
+        cumPrem = gScenCumPrem;
+      }
+
+      // Dividend / Non-guaranteed fields
       var dData = null;
       if (mapping.hasDividend) {
         var dMap = mapping.dividend;
-        var dCV = readCellNumber(cells, dMap.cashValue);
-        var dDeath = readCellNumber(cells, dMap.deathBenefit);
+        var dHasScenPrem = dMap.cumulativePremium !== null || dMap.transferPremium !== null;
+        var dScenAnnPrem = null;
+        var dScenCumPrem = null;
+        if (dHasScenPrem) {
+          dScenCumPrem = dMap.cumulativePremium !== null
+            ? readCellNumber(cells, dMap.cumulativePremium)
+            : 0;
+          if (dMap.transferPremium !== null) {
+            dScenAnnPrem = baseAnnPrem + readCellNumber(cells, dMap.transferPremium);
+          } else {
+            dScenAnnPrem = Math.max(0, dScenCumPrem - prevDivCumPrem);
+          }
+          if (dMap.cumulativePremium === null) {
+            dScenCumPrem = prevDivCumPrem + dScenAnnPrem;
+          }
+          prevDivCumPrem = dScenCumPrem;
+        }
+
+        var dCV = dMap.cashValue !== null ? readCellNumber(cells, dMap.cashValue) : gCV;
+        var dDeath = dMap.deathBenefit !== null ? readCellNumber(cells, dMap.deathBenefit) : gDeath;
         var dBonusCV = readCellNumber(cells, dMap.bonusCashValue);
         var dCumAnn = dMap.cumulativeAnnuity !== null
           ? readCellNumber(cells, dMap.cumulativeAnnuity)
-          : 0;
+          : (dMap.cashValue === null ? gCumAnn : 0);
         var dAnnAnn = (dMap.annualAnnuity !== null || (dMap.annualAnnuityCols && dMap.annualAnnuityCols.length))
           ? readAnnuityAmount(cells, dMap)
-          : Math.max(0, dCumAnn - prevDivCumAnn);
-        if (dMap.cumulativeAnnuity === null) {
+          : (dMap.cashValue === null ? gAnnAnn : Math.max(0, dCumAnn - prevDivCumAnn));
+        if (dMap.cashValue === null && dMap.annualCashDividend !== null) {
+          dAnnAnn += readCellNumber(cells, dMap.annualCashDividend);
+        }
+        if (dMap.cashValue === null && dMap.cumulativeCashDividend !== null) {
+          dCumAnn += readCellNumber(cells, dMap.cumulativeCashDividend);
+        } else if (dMap.cumulativeAnnuity === null && dMap.cashValue !== null) {
           dCumAnn = prevDivCumAnn + dAnnAnn;
         }
         prevDivCumAnn = dCumAnn;
@@ -503,6 +643,22 @@
           deathBenefit: dDeath,
           bonusCashValue: dBonusCV
         };
+        if (dScenCumPrem !== null) {
+          dData.annualPremium = dScenAnnPrem;
+          dData.cumulativePremium = dScenCumPrem;
+        }
+      }
+
+      var gData = {
+        cashValue: gCV,
+        annualAnnuity: gAnnAnn,
+        cumulativeAnnuity: gCumAnn,
+        totalLiving: gTotalLiving,
+        deathBenefit: gDeath
+      };
+      if (gScenCumPrem !== null) {
+        gData.annualPremium = gScenAnnPrem;
+        gData.cumulativePremium = gScenCumPrem;
       }
 
       rawRows.push(rawValues);
@@ -513,13 +669,7 @@
         age: age,
         annualPremium: annPrem,
         cumulativePremium: cumPrem,
-        guaranteed: {
-          cashValue: gCV,
-          annualAnnuity: gAnnAnn,
-          cumulativeAnnuity: gCumAnn,
-          totalLiving: gTotalLiving,
-          deathBenefit: gDeath
-        },
+        guaranteed: gData,
         dividend: dData
       });
     }

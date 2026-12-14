@@ -8731,6 +8731,13 @@ html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table thead
   top: var(--ws-hdr-top-2, 68px);
 }
 
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 .in-content .mytable > table thead tr:nth-child(4) th,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 .in-content .mytable > table thead tr:nth-child(4) td,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table thead tr:nth-child(4) th,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table thead tr:nth-child(4) td {
+  top: var(--ws-hdr-top-3, 102px);
+}
+
 /* Sticky first 2 columns (保单年度, 被保险人年龄) */
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 .in-content .mytable > table .ws-sticky-col-0,
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table .ws-sticky-col-0 {
@@ -8802,6 +8809,74 @@ html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table th.ws-col-hidden,
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table td.ws-col-hidden {
   display: none !important;
+}
+
+/* Multi-table segmented switcher for 主险 + 附加万能险 */
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.ws-multi-tabs-active .zk {
+  display: none !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId .in-content.ws-table-section-hidden {
+  display: none !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .ws-multi-table-switcher {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 8px !important;
+  margin: 4px 0 14px !important;
+  padding: 6px !important;
+  background: var(--ws-surface-subtle) !important;
+  border: 1px solid var(--ws-border) !important;
+  border-radius: 12px !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .ws-multi-tab-btn {
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: var(--ws-text-secondary) !important;
+  padding: 7px 14px !important;
+  border-radius: 8px !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  transition: all 0.15s ease !important;
+  white-space: nowrap !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .ws-multi-tab-btn:hover {
+  background: rgba(255, 255, 255, 0.75) !important;
+  color: var(--ws-text) !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .ws-multi-tab-btn.ws-active {
+  background: var(--ws-surface) !important;
+  color: var(--ws-crimson) !important;
+  border-color: rgba(200, 16, 46, 0.25) !important;
+  box-shadow: var(--ws-shadow-sm) !important;
+  font-weight: 700 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .ws-multi-tab-btn.ws-multi-tab-all {
+  margin-left: auto !important;
+  font-size: 12px !important;
+}
+
+/* Surrender fee schedule table inside universal rider section */
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId .in-content [class*="mylycx_"] > table {
+  width: min(460px, 100%) !important;
+  margin: 12px auto 16px !important;
+  border-collapse: collapse !important;
+  background: var(--ws-surface) !important;
+  border: 1px solid var(--ws-border) !important;
+  font-size: 12px !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId .in-content [class*="mylycx_"] > table td {
+  border: 1px solid var(--ws-border-subtle) !important;
+  padding: 6px 10px !important;
+  color: var(--ws-text) !important;
 }
 
 /* Floating bottom dock — Private Wealth Workspace frosted surface */

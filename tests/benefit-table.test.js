@@ -720,3 +720,39 @@ test('BenefitTableEnhancer uses Bento Grid KPI layout and omits 复利 text', fu
   assert.ok(css.includes('grid-template-columns: repeat(12, minmax(0, 1fr))'), 'ws-kpi-grid must use 12-col Bento Grid layout');
   assert.ok(css.includes('grid-row: 1 / span 2;'), 'featured comparison card must span 2 rows in Bento layout');
 });
+
+test('BenefitTableEnhancer injects right-side IRR group for interleaved universal headers and isolates multi-table tabs', function () {
+  setupMockDocument();
+  var tableEl = buildDomTable(fixtures.FIXTURE_UNIVERSAL_COMBINED_HTML);
+  var parsed = TableParser.parseTable(tableEl);
+  var analysis = Finance.analyzeIllustration(parsed);
+
+  BenefitTableEnhancer._annotateTableCells(tableEl);
+  BenefitTableEnhancer._syncInjectedTableColumns(tableEl, parsed, analysis, true);
+
+  // Interleaved table must NOT inflate original metric colSpans (e.g., 退保金 stays colSpan=6, 总身故保险金 stays colSpan=2)
+  var topRow = tableEl.tHead.rows[0].children;
+  assert.equal(topRow[5].textContent, '退保金（现金价值）');
+  assert.equal(topRow[5].colSpan, 6);
+  assert.equal(topRow[6].textContent, '总身故保险金');
+  assert.equal(topRow[6].colSpan, 2);
+
+  // Right-side independent group header WonderSIS 收益率测算 (colSpan=4, rowSpan=2)
+  var groupHdr = topRow[topRow.length - 1];
+  assert.equal(groupHdr.textContent, 'WonderSIS 收益率测算');
+  assert.equal(groupHdr.colSpan, 4);
+  assert.equal(groupHdr.rowSpan, 2);
+
+  var leafRow = tableEl.tHead.rows[2].children;
+  var leafLabels = leafRow.slice(-4).map(function (c) { return c.textContent; });
+  assert.deepEqual(leafLabels, ['非保证IRR', '非保证单利', '保证IRR', '保证单利']);
+
+  // Switching to dividend-only hides guaranteed injected cols & shrinks WonderSIS group colSpan to 2
+  BenefitTableEnhancer._applyTableColumnView(tableEl, parsed, 'dividend');
+  assert.equal(groupHdr.colSpan, 2);
+  assert.equal(groupHdr.classList.contains('ws-col-hidden'), false);
+
+  // Clearing removes right-side group cleanly
+  BenefitTableEnhancer._clearInjectedCols(tableEl);
+  assert.equal(tableEl.tHead.rows[0].children.length, 7);
+});

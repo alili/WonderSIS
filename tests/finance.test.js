@@ -155,3 +155,60 @@ test('Finance.buildCashflows & realizationRate: Fixture A annuity avoids maturit
   var a0 = Finance.analyzeIllustration(parsed, { realizationRate: 0.0 });
   assert.ok(Math.abs(a0.rows[8].simulated.totalLiving - a0.rows[8].guaranteed.totalLiving) < 1e-6);
 });
+
+test('TableParser & Finance handle interleaved universal combined, universal rider, and cash dividend tables', function () {
+  // 1. 合并利益演示表：非保证/保证在 thead[1]，且转入万能账户列不计入年金流出
+  var combinedEl = fixtures.createTableFromHtml(fixtures.FIXTURE_UNIVERSAL_COMBINED_HTML);
+  var combinedParsed = TableParser.parseTable(combinedEl);
+  assert.equal(combinedParsed.mapping.hasDividend, true);
+  assert.equal(combinedParsed.mapping.isInterleavedLayout, true);
+  assert.equal(combinedParsed.mapping.nonGuaranteedLabel, '非保证');
+  assert.equal(combinedParsed.mapping.hasAnnuity, false);
+  assert.equal(combinedParsed.mapping.dividend.cashValue, 8);
+  assert.equal(combinedParsed.mapping.guaranteed.cashValue, 11);
+  assert.equal(combinedParsed.mapping.dividend.deathBenefit, 12);
+  assert.equal(combinedParsed.mapping.guaranteed.deathBenefit, 13);
+
+  var combinedAnalysis = Finance.analyzeIllustration(combinedParsed);
+  var lastComb = combinedAnalysis.rows[combinedAnalysis.rows.length - 1];
+  assert.equal(lastComb.dividend.totalLiving, 1032671);
+  assert.equal(lastComb.guaranteed.totalLiving, 675833);
+  assert.ok(lastComb.dividend.irr > 0.01 && lastComb.guaranteed.irr > 0.002);
+
+  // 2. 增利宝万能险独立表：分场景独立累计保费与转入保费，且识别过程明细精简列
+  var riderEl = fixtures.createTableFromHtml(fixtures.FIXTURE_UNIVERSAL_RIDER_HTML);
+  var riderParsed = TableParser.parseTable(riderEl);
+  assert.equal(riderParsed.mapping.hasDividend, true);
+  assert.equal(riderParsed.mapping.isInterleavedLayout, true);
+  assert.equal(riderParsed.mapping.nonGuaranteedLabel, '非保证');
+  assert.equal(riderParsed.mapping.dividend.cashValue, 19);
+  assert.equal(riderParsed.mapping.guaranteed.cashValue, 20);
+  assert.ok(riderParsed.mapping.compactHiddenColIndices.includes(8), '初始费用应被纳入精简隐藏列');
+  assert.ok(riderParsed.mapping.compactHiddenColIndices.includes(17), '个人账户价值应被纳入精简隐藏列');
+
+  var riderAnalysis = Finance.analyzeIllustration(riderParsed);
+  var lastRider = riderAnalysis.rows[riderAnalysis.rows.length - 1];
+  assert.equal(lastRider.dividend.cumulativePremium, 364958);
+  assert.equal(lastRider.guaranteed.cumulativePremium, 172600);
+  assert.equal(lastRider.dividend.totalLiving, 552371);
+  assert.equal(lastRider.guaranteed.totalLiving, 195533);
+  assert.ok(lastRider.dividend.irr > 0.02);
+  assert.ok(lastRider.guaranteed.irr > 0.005);
+
+  // 3. 传世金生现金红利独立表：识别 红利利益演示/保证利益演示 及零值保证红利冗余列
+  var mainEl = fixtures.createTableFromHtml(fixtures.FIXTURE_CASH_DIVIDEND_MAIN_HTML);
+  var mainParsed = TableParser.parseTable(mainEl);
+  assert.equal(mainParsed.mapping.hasDividend, true);
+  assert.equal(mainParsed.mapping.isInterleavedLayout, true);
+  assert.equal(mainParsed.mapping.nonGuaranteedLabel, '红利');
+  assert.equal(mainParsed.mapping.dividend.totalLiving, 4);
+  assert.equal(mainParsed.mapping.guaranteed.totalLiving, 5);
+  assert.ok(mainParsed.mapping.redundantColIndices.includes(11), '保证利益演示当年度现金红利应为冗余列');
+  assert.ok(mainParsed.mapping.redundantColIndices.includes(13), '保证利益演示累计现金红利应为冗余列');
+
+  var mainAnalysis = Finance.analyzeIllustration(mainParsed);
+  var lastMain = mainAnalysis.rows[mainAnalysis.rows.length - 1];
+  assert.equal(lastMain.dividend.totalLiving, 852855);
+  assert.equal(lastMain.guaranteed.totalLiving, 652600);
+  assert.equal(lastMain.dividend.deathBenefit, 600000);
+});

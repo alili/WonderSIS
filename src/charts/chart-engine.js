@@ -282,6 +282,7 @@
     var rows = analysis.rows;
     var hasDiv = analysis.hasDividend;
     var hasSim = analysis.hasSimulated;
+    var ngLabel = analysis.nonGuaranteedLabel || '红利';
 
     var pad = { top: 36, right: 54, bottom: 48, left: 68 };
     var plotW = Math.max(40, width - pad.left - pad.right);
@@ -293,7 +294,7 @@
     ];
 
     if (hasDiv) {
-      series.push({ key: 'dTotal', label: '红利生存总利益', color: COLORS.crimson, fill: true, getVal: function (r) { return r.dividend.totalLiving; } });
+      series.push({ key: 'dTotal', label: ngLabel + '生存总利益', color: COLORS.crimson, fill: true, getVal: function (r) { return r.dividend.totalLiving; } });
     }
     if (hasSim) {
       var simPct = Math.round((analysis.options.realizationRate || 1) * 100);
@@ -302,7 +303,7 @@
     if (opts.showDeathBenefit) {
       series.push({
         key: 'death',
-        label: hasDiv ? '红利总身故保障' : '保证身故保障',
+        label: hasDiv ? (ngLabel + '总身故保障') : '保证身故保障',
         color: '#0F766E',
         dashed: true,
         getVal: function (r) { return hasDiv && r.dividend ? r.dividend.deathBenefit : r.guaranteed.deathBenefit; }
@@ -560,6 +561,7 @@
     var allRows = analysis.rows;
     var hasDiv = analysis.hasDividend;
     var hasSim = analysis.hasSimulated;
+    var ngLabel = analysis.nonGuaranteedLabel || '红利';
 
     var startIdx = 0;
     if (opts.focusPositiveIrr) {
@@ -582,14 +584,14 @@
       { label: '保证利益 IRR', color: COLORS.amber, getVal: function (r) { return r.guaranteed.irr; } }
     ];
     if (hasDiv) {
-      series.push({ label: '红利演示 IRR', color: COLORS.crimson, getVal: function (r) { return r.dividend.irr; } });
+      series.push({ label: ngLabel + '演示 IRR', color: COLORS.crimson, getVal: function (r) { return r.dividend.irr; } });
     }
     if (hasSim) {
       series.push({ label: '模拟实现率 IRR', color: COLORS.teal, getVal: function (r) { return r.simulated.irr; } });
     }
     if (opts.showSimpleRate) {
       series.push({
-        label: hasDiv ? '红利折合单利' : '保证折合单利',
+        label: hasDiv ? (ngLabel + '折合单利') : '保证折合单利',
         color: hasDiv ? '#FB7185' : '#F59E0B',
         dashed: true,
         getVal: function (r) { return hasDiv && r.dividend ? r.dividend.simpleRate : r.guaranteed.simpleRate; }
@@ -889,6 +891,7 @@
   ChartInstance.prototype.drawMilestonesChart = function (ctx, width, height, analysis, opts, hoverIdx) {
     var ms = analysis.milestones || [];
     var hasDiv = analysis.hasDividend;
+    var ngLabel = analysis.nonGuaranteedLabel || '红利';
     if (ms.length > 8) {
       // Pick up to 8 balanced milestones including last
       var step = Math.ceil(ms.length / 8);
@@ -914,7 +917,7 @@
       { label: '累计已交保费', color: COLORS.slate },
       { label: '保证生存总利益', color: COLORS.amber }
     ];
-    if (hasDiv) legend.push({ label: '红利生存总利益', color: COLORS.crimson });
+    if (hasDiv) legend.push({ label: ngLabel + '生存总利益', color: COLORS.crimson });
     this.drawLegend(ctx, legend, pad.left, 14);
 
     var yAt = function (v) { return pad.top + plotH - ((v - bounds.min) / (bounds.max - bounds.min)) * plotH; };

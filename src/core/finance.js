@@ -143,6 +143,29 @@
     };
   }
 
+  function getScenarioRowPremiums(row, scenarioKey, realizationRate) {
+    var g = row.guaranteed || {};
+    var d = row.dividend;
+    if (scenarioKey === 'guaranteed' || !d) {
+      return Number.isFinite(g.cumulativePremium)
+        ? { annual: Number(g.annualPremium || 0), cumulative: Number(g.cumulativePremium || 0) }
+        : { annual: Number(row.annualPremium || 0), cumulative: Number(row.cumulativePremium || 0) };
+    }
+    if (scenarioKey === 'dividend') {
+      return Number.isFinite(d.cumulativePremium)
+        ? { annual: Number(d.annualPremium || 0), cumulative: Number(d.cumulativePremium || 0) }
+        : { annual: Number(row.annualPremium || 0), cumulative: Number(row.cumulativePremium || 0) };
+    }
+    if (Number.isFinite(g.cumulativePremium) && Number.isFinite(d.cumulativePremium)) {
+      var rate = Number.isFinite(realizationRate) ? realizationRate : 1.0;
+      return {
+        annual: Number(g.annualPremium || 0) + rate * (Number(d.annualPremium || 0) - Number(g.annualPremium || 0)),
+        cumulative: Number(g.cumulativePremium || 0) + rate * (Number(d.cumulativePremium || 0) - Number(g.cumulativePremium || 0))
+      };
+    }
+    return { annual: Number(row.annualPremium || 0), cumulative: Number(row.cumulativePremium || 0) };
+  }
+
   function buildCashflows(rows, targetIdx, scenarioKey, options) {
     var opts = options || {};
     var premiumTiming = opts.premiumTiming === 'end' ? 'end' : 'start';
@@ -157,9 +180,10 @@
     for (var i = 0; i <= targetIdx; i++) {
       var r = rows[i];
       var y = r.policyYear;
+      var premInfo = getScenarioRowPremiums(r, scenarioKey, realizationRate);
       var premTime = premiumTiming === 'start' ? Math.max(0, y - 1) : y;
-      if (premTime <= maxT && r.annualPremium > 0) {
-        cf[premTime] -= r.annualPremium;
+      if (premTime <= maxT && premInfo.annual > 0) {
+        cf[premTime] -= premInfo.annual;
       }
 
       if (includeAnnuityFlow) {
@@ -191,23 +215,26 @@
    * Capital-weighted equivalent simple annualized interest rate (折合单利):
    * Net Profit / Sum(AnnualPremium_i * HoldingYears_i)
    */
-  function calculateSimpleRate(rows, targetIdx, totalBenefit, options) {
+  function calculateSimpleRate(rows, targetIdx, totalBenefit, options, scenarioKey) {
     var opts = options || {};
     var premiumTiming = opts.premiumTiming === 'end' ? 'end' : 'start';
+    var realizationRate = Number.isFinite(opts.realizationRate) ? opts.realizationRate : 1.0;
     if (!rows || targetIdx < 0 || targetIdx >= rows.length) return null;
 
     var targetRow = rows[targetIdx];
     var targetYear = targetRow.policyYear;
-    var cumPrem = targetRow.cumulativePremium;
+    var targetPrem = scenarioKey ? getScenarioRowPremiums(targetRow, scenarioKey, realizationRate).cumulative : targetRow.cumulativePremium;
+    var cumPrem = targetPrem;
     if (!Number.isFinite(cumPrem) || cumPrem <= 0) return null;
 
     var weightedCapitalYears = 0;
     for (var i = 0; i <= targetIdx; i++) {
       var r = rows[i];
-      if (r.annualPremium > 0) {
+      var annPrem = scenarioKey ? getScenarioRowPremiums(r, scenarioKey, realizationRate).annual : r.annualPremium;
+      if (annPrem > 0) {
         var holding = targetYear - r.policyYear + (premiumTiming === 'start' ? 1 : 0);
         if (holding > 0) {
-          weightedCapitalYears += r.annualPremium * holding;
+          weightedCapitalYears += annPrem * holding;
         }
       }
     }
@@ -226,16 +253,19 @@
     var opts = options || {};
     var realizationRate = Number.isFinite(opts.realizationRate) ? opts.realizationRate : 1.0;
     var scen = getScenarioRow(row, scenarioKey, realizationRate);
-    var cumPrem = row.cumulativePremium;
+    var premInfo = getScenarioRowPremiums(row, scenarioKey, realizationRate);
+    var cumPrem = premInfo.cumulative;
 
     var cashflows = buildCashflows(rows, idx, scenarioKey, opts);
     var irr = calculateIRR(cashflows);
-    var simpleRate = calculateSimpleRate(rows, idx, scen.totalLiving, opts);
+    var simpleRate = calculateSimpleRate(rows, idx, scen.totalLiving, opts, scenarioKey);
     var netProfit = scen.totalLiving - cumPrem;
     var roi = cumPrem > 0 ? netProfit / cumPrem : null;
     var multiple = cumPrem > 0 ? scen.totalLiving / cumPrem : null;
 
     return {
+      annualPremium: premInfo.annual,
+      cumulativePremium: cumPrem,
       cashValue: scen.cashValue,
       annualAnnuity: scen.annualAnnuity,
       cumulativeAnnuity: scen.cumulativeAnnuity,
@@ -253,13 +283,14 @@
     for (var i = 0; i < analyzedRows.length; i++) {
       var row = analyzedRows[i];
       var m = row[scenarioKey];
-      if (m && row.cumulativePremium > 0 && m.totalLiving >= row.cumulativePremium) {
+      var refPrem = (m && Number.isFinite(m.cumulativePremium)) ? m.cumulativePremium : row.cumulativePremium;
+      if (m && refPrem > 0 && m.totalLiving >= refPrem) {
         return {
           rowIndex: i,
           policyYear: row.policyYear,
           age: row.age,
           totalLiving: m.totalLiving,
-          cumulativePremium: row.cumulativePremium
+          cumulativePremium: refPrem
         };
       }
     }
@@ -336,17 +367,26 @@
     var defaultFocusRowIndex = pickDefaultFocusIndex(analyzedRows);
     var meta = (parsed && parsed.meta) || {};
 
+    var lastRow = analyzedRows.length ? analyzedRows[analyzedRows.length - 1] : null;
+    var guarTotalPrem = lastRow && lastRow.guaranteed ? lastRow.guaranteed.cumulativePremium : 0;
+    var divTotalPrem = lastRow && lastRow.dividend ? lastRow.dividend.cumulativePremium : 0;
+    var defaultTotalPrem = meta.totalPremium || (lastRow ? lastRow.cumulativePremium : 0);
+
     return {
       options: opts,
       hasDividend: hasDividend,
       hasSimulated: hasSimulated,
       hasAnnuity: Boolean(parsed && parsed.mapping && parsed.mapping.hasAnnuity),
+      isInterleavedLayout: Boolean(parsed && parsed.mapping && parsed.mapping.isInterleavedLayout),
+      nonGuaranteedLabel: (parsed && parsed.mapping && parsed.mapping.nonGuaranteedLabel) || '红利',
       rows: analyzedRows,
       breakeven: breakeven,
       milestones: milestones,
       defaultFocusRowIndex: defaultFocusRowIndex,
       summary: {
-        totalPremium: meta.totalPremium || (analyzedRows.length ? analyzedRows[analyzedRows.length - 1].cumulativePremium : 0),
+        totalPremium: defaultTotalPrem,
+        guaranteedTotalPremium: guarTotalPrem || defaultTotalPrem,
+        dividendTotalPremium: divTotalPrem || defaultTotalPrem,
         paymentYears: meta.paymentYears || 0,
         startAge: meta.startAge,
         endAge: meta.endAge,
