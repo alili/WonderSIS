@@ -135,6 +135,13 @@
       '.ws-ac-kpi{background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #D31145;border-radius:10px;padding:10px 12px;}',
       '.ws-ac-kpi-k{font-size:11.5px;color:#64748b;font-weight:600;}',
       '.ws-ac-kpi-v{font-size:20px;font-weight:800;color:#0f172a;margin-top:3px;}',
+      '.ws-ac-kpi-row.is-compact{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;}',
+      '.ws-ac-kpi-row.is-compact .ws-ac-kpi{padding:7px 9px;border-left-width:3px;border-radius:8px;}',
+      '.ws-ac-kpi-row.is-compact .ws-ac-kpi-k{font-size:10.5px;}',
+      '.ws-ac-kpi-row.is-compact .ws-ac-kpi-v{font-size:14px;margin-top:2px;line-height:1.3;}',
+      '.ws-ac-kpi-row.is-compact .ws-ac-kpi-sub{margin-top:3px !important;font-size:10.5px !important;line-height:1.3;}',
+      '.ws-ac-kpi-row.is-compact .ws-ac-inline-status{padding:1px 6px;font-size:10px;}',
+      '@media (max-width:720px){.ws-ac-kpi-row.is-compact{grid-template-columns:repeat(2,minmax(0,1fr));}}',
       '.ws-ac-plan{border:1.5px solid #e2e8f0;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;background:#fff;}',
       '.ws-ac-plan.is-featured{border-color:#D31145;background:#fff8f9;}',
       '.ws-ac-sku{border:1.5px solid #e2e8f0;border-radius:10px;padding:9px 11px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;background:#fff;transition:transform .14s ease,box-shadow .14s ease;}',
@@ -398,8 +405,9 @@
     return '试用已到期（未订阅）';
   }
 
-  function renderQuotaSummaryKpis(snap) {
+  function renderQuotaSummaryKpis(snap, opts) {
     if (!snap || !snap.user) return '';
+    var compact = Boolean(opts && opts.compact);
     var ent = snap.entitlements || {};
     var quota = snap.poiQuota || {};
     var checkin = snap.checkin || {};
@@ -415,13 +423,13 @@
           ? ('🎁 今日生成建议书 +' + checkinReward + ' 积分')
           : ('📄 今日生成建议书 +' + checkinReward + ' 积分'));
     return [
-      '<div class="ws-ac-kpi-row">',
+      '<div class="ws-ac-kpi-row' + (compact ? ' is-compact' : '') + '">',
       '<div class="ws-ac-kpi"><div class="ws-ac-kpi-k">当前积分余额</div><div class="ws-ac-kpi-v">' + Number(snap.user.pointsBalance || 0).toLocaleString() + ' 积分</div>' +
-      '<div style="margin-top:6px;"><span id="wsAcCheckinStatus" class="ws-ac-inline-status ' + (checkedToday ? 'is-success' : 'is-info') + '">' + checkinPillText + '</span>' +
-      '<div class="ws-ac-muted" style="margin-top:4px;font-size:11px;">已连签 ' + streakDays + ' 天 · 满 ' + streakCycle + ' 天额外 +' + streakBonus + ' 积分</div></div></div>',
-      '<div class="ws-ac-kpi"><div class="ws-ac-kpi-k">建议书优化状态</div><div class="ws-ac-kpi-v" style="font-size:14px;line-height:1.4;">' + esc(statusText) + '</div></div>',
+      '<div class="ws-ac-kpi-sub" style="margin-top:6px;"><span id="wsAcCheckinStatus" class="ws-ac-inline-status ' + (checkedToday ? 'is-success' : 'is-info') + '">' + checkinPillText + '</span>' +
+      '<div class="ws-ac-muted ws-ac-kpi-sub" style="margin-top:4px;font-size:11px;">已连签 ' + streakDays + ' 天 · 满 ' + streakCycle + ' 天额外 +' + streakBonus + ' 积分</div></div></div>',
+      '<div class="ws-ac-kpi"><div class="ws-ac-kpi-k">建议书优化状态</div><div class="ws-ac-kpi-v" style="font-size:' + (compact ? '12px' : '14px') + ';line-height:1.35;">' + esc(statusText) + '</div></div>',
       '<div class="ws-ac-kpi"><div class="ws-ac-kpi-k">保单检视可用总次数</div><div class="ws-ac-kpi-v">' + Number(quota.total || 0) + ' 次</div></div>',
-      '<div class="ws-ac-kpi"><div class="ws-ac-kpi-k">检视次数明细</div><div class="ws-ac-kpi-v" style="font-size:12px;font-weight:600;line-height:1.5;">订阅 ' + Number(quota.subscriptionRemaining || 0) + ' 次 · 免费 ' + Number(quota.freeRemaining || 0) + ' 次<br>个人包 ' + Number(quota.ownPacksRemaining || 0) + ' 次 · 团队包 ' + Number(quota.sharedPacksRemaining || 0) + ' 次</div></div>',
+      '<div class="ws-ac-kpi"><div class="ws-ac-kpi-k">检视次数明细</div><div class="ws-ac-kpi-v" style="font-size:' + (compact ? '11px' : '12px') + ';font-weight:600;line-height:1.45;">订阅 ' + Number(quota.subscriptionRemaining || 0) + ' 次 · 免费 ' + Number(quota.freeRemaining || 0) + ' 次<br>个人包 ' + Number(quota.ownPacksRemaining || 0) + ' 次 · 团队包 ' + Number(quota.sharedPacksRemaining || 0) + ' 次</div></div>',
       '</div>'
     ].join('');
   }
@@ -609,7 +617,7 @@
     }).join('');
 
     return [
-      renderQuotaSummaryKpis(snap),
+      renderQuotaSummaryKpis(snap, { compact: true }),
       qrHtml,
       '<div class="ws-ac-card">',
       '<div class="ws-ac-card-title">',

@@ -979,6 +979,7 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
     const styleEl = doc.getElementById('wsAccountCenterStyles');
     assert.ok(styleEl && styleEl.textContent.includes('.ws-ac-tab{display:inline-flex;align-items:center;justify-content:center;'), 'tab text must be vertically centered');
     assert.equal(modal.querySelector('#wsAcCheckinBtn'), null, 'manual checkin button must be removed');
+    assert.ok(modal.innerHTML.includes('ws-ac-kpi-row is-compact'), 'subscription tab must render compact KPI summary row');
     assert.ok(modal.innerHTML.includes('今日生成建议书 +20 积分'), 'proposal checkin status pill must render');
     assert.ok(modal.innerHTML.includes('已连签 2 天 · 满 7 天额外 +60 积分'), 'streak progress text must render');
 
