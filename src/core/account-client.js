@@ -775,7 +775,7 @@
       : String(text || '').split('').map(function (c) { return c.charCodeAt(0) & 0xff; });
 
     var ver = 1;
-    while (ver <= 10 && utf8.length + 2 > QR_CAPACITIES_L[ver]) ver++;
+    while (ver <= 10 && utf8.length > QR_CAPACITIES_L[ver]) ver++;
     if (ver > 10) ver = 10;
 
     var totalBytes = QR_TOTAL_CODEWORDS[ver];
@@ -808,7 +808,7 @@
       padToggle = !padToggle;
     }
 
-    var blocks = ver <= 5 ? 1 : 2;
+    var blocks = ver <= 5 ? 1 : (ver <= 9 ? 2 : 4);
     var blockSize = Math.floor(dataCap / blocks);
     var extra = dataCap % blocks;
     var ecPerBlock = Math.floor(ecCount / blocks);
@@ -892,6 +892,19 @@
     }
     setFunc(size - 8, 8, true);
 
+    // Version information (Version 7..10, 18-bit Golay/BCH)
+    if (ver >= 7) {
+      var VERSION_INFO = { 7: 0x07c94, 8: 0x085bc, 9: 0x09a99, 10: 0x0a4d3 };
+      var vInfo = VERSION_INFO[ver] || 0;
+      for (var vi = 0; vi < 18; vi++) {
+        var vBit = ((vInfo >> vi) & 1) === 1;
+        var vr = Math.floor(vi / 3);
+        var vc = size - 11 + (vi % 3);
+        setFunc(vr, vc, vBit);
+        setFunc(vc, vr, vBit);
+      }
+    }
+
     // Place data bits (mask 0: (r+c)%2 === 0)
     var bitIdx = 0;
     var totalBits = allCodewords.length * 8;
@@ -914,17 +927,22 @@
       upward = !upward;
     }
 
-    // Format bits for ECC L (01) + Mask 0 (000) -> 0x77C4
+    // Format bits for ECC L (01) + Mask 0 (000) -> 0x77C4 (MSB=bit14 .. LSB=bit0)
     var fmt = 0x77c4;
     for (var fb = 0; fb < 15; fb++) {
       var darkBit = ((fmt >> fb) & 1) === 1;
+      // Copy 1 (around top-left finder):
+      // bit 0..5 -> (0..5, 8); bit 6 -> (7, 8); bit 7 -> (8, 8);
+      // bit 8 -> (8, 7); bit 9..14 -> (8, 5..0)
       if (fb < 6) mat[fb][8] = darkBit ? 1 : 0;
       else if (fb < 8) mat[fb + 1][8] = darkBit ? 1 : 0;
-      else mat[8][size - 15 + fb] = darkBit ? 1 : 0;
+      else if (fb === 8) mat[8][7] = darkBit ? 1 : 0;
+      else mat[8][14 - fb] = darkBit ? 1 : 0;
 
+      // Copy 2 (top-right horizontal & bottom-left vertical):
+      // bit 0..7 -> (8, size-1..size-8); bit 8..14 -> (size-7..size-1, 8)
       if (fb < 8) mat[8][size - 1 - fb] = darkBit ? 1 : 0;
-      else if (fb < 9) mat[8][15 - fb] = darkBit ? 1 : 0;
-      else mat[14 - fb][8] = darkBit ? 1 : 0;
+      else mat[size - 15 + fb][8] = darkBit ? 1 : 0;
     }
 
     return mat;
@@ -942,9 +960,9 @@
         }
       }
     }
-    return '<svg xmlns="http://www.w3.org/2000/svg" width="' + dim + '" height="' + dim + '" viewBox="-2 -2 ' + (n + 4) + ' ' + (n + 4) + '" shape-rendering="crispEdges">' +
-      '<rect x="-2" y="-2" width="' + (n + 4) + '" height="' + (n + 4) + '" fill="#FFFFFF"/>' +
-      '<path d="' + paths.join('') + '" fill="#111827"/>' +
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="' + dim + '" height="' + dim + '" viewBox="-4 -4 ' + (n + 8) + ' ' + (n + 8) + '" shape-rendering="crispEdges">' +
+      '<rect x="-4" y="-4" width="' + (n + 8) + '" height="' + (n + 8) + '" fill="#FFFFFF"/>' +
+      '<path d="' + paths.join('') + '" fill="#000000"/>' +
       '</svg>';
   }
 
