@@ -1028,6 +1028,12 @@ test('CreationEnhancer.enhanceLeftRail injects consistent SVG icons, hides nativ
 
     assert.equal(propLi.querySelectorAll('.ws-rail-icon').length, 1);
     assert.equal(cancelBtn.querySelectorAll('.ws-rail-logout-icon').length, 1);
+
+    assert.equal(logoLi.getAttribute('role'), 'button');
+    assert.equal(logoLi.getAttribute('title'), '返回首页');
+    global.window.location = { pathname: '/NewSIS/SIS/web/myRecommendation/myRecommendationIndex.html', href: '' };
+    logoLi.click();
+    assert.equal(global.window.location.href, '/NewSIS/SIS/web/home/home.html');
   });
 });
 

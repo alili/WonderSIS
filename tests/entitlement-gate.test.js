@@ -1015,3 +1015,112 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
     global.WonderSIS = prevWS;
   }
 });
+
+test('AccountCenter renders home membership banner with plan, points, and subscription duration', async () => {
+  const prevDoc = global.document;
+  const prevWin = global.window;
+  const prevWS = global.WonderSIS;
+
+  const makeNode = (tag) => {
+    const el = {
+      tagName: String(tag || 'DIV').toUpperCase(),
+      id: '',
+      className: '',
+      innerHTML: '',
+      children: [],
+      dataset: {},
+      parentNode: null,
+      appendChild(c) { c.parentNode = el; el.children.push(c); return c; },
+      insertBefore(c, ref) {
+        c.parentNode = el;
+        const idx = ref ? el.children.indexOf(ref) : -1;
+        if (idx >= 0) el.children.splice(idx, 0, c);
+        else el.children.unshift(c);
+        return c;
+      },
+      addEventListener() {},
+      querySelector(sel) {
+        if (sel === '.landing_page .landing_page_cont') return cont;
+        if (sel === 'ul.cle') return ul;
+        return null;
+      }
+    };
+    return el;
+  };
+
+  const body = makeNode('body');
+  const landing = makeNode('div');
+  landing.className = 'landing_page';
+  const cont = makeNode('div');
+  cont.className = 'landing_page_cont';
+  const ul = makeNode('ul');
+  ul.className = 'cle';
+  cont.appendChild(ul);
+  landing.appendChild(cont);
+  body.appendChild(landing);
+
+  const findId = (n, id) => {
+    if (n.id === id) return n;
+    for (const c of n.children || []) {
+      const f = findId(c, id);
+      if (f) return f;
+    }
+    return null;
+  };
+
+  const doc = {
+    body,
+    createElement: (tag) => makeNode(tag),
+    getElementById: (id) => findId(body, id),
+    querySelector: (sel) => {
+      if (sel === '.landing_page .landing_page_cont') return cont;
+      return null;
+    },
+    querySelectorAll: () => []
+  };
+
+  const expiresAt = Date.now() + 12 * 86400000;
+  let cachedSnap = {
+    user: { agentCode: 'CN88001', pointsBalance: 3450 },
+    entitlements: { subscriptionTier: 'pro', subscriptionExpiresAt: expiresAt, trialActive: false, trialDaysLeft: 0 },
+    poiQuota: { total: 18 }
+  };
+
+  global.document = doc;
+  global.WonderSIS = {
+    AccountClient: {
+      getCachedSnapshot: () => cachedSnap,
+      loadSession: async () => ({ token: 'tok', snapshot: cachedSnap }),
+      getCatalog: async () => ({ items: [] }),
+      refreshMe: async () => ({ token: 'tok', snapshot: cachedSnap }),
+      onSessionChange: () => () => {}
+    }
+  };
+  global.window = { document: doc, location: { pathname: '/NewSIS/SIS/web/home/home.html' }, WonderSIS: global.WonderSIS };
+
+  try {
+    delete require.cache[require.resolve('../src/features/account-center')];
+    const AccountCenter = require('../src/features/account-center');
+    AccountCenter.init('home');
+    await new Promise(r => setTimeout(r, 20));
+
+    const banner = doc.getElementById('wsHomeAccountBanner');
+    assert.ok(banner, 'home membership banner must be mounted before ul.cle');
+    assert.equal(cont.children[0], banner);
+    assert.ok(banner.innerHTML.includes('进阶会员'), 'banner must display membership tier');
+    assert.ok(banner.innerHTML.includes('3,450 积分'), 'banner must display points balance');
+    assert.ok(banner.innerHTML.includes('剩余 12 天'), 'banner must display subscription remaining days');
+    assert.ok(banner.innerHTML.includes('18 次'), 'banner must display POI quota');
+
+    AccountCenter._renderHomeMembershipBanner({
+      user: { agentCode: 'CN88001', pointsBalance: 500 },
+      entitlements: { subscriptionTier: null, trialActive: true, trialDaysLeft: 5 },
+      poiQuota: { total: 2 }
+    });
+    assert.ok(banner.innerHTML.includes('免费试用') && banner.innerHTML.includes('剩余 5 天') && banner.innerHTML.includes('500 积分'));
+  } finally {
+    global.document = prevDoc;
+    global.window = prevWin;
+    global.WonderSIS = prevWS;
+  }
+});

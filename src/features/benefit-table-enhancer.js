@@ -123,12 +123,12 @@
   }
 
   function removeStickyDisclaimerBar() {
-    if (typeof document === 'undefined') return;
+    if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
     var existing = document.getElementById(STICKY_DISCLAIMER_ID);
     if (existing && existing.parentNode) {
       existing.parentNode.removeChild(existing);
     }
-    var switchBig = document.querySelector('.tableSwitch_big');
+    var switchBig = typeof document.querySelector === 'function' ? document.querySelector('.tableSwitch_big') : null;
     if (switchBig && switchBig.classList) {
       switchBig.classList.remove('ws-has-sticky-disclaimer');
     }
@@ -139,8 +139,8 @@
   }
 
   function ensureStickyDisclaimerBar() {
-    if (typeof document === 'undefined') return null;
-    var switchBig = document.querySelector('.tableSwitch_big');
+    if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null;
+    var switchBig = typeof document.querySelector === 'function' ? document.querySelector('.tableSwitch_big') : null;
     var newContain = document.getElementById('newContain');
     var host = switchBig || newContain || document.body;
     if (!host) return null;

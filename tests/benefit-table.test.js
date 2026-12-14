@@ -574,3 +574,102 @@ test('BenefitTableEnhancer omits CSV export and age-range clear controls, and ex
     'must display full study-only compliance disclaimer text'
   );
 });
+
+test('BenefitTableEnhancer keeps disclaimer bar sticky at top of proposal page and removes when disabled', function () {
+  var makeNode = function (tag, cls, id) {
+    var node = {
+      tagName: String(tag || 'DIV').toUpperCase(),
+      id: id || '',
+      className: cls || '',
+      classList: makeClassList(cls || ''),
+      style: {},
+      dataset: {},
+      children: [],
+      parentNode: null,
+      textContent: '',
+      setAttribute: function (k, v) { if (k === 'id') node.id = v; else if (k === 'class') { node.className = v; node.classList = makeClassList(v); } },
+      appendChild: function (child) {
+        if (!child) return child;
+        child.parentNode = node;
+        node.children.push(child);
+        return child;
+      },
+      insertBefore: function (child, ref) {
+        if (!child) return child;
+        child.parentNode = node;
+        var idx = ref ? node.children.indexOf(ref) : -1;
+        if (idx >= 0) node.children.splice(idx, 0, child);
+        else node.children.unshift(child);
+        return child;
+      },
+      removeChild: function (child) {
+        var idx = node.children.indexOf(child);
+        if (idx >= 0) node.children.splice(idx, 1);
+        if (child) child.parentNode = null;
+        return child;
+      },
+      addEventListener: function () {}
+    };
+    return node;
+  };
+
+  var body = makeNode('body');
+  var switchBig = makeNode('div', 'tableSwitch_big allContain');
+  var switchInner = makeNode('div', 'tableSwitch');
+  switchBig.appendChild(switchInner);
+  var newContain = makeNode('div', 'contain widthContain allContain', 'newContain');
+  body.appendChild(switchBig);
+  body.appendChild(newContain);
+
+  var findById = function (rootNode, id) {
+    for (var i = 0; i < rootNode.children.length; i++) {
+      var c = rootNode.children[i];
+      if (c.id === id) return c;
+      var found = findById(c, id);
+      if (found) return found;
+    }
+    return null;
+  };
+
+  var doc = {
+    documentElement: { scrollHeight: 1600, clientHeight: 800, scrollTop: 0 },
+    body: body,
+    activeElement: null,
+    createElement: function (tag) { return makeNode(tag); },
+    createTextNode: function (txt) { return { nodeType: 3, nodeValue: String(txt || '') }; },
+    querySelector: function (sel) {
+      if (sel === '.tableSwitch_big') return switchBig;
+      return null;
+    },
+    querySelectorAll: function () { return []; },
+    getElementById: function (id) { return findById(body, id); },
+    addEventListener: function () {}
+  };
+
+  var origMutationObserver = global.MutationObserver;
+  global.MutationObserver = function () { return { observe: function () {}, disconnect: function () {} }; };
+  global.document = doc;
+  global.window = global;
+  global.innerHeight = 800;
+  global.scrollY = 0;
+  global.addEventListener = function () {};
+  global.location = { pathname: '/NewSIS/SIS/web/profitDemo/recommendation-new-multiple.html' };
+
+  try {
+    BenefitTableEnhancer.init({ enabled: true, modernTheme: true, tableAnalytics: false });
+    var stickyBar = doc.getElementById('wsProposalStickyDisclaimer');
+    assert.ok(stickyBar, 'sticky disclaimer bar must be mounted even without benefit table');
+    assert.equal(stickyBar.parentNode, switchBig, 'sticky disclaimer must mount inside fixed .tableSwitch_big');
+    assert.equal(switchBig.classList.contains('ws-has-sticky-disclaimer'), true);
+    assert.equal(newContain.classList.contains('ws-has-sticky-disclaimer'), true);
+    assert.ok(stickyBar.textContent.includes('本系统展示数据仅用于学习交流，请勿直接发送给客户，所有物料以公司官方版本为准'));
+
+    BenefitTableEnhancer.updateSettings({ enabled: false, modernTheme: true, tableAnalytics: false });
+    assert.equal(doc.getElementById('wsProposalStickyDisclaimer'), null, 'sticky disclaimer must be removed when disabled');
+    assert.equal(switchBig.classList.contains('ws-has-sticky-disclaimer'), false);
+    assert.equal(newContain.classList.contains('ws-has-sticky-disclaimer'), false);
+  } finally {
+    global.MutationObserver = origMutationObserver;
+    BenefitTableEnhancer._resetDockControllerForTest();
+  }
+});

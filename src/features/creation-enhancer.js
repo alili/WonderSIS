@@ -5256,6 +5256,48 @@
   var leftRailSyncTimer = null;
   var lastLeftRailSyncAt = 0;
 
+  function resolveHomeUrl() {
+    var p = typeof window !== 'undefined' && window.location && window.location.pathname
+      ? String(window.location.pathname)
+      : '';
+    var idx = p.indexOf('/NewSIS/SIS/web/');
+    if (idx !== -1) {
+      return p.slice(0, idx) + '/NewSIS/SIS/web/home/home.html';
+    }
+    return '/NewSIS/SIS/web/home/home.html';
+  }
+
+  function navigateToHome() {
+    if (typeof window === 'undefined' || !window.location) return;
+    window.location.href = resolveHomeUrl();
+  }
+
+  function bindLeftRailLogoHome(li) {
+    if (!li) return;
+    if (li.dataset && li.dataset.wsHomeBound === '1') return;
+    if (li.dataset) li.dataset.wsHomeBound = '1';
+    if (typeof li.setAttribute === 'function') {
+      li.setAttribute('role', 'button');
+      li.setAttribute('tabindex', '0');
+      li.setAttribute('title', '返回首页');
+      li.setAttribute('aria-label', '返回首页');
+    }
+    if (typeof li.addEventListener === 'function') {
+      li.addEventListener('click', function (e) {
+        if (e && typeof e.preventDefault === 'function') e.preventDefault();
+        if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+        navigateToHome();
+      });
+      li.addEventListener('keydown', function (e) {
+        if (e && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault();
+          e.stopPropagation();
+          navigateToHome();
+        }
+      });
+    }
+  }
+
   function syncLeftRailDom() {
     if (typeof document === 'undefined' || !document) return;
     if (isSyncingLeftRail) return;
@@ -5268,6 +5310,7 @@
           var li = items[i];
           if (!li || !li.classList) continue;
           if (li.classList.contains('logoArea')) {
+            bindLeftRailLogoHome(li);
             continue;
           }
           if (li.classList.contains('preOpen')) {

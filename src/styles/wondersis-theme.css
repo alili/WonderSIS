@@ -850,8 +850,15 @@ html.ws-enabled.ws-theme-on ul.left-header > li.logoArea {
   margin: 0 0 10px 0 !important;
   padding: 6px 8px !important;
   gap: 0 !important;
-  cursor: default !important;
+  cursor: pointer !important;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22) !important;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease !important;
+}
+
+html.ws-enabled.ws-theme-on ul.left-header > li.logoArea:hover {
+  background: #FFFFFF !important;
+  transform: translateY(-1px) !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3) !important;
 }
 
 html.ws-enabled.ws-theme-on ul.left-header > li.logoArea img {
@@ -8258,6 +8265,27 @@ html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .tableSwitch_big.allCo
   z-index: 144 !important;
 }
 
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .tableSwitch_big.allContain.ws-has-sticky-disclaimer {
+  padding-bottom: 8px !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .ws-proposal-sticky-disclaimer {
+  width: 100% !important;
+  max-width: 1440px;
+  margin: 8px auto 0 !important;
+  padding: 6px 12px !important;
+  box-sizing: border-box !important;
+  font-size: 12px !important;
+  line-height: 1.4 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .ws-proposal-sticky-disclaimer.ws-proposal-sticky-standalone {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 144 !important;
+  margin: 0 auto 10px !important;
+}
+
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .tableSwitch {
   width: 100% !important;
   max-width: 1440px;
@@ -8332,6 +8360,11 @@ html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #newContain.contain.wi
   background: var(--ws-bg) !important;
   background-color: var(--ws-bg) !important;
   box-sizing: border-box !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #newContain.ws-has-sticky-disclaimer,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #newContain.contain.widthContain.allContain.ws-has-sticky-disclaimer {
+  padding-top: 108px !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #newContain > .content {
