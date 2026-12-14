@@ -429,6 +429,8 @@ test('wondersis-theme.css constrains .print_div floating dock on narrow viewport
   assert.ok(css.includes('flex-wrap: wrap !important'), '.print_div must wrap buttons cleanly on narrow screens');
   assert.ok(css.includes('white-space: normal !important'), 'thead th must allow wrapping long header text');
   assert.ok(css.includes('width: 84px !important'), 'leaf thead th must enforce compact column width');
+  assert.ok(css.includes('background: rgba(255, 255, 255, 0.94) !important'), '.print_div must match frosted workspace surface');
+  assert.ok(css.includes('background: var(--ws-crimson) !important'), '.print_div primary action must use global crimson accent');
 });
 
 test('formatNonNegativePercent hides negative IRR/simpleRate as - for KPI cards and table cells', function () {

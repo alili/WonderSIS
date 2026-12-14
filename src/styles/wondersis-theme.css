@@ -8669,7 +8669,7 @@ html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table td.ws
   display: none !important;
 }
 
-/* Floating bottom dock */
+/* Floating bottom dock — Private Wealth Workspace frosted surface */
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .print_div {
   position: fixed !important;
   bottom: 14px !important;
@@ -8678,11 +8678,12 @@ html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .print_div {
   transform: translateX(-50%) !important;
   width: max-content !important;
   max-width: calc(100vw - 116px) !important;
-  background: rgba(20, 24, 33, 0.92) !important;
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 999px !important;
-  padding: 8px 18px !important;
+  background: rgba(255, 255, 255, 0.94) !important;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--ws-border) !important;
+  border-radius: 14px !important;
+  padding: 8px 12px !important;
   display: flex !important;
   flex-wrap: wrap !important;
   justify-content: center !important;
@@ -8690,7 +8691,7 @@ html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .print_div {
   gap: 8px !important;
   box-sizing: border-box !important;
   z-index: 150 !important;
-  box-shadow: 0 12px 30px rgba(20, 24, 33, 0.25) !important;
+  box-shadow: var(--ws-shadow-md), 0 0 0 1px rgba(20, 24, 33, 0.03) !important;
   transition: opacity 0.24s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1) !important;
   will-change: opacity, transform;
 }
@@ -8706,8 +8707,57 @@ html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .print_div > * {
   float: none !important;
   margin: 0 !important;
   white-space: nowrap !important;
-  border-radius: 999px !important;
+  border-radius: 9px !important;
   font-size: 12.5px !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .print_div > a,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .print_div > button,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .print_div > input[type="button"],
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .print_div > input[type="submit"] {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 34px !important;
+  line-height: 32px !important;
+  padding: 0 16px !important;
+  background: var(--ws-surface-subtle) !important;
+  color: var(--ws-text) !important;
+  border: 1px solid var(--ws-border) !important;
+  font-weight: 600 !important;
+  text-decoration: none !important;
+  cursor: pointer !important;
+  box-sizing: border-box !important;
+  box-shadow: none !important;
+  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.14s ease, box-shadow 0.14s ease !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .print_div > a:hover,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .print_div > button:hover,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .print_div > input[type="button"]:hover,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .print_div > input[type="submit"]:hover {
+  background: var(--ws-surface) !important;
+  border-color: #C9C5BE !important;
+  color: var(--ws-text) !important;
+  transform: translateY(-1px);
+  box-shadow: var(--ws-shadow-sm) !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .print_div > a:first-child,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .print_div > button:first-child,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .print_div > input[type="button"]:first-child {
+  background: var(--ws-crimson) !important;
+  border-color: var(--ws-crimson) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 4px 10px rgba(200, 16, 46, 0.22) !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .print_div > a:first-child:hover,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .print_div > button:first-child:hover,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .print_div > input[type="button"]:first-child:hover {
+  background: var(--ws-crimson-dark) !important;
+  border-color: var(--ws-crimson-dark) !important;
+  color: #FFFFFF !important;
 }
 
 @media (max-width: 780px) {
@@ -8715,6 +8765,14 @@ html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .print_div > * {
     bottom: 10px !important;
     padding: 6px 8px !important;
     gap: 6px !important;
-    border-radius: 16px !important;
+    border-radius: 12px !important;
+  }
+  html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .print_div > a,
+  html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .print_div > button,
+  html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .print_div > input[type="button"] {
+    height: 32px !important;
+    line-height: 30px !important;
+    padding: 0 12px !important;
+    font-size: 12px !important;
   }
 }
