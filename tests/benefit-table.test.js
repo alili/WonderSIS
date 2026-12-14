@@ -710,3 +710,11 @@ test('wondersis-components.css enlarges range slider thumb for iPad touch ergono
   assert.ok(css.includes('width: 26px !important;') && css.includes('height: 26px !important;'), 'slider thumb must be enlarged to at least 26px');
   assert.ok(css.includes('@media (pointer: coarse)') && css.includes('width: 30px !important;'), 'coarse pointer devices (iPad) must get 30px slider thumb');
 });
+
+test('BenefitTableEnhancer uses Bento Grid KPI layout and omits 复利 text', function () {
+  var enhancerSrc = fs.readFileSync(path.join(ROOT, 'src/features/benefit-table-enhancer.js'), 'utf8');
+  var css = fs.readFileSync(path.join(ROOT, 'src/styles/wondersis-components.css'), 'utf8');
+  assert.equal(enhancerSrc.indexOf('复利'), -1, 'benefit-table-enhancer must not contain 复利 wording');
+  assert.ok(css.includes('grid-template-columns: repeat(12, minmax(0, 1fr))'), 'ws-kpi-grid must use 12-col Bento Grid layout');
+  assert.ok(css.includes('grid-row: 1 / span 2;'), 'featured comparison card must span 2 rows in Bento layout');
+});

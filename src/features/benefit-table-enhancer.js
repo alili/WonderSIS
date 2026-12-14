@@ -1463,7 +1463,7 @@
         var activeDiv = analysis.hasSimulated && curRow.simulated ? curRow.simulated : curRow.dividend;
         var simSuffix = analysis.hasSimulated ? ' (按' + Math.round(state.calcOptions.realizationRate * 100) + '%实现率)' : '';
         kpiGrid.appendChild(createEl('div', { className: 'ws-kpi-card ws-kpi-accent' }, [
-          createEl('div', { className: 'ws-kpi-label', textContent: curRow.age + '岁 · 红利 IRR (复利)' + simSuffix }),
+          createEl('div', { className: 'ws-kpi-label', textContent: curRow.age + '岁 · 红利 IRR' + simSuffix }),
           createEl('div', { className: 'ws-kpi-value', textContent: formatNonNegativePercent(activeDiv.irr) }),
           createEl('div', {
             className: 'ws-kpi-sub',
@@ -1474,7 +1474,7 @@
 
       // Card 3: Guaranteed IRR
       kpiGrid.appendChild(createEl('div', { className: 'ws-kpi-card ws-kpi-amber' }, [
-        createEl('div', { className: 'ws-kpi-label', textContent: curRow.age + '岁 · 保证利益 IRR (复利)' }),
+        createEl('div', { className: 'ws-kpi-label', textContent: curRow.age + '岁 · 保证利益 IRR' }),
         createEl('div', { className: 'ws-kpi-value', textContent: formatNonNegativePercent(curRow.guaranteed.irr) }),
         createEl('div', {
           className: 'ws-kpi-sub',
@@ -1595,7 +1595,7 @@
       var fname = Exporter.buildSafeFilename(latestMeta, state.parsed, 'jpg');
       var modeNames = {
         growth: '利益成长演示曲线',
-        irr: 'IRR 复利与折合单利走势图',
+        irr: 'IRR 与折合单利走势图',
         cashflow: '保费与现金流分布图',
         milestones: '关键里程碑收益对比图'
       };
