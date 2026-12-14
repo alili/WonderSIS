@@ -283,6 +283,8 @@
     return '\uFEFF' + lines.join('\r\n');
   }
 
+  var EXCEL_DISCLAIMER_TEXT = '本文档仅用于交流学习，请勿作为展业资料直接发送给客户';
+
   /**
    * Style indices in xl/styles.xml:
    * 0: Default body (Calibri/PingFang, 10pt)
@@ -301,6 +303,7 @@
    * 13: Breakeven Highlight Percent (#ECFDF5 fill, bold #065F46)
    * 14: Bold Label Key (#F3F4F6 fill, bold #111827)
    * 15: Summary Value Left (#FFFFFF, #111827)
+   * 16: Study Disclaimer Banner (#FFFBEB fill, bold #92400E, left)
    */
   function buildStylesXml() {
     return [
@@ -311,14 +314,15 @@
       '    <numFmt numFmtId="165" formatCode="0.00%"/>',
       '    <numFmt numFmtId="166" formatCode="0.00&quot;x&quot;"/>',
       '  </numFmts>',
-      '  <fonts count="5">',
+      '  <fonts count="6">',
       '    <font><sz val="10"/><color rgb="FF111827"/><name val="Microsoft YaHei"/></font>',
       '    <font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Microsoft YaHei"/></font>',
       '    <font><b/><sz val="10"/><color rgb="FF7F1D1D"/><name val="Microsoft YaHei"/></font>',
       '    <font><b/><sz val="10"/><color rgb="FF065F46"/><name val="Microsoft YaHei"/></font>',
       '    <font><b/><sz val="10"/><color rgb="FF111827"/><name val="Microsoft YaHei"/></font>',
+      '    <font><b/><sz val="10"/><color rgb="FF92400E"/><name val="Microsoft YaHei"/></font>',
       '  </fonts>',
-      '  <fills count="7">',
+      '  <fills count="8">',
       '    <fill><patternFill patternType="none"/></fill>',
       '    <fill><patternFill patternType="gray125"/></fill>',
       '    <fill><patternFill patternType="solid"><fgColor rgb="FFC8102E"/></patternFill></fill>',
@@ -326,6 +330,7 @@
       '    <fill><patternFill patternType="solid"><fgColor rgb="FFF9FAFB"/></patternFill></fill>',
       '    <fill><patternFill patternType="solid"><fgColor rgb="FF1E293B"/></patternFill></fill>',
       '    <fill><patternFill patternType="solid"><fgColor rgb="FFECFDF5"/></patternFill></fill>',
+      '    <fill><patternFill patternType="solid"><fgColor rgb="FFFFFBEB"/></patternFill></fill>',
       '  </fills>',
       '  <borders count="2">',
       '    <border><left/><right/><top/><bottom/><diagonal/></border>',
@@ -340,7 +345,7 @@
       '  <cellStyleXfs count="1">',
       '    <xf numFmtId="0" fontId="0" fillId="0" borderId="0"/>',
       '  </cellStyleXfs>',
-      '  <cellXfs count="16">',
+      '  <cellXfs count="17">',
       '    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" applyBorder="1"/>',
       '    <xf numFmtId="0" fontId="1" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>',
       '    <xf numFmtId="0" fontId="2" fillId="3" borderId="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>',
@@ -357,6 +362,7 @@
       '    <xf numFmtId="165" fontId="3" fillId="6" borderId="1" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>',
       '    <xf numFmtId="0" fontId="4" fillId="4" borderId="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>',
       '    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>',
+      '    <xf numFmtId="0" fontId="5" fillId="7" borderId="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>',
       '  </cellXfs>',
       '  <cellStyles count="1">',
       '    <cellStyle name="Normal" xfId="0" builtinId="0"/>',
@@ -365,7 +371,8 @@
     ].join('\n');
   }
 
-  function computeHeaderMerges(headerGrid, totalHeaderRows, origColCount, calcCols) {
+  function computeHeaderMerges(headerGrid, totalHeaderRows, origColCount, calcCols, rowOffset) {
+    var offset = rowOffset || 0;
     // Build combined header matrix of [totalHeaderRows][totalCols]
     var totalCols = origColCount + calcCols.length;
     var matrix = [];
@@ -433,7 +440,7 @@
           }
         }
         if (rEnd > r0 || cEnd > c0) {
-          merges.push(makeCellRef(r0 + 1, c0) + ':' + makeCellRef(rEnd + 1, cEnd));
+          merges.push(makeCellRef(r0 + 1 + offset, c0) + ':' + makeCellRef(rEnd + 1 + offset, cEnd));
         }
       }
     }
@@ -451,7 +458,8 @@
       headerGrid = [origCols.map(function (c) { return c.leafLabel || ''; })];
     }
 
-    var hdr = computeHeaderMerges(headerGrid, headerRowCount, origCols.length, calcCols);
+    var disclaimerRowCount = 1;
+    var hdr = computeHeaderMerges(headerGrid, headerRowCount, origCols.length, calcCols, disclaimerRowCount);
     var totalCols = origCols.length + calcCols.length;
     var rawRows = (parsed && parsed.rawRows) || [];
     var analyzedRows = (analysis && analysis.rows) || [];
@@ -477,9 +485,22 @@
     colsXml += '</cols>';
 
     var rowsXml = [];
+    // Row 1: Compliance disclaimer banner
+    var disclaimerCells = [];
+    for (var dc = 0; dc < totalCols; dc++) {
+      disclaimerCells.push(renderCellXml(1, dc, dc === 0 ? EXCEL_DISCLAIMER_TEXT : '', 16));
+    }
+    rowsXml.push('<row r="1" ht="22" customHeight="1">' + disclaimerCells.join('') + '</row>');
+
+    var merges = [];
+    if (totalCols > 1) {
+      merges.push(makeCellRef(1, 0) + ':' + makeCellRef(1, totalCols - 1));
+    }
+    merges = merges.concat(hdr.merges);
+
     // Header rows
     for (var r = 0; r < hdr.matrix.length; r++) {
-      var rowNum = r + 1;
+      var rowNum = disclaimerRowCount + r + 1;
       var styleId = r === 0 ? 1 : 2;
       var cells = [];
       for (var c = 0; c < totalCols; c++) {
@@ -490,7 +511,7 @@
 
     // Data rows
     for (var i = 0; i < analyzedRows.length; i++) {
-      var dataRowNum = headerRowCount + i + 1;
+      var dataRowNum = disclaimerRowCount + headerRowCount + i + 1;
       var isZebra = i % 2 === 1;
       var raw = rawRows[i] || [];
       var aRow = analyzedRows[i];
@@ -530,21 +551,22 @@
     }
 
     var mergesXml = '';
-    if (hdr.merges.length > 0) {
-      mergesXml = '<mergeCells count="' + hdr.merges.length + '">' +
-        hdr.merges.map(function (ref) { return '<mergeCell ref="' + ref + '"/>'; }).join('') +
+    if (merges.length > 0) {
+      mergesXml = '<mergeCells count="' + merges.length + '">' +
+        merges.map(function (ref) { return '<mergeCell ref="' + ref + '"/>'; }).join('') +
         '</mergeCells>';
     }
 
     var freezeCol = 2;
-    var topLeftAfterFreeze = makeCellRef(headerRowCount + 1, freezeCol);
+    var freezeRowCount = disclaimerRowCount + headerRowCount;
+    var topLeftAfterFreeze = makeCellRef(freezeRowCount + 1, freezeCol);
 
     return [
       '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
       '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">',
       '  <sheetViews>',
       '    <sheetView workbookViewId="0">',
-      '      <pane xSplit="' + freezeCol + '" ySplit="' + headerRowCount + '" topLeftCell="' + topLeftAfterFreeze + '" activePane="bottomRight" state="frozen"/>',
+      '      <pane xSplit="' + freezeCol + '" ySplit="' + freezeRowCount + '" topLeftCell="' + topLeftAfterFreeze + '" activePane="bottomRight" state="frozen"/>',
       '    </sheetView>',
       '  </sheetViews>',
       '  <sheetFormatPr defaultRowHeight="19"/>',
@@ -568,10 +590,11 @@
     var rowsXml = [];
     var r = 1;
 
-    function addBanner(text, spanCols) {
+    function addBanner(text, spanCols, styleId) {
+      var st = styleId || 11;
       var cells = [];
       for (var c = 0; c < spanCols; c++) {
-        cells.push(renderCellXml(r, c, c === 0 ? text : '', 11));
+        cells.push(renderCellXml(r, c, c === 0 ? text : '', st));
       }
       rowsXml.push('<row r="' + r + '" ht="24" customHeight="1">' + cells.join('') + '</row>');
       var ref = makeCellRef(r, 0) + ':' + makeCellRef(r, spanCols - 1);
@@ -581,6 +604,7 @@
 
     var merges = [];
     var spanCols = hasDividend ? 11 : 7;
+    merges.push(addBanner(EXCEL_DISCLAIMER_TEXT, spanCols, 16));
     merges.push(addBanner('WonderSIS 计划书收益率与核心指标摘要', spanCols));
 
     var infoPairs = [
