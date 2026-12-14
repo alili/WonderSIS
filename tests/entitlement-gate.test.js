@@ -975,7 +975,8 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
       'pack and recharge tiers must apply distinct promo color themes'
     );
     assert.ok(modal.innerHTML.includes('ws-ac-direct-pay'), 'subscription and pack must support direct payment');
-    assert.ok(modal.innerHTML.includes('不支持混合支付'), 'must clearly state mixed payment is not supported');
+    assert.ok(modal.innerHTML.includes('<span>订阅方案</span>'), 'subscription title must omit parenthetical note');
+    assert.ok(modal.innerHTML.includes('<span>购买保单检视补充包</span>') && modal.innerHTML.includes('ws-ac-pack-inline-inputs'), 'pack inputs must sit inline behind pack title');
     assert.ok(modal.innerHTML.includes('微信直付 ¥29') && modal.innerHTML.includes('微信直付 ¥65'), 'monthly direct pay buttons must display CNY prices');
     const styleEl = doc.getElementById('wsAccountCenterStyles');
     assert.ok(styleEl && styleEl.textContent.includes('.ws-ac-tab{display:inline-flex;align-items:center;justify-content:center;'), 'tab text must be vertically centered');
