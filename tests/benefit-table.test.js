@@ -616,8 +616,21 @@ test('BenefitTableEnhancer keeps disclaimer bar sticky at top of proposal page a
   var body = makeNode('body');
   var switchBig = makeNode('div', 'tableSwitch_big allContain');
   var switchInner = makeNode('div', 'tableSwitch');
+  var tabUl = makeNode('ul', 'cle');
+  var tabCover = makeNode('li', '', 'wsTabCover');
+  tabCover.textContent = '首页';
+  tabCover.getAttribute = function (k) { return k === 'style' ? (tabCover._styleAttr || '') : ''; };
+  var tabBenefit = makeNode('li', '', 'bzlytitId');
+  tabBenefit.textContent = '保障利益表';
+  tabBenefit._styleAttr = 'border-bottom: 2px solid rgb(217, 74, 118); background: rgb(178, 179, 180);';
+  tabBenefit.getAttribute = function (k) { return k === 'style' ? (tabBenefit._styleAttr || '') : ''; };
+  tabUl.appendChild(tabCover);
+  tabUl.appendChild(tabBenefit);
+  switchInner.appendChild(tabUl);
   switchBig.appendChild(switchInner);
   var newContain = makeNode('div', 'contain widthContain allContain', 'newContain');
+  var bzlybg = makeNode('div', 'content', 'bzlybgId');
+  newContain.appendChild(bzlybg);
   body.appendChild(switchBig);
   body.appendChild(newContain);
 
@@ -639,9 +652,13 @@ test('BenefitTableEnhancer keeps disclaimer bar sticky at top of proposal page a
     createTextNode: function (txt) { return { nodeType: 3, nodeValue: String(txt || '') }; },
     querySelector: function (sel) {
       if (sel === '.tableSwitch_big') return switchBig;
+      if (sel === '.tableSwitch > ul.cle') return tabUl;
       return null;
     },
-    querySelectorAll: function () { return []; },
+    querySelectorAll: function (sel) {
+      if (sel === '.tableSwitch > ul.cle > li') return [tabCover, tabBenefit];
+      return [];
+    },
     getElementById: function (id) { return findById(body, id); },
     addEventListener: function () {}
   };
@@ -658,11 +675,25 @@ test('BenefitTableEnhancer keeps disclaimer bar sticky at top of proposal page a
   try {
     BenefitTableEnhancer.init({ enabled: true, modernTheme: true, tableAnalytics: false });
     var stickyBar = doc.getElementById('wsProposalStickyDisclaimer');
-    assert.ok(stickyBar, 'sticky disclaimer bar must be mounted even without benefit table');
+    assert.ok(stickyBar, 'sticky disclaimer bar must be mounted on benefit table tab');
     assert.equal(stickyBar.parentNode, switchBig, 'sticky disclaimer must mount inside fixed .tableSwitch_big');
     assert.equal(switchBig.classList.contains('ws-has-sticky-disclaimer'), true);
     assert.equal(newContain.classList.contains('ws-has-sticky-disclaimer'), true);
     assert.ok(stickyBar.textContent.includes('本系统展示数据仅用于学习交流，请勿直接发送给客户，所有物料以公司官方版本为准'));
+
+    // Switching to cover tab hides sticky disclaimer
+    tabBenefit._styleAttr = '';
+    tabCover._styleAttr = 'border-bottom: 2px solid rgb(217, 74, 118); background: rgb(178, 179, 180);';
+    bzlybg.style.display = 'none';
+    BenefitTableEnhancer.updateSettings({ enabled: true, modernTheme: true, tableAnalytics: false });
+    assert.equal(doc.getElementById('wsProposalStickyDisclaimer'), null, 'sticky disclaimer must be hidden on non-benefit tabs');
+
+    // Switching back restores sticky disclaimer, and disabling removes it
+    tabCover._styleAttr = '';
+    tabBenefit._styleAttr = 'border-bottom: 2px solid rgb(217, 74, 118); background: rgb(178, 179, 180);';
+    bzlybg.style.display = 'block';
+    BenefitTableEnhancer.updateSettings({ enabled: true, modernTheme: true, tableAnalytics: false });
+    assert.ok(doc.getElementById('wsProposalStickyDisclaimer'), 'sticky disclaimer must reappear on benefit table tab');
 
     BenefitTableEnhancer.updateSettings({ enabled: false, modernTheme: true, tableAnalytics: false });
     assert.equal(doc.getElementById('wsProposalStickyDisclaimer'), null, 'sticky disclaimer must be removed when disabled');

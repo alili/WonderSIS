@@ -138,6 +138,58 @@
     }
   }
 
+  function isBenefitTableTabActive() {
+    if (typeof document === 'undefined') return false;
+    var tabs = typeof document.querySelectorAll === 'function'
+      ? document.querySelectorAll('.tableSwitch > ul.cle > li')
+      : [];
+    var benefitTab = null;
+    var anyActiveTab = null;
+    for (var i = 0; i < tabs.length; i++) {
+      var li = tabs[i];
+      if (!li) continue;
+      var text = String(li.textContent || '').replace(/\s+/g, '').trim();
+      if (li.id === 'bzlytitId' || text === '保障利益表') {
+        benefitTab = li;
+      }
+      if (li.classList && li.classList.contains('ws-tab-active')) {
+        anyActiveTab = li;
+      }
+    }
+    if (benefitTab) {
+      if (benefitTab.classList && benefitTab.classList.contains('ws-tab-active')) {
+        return true;
+      }
+      if (anyActiveTab && anyActiveTab !== benefitTab) {
+        return false;
+      }
+    }
+    var bzlybg = typeof document.getElementById === 'function' ? document.getElementById('bzlybgId') : null;
+    if (bzlybg) {
+      if (bzlybg.style && bzlybg.style.display === 'none') return false;
+      if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+        try {
+          if (window.getComputedStyle(bzlybg).display === 'none') return false;
+        } catch (e) {}
+      }
+      return true;
+    }
+    if (anyActiveTab) {
+      return anyActiveTab === benefitTab;
+    }
+    var lyys = typeof document.getElementById === 'function' ? document.getElementById('lyysTableId') : null;
+    if (lyys && lyys.style && lyys.style.display === 'none') return false;
+    return Boolean(lyys);
+  }
+
+  function syncStickyDisclaimerVisibility(settings) {
+    if (!settings || !settings.enabled || !isBenefitTableTabActive()) {
+      removeStickyDisclaimerBar();
+      return;
+    }
+    ensureStickyDisclaimerBar();
+  }
+
   function ensureStickyDisclaimerBar() {
     if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null;
     var switchBig = typeof document.querySelector === 'function' ? document.querySelector('.tableSwitch_big') : null;
@@ -1742,7 +1794,7 @@
       return;
     }
 
-    ensureStickyDisclaimerBar();
+    syncStickyDisclaimerVisibility(settings);
 
     if (!settings.tableAnalytics) {
       destroyAllSuites();
@@ -1846,6 +1898,7 @@
     if (tabList && !tabObserver) {
       tabObserver = new MutationObserver(function () {
         syncTopTabsActiveState();
+        syncStickyDisclaimerVisibility(currentSettingsRef);
         if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
           window.requestAnimationFrame(function () {
             activeSuiteInstances.forEach(function (inst) {
