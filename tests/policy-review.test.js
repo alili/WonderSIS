@@ -4356,3 +4356,116 @@ test('Safari compatibility: bootstrap, pdf.js, and worker polyfill ReadableStrea
   const renderIdx = appSrc.indexOf('await renderFromConfig(config');
   assert.ok(parseIdx > 0 && consumeIdx > parseIdx && renderIdx > consumeIdx, 'consumePoiCredit must run after parsePdfFilesToConfig and before renderFromConfig');
 });
+
+test('Policy Review masks all client and family member names inside 保障优化 (renderInsights) in privacy mode', () => {
+  const vm = require('node:vm');
+  const appSrc = fs.readFileSync(path.join(ROOT, 'src/poi/static/app.js'), 'utf8');
+
+  const els = new Map();
+  const makeNode = (id = '') => ({
+    id,
+    innerHTML: '',
+    textContent: '',
+    style: {},
+    classList: { add() {}, remove() {}, contains: () => false, toggle() {} },
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    appendChild() {},
+    addEventListener() {},
+  });
+  for (const id of ['insights', 'todo-stats-badge', 'todo-action-filters', 'todo-export-toggle-btn', 'todo-restore-btn']) {
+    els.set(id, makeNode(id));
+  }
+
+  const fakeDoc = {
+    documentElement: { style: { setProperty() {} } },
+    body: makeNode('body'),
+    title: '',
+    getElementById: (id) => els.get(id) || null,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener() {},
+    createElement: (tag) => makeNode(tag),
+  };
+
+  const sandbox = {
+    console, Math, Date, Set, Map, Array, Object, String, Number, Boolean, JSON, RegExp,
+    parseInt, parseFloat, isNaN, encodeURIComponent, decodeURIComponent,
+    setTimeout: (fn) => { if (typeof fn === 'function') fn(); return 0; },
+    clearTimeout: () => {},
+    alert: () => {},
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    indexedDB: undefined,
+    document: fakeDoc,
+    navigator: { userAgent: 'node' },
+    location: { search: '', href: 'http://localhost/' },
+    getComputedStyle: () => ({ getPropertyValue: () => '' }),
+    addEventListener() {}, removeEventListener() {},
+    echarts: { init: () => ({ setOption() {}, resize() {}, dispose() {} }), graphic: { LinearGradient: function () {} } },
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(appSrc, sandbox);
+  vm.runInContext('globalThis.state = state; globalThis.renderInsights = renderInsights;', sandbox);
+
+  sandbox.state.model = {
+    meta: { 客户姓名: '王道含', 生成日期: '2026-12-14' },
+    family_members: [{ name: '王道含' }, { name: '张晓丽' }],
+    evaluation_summary: {
+      family_matrix: [
+        { name: '王道含', role_label: '经济支柱', statuses: { 医疗: '已覆盖', 疾病: '缺失', 身故: '缺失', 意外: '已覆盖', 节税: '缺失' }, annualFee: 12000 },
+        { name: '张晓丽', role_label: '配偶', is_discovered: true, statuses: { 医疗: '缺失', 疾病: '缺失', 身故: '—', 意外: '缺失', 节税: '—' }, annualFee: 0 },
+      ],
+    },
+    insights: [
+      {
+        title: '家庭成员「王道含（经济支柱）」保障待填充',
+        level: 'danger',
+        action_type: 'fill_family_gap',
+        member_name: '王道含',
+        desc: '已识别为 张晓丽(1份) 投保，建议补齐王道含的保障。',
+        guide: {
+          product_type: '经济支柱专属保障组合',
+          target_goal: '补齐 王道含 的基础保障拼图',
+          action: '为王道含优先配置百万医疗险。',
+          tag: '全家保障填充',
+        },
+      },
+      {
+        title: '2 份保单身故受益人为「法定」· 建议明确指定',
+        level: 'warn',
+        action_type: 'fix_beneficiary',
+        desc: '核查受益人',
+        affected_policies: [
+          { 被保人: '王道含', 公司: '友邦', 客服热线: '400-820-5588', 条款名称: '友邦传世无忧', 保单号: 'P001', 当前受益人: '法定', 处置建议: '保全指定具体受益人' },
+          { 被保人: '张晓丽', 公司: '友邦', 客服热线: '400-820-5588', 条款名称: '友邦全佑', 保单号: 'P002', 当前受益人: '李明', 处置建议: '已明确指定' },
+        ],
+      },
+    ],
+  };
+
+  sandbox.state.maskClientName = true;
+  sandbox.renderInsights();
+  const maskedHtml = els.get('insights').innerHTML;
+
+  assert.equal(maskedHtml.includes('王道含'), false, 'primary client name must be masked in 保障优化');
+  assert.equal(maskedHtml.includes('张晓丽'), false, 'family member name must be masked in 保障优化');
+  assert.equal(maskedHtml.includes('李明'), false, 'specific beneficiary name must be masked in 保障优化');
+  assert.ok(maskedHtml.includes('***'), 'masked placeholder *** must appear');
+  assert.ok(maskedHtml.includes('家庭成员「***（经济支柱）」保障待填充'), 'todo title must mask member name');
+  assert.ok(maskedHtml.includes('已识别为 ***(1份) 投保，建议补齐***的保障。'), 'todo desc must mask member names');
+  assert.ok(maskedHtml.includes('补齐 *** 的基础保障拼图'), 'todo target_goal must mask member name');
+  assert.ok(maskedHtml.includes('👤 ***'), 'member badge must mask member name');
+  assert.ok(maskedHtml.includes('>法定<'), 'statutory beneficiary label 法定 must remain visible');
+
+  // Blurring an editable field without edits in privacy mode must not overwrite original unmasked model text
+  sandbox.updateTodoField(0, 'title', { innerText: '家庭成员「***（经济支柱）」保障待填充' });
+  assert.equal(sandbox.state.model.insights[0].title, '家庭成员「王道含（经济支柱）」保障待填充');
+
+  // Disabling privacy mode restores all unmasked names
+  sandbox.state.maskClientName = false;
+  sandbox.renderInsights();
+  const unmaskedHtml = els.get('insights').innerHTML;
+  assert.ok(unmaskedHtml.includes('王道含') && unmaskedHtml.includes('张晓丽') && unmaskedHtml.includes('李明'));
+});

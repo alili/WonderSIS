@@ -2054,6 +2054,58 @@ function getMaskedName(rawName) {
   return nm;
 }
 
+const MASK_NON_NAME_WORDS = new Set([
+  '本人', '客户', '团体', '家庭', '家庭方案', '成员', '法定', '法定受益人',
+  '未载明', '未指定', '空白', '无', '配偶', '子女', '父母', '父亲', '母亲',
+  '丈夫', '妻子', '老公', '老婆', '儿子', '女儿', '在案家属', '经济支柱', '—', '-',
+]);
+
+function collectKnownClientNames(m) {
+  const names = new Set();
+  const addName = (raw) => {
+    const nm = String(raw || '').trim();
+    if (!nm || nm.length < 2) return;
+    if (nm.startsWith('家庭方案') || MASK_NON_NAME_WORDS.has(nm)) return;
+    names.add(nm);
+    if (nm.includes('-')) {
+      nm.split('-').forEach((part) => {
+        const p = part.trim();
+        if (p && p.length >= 2 && !MASK_NON_NAME_WORDS.has(p)) names.add(p);
+      });
+    }
+  };
+  if (!m) return [];
+  addName(m.meta?.['客户姓名']);
+  addName(m.person?.name);
+  (m.family_members || []).forEach(mem => addName(mem?.name));
+  (m.evaluation_summary?.family_matrix || []).forEach(row => addName(row?.name));
+  (m.insights || []).forEach(it => {
+    addName(it?.member_name);
+    (it?.affected_policies || []).forEach(p => addName(p?.被保人));
+  });
+  [m.policies, m.insured_policies, m.applicant_policies].forEach(list => {
+    (list || []).forEach(p => {
+      addName(p?.被保人);
+      addName(p?.投保人);
+      addName(p?.member_name);
+    });
+  });
+  return Array.from(names).sort((a, b) => b.length - a.length);
+}
+
+function maskInsightText(text, model = state.model) {
+  const str = String(text ?? '');
+  if (!state.maskClientName || !str) return str;
+  const names = collectKnownClientNames(model);
+  let out = str;
+  for (const nm of names) {
+    if (out.includes(nm)) {
+      out = out.split(nm).join(getMaskedName(nm));
+    }
+  }
+  return out;
+}
+
 /* ---------- 客户生日与年龄智能推算管理 ---------- */
 function getClientBirthday() {
   if (state.clientBirthday !== undefined && state.clientBirthday !== null) return state.clientBirthday;
@@ -6739,6 +6791,13 @@ window.updateTodoField = function (todoIdx, fieldPath, el) {
   if (!Array.isArray(allItems) || !allItems[todoIdx] || !el) return;
   const val = el.innerText.trim();
   const item = allItems[todoIdx];
+  if (state.maskClientName) {
+    let rawVal = '';
+    if (fieldPath === 'title') rawVal = item.title || '';
+    else if (fieldPath === 'desc') rawVal = item.desc || '';
+    else if (fieldPath.startsWith('guide.')) rawVal = item.guide?.[fieldPath.slice(6)] || '';
+    if (val === maskInsightText(rawVal).trim()) return;
+  }
   if (fieldPath === 'title') {
     item.title = val;
   } else if (fieldPath === 'desc') {
@@ -6982,7 +7041,7 @@ function renderInsights() {
             <tbody>
               ${fm.map(row => `
                 <tr>
-                  <td><b>${esc(row.name)}</b>${row.is_discovered ? ' <span class="fm-sub-tag">在案家属</span>' : ''}</td>
+                  <td><b>${esc(getMaskedName(row.name))}</b>${row.is_discovered ? ' <span class="fm-sub-tag">在案家属</span>' : ''}</td>
                   <td>${esc(row.role_label || '成员')}</td>
                   <td><span class="fm-pill ${pillCls(row.statuses?.医疗)}">${esc(row.statuses?.医疗 || '—')}</span></td>
                   <td><span class="fm-pill ${pillCls(row.statuses?.疾病)}">${esc(row.statuses?.疾病 || '—')}</span></td>
@@ -7015,6 +7074,17 @@ function renderInsights() {
         </div>
       </div>
     `;
+  };
+
+  const formatBeneficiary = (rawBen) => {
+    const ben = String(rawBen || '未载明').trim() || '未载明';
+    if (!state.maskClientName) return ben;
+    const maskedByKnown = maskInsightText(ben);
+    if (maskedByKnown !== ben) return maskedByKnown;
+    if (/法定|未载明|未指定|空白|本人|指定|配偶|父母|子女|丈夫|妻子|父亲|母亲|儿子|女儿|顺位|^无$/.test(ben)) {
+      return ben;
+    }
+    return getMaskedName(ben);
   };
 
   // 涉及保单明细微表（用于退保精简、修改受益人；同一个待办内同保司电话合并展示一次）
@@ -7070,7 +7140,7 @@ function renderInsights() {
           <tbody>
             ${groups.map(grp => grp.items.map((p, itemIdx) => `
               <tr>
-                <td>${esc(p.被保人 || '本人')}</td>
+                <td>${esc(getMaskedName(p.被保人 || '本人'))}</td>
                 ${itemIdx === 0 ? `
                 <td${grp.items.length > 1 ? ` rowspan="${grp.items.length}" class="todo-insurer-merged-cell"` : ''}>
                   <div>${esc(grp.company || '在案保司')}</div>
@@ -7080,7 +7150,7 @@ function renderInsights() {
                   <div style="font-weight:600;color:var(--ink);">${esc(p.条款名称 || '—')}</div>
                   <div class="todo-policy-no">${esc(p.保单号 || '—')}</div>
                 </td>
-                ${isBen ? `<td><span class="todo-ben-pill">${esc(p.当前受益人 || '未载明')}</span></td>` : ''}
+                ${isBen ? `<td><span class="todo-ben-pill">${esc(formatBeneficiary(p.当前受益人))}</span></td>` : ''}
                 ${isTrim ? `
                   <td>
                     <div>已交 ${p.已交保费 > 0 ? esc(fmtGapVal(p.已交保费, '元')) : '—'} / 现价 ${p.现金价值 > 0 ? esc(fmtGapVal(p.现金价值, '元')) : '0元'}</div>
@@ -7103,12 +7173,12 @@ function renderInsights() {
       <div class="insight-guide-box">
         <div class="guide-header-row">
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-            <span class="guide-type-badge">🎯 建议动作/险种：<span class="todo-editable" contenteditable="true" data-poi-blur="updateTodoField" data-idx="${todoIdx}" data-field="guide.product_type" title="点击修改建议补充险种">${esc(guide.product_type)}</span></span>
-            ${guide.tag ? `<span class="insight-badge todo-editable" contenteditable="true" data-poi-blur="updateTodoField" data-idx="${todoIdx}" data-field="guide.tag" title="点击修改标签">${esc(guide.tag)}</span>` : ''}
+            <span class="guide-type-badge">🎯 建议动作/险种：<span class="todo-editable" contenteditable="true" data-poi-blur="updateTodoField" data-idx="${todoIdx}" data-field="guide.product_type" title="点击修改建议补充险种">${esc(maskInsightText(guide.product_type))}</span></span>
+            ${guide.tag ? `<span class="insight-badge todo-editable" contenteditable="true" data-poi-blur="updateTodoField" data-idx="${todoIdx}" data-field="guide.tag" title="点击修改标签">${esc(maskInsightText(guide.tag))}</span>` : ''}
           </div>
-          ${guide.target_goal ? `<span class="guide-goal-tag">🎯 配置目标：<span class="todo-editable" contenteditable="true" data-poi-blur="updateTodoField" data-idx="${todoIdx}" data-field="guide.target_goal" title="点击修改配置目标">${esc(guide.target_goal)}</span></span>` : ''}
+          ${guide.target_goal ? `<span class="guide-goal-tag">🎯 配置目标：<span class="todo-editable" contenteditable="true" data-poi-blur="updateTodoField" data-idx="${todoIdx}" data-field="guide.target_goal" title="点击修改配置目标">${esc(maskInsightText(guide.target_goal))}</span></span>` : ''}
         </div>
-        ${guide.action ? `<div class="guide-action-text">💡 <b>具体行为指导 (Action Plan)：</b><span class="todo-editable" contenteditable="true" data-poi-blur="updateTodoField" data-idx="${todoIdx}" data-field="guide.action" title="点击修改具体行为指导">${esc(guide.action)}</span></div>` : ''}
+        ${guide.action ? `<div class="guide-action-text">💡 <b>具体行为指导 (Action Plan)：</b><span class="todo-editable" contenteditable="true" data-poi-blur="updateTodoField" data-idx="${todoIdx}" data-field="guide.action" title="点击修改具体行为指导">${esc(maskInsightText(guide.action))}</span></div>` : ''}
       </div>
     `;
   };
@@ -7129,7 +7199,7 @@ function renderInsights() {
       ? `<span class="todo-action-tag type-${esc(it.action_type || 'general')}">${esc(it.action_label)}</span>`
       : '';
     const memberBadge = it.member_name
-      ? `<span class="todo-member-tag">👤 ${esc(it.member_name)}</span>`
+      ? `<span class="todo-member-tag">👤 ${esc(getMaskedName(it.member_name))}</span>`
       : '';
     return `
       <div class="insight ${isDanger ? 'danger' : 'warn'}">
@@ -7140,14 +7210,14 @@ function renderInsights() {
               <b>待办 ${num}：</b>
               ${actionBadge}
               ${memberBadge}
-              <span id="todo-title-edit-${it._todoIdx}" class="todo-editable" contenteditable="true" data-poi-blur="updateTodoField" data-idx="${it._todoIdx}" data-field="title" title="点击直接修改标题">${esc(it.title)}</span>
+              <span id="todo-title-edit-${it._todoIdx}" class="todo-editable" contenteditable="true" data-poi-blur="updateTodoField" data-idx="${it._todoIdx}" data-field="title" title="点击直接修改标题">${esc(maskInsightText(it.title))}</span>
             </span>
             ${renderTodoActions(it, isDanger)}
           </div>
-          <div class="id todo-editable" contenteditable="true" data-poi-blur="updateTodoField" data-idx="${it._todoIdx}" data-field="desc" title="点击直接修改现状诊断描述">${esc(it.desc)}</div>
+          <div class="id todo-editable" contenteditable="true" data-poi-blur="updateTodoField" data-idx="${it._todoIdx}" data-field="desc" title="点击直接修改现状诊断描述">${esc(maskInsightText(it.desc))}</div>
           ${renderGapMeter(it.gap_metrics)}
           ${renderAffectedPolicies(it.affected_policies, it.action_type)}
-          ${it.risk_warning ? `<div class="todo-risk-warning">${esc(it.risk_warning)}</div>` : ''}
+          ${it.risk_warning ? `<div class="todo-risk-warning">${esc(maskInsightText(it.risk_warning))}</div>` : ''}
           ${renderGuide(it.guide, it._todoIdx)}
         </div>
       </div>
