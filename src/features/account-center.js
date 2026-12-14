@@ -9,6 +9,7 @@
     open: false,
     activeTab: 'profile',
     billingCycle: 'monthly',
+    wechatPayMode: 'recharge',
     snapshot: null,
     catalog: null,
     packs: null,
@@ -172,8 +173,8 @@
       '.ws-ac-inline-status.is-error{background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;}',
       '.ws-ac-inline-status.is-info{background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;}',
       '.ws-ac-cycle-switch{display:inline-flex;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:9px;padding:3px;gap:4px;}',
-      '.ws-ac-cycle-btn{border:none;background:transparent;color:#475569;padding:5px 12px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:4px;}',
-      '.ws-ac-cycle-btn.active{background:#fff;color:#D31145;box-shadow:0 1px 3px rgba(15,23,42,.12);}',
+      '.ws-ac-cycle-btn,.ws-ac-paymode-btn{border:none;background:transparent;color:#475569;padding:5px 12px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:4px;}',
+      '.ws-ac-cycle-btn.active,.ws-ac-paymode-btn.active{background:#fff;color:#D31145;box-shadow:0 1px 3px rgba(15,23,42,.12);}',
       '.ws-ac-cycle-save{background:#fff1f2;color:#be123c;border-radius:999px;padding:1px 6px;font-size:10.5px;font-weight:800;}',
       '.ws-ac-toast{position:fixed;top:22px;left:50%;transform:translateX(-50%);z-index:2147483640;padding:9px 16px;border-radius:999px;font-size:13px;font-weight:700;box-shadow:0 10px 28px rgba(15,23,42,.22);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;pointer-events:none;}',
       '.ws-ac-toast.is-success{background:#065f46;color:#fff;}',
@@ -534,7 +535,6 @@
         '<strong class="ws-ac-sku-price">' + Number(pk.pointsPrice || 0).toLocaleString() + ' 积分</strong>',
         '<div class="ws-ac-sku-actions">',
         '<button type="button" class="ws-ac-btn ws-ac-btn-primary ws-ac-btn-xs ws-ac-buy-pack" data-pack="' + esc(pk.code) + '">积分购买</button>',
-        '<button type="button" class="ws-ac-btn ws-ac-btn-green ws-ac-btn-xs ws-ac-direct-pay" data-pkg="' + esc(pk.code) + '" data-kind="pack">直接支付</button>',
         '</div>',
         '</div></div>'
       ].join('');
@@ -560,6 +560,7 @@
       ].join('');
     }
 
+    var payMode = uiState.wechatPayMode === 'pack' ? 'pack' : 'recharge';
     var rechargeHtml = recharges.map(function (pkg, idx) {
       var promoClass = getPromoThemeClass(pkg, idx, 'recharge');
       return [
@@ -570,7 +571,23 @@
         '</div>',
         '<div class="ws-ac-sku-foot">',
         '<strong class="ws-ac-sku-price">¥' + (pkg.amountFen / 100).toFixed(0) + '</strong>',
-        '<button type="button" class="ws-ac-btn ws-ac-btn-primary ws-ac-btn-xs ws-ac-wechat-buy" data-pkg="' + esc(pkg.code) + '">微信充值</button>',
+        '<button type="button" class="ws-ac-btn ws-ac-btn-primary ws-ac-btn-xs ws-ac-wechat-buy" data-pkg="' + esc(pkg.code) + '">微信充积分</button>',
+        '</div></div>'
+      ].join('');
+    }).join('');
+
+    var packDirectHtml = packDefs.map(function (pk, idx) {
+      var promoClass = getPromoThemeClass(pk, idx, 'pack');
+      var directFen = Number(pk.amountFen || 0) > 0 ? Number(pk.amountFen) : Number(pk.pointsPrice || 0);
+      return [
+        '<div class="ws-ac-sku ' + promoClass + '">',
+        '<div>',
+        '<div class="ws-ac-sku-head"><span class="ws-ac-sku-name" title="' + esc(pk.name) + '">' + esc(pk.name) + '</span>' + (pk.badge ? '<span class="ws-ac-promo-badge">' + esc(pk.badge) + '</span>' : '') + '</div>',
+        '<p class="ws-ac-sku-desc" title="' + esc(pk.description) + '">' + esc(pk.description) + '</p>',
+        '</div>',
+        '<div class="ws-ac-sku-foot">',
+        '<strong class="ws-ac-sku-price">¥' + (directFen / 100).toFixed(0) + '</strong>',
+        '<button type="button" class="ws-ac-btn ws-ac-btn-green ws-ac-btn-xs ws-ac-direct-pay" data-pkg="' + esc(pk.code) + '" data-kind="pack">微信充次数</button>',
         '</div></div>'
       ].join('');
     }).join('');
@@ -594,7 +611,7 @@
       '<div class="ws-ac-grid-2">' + plansHtml + '</div>',
       '</div>',
       '<div class="ws-ac-card">',
-      '<div class="ws-ac-card-title"><span>购买保单检视补充包（永久有效 · 自动生成共享券码 · 支持积分或直接支付，不支持混合支付）</span></div>',
+      '<div class="ws-ac-card-title"><span>购买保单检视补充包（永久有效 · 自动生成共享券码 · 积分兑换）</span></div>',
       '<div class="ws-ac-pack-inputs">',
       '<div class="ws-ac-field"><label class="ws-ac-label">补充包备注名（选填）</label><input id="wsAcPackLabelInput" class="ws-ac-input" placeholder="如 营业部3月团队包"></div>',
       '<div class="ws-ac-field"><label class="ws-ac-label">默认单人可用次数上限（留空不限）</label><input id="wsAcPackLimitInput" type="number" min="1" class="ws-ac-input" placeholder="如 5"></div>',
@@ -602,8 +619,16 @@
       '<div class="ws-ac-grid-3">' + buyPackHtml + '</div>',
       '</div>',
       '<div id="wsAcRechargeSection" class="ws-ac-card">',
-      '<div class="ws-ac-card-title"><span>积分充值与卡密兑换（当前余额：' + Number(snap.user.pointsBalance || 0).toLocaleString() + ' 积分）</span></div>',
-      '<div class="ws-ac-grid-4" style="margin-bottom:8px;">' + rechargeHtml + '</div>',
+      '<div class="ws-ac-card-title">',
+      '<span>微信扫码充值与购买（当前余额：' + Number(snap.user.pointsBalance || 0).toLocaleString() + ' 积分）</span>',
+      '<div class="ws-ac-cycle-switch" role="group" aria-label="扫码充值类型">',
+      '<button type="button" class="ws-ac-paymode-btn' + (payMode === 'recharge' ? ' active' : '') + '" data-pay-mode="recharge">充积分</button>',
+      '<button type="button" class="ws-ac-paymode-btn' + (payMode === 'pack' ? ' active' : '') + '" data-pay-mode="pack">充次数（检视包）</button>',
+      '</div>',
+      '</div>',
+      (payMode === 'pack'
+        ? '<div class="ws-ac-grid-3" style="margin-bottom:8px;">' + packDirectHtml + '</div>'
+        : '<div class="ws-ac-grid-4" style="margin-bottom:8px;">' + rechargeHtml + '</div>'),
       '<div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:6px;border-top:1px solid #f1f5f9;">',
       '<input id="wsAcCardCodeInput" class="ws-ac-input" style="flex:1;min-width:200px;" placeholder="输入充值卡密，如 WS-XXXX-XXXX-XXXX">',
       '<button type="button" id="wsAcRedeemCardBtn" class="ws-ac-btn ws-ac-btn-ghost">卡密兑换</button>',
@@ -987,6 +1012,15 @@
         var nextCycle = btn.getAttribute('data-cycle') === 'yearly' ? 'yearly' : 'monthly';
         if (nextCycle === uiState.billingCycle) return;
         uiState.billingCycle = nextCycle;
+        renderModal();
+      });
+    });
+
+    overlay.querySelectorAll('.ws-ac-paymode-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var nextMode = btn.getAttribute('data-pay-mode') === 'pack' ? 'pack' : 'recharge';
+        if (nextMode === uiState.wechatPayMode) return;
+        uiState.wechatPayMode = nextMode;
         renderModal();
       });
     });

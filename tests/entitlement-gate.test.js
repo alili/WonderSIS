@@ -823,6 +823,10 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
           while ((m = cycleRe.exec(this._html)) !== null) {
             this.children.push(makeEl('button', { classes: ['ws-ac-cycle-btn'], attrs: { 'data-cycle': m[1] } }));
           }
+          const payModeRe = /class="ws-ac-paymode-btn[^"]*"\s+data-pay-mode="([^"]+)"/g;
+          while ((m = payModeRe.exec(this._html)) !== null) {
+            this.children.push(makeEl('button', { classes: ['ws-ac-paymode-btn'], attrs: { 'data-pay-mode': m[1] } }));
+          }
           if (this._html.includes('id="wsAcCheckinBtn"')) {
             this.children.push(makeEl('button', { id: 'wsAcCheckinBtn' }));
           }
@@ -876,12 +880,12 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
       { code: 'pro_monthly', category: 'subscription', name: '进阶订阅（月付）', description: '月付进阶', pointsPrice: 6900, durationDays: 30, tier: 'pro', badge: '热门' },
       { code: 'pro_yearly', category: 'subscription', name: '进阶订阅（年付）', description: '年付进阶', pointsPrice: 69000, durationDays: 365, tier: 'pro', badge: '省 17%' },
       { code: 'pack_10', category: 'pack', name: '检视补充包 · 10 次', description: '10 次共享包', pointsPrice: 4900, poiCredits: 10 },
-      { code: 'pack_30', category: 'pack', name: '检视补充包 · 30 次', description: '30 次共享包', pointsPrice: 12900, poiCredits: 30, badge: '超值' },
+      { code: 'pack_30', category: 'pack', name: '检视补充包 · 30 次', description: '30 次共享包', amountFen: 10000, pointsPrice: 11000, poiCredits: 30, badge: '超值' },
       { code: 'pack_100', category: 'pack', name: '检视补充包 · 100 次团队包', description: '100 次共享包', pointsPrice: 36000, poiCredits: 100, badge: '团队首选' },
       { code: 'recharge_10', category: 'recharge', name: '1,000 积分充值包', description: '¥10 充值', amountFen: 1000, pointsGrant: 1000 },
       { code: 'recharge_30', category: 'recharge', name: '3,200 积分充值包', description: '¥30 充值', amountFen: 3000, pointsGrant: 3200, badge: '多赠 200' },
       { code: 'recharge_100', category: 'recharge', name: '11,000 积分充值包', description: '¥100 充值', amountFen: 10000, pointsGrant: 11000, badge: '多赠 10%' },
-      { code: 'recharge_300', category: 'recharge', name: '35,000 积分团队包', description: '¥300 充值', amountFen: 30000, pointsGrant: 35000, badge: '团队推荐' },
+      { code: 'recharge_300', category: 'recharge', name: '36,000 积分团队包', description: '¥300 充值', amountFen: 30000, pointsGrant: 36000, badge: '团队推荐' },
     ],
   };
 
@@ -972,6 +976,14 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
     modal.querySelectorAll('.ws-ac-cycle-btn').find(b => b.getAttribute('data-cycle') === 'yearly').click();
     assert.ok(modal.innerHTML.includes('basic_yearly') && modal.innerHTML.includes('pro_yearly'), 'yearly plans must show after toggle');
     assert.equal(modal.innerHTML.includes('basic_monthly'), false, 'monthly plans hidden when yearly is selected');
+
+    // 验证 300元 36,000 积分、11,000 积分换 30 次，以及合并扫码「充积分 / 充次数」Tab 切换
+    assert.ok(modal.innerHTML.includes('36,000 积分团队包'), 'recharge_300 must show 36,000 points');
+    assert.ok(modal.innerHTML.includes('11,000 积分'), 'pack_30 must cost 11,000 points');
+    assert.ok(modal.innerHTML.includes('微信充积分'), 'recharge tab must show wechat recharge button');
+    modal.querySelectorAll('.ws-ac-paymode-btn').find(b => b.getAttribute('data-pay-mode') === 'pack').click();
+    assert.ok(modal.innerHTML.includes('微信充次数'), 'pack pay mode must show direct pack purchase button');
+    assert.ok(modal.innerHTML.includes('¥100'), 'pack_30 direct pay must keep ¥100 price');
 
     // 3. 邀请有礼展示工号作为邀请码
     modal.querySelectorAll('.ws-ac-tab').find(b => b.getAttribute('data-tab') === 'referral').click();

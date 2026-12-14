@@ -574,3 +574,58 @@ test('8. 每日签到 +50 积分、年付进阶每月 20 次检视、订阅与�
   assert.equal(packPaid.data.snapshot.poiQuota.ownPacksRemaining, 10);
   assert.equal(packPaid.data.snapshot.poiQuota.availablePacks[0].label, '直付团队包');
 });
+
+test('9. 300元充值36,000积分、11,000积分换30次检视且保持¥100直付', async () => {
+  const { req } = createTestHarness();
+
+  const cat = await req('GET', '/api/v1/catalog');
+  assert.equal(cat.status, 200);
+  const r300 = cat.data.items.find((i) => i.code === 'recharge_300');
+  const p30 = cat.data.items.find((i) => i.code === 'pack_30');
+  assert.equal(r300.amountFen, 30000);
+  assert.equal(r300.pointsGrant, 36000);
+  assert.equal(p30.pointsPrice, 11000);
+  assert.equal(p30.amountFen, 10000);
+
+  const u = await req('POST', '/api/v1/auth/session', { body: { agentCode: 'PRC_U1' } });
+  assert.equal(u.status, 200);
+
+  // 1. 300元充值到账 36,000 积分
+  const order300 = await req('POST', '/api/v1/pay/wechat/create', {
+    token: u.data.token,
+    body: { packageId: 'recharge_300' },
+  });
+  assert.equal(order300.status, 201);
+  assert.equal(order300.data.amountFen, 30000);
+  assert.equal(order300.data.points, 36000);
+  const paid300 = await req('POST', '/api/v1/pay/wechat/sandbox-confirm', {
+    token: u.data.token,
+    body: { outTradeNo: order300.data.outTradeNo },
+  });
+  assert.equal(paid300.status, 200);
+  assert.equal(paid300.data.snapshot.user.pointsBalance, 36000);
+
+  // 2. 用 11,000 积分兑换 30 次检视包（剩余 25,000 积分）
+  const buyPack30 = await req('POST', '/api/v1/packs/purchase', {
+    token: u.data.token,
+    body: { packCode: 'pack_30', label: '积分换30次' },
+  });
+  assert.equal(buyPack30.status, 201);
+  assert.equal(buyPack30.data.snapshot.user.pointsBalance, 25000);
+  assert.equal(buyPack30.data.snapshot.poiQuota.ownPacksRemaining, 30);
+
+  // 3. 微信扫码直付 30 次检视包保持原价 ¥100（10000 分）
+  const directPack30 = await req('POST', '/api/v1/pay/wechat/create', {
+    token: u.data.token,
+    body: { packageId: 'pack_30', label: '直付30次' },
+  });
+  assert.equal(directPack30.status, 201);
+  assert.equal(directPack30.data.amountFen, 10000);
+  const paidPack30 = await req('POST', '/api/v1/pay/wechat/sandbox-confirm', {
+    token: u.data.token,
+    body: { outTradeNo: directPack30.data.outTradeNo },
+  });
+  assert.equal(paidPack30.status, 200);
+  assert.equal(paidPack30.data.snapshot.user.pointsBalance, 25000);
+  assert.equal(paidPack30.data.snapshot.poiQuota.ownPacksRemaining, 60);
+});
