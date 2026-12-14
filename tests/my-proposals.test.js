@@ -1259,3 +1259,16 @@ test('CreationEnhancer my-proposals hides avatar and serial, merges client and p
     assert.equal(headerLeft2.querySelectorAll('.ws-batch-cb').length, 1);
   });
 });
+
+test('wondersis-theme.css preserves native hidden state on step-premium tool buttons like 赢未来保额试算', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'src/styles/wondersis-theme.css'), 'utf8');
+  assert.ok(
+    css.includes('.ws-prem-tool-btn:not([style*="display: none"]):not([style*="display:none"])'),
+    '.ws-prem-tool-btn display rule must not force-show native hidden buttons'
+  );
+  assert.equal(
+    /\.ws-prem-tool-btn\s*\{\s*display:\s*inline-flex/m.test(css),
+    false,
+    '.ws-prem-tool-btn must not have unconditional display: inline-flex'
+  );
+});
