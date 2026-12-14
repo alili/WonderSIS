@@ -881,7 +881,7 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
       { code: 'pro_yearly', category: 'subscription', name: '进阶订阅（年付）', description: '年付进阶', pointsPrice: 69000, durationDays: 365, tier: 'pro', badge: '省 17%' },
       { code: 'pack_10', category: 'pack', name: '检视补充包 · 10 次', description: '10 次共享包', pointsPrice: 4900, poiCredits: 10 },
       { code: 'pack_30', category: 'pack', name: '检视补充包 · 30 次', description: '30 次共享包', amountFen: 10000, pointsPrice: 11000, poiCredits: 30, badge: '超值' },
-      { code: 'pack_100', category: 'pack', name: '检视补充包 · 100 次团队包', description: '100 次共享包', pointsPrice: 36000, poiCredits: 100, badge: '团队首选' },
+      { code: 'pack_100', category: 'pack', name: '检视补充包 · 100 次团队包', description: '100 次共享包', amountFen: 30000, pointsPrice: 33000, poiCredits: 100, badge: '团队首选' },
       { code: 'recharge_10', category: 'recharge', name: '1,000 积分充值包', description: '¥10 充值', amountFen: 1000, pointsGrant: 1000 },
       { code: 'recharge_30', category: 'recharge', name: '3,200 积分充值包', description: '¥30 充值', amountFen: 3000, pointsGrant: 3200, badge: '多赠 200' },
       { code: 'recharge_100', category: 'recharge', name: '11,000 积分充值包', description: '¥100 充值', amountFen: 10000, pointsGrant: 11000, badge: '多赠 10%' },
@@ -981,9 +981,10 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
     assert.ok(modal.innerHTML.includes('36,000 积分团队包'), 'recharge_300 must show 36,000 points');
     assert.ok(modal.innerHTML.includes('11,000 积分'), 'pack_30 must cost 11,000 points');
     assert.ok(modal.innerHTML.includes('微信充积分'), 'recharge tab must show wechat recharge button');
+    assert.ok(modal.innerHTML.includes('33,000 积分'), 'pack_100 must cost 33,000 points');
     modal.querySelectorAll('.ws-ac-paymode-btn').find(b => b.getAttribute('data-pay-mode') === 'pack').click();
     assert.ok(modal.innerHTML.includes('微信充次数'), 'pack pay mode must show direct pack purchase button');
-    assert.ok(modal.innerHTML.includes('¥100'), 'pack_30 direct pay must keep ¥100 price');
+    assert.ok(modal.innerHTML.includes('¥100') && modal.innerHTML.includes('¥300'), 'pack_30 and pack_100 direct pay must show ¥100 and ¥300');
 
     // 3. 邀请有礼展示工号作为邀请码
     modal.querySelectorAll('.ws-ac-tab').find(b => b.getAttribute('data-tab') === 'referral').click();

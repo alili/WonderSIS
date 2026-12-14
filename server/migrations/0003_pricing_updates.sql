@@ -11,3 +11,9 @@ SET description = '永久有效，11,000 积分兑换或 ¥100 直购，折合 3
     amount_fen = 10000,
     points_price = 11000
 WHERE code = 'pack_30';
+
+UPDATE pricing_catalog
+SET description = '永久有效，33,000 积分兑换或 ¥300 直购，折合 3.00 元/次，主管统一采购与成员用量看板',
+    amount_fen = 30000,
+    points_price = 33000
+WHERE code = 'pack_100';

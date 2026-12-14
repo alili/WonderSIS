@@ -582,10 +582,13 @@ test('9. 300元充值36,000积分、11,000积分换30次检视且保持¥100直�
   assert.equal(cat.status, 200);
   const r300 = cat.data.items.find((i) => i.code === 'recharge_300');
   const p30 = cat.data.items.find((i) => i.code === 'pack_30');
+  const p100 = cat.data.items.find((i) => i.code === 'pack_100');
   assert.equal(r300.amountFen, 30000);
   assert.equal(r300.pointsGrant, 36000);
   assert.equal(p30.pointsPrice, 11000);
   assert.equal(p30.amountFen, 10000);
+  assert.equal(p100.pointsPrice, 33000);
+  assert.equal(p100.amountFen, 30000);
 
   const u = await req('POST', '/api/v1/auth/session', { body: { agentCode: 'PRC_U1' } });
   assert.equal(u.status, 200);
