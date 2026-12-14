@@ -61,6 +61,28 @@
     });
   }
 
+  var STUDY_DISCLAIMER_TEXT = '本系统展示数据仅用于学习交流，请勿直接发送给客户，所有物料以公司官方版本为准';
+
+  function createStudyDisclaimerBar() {
+    return createEl('div', {
+      className: 'ws-suite-disclaimer-bar',
+      style: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: '6px',
+        padding: '7px 12px',
+        marginTop: '8px',
+        borderRadius: '8px',
+        background: '#FFFBEB',
+        border: '1px solid #FDE68A',
+        color: '#92400E',
+        fontSize: '12px',
+        fontWeight: '700'
+      },
+      textContent: '⚠️ ' + STUDY_DISCLAIMER_TEXT
+    });
+  }
+
   function createLockedSuiteForTable(blockEl, tableEl, gate) {
     var sig = computeTableSignature(tableEl);
     var state = {
@@ -104,7 +126,8 @@
           textContent: '立即开通基础订阅'
         })
       ]),
-      createPrivacyNoticeBar()
+      createPrivacyNoticeBar(),
+      createStudyDisclaimerBar()
     ]);
 
     var unlockBtn = card.querySelector('.ws-unlock-pro-btn');
@@ -891,6 +914,7 @@
 
     var body = createEl('div', { className: 'ws-suite-body' });
     body.appendChild(createPrivacyNoticeBar());
+    body.appendChild(createStudyDisclaimerBar());
 
     // KPI Grid
     var kpiGrid = createEl('div', { className: 'ws-kpi-grid' });

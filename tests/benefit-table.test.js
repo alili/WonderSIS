@@ -568,4 +568,9 @@ test('BenefitTableEnhancer omits CSV export and age-range clear controls, and ex
   assert.ok(chartSrc.includes("'image/jpeg'"), 'ChartInstance.exportJPG must encode image/jpeg');
   assert.ok(chartSrc.includes('保费倍数'), 'drawGrowthChart must render multiple reference lines on Y axis');
   assert.equal(appSrc.indexOf('slider.horizontal.3'), -1, 'iPadOS app should not render top-right floating toolbar');
+  assert.ok(enhancerSrc.includes('ws-suite-disclaimer-bar'), 'must render compliance disclaimer bar');
+  assert.ok(
+    enhancerSrc.includes('本系统展示数据仅用于学习交流，请勿直接发送给客户，所有物料以公司官方版本为准'),
+    'must display full study-only compliance disclaimer text'
+  );
 });
