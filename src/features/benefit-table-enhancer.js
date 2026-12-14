@@ -1148,7 +1148,10 @@
         showDeathBenefit: false,
         showSimpleRate: true,
         focusPositiveIrr: true,
-        focusRowIndex: 0
+        focusRowIndex: 0,
+        onFocusRowChange: function (rowIdx) {
+          syncFocusRow(rowIdx, { fromChart: true });
+        }
       },
       colView: 'all',
       rowFilter: { mode: 'all', ageMin: '', ageMax: '' },
@@ -1535,6 +1538,22 @@
       }
     }
 
+    function syncFocusRow(rowIndex, syncOpts) {
+      var rows = (state.analysis && state.analysis.rows) || [];
+      if (!Number.isFinite(rowIndex) || rowIndex < 0 || rowIndex >= rows.length) return;
+      state.focusRowIndex = rowIndex;
+      state.chartOptions.focusRowIndex = rowIndex;
+      if (ageSlider.value !== String(rowIndex)) ageSlider.value = String(rowIndex);
+      refreshKPIsAndSlider();
+      if (!(syncOpts && syncOpts.fromChart)) {
+        if (state.chartInstance && typeof state.chartInstance.setFocusRowIndex === 'function') {
+          state.chartInstance.setFocusRowIndex(rowIndex);
+        } else {
+          renderChart();
+        }
+      }
+    }
+
     function buildAgeQuickPills() {
       ageQuickPills.innerHTML = '';
       var rows = state.analysis.rows;
@@ -1563,11 +1582,7 @@
         });
         btn.dataset.idx = String(t.idx);
         btn.addEventListener('click', function () {
-          state.focusRowIndex = t.idx;
-          ageSlider.value = String(t.idx);
-          state.chartOptions.focusRowIndex = t.idx;
-          refreshKPIsAndSlider();
-          renderChart();
+          syncFocusRow(t.idx);
         });
         ageQuickPills.appendChild(btn);
       });
@@ -1604,29 +1619,10 @@
       kpiGrid.innerHTML = '';
       kpiGrid.classList.toggle('ws-kpi-grid-no-div', !analysis.hasDividend);
 
-      function jumpToRow(rowIndex, trEl) {
-        if (!Number.isFinite(rowIndex) || rowIndex < 0 || rowIndex >= rows.length) return;
-        state.focusRowIndex = rowIndex;
-        if (ageSlider.value !== String(rowIndex)) ageSlider.value = String(rowIndex);
-        state.chartOptions.focusRowIndex = rowIndex;
-        refreshKPIsAndSlider();
-        renderChart();
-        if (trEl && typeof trEl.scrollIntoView === 'function') {
-          try {
-            trEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          } catch (e) {
-            trEl.scrollIntoView();
-          }
-        }
-      }
-
-      // Card 1: Dividend / Total Benefit > Cumulative Premium Node (clickable to jump)
+      // Card 1: Dividend / Total Benefit > Cumulative Premium Node (locates focus node & chart cursor, no table jump)
       var beG = findExceedPremiumNode(rows, 'guaranteed');
       var beD = analysis.hasDividend ? findExceedPremiumNode(rows, analysis.hasSimulated ? 'simulated' : 'dividend') : null;
       var activeBe = analysis.hasDividend ? beD : beG;
-      var beSub = analysis.hasDividend
-        ? ('保证利益＞保费：' + (beG ? ('第 ' + beG.policyYear + ' 年 / ' + beG.age + '岁') : '演示期未超累计保费'))
-        : (beG ? ('届时总利益 ' + Settings.formatCurrency(beG.totalLiving, 0) + ' 元') : '累计总利益暂低于累计保费');
 
       var beValueRow = createEl('div', { className: 'ws-kpi-value-row' }, [
         createEl('span', {
@@ -1638,7 +1634,35 @@
         beValueRow.appendChild(createEl('span', { className: 'ws-kpi-pill', textContent: activeBe.age + '岁' }));
       }
       if (activeBe) {
-        beValueRow.appendChild(createEl('span', { className: 'ws-kpi-jump-hint', textContent: '点击跳转 ↗' }));
+        beValueRow.appendChild(createEl('span', { className: 'ws-kpi-jump-hint', textContent: '点击定位' }));
+      }
+
+      var beSubEl;
+      if (analysis.hasDividend && beG) {
+        beSubEl = createEl('div', {
+          className: 'ws-kpi-sub ws-kpi-sub-clickable',
+          role: 'button',
+          tabindex: '0',
+          title: '点击定位测算节点与图表游标至保证利益超保费年度（第 ' + beG.policyYear + ' 年）',
+          textContent: '保证利益＞保费：第 ' + beG.policyYear + ' 年 / ' + beG.age + '岁'
+        });
+        beSubEl.dataset.wsBeTarget = 'guaranteed';
+        beSubEl.addEventListener('click', function (e) {
+          e.stopPropagation();
+          syncFocusRow(beG.rowIndex);
+        });
+        beSubEl.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            e.stopPropagation();
+            syncFocusRow(beG.rowIndex);
+          }
+        });
+      } else {
+        var beSubText = analysis.hasDividend
+          ? '保证利益＞保费：演示期未超累计保费'
+          : (beG ? ('届时总利益 ' + Settings.formatCurrency(beG.totalLiving, 0) + ' 元') : '累计总利益暂低于累计保费');
+        beSubEl = createEl('div', { className: 'ws-kpi-sub', textContent: beSubText });
       }
 
       var beCard = createEl('div', {
@@ -1646,19 +1670,19 @@
       }, [
         createEl('div', { className: 'ws-kpi-label', textContent: analysis.hasDividend ? (ngLabel + '利益＞累计保费节点') : '总利益＞累计保费节点' }),
         beValueRow,
-        createEl('div', { className: 'ws-kpi-sub', textContent: beSub })
+        beSubEl
       ]);
       if (activeBe) {
         beCard.setAttribute('role', 'button');
         beCard.setAttribute('tabindex', '0');
-        beCard.title = '点击跳转到第 ' + activeBe.policyYear + ' 保单年度';
+        beCard.title = '点击定位测算节点与图表游标至第 ' + activeBe.policyYear + ' 保单年度';
         beCard.addEventListener('click', function () {
-          jumpToRow(activeBe.rowIndex, activeBe.trEl);
+          syncFocusRow(activeBe.rowIndex);
         });
         beCard.addEventListener('keydown', function (e) {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
-            jumpToRow(activeBe.rowIndex, activeBe.trEl);
+            syncFocusRow(activeBe.rowIndex);
           }
         });
       }
@@ -1757,10 +1781,7 @@
     }
 
     function onAgeSliderChange() {
-      state.focusRowIndex = Number(ageSlider.value);
-      state.chartOptions.focusRowIndex = state.focusRowIndex;
-      refreshKPIsAndSlider();
-      renderChart();
+      syncFocusRow(Number(ageSlider.value));
     }
     ageSlider.addEventListener('input', onAgeSliderChange);
     ageSlider.addEventListener('change', onAgeSliderChange);

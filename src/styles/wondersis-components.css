@@ -1172,6 +1172,23 @@ html.ws-enabled .ws-attr-reset-btn:disabled {
   font-variant-numeric: tabular-nums;
 }
 
+.ws-kpi-sub-clickable {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  margin-left: -7px;
+  border-radius: 6px;
+  text-decoration: underline dotted rgba(180, 83, 9, 0.45);
+  text-underline-offset: 3px;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.ws-kpi-sub-clickable:hover {
+  background: rgba(217, 119, 6, 0.12);
+  color: #92400E;
+}
+
 /* Interactive Control Strip (Stitch Screen 1) */
 .ws-controls-strip {
   display: grid;

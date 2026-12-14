@@ -100,12 +100,17 @@
 
     var self = this;
     this._onMouseMove = function (e) { self.handlePointerMove(e); };
+    this._onTouchMove = function (e) { self.handlePointerMove(e); };
+    this._onClick = function (e) { self.handlePointerMove(e); };
     this._onMouseLeave = function () {
       self.hoverIndex = -1;
       self.tooltip.style.display = 'none';
       self.render();
     };
     this.canvas.addEventListener('mousemove', this._onMouseMove);
+    this.canvas.addEventListener('click', this._onClick);
+    this.canvas.addEventListener('touchstart', this._onTouchMove, { passive: true });
+    this.canvas.addEventListener('touchmove', this._onTouchMove, { passive: true });
     this.canvas.addEventListener('mouseleave', this._onMouseLeave);
 
     if (typeof ResizeObserver !== 'undefined') {
@@ -121,9 +126,21 @@
 
   ChartInstance.prototype.destroy = function () {
     this.canvas.removeEventListener('mousemove', this._onMouseMove);
+    this.canvas.removeEventListener('click', this._onClick);
+    this.canvas.removeEventListener('touchstart', this._onTouchMove);
+    this.canvas.removeEventListener('touchmove', this._onTouchMove);
     this.canvas.removeEventListener('mouseleave', this._onMouseLeave);
     if (this._ro) this._ro.disconnect();
     if (this._onResize) window.removeEventListener('resize', this._onResize);
+  };
+
+  ChartInstance.prototype.resize = function () {
+    this.render();
+  };
+
+  ChartInstance.prototype.setFocusRowIndex = function (rowIndex) {
+    this.state.options.focusRowIndex = rowIndex;
+    this.render();
   };
 
   ChartInstance.prototype.setData = function (analysis, mode, options) {
@@ -137,11 +154,45 @@
     this.render();
   };
 
+  function getClientCoords(e) {
+    if (e && e.touches && e.touches.length > 0) {
+      return { clientX: e.touches[0].clientX, clientY: e.touches[0].clientY };
+    }
+    return { clientX: e ? e.clientX : 0, clientY: e ? e.clientY : 0 };
+  }
+
+  function findLocalRowIndex(rows, targetRowIndex) {
+    if (!Number.isFinite(targetRowIndex) || targetRowIndex === null || !rows) return -1;
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i].rowIndex === targetRowIndex) return i;
+    }
+    return -1;
+  }
+
+  function drawFocusTag(ctx, gx, padTop, plotLeft, plotWidth, row) {
+    if (!row) return;
+    var label = (row.age !== null && row.age !== undefined ? row.age + '岁' : '第' + row.policyYear + '年');
+    ctx.save();
+    ctx.font = '600 10.5px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
+    var tw = ctx.measureText(label).width + 10;
+    var tx = Math.min(Math.max(plotLeft + 2, gx - tw / 2), plotLeft + plotWidth - tw - 2);
+    var ty = Math.max(2, padTop - 19);
+    ctx.fillStyle = COLORS.crimson;
+    roundRectPath(ctx, tx, ty, tw, 16, 4);
+    ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, tx + tw / 2, ty + 8);
+    ctx.restore();
+  }
+
   ChartInstance.prototype.handlePointerMove = function (e) {
     if (!this.hitRegions.length) return;
+    var coords = getClientCoords(e);
     var rect = this.canvas.getBoundingClientRect();
-    var mx = e.clientX - rect.left;
-    var my = e.clientY - rect.top;
+    var mx = coords.clientX - rect.left;
+    var my = coords.clientY - rect.top;
 
     var bestIdx = -1;
     var bestDist = Infinity;
@@ -160,7 +211,14 @@
     }
 
     if (bestIdx !== -1) {
-      this.showTooltip(this.hitRegions[bestIdx], mx, my, rect.width, rect.height);
+      var region = this.hitRegions[bestIdx];
+      this.showTooltip(region, mx, my, rect.width, rect.height);
+      if (region && typeof region.rowIndex === 'number' && region.rowIndex !== this.state.options.focusRowIndex) {
+        this.state.options.focusRowIndex = region.rowIndex;
+        if (typeof this.state.options.onFocusRowChange === 'function') {
+          this.state.options.onFocusRowChange(region.rowIndex);
+        }
+      }
     } else {
       this.tooltip.style.display = 'none';
     }
@@ -278,7 +336,7 @@
     });
   };
 
-  ChartInstance.prototype.drawGrowthChart = function (ctx, width, height, analysis, opts, hoverIdx) {
+  ChartInstance.prototype.drawGrowthChart = function (ctx, width, height, analysis, opts, hoverIdx, isExport) {
     var rows = analysis.rows;
     var hasDiv = analysis.hasDividend;
     var hasSim = analysis.hasSimulated;
@@ -458,27 +516,13 @@
       ctx.restore();
     });
 
-    // Focus year vertical marker if selected
-    if (opts.focusRowIndex !== null && opts.focusRowIndex >= 0 && opts.focusRowIndex < n) {
-      var fx = xAt(opts.focusRowIndex);
-      ctx.save();
-      ctx.strokeStyle = 'rgba(200, 16, 46, 0.30)';
-      ctx.lineWidth = 1.2;
-      ctx.setLineDash([3, 3]);
-      ctx.beginPath();
-      ctx.moveTo(fx, pad.top);
-      ctx.lineTo(fx, pad.top + plotH);
-      ctx.stroke();
-      ctx.restore();
-    }
-
     // Breakeven callout markers
     var beMarkers = [];
     if (analysis.breakeven.guaranteed) {
       beMarkers.push({ be: analysis.breakeven.guaranteed, color: COLORS.amber, label: '保证持平 Y' + analysis.breakeven.guaranteed.policyYear });
     }
     if (hasDiv && analysis.breakeven.dividend) {
-      beMarkers.push({ be: analysis.breakeven.dividend, color: COLORS.crimson, label: '红利持平 Y' + analysis.breakeven.dividend.policyYear });
+      beMarkers.push({ be: analysis.breakeven.dividend, color: COLORS.crimson, label: ngLabel + '持平 Y' + analysis.breakeven.dividend.policyYear });
     }
     beMarkers.forEach(function (bm, idx) {
       var bx = xAt(bm.be.rowIndex);
@@ -513,7 +557,7 @@
         { color: COLORS.amber, label: '保证总利益', value: fmtCurrency(r.guaranteed.totalLiving, 0) + ' 元（' + fmtMult(r.guaranteed.multiple) + '）' }
       ];
       if (hasDiv && r.dividend) {
-        ttLines.push({ color: COLORS.crimson, label: '红利总利益', value: fmtCurrency(r.dividend.totalLiving, 0) + ' 元（' + fmtMult(r.dividend.multiple) + '）' });
+        ttLines.push({ color: COLORS.crimson, label: ngLabel + '总利益', value: fmtCurrency(r.dividend.totalLiving, 0) + ' 元（' + fmtMult(r.dividend.multiple) + '）' });
       }
       if (hasSim && r.simulated) {
         ttLines.push({ color: COLORS.teal, label: '模拟总利益', value: fmtCurrency(r.simulated.totalLiving, 0) + ' 元' });
@@ -524,6 +568,7 @@
       }
 
       this.hitRegions.push({
+        rowIndex: r.rowIndex,
         x: hx,
         xMin: pad.left,
         xMax: pad.left + plotW,
@@ -532,17 +577,22 @@
       });
     }
 
-    if (hoverIdx >= 0 && hoverIdx < n) {
-      var hRow = rows[hoverIdx];
-      var gx = xAt(hoverIdx);
+    var activeIdx = (hoverIdx >= 0 && hoverIdx < n)
+      ? hoverIdx
+      : (!isExport ? findLocalRowIndex(rows, opts.focusRowIndex) : -1);
+    if (activeIdx >= 0 && activeIdx < n) {
+      var hRow = rows[activeIdx];
+      var gx = xAt(activeIdx);
       ctx.save();
-      ctx.strokeStyle = 'rgba(17, 24, 39, 0.25)';
-      ctx.lineWidth = 1;
+      ctx.strokeStyle = hoverIdx >= 0 ? 'rgba(200, 16, 46, 0.45)' : 'rgba(200, 16, 46, 0.35)';
+      ctx.lineWidth = hoverIdx >= 0 ? 1.2 : 1.1;
+      if (hoverIdx < 0) ctx.setLineDash([4, 3]);
       ctx.beginPath();
       ctx.moveTo(gx, pad.top);
       ctx.lineTo(gx, pad.top + plotH);
       ctx.stroke();
       ctx.restore();
+      drawFocusTag(ctx, gx, pad.top, pad.left, plotW, hRow);
 
       series.forEach(function (s) {
         var py = yAt(s.getVal(hRow));
@@ -557,7 +607,7 @@
     }
   };
 
-  ChartInstance.prototype.drawIrrChart = function (ctx, width, height, analysis, opts, hoverIdx) {
+  ChartInstance.prototype.drawIrrChart = function (ctx, width, height, analysis, opts, hoverIdx, isExport) {
     var allRows = analysis.rows;
     var hasDiv = analysis.hasDividend;
     var hasSim = analysis.hasSimulated;
@@ -705,13 +755,14 @@
       var r = rows[hi];
       var tt = [];
       if (hasDiv && r.dividend) {
-        tt.push({ color: COLORS.crimson, label: '红利 IRR / 单利', value: fmtPercent(r.dividend.irr) + ' / ' + fmtPercent(r.dividend.simpleRate) });
+        tt.push({ color: COLORS.crimson, label: ngLabel + ' IRR / 单利', value: fmtPercent(r.dividend.irr) + ' / ' + fmtPercent(r.dividend.simpleRate) });
       }
       tt.push({ color: COLORS.amber, label: '保证 IRR / 单利', value: fmtPercent(r.guaranteed.irr) + ' / ' + fmtPercent(r.guaranteed.simpleRate) });
       if (hasSim && r.simulated) {
         tt.push({ color: COLORS.teal, label: '模拟 IRR', value: fmtPercent(r.simulated.irr) });
       }
       this.hitRegions.push({
+        rowIndex: r.rowIndex,
         x: xAt(hi),
         xMin: pad.left,
         xMax: pad.left + plotW,
@@ -720,16 +771,22 @@
       });
     }
 
-    if (hoverIdx >= 0 && hoverIdx < n) {
-      var hr = rows[hoverIdx];
-      var gx = xAt(hoverIdx);
+    var activeIdx = (hoverIdx >= 0 && hoverIdx < n)
+      ? hoverIdx
+      : (!isExport ? findLocalRowIndex(rows, opts.focusRowIndex) : -1);
+    if (activeIdx >= 0 && activeIdx < n) {
+      var hr = rows[activeIdx];
+      var gx = xAt(activeIdx);
       ctx.save();
-      ctx.strokeStyle = 'rgba(17, 24, 39, 0.25)';
+      ctx.strokeStyle = hoverIdx >= 0 ? 'rgba(200, 16, 46, 0.45)' : 'rgba(200, 16, 46, 0.35)';
+      ctx.lineWidth = hoverIdx >= 0 ? 1.2 : 1.1;
+      if (hoverIdx < 0) ctx.setLineDash([4, 3]);
       ctx.beginPath();
       ctx.moveTo(gx, pad.top);
       ctx.lineTo(gx, pad.top + plotH);
       ctx.stroke();
       ctx.restore();
+      drawFocusTag(ctx, gx, pad.top, pad.left, plotW, hr);
 
       series.forEach(function (s) {
         var v = s.getVal(hr);
@@ -746,7 +803,7 @@
     }
   };
 
-  ChartInstance.prototype.drawCashflowChart = function (ctx, width, height, analysis, opts, hoverIdx) {
+  ChartInstance.prototype.drawCashflowChart = function (ctx, width, height, analysis, opts, hoverIdx, isExport) {
     var rows = analysis.rows;
     var hasDiv = analysis.hasDividend;
     var isAnnuity = analysis.hasAnnuity;
@@ -864,6 +921,7 @@
       var r2 = item.row;
       var cx2 = pad.left + (hi + 0.5) * slotW;
       this.hitRegions.push({
+        rowIndex: r2.rowIndex,
         x: cx2,
         xMin: pad.left,
         xMax: pad.left + plotW,
@@ -876,11 +934,24 @@
       });
     }
 
-    if (hoverIdx >= 0 && hoverIdx < n) {
-      var hcx = pad.left + (hoverIdx + 0.5) * slotW;
+    var activeIdx = (hoverIdx >= 0 && hoverIdx < n)
+      ? hoverIdx
+      : (!isExport ? findLocalRowIndex(items.map(function (it) { return it.row; }), opts.focusRowIndex) : -1);
+    if (activeIdx >= 0 && activeIdx < n) {
+      var hcx = pad.left + (activeIdx + 0.5) * slotW;
+      ctx.save();
+      ctx.strokeStyle = hoverIdx >= 0 ? 'rgba(200, 16, 46, 0.45)' : 'rgba(200, 16, 46, 0.30)';
+      ctx.lineWidth = 1.1;
+      if (hoverIdx < 0) ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.moveTo(hcx, pad.top);
+      ctx.lineTo(hcx, pad.top + plotH);
+      ctx.stroke();
+      ctx.restore();
+
       ctx.fillStyle = COLORS.amber;
       ctx.beginPath();
-      ctx.arc(hcx, yLine(items[hoverIdx].cumLine), 4.5, 0, Math.PI * 2);
+      ctx.arc(hcx, yLine(items[activeIdx].cumLine), 4.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = '#FFFFFF';
       ctx.lineWidth = 2;
@@ -888,7 +959,7 @@
     }
   };
 
-  ChartInstance.prototype.drawMilestonesChart = function (ctx, width, height, analysis, opts, hoverIdx) {
+  ChartInstance.prototype.drawMilestonesChart = function (ctx, width, height, analysis, opts, hoverIdx, isExport) {
     var ms = analysis.milestones || [];
     var hasDiv = analysis.hasDividend;
     var ngLabel = analysis.nonGuaranteedLabel || '红利';
@@ -956,8 +1027,8 @@
         bars.push({ val: m.dividend.totalLiving, color: COLORS.crimson });
       }
 
-      if (idx === hoverIdx) {
-        ctx.fillStyle = 'rgba(200, 16, 46, 0.05)';
+      if (idx === hoverIdx || (!isExport && m.rowIndex === opts.focusRowIndex)) {
+        ctx.fillStyle = 'rgba(200, 16, 46, 0.06)';
         roundRectPath(ctx, center - groupW * 0.44, pad.top, groupW * 0.88, plotH, 6);
         ctx.fill();
       }
@@ -995,9 +1066,10 @@
         { color: COLORS.amber, label: '保证总利益', value: fmtCurrency(m.guaranteed.totalLiving, 0) + ' 元（IRR ' + fmtPercent(m.guaranteed.irr) + '）' }
       ];
       if (hasDiv && m.dividend) {
-        tt.push({ color: COLORS.crimson, label: '红利总利益', value: fmtCurrency(m.dividend.totalLiving, 0) + ' 元（IRR ' + fmtPercent(m.dividend.irr) + '）' });
+        tt.push({ color: COLORS.crimson, label: ngLabel + '总利益', value: fmtCurrency(m.dividend.totalLiving, 0) + ' 元（IRR ' + fmtPercent(m.dividend.irr) + '）' });
       }
       this.hitRegions.push({
+        rowIndex: m.rowIndex,
         x: center,
         xMin: pad.left,
         xMax: pad.left + plotW,

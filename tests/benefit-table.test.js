@@ -756,3 +756,81 @@ test('BenefitTableEnhancer injects right-side IRR group for interleaved universa
   BenefitTableEnhancer._clearInjectedCols(tableEl);
   assert.equal(tableEl.tHead.rows[0].children.length, 7);
 });
+
+test('ChartEngine cursor syncs bidirectionally with focusRowIndex and breakeven card locates without table scrollIntoView', function () {
+  var ChartEngine = require('../src/charts/chart-engine');
+  var enhancerSrc = fs.readFileSync(path.join(ROOT, 'src/features/benefit-table-enhancer.js'), 'utf8');
+
+  // 1. BenefitTableEnhancer must NOT call scrollIntoView when clicking breakeven card and must expose guaranteed clickable sub-block
+  assert.equal(enhancerSrc.indexOf('scrollIntoView'), -1, 'benefit-table-enhancer must not scroll table on breakeven click');
+  assert.ok(enhancerSrc.includes('ws-kpi-sub-clickable'), 'guaranteed breakeven sub-line must be independently clickable');
+  assert.ok(enhancerSrc.includes('onFocusRowChange'), 'suite must wire onFocusRowChange for chart -> slider sync');
+
+  // 2. ChartInstance pointer move emits onFocusRowChange with global rowIndex and setFocusRowIndex updates cursor
+  setupMockDocument();
+  var fakeCtx = {
+    save() {}, restore() {}, setTransform() {}, clearRect() {}, beginPath() {}, moveTo() {}, lineTo() {},
+    stroke() {}, fill() {}, arc() {}, fillRect() {}, strokeRect() {}, setLineDash() {}, fillText() {},
+    measureText(s) { return { width: String(s || '').length * 7 }; },
+    createLinearGradient() { return { addColorStop() {} }; },
+    quadraticCurveTo() {}, closePath() {}
+  };
+  var fakeContainer = {
+    clientWidth: 720,
+    clientHeight: 320,
+    innerHTML: '',
+    appendChild() {}
+  };
+  var origCreateElement = global.document.createElement;
+  global.document.createElement = function (tag) {
+    if (tag === 'canvas') {
+      return {
+        className: '',
+        width: 720,
+        height: 320,
+        style: {},
+        getContext: function () { return fakeCtx; },
+        getBoundingClientRect: function () { return { left: 0, top: 0, width: 720, height: 320 }; },
+        addEventListener() {},
+        removeEventListener() {}
+      };
+    }
+    return {
+      className: '',
+      innerHTML: '',
+      style: {},
+      appendChild() {}
+    };
+  };
+
+  try {
+    var tableEl = buildDomTable(fixtures.FIXTURE_A_HTML);
+    var parsed = TableParser.parseTable(tableEl);
+    var analysis = Finance.analyzeIllustration(parsed);
+    var focusEvents = [];
+    var chart = new ChartEngine.ChartInstance(fakeContainer);
+    chart.setData(analysis, 'growth', {
+      focusRowIndex: 2,
+      onFocusRowChange: function (idx) { focusEvents.push(idx); }
+    });
+    assert.equal(chart.hitRegions.length, analysis.rows.length);
+    assert.equal(chart.hitRegions[0].rowIndex, 0);
+
+    // Simulate pointer move to region 10 -> triggers onFocusRowChange(10) and updates focusRowIndex
+    var targetRegion = chart.hitRegions[10];
+    chart.handlePointerMove({ clientX: targetRegion.x, clientY: 120 });
+    assert.equal(chart.state.options.focusRowIndex, targetRegion.rowIndex);
+    assert.deepEqual(focusEvents, [targetRegion.rowIndex]);
+
+    // Simulate setFocusRowIndex from slider -> updates chart focusRowIndex cleanly
+    chart.setFocusRowIndex(19);
+    assert.equal(chart.state.options.focusRowIndex, 19);
+
+    // Switch to IRR chart (sliced rows) -> hitRegions still carry global rowIndex
+    chart.setData(analysis, 'irr', { focusRowIndex: 19, focusPositiveIrr: true });
+    var lastIrrRegion = chart.hitRegions[chart.hitRegions.length - 1];
+    assert.equal(lastIrrRegion.rowIndex, analysis.rows.length - 1);
+  } finally {
+    global.document.createElement = origCreateElement;
+  }
+});
