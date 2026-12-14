@@ -3,9 +3,9 @@ import { isWechatPayConfigured, type WechatPayEnv } from './wechatPay.ts';
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
 export const CYCLE_DAYS_MS = 30 * DAY_MS;
-export const DAILY_CHECKIN_BASE_POINTS = 20;
+export const DAILY_CHECKIN_BASE_POINTS = 30;
 export const DAILY_CHECKIN_STREAK_CYCLE = 7;
-export const DAILY_CHECKIN_STREAK_BONUS = 60;
+export const DAILY_CHECKIN_STREAK_BONUS = 90;
 export const DAILY_CHECKIN_POINTS = DAILY_CHECKIN_BASE_POINTS;
 
 export function getShanghaiDateStr(now = Date.now()): string {
@@ -119,6 +119,27 @@ export function getReferralPoints(env: Partial<AppEnv>): { inviter: number; invi
   return {
     inviter: Number.isFinite(inviter) && inviter > 0 ? Math.floor(inviter) : 1000,
     invitee: Number.isFinite(invitee) && invitee > 0 ? Math.floor(invitee) : 1000,
+  };
+}
+
+export function getReferralRewardSplit(env: Partial<AppEnv>): {
+  inviter: number;
+  invitee: number;
+  bindInviter: number;
+  bindInvitee: number;
+  activateInviter: number;
+  activateInvitee: number;
+} {
+  const total = getReferralPoints(env);
+  const bindInviter = Math.round(total.inviter * 0.3);
+  const bindInvitee = Math.round(total.invitee * 0.3);
+  return {
+    inviter: total.inviter,
+    invitee: total.invitee,
+    bindInviter,
+    bindInvitee,
+    activateInviter: Math.max(0, total.inviter - bindInviter),
+    activateInvitee: Math.max(0, total.invitee - bindInvitee),
   };
 }
 
@@ -589,6 +610,79 @@ export async function creditPaymentOrderAtomic(
   return { creditedNow: false, order };
 }
 
+export async function tryUnlockReferralActivationBonus(
+  db: D1Database,
+  inviteeUserId: string,
+  trigger: 'daily_checkin' | 'poi_consume',
+  now = Date.now()
+): Promise<{ unlocked: boolean; inviterPoints: number; inviteePoints: number }> {
+  const row = await db
+    .prepare(
+      `SELECT id, inviter_user_id, invitee_user_id, activation_inviter_points, activation_invitee_points
+       FROM referral_rewards
+       WHERE invitee_user_id = ? AND activated_at IS NULL
+         AND (activation_inviter_points > 0 OR activation_invitee_points > 0)`
+    )
+    .bind(inviteeUserId)
+    .first<{
+      id: string;
+      inviter_user_id: string;
+      invitee_user_id: string;
+      activation_inviter_points: number;
+      activation_invitee_points: number;
+    }>();
+
+  if (!row) {
+    return { unlocked: false, inviterPoints: 0, inviteePoints: 0 };
+  }
+
+  const inviterBonus = Math.max(0, Number(row.activation_inviter_points || 0));
+  const inviteeBonus = Math.max(0, Number(row.activation_invitee_points || 0));
+  const res = await db
+    .prepare(
+      `UPDATE referral_rewards
+       SET activated_at = ?,
+           activation_trigger = ?,
+           inviter_points = inviter_points + activation_inviter_points,
+           invitee_points = invitee_points + activation_invitee_points
+       WHERE id = ? AND activated_at IS NULL`
+    )
+    .bind(now, trigger, row.id)
+    .run();
+
+  if (!res.meta || res.meta.changes !== 1) {
+    return { unlocked: false, inviterPoints: 0, inviteePoints: 0 };
+  }
+
+  if (inviterBonus > 0) {
+    await grantPointsAtomic(db, {
+      userId: String(row.inviter_user_id),
+      delta: inviterBonus,
+      bizType: 'referral_activation_inviter',
+      refId: inviteeUserId,
+      remark: `受邀同事 ${inviteeUserId} 完成首用激活奖励`,
+      now,
+    });
+  }
+
+  if (inviteeBonus > 0) {
+    await grantPointsAtomic(db, {
+      userId: inviteeUserId,
+      delta: inviteeBonus,
+      bizType: 'referral_activation_invitee',
+      refId: String(row.inviter_user_id),
+      remark: `完成首用解锁邀请尾款（邀请人 ${row.inviter_user_id}）`,
+      now,
+    });
+  }
+
+  return {
+    unlocked: true,
+    inviterPoints: inviterBonus,
+    inviteePoints: inviteeBonus,
+  };
+}
+
 export async function bindReferralInternal(
   db: D1Database,
   env: Partial<AppEnv>,
@@ -597,7 +691,14 @@ export async function bindReferralInternal(
     inviteCode: string;
     now?: number;
   }
-): Promise<{ ok: boolean; error?: string; inviterPoints?: number; inviteePoints?: number }> {
+): Promise<{
+  ok: boolean;
+  error?: string;
+  inviterPoints?: number;
+  inviteePoints?: number;
+  pendingActivationPoints?: number;
+  activated?: boolean;
+}> {
   const now = params.now ?? Date.now();
   const cleanCode = String(params.inviteCode || '').trim().toUpperCase();
   if (!cleanCode) {
@@ -631,7 +732,7 @@ export async function bindReferralInternal(
     return { ok: false, error: '不能填写自己的工号' };
   }
 
-  const rewardCfg = getReferralPoints(env);
+  const split = getReferralRewardSplit(env);
   const updateInvitee = await db
     .prepare(
       `UPDATE users
@@ -647,34 +748,77 @@ export async function bindReferralInternal(
 
   await db
     .prepare(
-      `INSERT INTO referral_rewards (id, inviter_user_id, invitee_user_id, inviter_points, invitee_points, created_at)
-       VALUES (?, ?, ?, ?, ?, ?)`
+      `INSERT INTO referral_rewards (
+         id, inviter_user_id, invitee_user_id, inviter_points, invitee_points,
+         activation_inviter_points, activation_invitee_points, activated_at, activation_trigger, created_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, '', ?)`
     )
-    .bind(generateId('ref'), inviter.id, invitee.id, rewardCfg.inviter, rewardCfg.invitee, now)
+    .bind(
+      generateId('ref'),
+      inviter.id,
+      invitee.id,
+      split.bindInviter,
+      split.bindInvitee,
+      split.activateInviter,
+      split.activateInvitee,
+      now
+    )
     .run();
 
   await grantPointsAtomic(db, {
     userId: inviter.id,
-    delta: rewardCfg.inviter,
+    delta: split.bindInviter,
     bizType: 'referral_inviter',
     refId: invitee.id,
-    remark: `邀请同事 ${invitee.id} 注册奖励`,
+    remark: `邀请同事 ${invitee.id} 注册奖励（首用后再得 +${split.activateInviter} 积分）`,
     now,
   });
 
   await grantPointsAtomic(db, {
     userId: invitee.id,
-    delta: rewardCfg.invitee,
+    delta: split.bindInvitee,
     bizType: 'referral_invitee',
     refId: inviter.id,
-    remark: `受邀注册奖励（邀请人 ${inviter.id}）`,
+    remark: `受邀注册奖励（邀请人 ${inviter.id}，首用后再得 +${split.activateInvitee} 积分）`,
     now,
   });
 
+  let inviterPoints = split.bindInviter;
+  let inviteePoints = split.bindInvitee;
+  let activated = false;
+
+  // 若受邀人在绑定前已完成过建议书打卡或保单检视，立即解锁尾款
+  const priorCheckin = await db
+    .prepare('SELECT checkin_date FROM daily_checkins WHERE user_id = ? LIMIT 1')
+    .bind(invitee.id)
+    .first<{ checkin_date: string }>();
+  const priorPoi = !priorCheckin
+    ? await db
+        .prepare('SELECT id FROM poi_usage_logs WHERE user_id = ? LIMIT 1')
+        .bind(invitee.id)
+        .first<{ id: string }>()
+    : null;
+
+  if (priorCheckin || priorPoi) {
+    const unlock = await tryUnlockReferralActivationBonus(
+      db,
+      invitee.id,
+      priorCheckin ? 'daily_checkin' : 'poi_consume',
+      now
+    );
+    if (unlock.unlocked) {
+      inviterPoints += unlock.inviterPoints;
+      inviteePoints += unlock.inviteePoints;
+      activated = true;
+    }
+  }
+
   return {
     ok: true,
-    inviterPoints: rewardCfg.inviter,
-    inviteePoints: rewardCfg.invitee,
+    inviterPoints,
+    inviteePoints,
+    pendingActivationPoints: activated ? 0 : split.activateInvitee,
+    activated,
   };
 }
 

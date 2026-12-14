@@ -14,13 +14,14 @@ import {
   deductPointsAtomic,
   getCheckinStatus,
   getFreePoiCredits,
-  getReferralPoints,
+  getReferralRewardSplit,
   getShanghaiDateStr,
   getTrialDays,
   grantPointsAtomic,
   isValidAgentCode,
   normalizeAgentCode,
   refreshActiveSubscriptionCycle,
+  tryUnlockReferralActivationBonus,
 } from './lib/accountService.ts';
 import { generateId, generateReadableCode, randomHex, sha256Hex, timingSafeEqualStr } from './lib/crypto.ts';
 import {
@@ -247,7 +248,7 @@ export function createApp() {
        ORDER BY sort_order ASC`
     ).all<Record<string, unknown>>();
 
-    const referral = getReferralPoints(c.env);
+    const referral = getReferralRewardSplit(c.env);
     return c.json({
       ok: true,
       pointsPerCny: Number(c.env.POINTS_PER_CNY || 100),
@@ -462,15 +463,14 @@ export function createApp() {
     }
 
     const isRecharge = pkg.category === 'recharge';
-    const amountFen = isRecharge
-      ? Number(pkg.amount_fen || 0)
-      : Number(pkg.amount_fen || 0) > 0
-        ? Number(pkg.amount_fen)
-        : Number(pkg.points_price || 0);
+    const amountFen = Number(pkg.amount_fen || 0);
     const pointsToGrant = isRecharge ? Number(pkg.points_grant || 0) : 0;
     const bonusPoints = isRecharge ? Number(pkg.bonus_points || 0) : 0;
 
-    if (amountFen <= 0 || (isRecharge && pointsToGrant <= 0)) {
+    if (amountFen <= 0) {
+      return c.json({ ok: false, code: 'POINTS_ONLY_ITEM', error: '该商品仅限积分兑换，不支持微信直付' }, 400);
+    }
+    if (isRecharge && pointsToGrant <= 0) {
       return c.json({ ok: false, error: '无效的商品金额配置' }, 400);
     }
 
@@ -708,6 +708,7 @@ export function createApp() {
       now,
     });
 
+    const referralActivation = await tryUnlockReferralActivationBonus(c.env.DB, userId, 'daily_checkin', now);
     const snapshot = await buildUserSnapshot(c.env.DB, userId, getOrigin(c.req.raw), c.env, now);
     return c.json({
       ok: true,
@@ -715,6 +716,7 @@ export function createApp() {
       streakDays: newStreakDays,
       isStreakBonus,
       checkinDate: status.todayDate,
+      referralActivation,
       snapshot,
     });
   });
@@ -1438,6 +1440,7 @@ export function createApp() {
       .bind(generateId('poi'), userId, chargedSourceType, chargedSourceId, reportHash, fileCount, now)
       .run();
 
+    const referralActivation = await tryUnlockReferralActivationBonus(db, userId, 'poi_consume', now);
     const snapshot = await buildUserSnapshot(db, userId, getOrigin(c.req.raw), c.env, now);
     return c.json({
       ok: true,
@@ -1445,6 +1448,7 @@ export function createApp() {
       deduplicated: false,
       sourceType: chargedSourceType,
       sourceId: chargedSourceId,
+      referralActivation,
       snapshot,
     });
   });
@@ -1470,6 +1474,8 @@ export function createApp() {
       ok: true,
       inviterPoints: result.inviterPoints,
       inviteePoints: result.inviteePoints,
+      pendingActivationPoints: result.pendingActivationPoints || 0,
+      activated: Boolean(result.activated),
       snapshot,
     });
   });
@@ -1484,7 +1490,7 @@ export function createApp() {
     if (!user) return c.json({ ok: false, error: '用户不存在' }, 404);
 
     const { results } = await c.env.DB.prepare(
-      `SELECT r.invitee_user_id, r.inviter_points, r.created_at, u.display_name
+      `SELECT r.invitee_user_id, r.inviter_points, r.activation_inviter_points, r.activated_at, r.activation_trigger, r.created_at, u.display_name
        FROM referral_rewards r
        JOIN users u ON u.id = r.invitee_user_id
        WHERE r.inviter_user_id = ?
@@ -1494,18 +1500,24 @@ export function createApp() {
       .bind(userId)
       .all<Record<string, unknown>>();
 
-    const rewardCfg = getReferralPoints(c.env);
+    const rewardCfg = getReferralRewardSplit(c.env);
     return c.json({
       ok: true,
       inviteCode: userId,
       invitedBy: user.invited_by,
       rewardConfig: rewardCfg,
-      records: (results || []).map((r) => ({
-        inviteeUserId: String(r.invitee_user_id),
-        displayName: String(r.display_name || ''),
-        pointsEarned: Number(r.inviter_points || 0),
-        createdAt: Number(r.created_at || 0),
-      })),
+      records: (results || []).map((r) => {
+        const pendingActivationPoints = r.activated_at ? 0 : Math.max(0, Number(r.activation_inviter_points || 0));
+        return {
+          inviteeUserId: String(r.invitee_user_id),
+          displayName: String(r.display_name || ''),
+          pointsEarned: Number(r.inviter_points || 0),
+          activated: Boolean(r.activated_at) || pendingActivationPoints === 0,
+          pendingActivationPoints,
+          activationTrigger: String(r.activation_trigger || ''),
+          createdAt: Number(r.created_at || 0),
+        };
+      }),
     });
   });
 

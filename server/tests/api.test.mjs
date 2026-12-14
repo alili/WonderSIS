@@ -171,20 +171,27 @@ test('1. 工号建档发放 7 天试用 + 3 次免费检视，并支持顾问名
   assert.equal(mediaRes.headers.get('Access-Control-Allow-Origin'), '*');
 });
 
-test('2. 微信充值（沙箱 + AES-GCM 回调解密防重入）与卡密兑换积分', async () => {
+test('2. 停用微信充积分、支持卡密兑换积分与补充包沙箱直付（幂等防重入）', async () => {
   const { req } = createTestHarness();
   const login = await req('POST', '/api/v1/auth/session', { body: { agentCode: 'CN10002' } });
   const token = login.data.token;
 
-  // 沙箱下单 + 模拟确认
-  const createOrder = await req('POST', '/api/v1/pay/wechat/create', {
+  // 已停用的现金充积分档位被拒
+  const disabledRecharge = await req('POST', '/api/v1/pay/wechat/create', {
     token,
     body: { packageId: 'recharge_30' },
   });
+  assert.equal(disabledRecharge.status, 400);
+
+  // 沙箱直付 10 次补充包 (¥45 = 4500 分) + 模拟确认
+  const createOrder = await req('POST', '/api/v1/pay/wechat/create', {
+    token,
+    body: { packageId: 'pack_10' },
+  });
   assert.equal(createOrder.status, 201);
   assert.equal(createOrder.data.mode, 'sandbox');
-  assert.equal(createOrder.data.amountFen, 3000);
-  assert.equal(createOrder.data.points, 3200);
+  assert.equal(createOrder.data.amountFen, 4500);
+  assert.equal(createOrder.data.points, 0);
 
   const confirm1 = await req('POST', '/api/v1/pay/wechat/sandbox-confirm', {
     token,
@@ -192,7 +199,7 @@ test('2. 微信充值（沙箱 + AES-GCM 回调解密防重入）与卡密兑换
   });
   assert.equal(confirm1.status, 200);
   assert.equal(confirm1.data.creditedNow, true);
-  assert.equal(confirm1.data.snapshot.user.pointsBalance, 3200);
+  assert.equal(confirm1.data.snapshot.poiQuota.ownPacksRemaining, 10);
 
   // 重复确认幂等不重复入账
   const confirm2 = await req('POST', '/api/v1/pay/wechat/sandbox-confirm', {
@@ -200,7 +207,7 @@ test('2. 微信充值（沙箱 + AES-GCM 回调解密防重入）与卡密兑换
     body: { outTradeNo: createOrder.data.outTradeNo },
   });
   assert.equal(confirm2.data.creditedNow, false);
-  assert.equal(confirm2.data.snapshot.user.pointsBalance, 3200);
+  assert.equal(confirm2.data.snapshot.poiQuota.ownPacksRemaining, 10);
 
   // 管理员生成卡密并兑换
   const gen = await req('POST', '/api/v1/admin/cards/generate', {
@@ -215,7 +222,7 @@ test('2. 微信充值（沙箱 + AES-GCM 回调解密防重入）与卡密兑换
     body: { code: cardCode },
   });
   assert.equal(redeem.status, 200);
-  assert.equal(redeem.data.snapshot.user.pointsBalance, 8200);
+  assert.equal(redeem.data.snapshot.user.pointsBalance, 5000);
 
   // 二次兑换同一卡密被拒
   const redeemAgain = await req('POST', '/api/v1/points/redeem-card', {
@@ -281,7 +288,7 @@ test('4. 基础与进阶订阅购买、续费顺延、试用到期门控与检�
   assert.equal(expiredMe.data.snapshot.entitlements.trialActive, false);
   assert.equal(expiredMe.data.snapshot.entitlements.proposalProActive, false);
 
-  // 发分并购买进阶订阅 (6900 积分 -> 含 12 次保单检视)
+  // 发分并购买进阶订阅 (7900 积分 -> 含 12 次保单检视)
   await req('POST', '/api/v1/admin/points/grant', {
     adminKey: 'test-admin-secret-123',
     body: { agentCode: 'CN20001', delta: 10000 },
@@ -291,6 +298,7 @@ test('4. 基础与进阶订阅购买、续费顺延、试用到期门控与检�
     body: { planCode: 'pro_monthly' },
   });
   assert.equal(buySub.status, 201);
+  assert.equal(buySub.data.snapshot.user.pointsBalance, 2100);
   assert.equal(buySub.data.snapshot.entitlements.proposalProActive, true);
   assert.equal(buySub.data.snapshot.entitlements.subscriptionTier, 'pro');
   assert.equal(buySub.data.snapshot.poiQuota.subscriptionRemaining, 12);
@@ -379,7 +387,7 @@ test('5. 检视补充包多人共享、主管成员用量看板与限额/停用�
   assert.equal(usage.data.logs.length, 2);
 });
 
-test('6. 双边邀请奖励（禁止自邀、禁止重复绑定，双方均入账积分）', async () => {
+test('6. 两段式邀请奖励（绑定先发300 + 首用解锁700，禁止自邀/重复绑定）', async () => {
   const { req } = createTestHarness();
   const inviter = await req('POST', '/api/v1/auth/session', { body: { agentCode: 'INVITER1' } });
   const inviteCode = inviter.data.snapshot.referral.inviteCode;
@@ -392,23 +400,49 @@ test('6. 双边邀请奖励（禁止自邀、禁止重复绑定，双方均入�
   });
   assert.equal(selfBind.status, 400);
 
-  // 新工号携带邀请码首次登录
+  // 1. 新工号携带邀请码首次登录 -> 双方先各得 300 积分（待解锁 700）
   const invitee = await req('POST', '/api/v1/auth/session', {
     body: { agentCode: 'INVITEE1', inviteCode },
   });
   assert.equal(invitee.status, 200);
   assert.equal(invitee.data.referralBound.ok, true);
-  assert.equal(invitee.data.snapshot.user.pointsBalance, 1000);
+  assert.equal(invitee.data.referralBound.inviterPoints, 300);
+  assert.equal(invitee.data.referralBound.inviteePoints, 300);
+  assert.equal(invitee.data.referralBound.pendingActivationPoints, 700);
+  assert.equal(invitee.data.snapshot.user.pointsBalance, 300);
 
-  // 邀请人到账 +1000 且有明细
-  const inviterSummary = await req('GET', '/api/v1/referrals/summary', { token: inviter.data.token });
-  assert.equal(inviterSummary.status, 200);
-  assert.equal(inviterSummary.data.inviteCode, 'INVITER1');
-  assert.equal(inviterSummary.data.records.length, 1);
-  assert.equal(inviterSummary.data.records[0].inviteeUserId, 'INVITEE1');
+  // 邀请人先到账 +300 且战绩标记待首用
+  const inviterSummaryPending = await req('GET', '/api/v1/referrals/summary', { token: inviter.data.token });
+  assert.equal(inviterSummaryPending.status, 200);
+  assert.equal(inviterSummaryPending.data.records.length, 1);
+  assert.equal(inviterSummaryPending.data.records[0].pointsEarned, 300);
+  assert.equal(inviterSummaryPending.data.records[0].activated, false);
+  assert.equal(inviterSummaryPending.data.records[0].pendingActivationPoints, 700);
+
+  // 2. 受邀人完成首份生成建议书打卡 (+30) -> 自动解锁尾款 +700（邀请人总计 1000，受邀人 300+30+700=1030）
+  const firstChk = await req('POST', '/api/v1/points/checkin', {
+    token: invitee.data.token,
+    body: { source: 'proposal_generated' },
+  });
+  assert.equal(firstChk.status, 200);
+  assert.equal(firstChk.data.referralActivation.unlocked, true);
+  assert.equal(firstChk.data.referralActivation.inviteePoints, 700);
+  assert.equal(firstChk.data.snapshot.user.pointsBalance, 1030);
+
+  const inviterSummaryDone = await req('GET', '/api/v1/referrals/summary', { token: inviter.data.token });
+  assert.equal(inviterSummaryDone.data.records[0].pointsEarned, 1000);
+  assert.equal(inviterSummaryDone.data.records[0].activated, true);
 
   const inviterMe = await req('GET', '/api/v1/me', { token: inviter.data.token });
   assert.equal(inviterMe.data.snapshot.user.pointsBalance, 1000);
+
+  // 3. 受邀人再做保单检视不会重复解锁尾款
+  const poiRes = await req('POST', '/api/v1/poi/consume', {
+    token: invitee.data.token,
+    body: { reportHash: 'inv_poi_1', fileCount: 1 },
+  });
+  assert.equal(poiRes.status, 200);
+  assert.equal(poiRes.data.referralActivation.unlocked, false);
 
   // 被邀请人重复绑定被拒
   const dupBind = await req('POST', '/api/v1/referrals/bind', {
@@ -416,6 +450,23 @@ test('6. 双边邀请奖励（禁止自邀、禁止重复绑定，双方均入�
     body: { inviteCode },
   });
   assert.equal(dupBind.status, 400);
+
+  // 4. 先完成保单检视、后补填邀请码的用户 -> 绑定时直接一次性解锁全额 1000 积分
+  const lateInvitee = await req('POST', '/api/v1/auth/session', { body: { agentCode: 'INVITEE2' } });
+  await req('POST', '/api/v1/poi/consume', {
+    token: lateInvitee.data.token,
+    body: { reportHash: 'late_poi_1', fileCount: 1 },
+  });
+  const lateBind = await req('POST', '/api/v1/referrals/bind', {
+    token: lateInvitee.data.token,
+    body: { inviteCode },
+  });
+  assert.equal(lateBind.status, 200);
+  assert.equal(lateBind.data.inviterPoints, 1000);
+  assert.equal(lateBind.data.inviteePoints, 1000);
+  assert.equal(lateBind.data.pendingActivationPoints, 0);
+  assert.equal(lateBind.data.activated, true);
+  assert.equal(lateBind.data.snapshot.user.pointsBalance, 1000);
 });
 
 test('7. 管理员后台页面、用户付费与使用情况查询及运维操作', async () => {
@@ -439,9 +490,9 @@ test('7. 管理员后台页面、用户付费与使用情况查询及运维操�
   const u2 = await req('POST', '/api/v1/auth/session', { body: { agentCode: 'ADM_U2' } });
   await req('PUT', '/api/v1/profile', { token: u1.data.token, body: { displayName: '张总监', title: 'MDRT' } });
 
-  const ord1 = await req('POST', '/api/v1/pay/wechat/create', { token: u1.data.token, body: { packageId: 'recharge_100' } });
+  const ord1 = await req('POST', '/api/v1/pay/wechat/create', { token: u1.data.token, body: { packageId: 'pack_30' } });
   await req('POST', '/api/v1/pay/wechat/sandbox-confirm', { token: u1.data.token, body: { outTradeNo: ord1.data.outTradeNo } });
-  const ord2Pending = await req('POST', '/api/v1/pay/wechat/create', { token: u2.data.token, body: { packageId: 'recharge_30' } });
+  const ord2Pending = await req('POST', '/api/v1/pay/wechat/create', { token: u2.data.token, body: { packageId: 'basic_monthly' } });
 
   await req('POST', '/api/v1/poi/consume', { token: u1.data.token, body: { reportHash: 'adm_r1', fileCount: 2 } });
   await req('POST', '/api/v1/admin/cards/generate', { adminKey: ADMIN_KEY, body: { points: 2000, count: 2, batchNo: 'B_ADMIN' } });
@@ -516,29 +567,29 @@ test('7. 管理员后台页面、用户付费与使用情况查询及运维操�
   assert.equal(cardsRes.data.items.length, 2);
 });
 
-test('8. 生成建议书打卡 +20 积分、年付进阶每月 20 次检视、订阅与补充包微信直接支付（不支持混合支付）', async () => {
+test('8. 生成建议书打卡 +30 积分、年付销冠每月 20 次检视、直付校验与纯积分项拦截', async () => {
   const { req } = createTestHarness();
 
   const u = await req('POST', '/api/v1/auth/session', { body: { agentCode: 'CHK_U1' } });
   assert.equal(u.status, 200);
   assert.equal(u.data.snapshot.checkin.checkedInToday, false);
-  assert.equal(u.data.snapshot.checkin.rewardPoints, 20);
+  assert.equal(u.data.snapshot.checkin.rewardPoints, 30);
 
   // 1. 未通过生成建议书触发的打卡应被拦截
   const chkBad = await req('POST', '/api/v1/points/checkin', { token: u.data.token, body: {} });
   assert.equal(chkBad.status, 400);
   assert.equal(chkBad.data.code, 'PROPOSAL_REQUIRED');
 
-  // 2. 通过生成建议书打卡获得 20 积分，同日重复打卡拦截
+  // 2. 通过生成建议书打卡获得 30 积分，同日重复打卡拦截
   const chk1 = await req('POST', '/api/v1/points/checkin', {
     token: u.data.token,
     body: { source: 'proposal_generated' },
   });
   assert.equal(chk1.status, 200);
-  assert.equal(chk1.data.pointsAdded, 20);
+  assert.equal(chk1.data.pointsAdded, 30);
   assert.equal(chk1.data.streakDays, 1);
   assert.equal(chk1.data.isStreakBonus, false);
-  assert.equal(chk1.data.snapshot.user.pointsBalance, 20);
+  assert.equal(chk1.data.snapshot.user.pointsBalance, 30);
   assert.equal(chk1.data.snapshot.checkin.checkedInToday, true);
 
   const chk2 = await req('POST', '/api/v1/points/checkin', {
@@ -548,7 +599,17 @@ test('8. 生成建议书打卡 +20 积分、年付进阶每月 20 次检视、�
   assert.equal(chk2.status, 409);
   assert.equal(chk2.data.code, 'ALREADY_CHECKED_IN');
 
-  // 3. 年付进阶订阅微信直接支付（¥588，不扣积分、不加积分，激活每月 20 次检视额度）
+  // 3. 纯积分专享商品不允许微信直付
+  for (const ptsOnlyCode of ['pack_1', 'basic_trial_7d']) {
+    const blocked = await req('POST', '/api/v1/pay/wechat/create', {
+      token: u.data.token,
+      body: { packageId: ptsOnlyCode },
+    });
+    assert.equal(blocked.status, 400);
+    assert.equal(blocked.data.code, 'POINTS_ONLY_ITEM');
+  }
+
+  // 4. 年付销冠订阅微信直接支付（¥588，不扣积分、不加积分，激活每月 20 次检视额度）
   const subOrder = await req('POST', '/api/v1/pay/wechat/create', {
     token: u.data.token,
     body: { packageId: 'pro_yearly' },
@@ -564,17 +625,17 @@ test('8. 生成建议书打卡 +20 积分、年付进阶每月 20 次检视、�
   });
   assert.equal(subPaid.status, 200);
   assert.equal(subPaid.data.creditedNow, true);
-  assert.equal(subPaid.data.snapshot.user.pointsBalance, 20); // 积分未变动（不支持混合支付）
+  assert.equal(subPaid.data.snapshot.user.pointsBalance, 30);
   assert.equal(subPaid.data.snapshot.entitlements.subscriptionTier, 'pro');
   assert.equal(subPaid.data.snapshot.poiQuota.subscriptionRemaining, 20);
 
-  // 4. 补充包微信直接支付（直接生成团队共享补充包，不扣积分）
+  // 5. 补充包微信直接支付（pack_10 = ¥45 = 4500分，直接生成团队共享补充包，不扣积分）
   const packOrder = await req('POST', '/api/v1/pay/wechat/create', {
     token: u.data.token,
     body: { packageId: 'pack_10', label: '直付团队包', perMemberLimit: 3 },
   });
   assert.equal(packOrder.status, 201);
-  assert.equal(packOrder.data.amountFen, 4900);
+  assert.equal(packOrder.data.amountFen, 4500);
   assert.equal(packOrder.data.points, 0);
   assert.equal(packOrder.data.packageCategory, 'pack');
 
@@ -583,109 +644,107 @@ test('8. 生成建议书打卡 +20 积分、年付进阶每月 20 次检视、�
     body: { outTradeNo: packOrder.data.outTradeNo },
   });
   assert.equal(packPaid.status, 200);
-  assert.equal(packPaid.data.snapshot.user.pointsBalance, 20);
+  assert.equal(packPaid.data.snapshot.user.pointsBalance, 30);
   assert.equal(packPaid.data.snapshot.poiQuota.ownPacksRemaining, 10);
   assert.equal(packPaid.data.snapshot.poiQuota.availablePacks[0].label, '直付团队包');
 });
 
-test('9. 300元充值36,000积分、11,000积分换30次检视且保持¥100直付', async () => {
-  const { req } = createTestHarness();
+test('9. 全新定价矩阵（无充积分档、直付更优惠）与小额积分专享兑换（500分单次券 / 800分7天体验）', async () => {
+  const { DB, req, env } = createTestHarness();
 
   const cat = await req('GET', '/api/v1/catalog');
   assert.equal(cat.status, 200);
-  const r300 = cat.data.items.find((i) => i.code === 'recharge_300');
-  const p30 = cat.data.items.find((i) => i.code === 'pack_30');
-  const p100 = cat.data.items.find((i) => i.code === 'pack_100');
-  assert.equal(r300.amountFen, 30000);
-  assert.equal(r300.pointsGrant, 36000);
-  assert.equal(p30.pointsPrice, 11000);
-  assert.equal(p30.amountFen, 10000);
-  assert.equal(p100.pointsPrice, 33000);
-  assert.equal(p100.amountFen, 30000);
+  assert.equal(cat.data.items.some((i) => i.category === 'recharge'), false, 'recharge items must be deactivated');
+
+  const byCode = new Map(cat.data.items.map((i) => [i.code, i]));
+  assert.equal(byCode.get('basic_trial_7d').amountFen, 0);
+  assert.equal(byCode.get('basic_trial_7d').pointsPrice, 800);
+  assert.equal(byCode.get('basic_monthly').amountFen, 2900);
+  assert.equal(byCode.get('basic_monthly').pointsPrice, 3500);
+  assert.equal(byCode.get('basic_yearly').amountFen, 24900);
+  assert.equal(byCode.get('basic_yearly').pointsPrice, 32000);
+  assert.equal(byCode.get('pro_monthly').amountFen, 6500);
+  assert.equal(byCode.get('pro_monthly').pointsPrice, 7900);
+  assert.equal(byCode.get('pro_yearly').amountFen, 58800);
+  assert.equal(byCode.get('pro_yearly').pointsPrice, 75000);
+  assert.equal(byCode.get('pack_1').amountFen, 0);
+  assert.equal(byCode.get('pack_1').pointsPrice, 500);
+  assert.equal(byCode.get('pack_10').amountFen, 4500);
+  assert.equal(byCode.get('pack_10').pointsPrice, 4900);
+  assert.equal(byCode.get('pack_30').amountFen, 10000);
+  assert.equal(byCode.get('pack_30').pointsPrice, 11000);
+  assert.equal(byCode.get('pack_100').amountFen, 30000);
+  assert.equal(byCode.get('pack_100').pointsPrice, 33000);
 
   const u = await req('POST', '/api/v1/auth/session', { body: { agentCode: 'PRC_U1' } });
   assert.equal(u.status, 200);
+  DB._raw.prepare('UPDATE users SET trial_expires_at = ? WHERE id = ?').run(Date.now() - 1000, 'PRC_U1');
 
-  // 1. 300元充值到账 36,000 积分
-  const order300 = await req('POST', '/api/v1/pay/wechat/create', {
-    token: u.data.token,
-    body: { packageId: 'recharge_300' },
+  await req('POST', '/api/v1/admin/points/grant', {
+    adminKey: env.ADMIN_API_KEY,
+    body: { agentCode: 'PRC_U1', delta: 1300, remark: '小额积分兑换测试' },
   });
-  assert.equal(order300.status, 201);
-  assert.equal(order300.data.amountFen, 30000);
-  assert.equal(order300.data.points, 36000);
-  const paid300 = await req('POST', '/api/v1/pay/wechat/sandbox-confirm', {
-    token: u.data.token,
-    body: { outTradeNo: order300.data.outTradeNo },
-  });
-  assert.equal(paid300.status, 200);
-  assert.equal(paid300.data.snapshot.user.pointsBalance, 36000);
 
-  // 2. 用 11,000 积分兑换 30 次检视包（剩余 25,000 积分）
-  const buyPack30 = await req('POST', '/api/v1/packs/purchase', {
+  // 1. 500 积分兑换单次检视券
+  const buyPack1 = await req('POST', '/api/v1/packs/purchase', {
     token: u.data.token,
-    body: { packCode: 'pack_30', label: '积分换30次' },
+    body: { packCode: 'pack_1' },
   });
-  assert.equal(buyPack30.status, 201);
-  assert.equal(buyPack30.data.snapshot.user.pointsBalance, 25000);
-  assert.equal(buyPack30.data.snapshot.poiQuota.ownPacksRemaining, 30);
+  assert.equal(buyPack1.status, 201);
+  assert.equal(buyPack1.data.snapshot.user.pointsBalance, 800);
+  assert.equal(buyPack1.data.snapshot.poiQuota.ownPacksRemaining, 1);
 
-  // 3. 微信扫码直付 30 次检视包保持原价 ¥100（10000 分）
-  const directPack30 = await req('POST', '/api/v1/pay/wechat/create', {
+  // 2. 800 积分兑换 7 天精英体验卡
+  const buyTrial7 = await req('POST', '/api/v1/subscriptions/purchase', {
     token: u.data.token,
-    body: { packageId: 'pack_30', label: '直付30次' },
+    body: { planCode: 'basic_trial_7d' },
   });
-  assert.equal(directPack30.status, 201);
-  assert.equal(directPack30.data.amountFen, 10000);
-  const paidPack30 = await req('POST', '/api/v1/pay/wechat/sandbox-confirm', {
-    token: u.data.token,
-    body: { outTradeNo: directPack30.data.outTradeNo },
-  });
-  assert.equal(paidPack30.status, 200);
-  assert.equal(paidPack30.data.snapshot.user.pointsBalance, 25000);
-  assert.equal(paidPack30.data.snapshot.poiQuota.ownPacksRemaining, 60);
+  assert.equal(buyTrial7.status, 201);
+  assert.equal(buyTrial7.data.snapshot.user.pointsBalance, 0);
+  assert.equal(buyTrial7.data.snapshot.entitlements.subscriptionTier, 'basic');
+  assert.equal(buyTrial7.data.snapshot.entitlements.proposalProActive, true);
 });
 
-test('10. 阶梯连签第7天+80积分 & 订阅计费修复（不透支未来续费额度、保留试用期、基础升进阶顺延）', async () => {
+test('10. 阶梯连签第7天+120积分 & 订阅计费修复（不透支未来续费额度、保留试用期、基础升进阶顺延）', async () => {
   const { req, DB, env } = createTestHarness();
   const DAY_MS = 24 * 60 * 60 * 1000;
   const now = Date.now();
   const shanghaiDate = (ms) => new Date(ms + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
-  // A. 阶梯连签：前 6 天连续生成建议书打卡后，第 7 天奖励 +80 积分
+  // A. 阶梯连签：前 6 天连续生成建议书打卡后，第 7 天奖励 +120 积分 (30 + 90)
   const u1 = await req('POST', '/api/v1/auth/session', { body: { agentCode: 'STRK_U1' } });
   assert.equal(u1.status, 200);
   for (let d = 1; d <= 6; d++) {
     DB._raw
-      .prepare('INSERT INTO daily_checkins (user_id, checkin_date, points_earned, created_at) VALUES (?, ?, 20, ?)')
+      .prepare('INSERT INTO daily_checkins (user_id, checkin_date, points_earned, created_at) VALUES (?, ?, 30, ?)')
       .run('STRK_U1', shanghaiDate(now - d * DAY_MS), now - d * DAY_MS);
   }
   const me7 = await req('GET', '/api/v1/me', { token: u1.data.token });
   assert.equal(me7.data.snapshot.checkin.streakDays, 6);
-  assert.equal(me7.data.snapshot.checkin.rewardPoints, 80);
+  assert.equal(me7.data.snapshot.checkin.rewardPoints, 120);
 
   const chk7 = await req('POST', '/api/v1/points/checkin', {
     token: u1.data.token,
     body: { source: 'proposal_generated' },
   });
   assert.equal(chk7.status, 200);
-  assert.equal(chk7.data.pointsAdded, 80);
+  assert.equal(chk7.data.pointsAdded, 120);
   assert.equal(chk7.data.streakDays, 7);
   assert.equal(chk7.data.isStreakBonus, true);
-  assert.equal(chk7.data.snapshot.user.pointsBalance, 80);
+  assert.equal(chk7.data.snapshot.user.pointsBalance, 120);
 
-  // 断签后重新计算：昨日缺失，仅 3 天前有记录 -> 今日仅 +20
+  // 断签后重新计算：昨日缺失，仅 3 天前有记录 -> 今日仅 +30
   await req('POST', '/api/v1/auth/session', { body: { agentCode: 'STRK_U2' } });
   const u2 = await req('POST', '/api/v1/auth/session', { body: { agentCode: 'STRK_U2' } });
   DB._raw
-    .prepare('INSERT INTO daily_checkins (user_id, checkin_date, points_earned, created_at) VALUES (?, ?, 20, ?)')
+    .prepare('INSERT INTO daily_checkins (user_id, checkin_date, points_earned, created_at) VALUES (?, ?, 30, ?)')
     .run('STRK_U2', shanghaiDate(now - 3 * DAY_MS), now - 3 * DAY_MS);
   const chkBroken = await req('POST', '/api/v1/points/checkin', {
     token: u2.data.token,
     body: { source: 'proposal_generated' },
   });
   assert.equal(chkBroken.status, 200);
-  assert.equal(chkBroken.data.pointsAdded, 20);
+  assert.equal(chkBroken.data.pointsAdded, 30);
   assert.equal(chkBroken.data.streakDays, 1);
 
   // B. 试用期保留 + 提前续费不透支未来检视额度

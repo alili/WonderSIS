@@ -141,13 +141,17 @@ CREATE TABLE IF NOT EXISTS payment_orders (
 );
 CREATE INDEX IF NOT EXISTS idx_payment_orders_user ON payment_orders(user_id, created_at DESC);
 
--- 10. 邀请奖励记录表（双边幂等防重）
+-- 10. 邀请奖励记录表（双边幂等防重 + 两段式激活发放）
 CREATE TABLE IF NOT EXISTS referral_rewards (
   id TEXT PRIMARY KEY,
   inviter_user_id TEXT NOT NULL REFERENCES users(id),
   invitee_user_id TEXT NOT NULL UNIQUE REFERENCES users(id),
   inviter_points INTEGER NOT NULL,
   invitee_points INTEGER NOT NULL,
+  activation_inviter_points INTEGER NOT NULL DEFAULT 0,
+  activation_invitee_points INTEGER NOT NULL DEFAULT 0,
+  activated_at INTEGER,
+  activation_trigger TEXT NOT NULL DEFAULT '',
   created_at INTEGER NOT NULL
 );
 
@@ -155,7 +159,7 @@ CREATE TABLE IF NOT EXISTS referral_rewards (
 CREATE TABLE IF NOT EXISTS daily_checkins (
   user_id TEXT NOT NULL REFERENCES users(id),
   checkin_date TEXT NOT NULL,
-  points_earned INTEGER NOT NULL DEFAULT 20,
+  points_earned INTEGER NOT NULL DEFAULT 30,
   created_at INTEGER NOT NULL,
   PRIMARY KEY (user_id, checkin_date)
 );
@@ -181,16 +185,18 @@ CREATE TABLE IF NOT EXISTS pricing_catalog (
 INSERT OR IGNORE INTO pricing_catalog (
   code, category, name, description, amount_fen, points_price, points_grant, bonus_points, duration_days, poi_credits, tier, badge, active, sort_order
 ) VALUES
-  ('recharge_10', 'recharge', '1,000 积分充值包', '¥10 微信扫码直充，立即到账 1,000 积分', 1000, 0, 1000, 0, 0, 0, '', '', 1, 10),
-  ('recharge_30', 'recharge', '3,200 积分充值包', '¥30 微信扫码直充，含额外赠送 200 积分', 3000, 0, 3200, 200, 0, 0, '', '多赠 200', 1, 20),
-  ('recharge_100', 'recharge', '11,000 积分充值包', '¥100 微信扫码直充，含额外赠送 1,000 积分', 10000, 0, 11000, 1000, 0, 0, '', '多赠 10%', 1, 30),
-  ('recharge_300', 'recharge', '36,000 积分团队包', '¥300 微信扫码直充，含额外赠送 6,000 积分', 30000, 0, 36000, 6000, 0, 0, '', '团队推荐', 1, 40),
+  ('recharge_10', 'recharge', '1,000 积分充值包', '¥10 微信扫码直充，立即到账 1,000 积分', 1000, 0, 1000, 0, 0, 0, '', '', 0, 10),
+  ('recharge_30', 'recharge', '3,200 积分充值包', '¥30 微信扫码直充，含额外赠送 200 积分', 3000, 0, 3200, 200, 0, 0, '', '多赠 200', 0, 20),
+  ('recharge_100', 'recharge', '11,000 积分充值包', '¥100 微信扫码直充，含额外赠送 1,000 积分', 10000, 0, 11000, 1000, 0, 0, '', '多赠 10%', 0, 30),
+  ('recharge_300', 'recharge', '36,000 积分团队包', '¥300 微信扫码直充，含额外赠送 6,000 积分', 30000, 0, 36000, 6000, 0, 0, '', '团队推荐', 0, 40),
 
-  ('basic_monthly', 'subscription', '精英会员（月付）', '解锁建议书进阶功能：IRR/单利测算、表内 IRR 列、非保证实现率模拟、图表与 JPG/Excel 导出', 2900, 2900, 0, 0, 30, 0, 'basic', '', 1, 110),
-  ('basic_yearly', 'subscription', '精英会员（年付）', '365 天建议书进阶功能全解锁，微信直付仅 ¥249（较月付省 28%）', 24900, 29000, 0, 0, 365, 0, 'basic', '直付省¥99', 1, 120),
-  ('pro_monthly', 'subscription', '销冠会员（月付）', '包含精英会员全部功能 + 每周期 12 次保单检视额度（折合 3.0 元/次）', 6500, 6900, 0, 0, 30, 12, 'pro', '热门', 1, 130),
-  ('pro_yearly', 'subscription', '销冠会员（年付）', '365 天精英会员全部功能 + 每 30 天自动刷新 20 次检视额度（全年 240 次）', 58800, 69000, 0, 0, 365, 20, 'pro', '20次/月 · 省¥192', 1, 140),
+  ('basic_trial_7d', 'subscription', '精英会员（7天体验）', '7 天建议书进阶功能全解锁，仅限活跃/邀请积分兑换尝鲜', 0, 800, 0, 0, 7, 0, 'basic', '积分专享', 1, 105),
+  ('basic_monthly', 'subscription', '精英会员（月付）', '30 天建议书进阶功能：IRR/单利测算、表内 IRR 列、非保证实现率模拟、图表与导出', 2900, 3500, 0, 0, 30, 0, 'basic', '直付省¥6', 1, 110),
+  ('basic_yearly', 'subscription', '精英会员（年付）', '365 天建议书进阶功能全解锁，微信直付仅 ¥249（较积分省 ¥71，较月付省 ¥99）', 24900, 32000, 0, 0, 365, 0, 'basic', '直付省¥71', 1, 120),
+  ('pro_monthly', 'subscription', '销冠会员（月付）', '30 天精英会员全部功能 + 12 次保单检视额度（直付折合检视 3.0 元/次）', 6500, 7900, 0, 0, 30, 12, 'pro', '热门 · 省¥14', 1, 130),
+  ('pro_yearly', 'subscription', '销冠会员（年付）', '365 天精英会员全部功能 + 每 30 天刷新 20 次检视（年 240 次，直付折合检视 1.41 元/次）', 58800, 75000, 0, 0, 365, 20, 'pro', '20次/月 · 省¥162', 1, 140),
 
-  ('pack_10', 'pack', '检视补充包 · 10 次', '永久有效，购买即生成共享券码，可多人登记使用', 4900, 4900, 0, 0, 0, 10, '', '', 1, 210),
-  ('pack_30', 'pack', '检视补充包 · 30 次', '永久有效，11,000 积分兑换或 ¥100 直购，折合 3.33 元/次', 10000, 11000, 0, 0, 0, 30, '', '超值', 1, 220),
-  ('pack_100', 'pack', '检视补充包 · 100 次团队包', '永久有效，33,000 积分兑换或 ¥300 直购，折合 3.00 元/次，主管统一采购与成员用量看板', 30000, 33000, 0, 0, 0, 100, '', '团队首选', 1, 230);
+  ('pack_1', 'pack', '单次检视券 · 1 次', '永久有效，仅限积分兑换（邀请 1 位好友可换 2 次，日常打卡半月可换 1 次）', 0, 500, 0, 0, 0, 1, '', '积分专享', 1, 205),
+  ('pack_10', 'pack', '检视补充包 · 10 次', '永久有效，直付仅 ¥45（4.50 元/次）或 4,900 积分兑换，支持共享', 4500, 4900, 0, 0, 0, 10, '', '直付省¥4', 1, 210),
+  ('pack_30', 'pack', '检视补充包 · 30 次', '永久有效，直付 ¥100（3.33 元/次）或 11,000 积分兑换，支持共享', 10000, 11000, 0, 0, 0, 30, '', '超值', 1, 220),
+  ('pack_100', 'pack', '检视补充包 · 100 次团队包', '永久有效，直付 ¥300（3.00 元/次）或 33,000 积分兑换，主管统一采购与用量看板', 30000, 33000, 0, 0, 0, 100, '', '团队首选', 1, 230);

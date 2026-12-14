@@ -875,17 +875,15 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
 
   const catalog = {
     items: [
-      { code: 'basic_monthly', category: 'subscription', name: '基础订阅（月付）', description: '月付基础', amountFen: 2900, pointsPrice: 2900, durationDays: 30, tier: 'basic', badge: '' },
-      { code: 'basic_yearly', category: 'subscription', name: '基础订阅（年付）', description: '年付基础', amountFen: 24900, pointsPrice: 29000, durationDays: 365, tier: 'basic', badge: '直付省¥99' },
-      { code: 'pro_monthly', category: 'subscription', name: '进阶订阅（月付）', description: '月付进阶', amountFen: 6500, pointsPrice: 6900, durationDays: 30, poiCredits: 12, tier: 'pro', badge: '热门' },
-      { code: 'pro_yearly', category: 'subscription', name: '进阶订阅（年付）', description: '年付进阶', amountFen: 58800, pointsPrice: 69000, durationDays: 365, poiCredits: 20, tier: 'pro', badge: '20次/月 · 省¥192' },
-      { code: 'pack_10', category: 'pack', name: '检视补充包 · 10 次', description: '10 次共享包', pointsPrice: 4900, poiCredits: 10 },
+      { code: 'basic_trial_7d', category: 'subscription', name: '精英会员（7天体验）', description: '7 天体验', amountFen: 0, pointsPrice: 800, durationDays: 7, tier: 'basic', badge: '积分专享' },
+      { code: 'basic_monthly', category: 'subscription', name: '精英会员（月付）', description: '月付精英', amountFen: 2900, pointsPrice: 3500, durationDays: 30, tier: 'basic', badge: '直付省¥6' },
+      { code: 'basic_yearly', category: 'subscription', name: '精英会员（年付）', description: '年付精英', amountFen: 24900, pointsPrice: 32000, durationDays: 365, tier: 'basic', badge: '直付省¥71' },
+      { code: 'pro_monthly', category: 'subscription', name: '销冠会员（月付）', description: '月付销冠', amountFen: 6500, pointsPrice: 7900, durationDays: 30, poiCredits: 12, tier: 'pro', badge: '热门 · 省¥14' },
+      { code: 'pro_yearly', category: 'subscription', name: '销冠会员（年付）', description: '年付销冠', amountFen: 58800, pointsPrice: 75000, durationDays: 365, poiCredits: 20, tier: 'pro', badge: '20次/月 · 省¥162' },
+      { code: 'pack_1', category: 'pack', name: '单次检视券 · 1 次', description: '仅积分兑换', amountFen: 0, pointsPrice: 500, poiCredits: 1, badge: '积分专享' },
+      { code: 'pack_10', category: 'pack', name: '检视补充包 · 10 次', description: '10 次共享包', amountFen: 4500, pointsPrice: 4900, poiCredits: 10, badge: '直付省¥4' },
       { code: 'pack_30', category: 'pack', name: '检视补充包 · 30 次', description: '30 次共享包', amountFen: 10000, pointsPrice: 11000, poiCredits: 30, badge: '超值' },
       { code: 'pack_100', category: 'pack', name: '检视补充包 · 100 次团队包', description: '100 次共享包', amountFen: 30000, pointsPrice: 33000, poiCredits: 100, badge: '团队首选' },
-      { code: 'recharge_10', category: 'recharge', name: '1,000 积分充值包', description: '¥10 充值', amountFen: 1000, pointsGrant: 1000 },
-      { code: 'recharge_30', category: 'recharge', name: '3,200 积分充值包', description: '¥30 充值', amountFen: 3000, pointsGrant: 3200, badge: '多赠 200' },
-      { code: 'recharge_100', category: 'recharge', name: '11,000 积分充值包', description: '¥100 充值', amountFen: 10000, pointsGrant: 11000, badge: '多赠 10%' },
-      { code: 'recharge_300', category: 'recharge', name: '36,000 积分团队包', description: '¥300 充值', amountFen: 30000, pointsGrant: 36000, badge: '团队推荐' },
     ],
   };
 
@@ -894,9 +892,9 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
     checkin: {
       checkedInToday: false,
       todayDate: '2026-12-14',
-      rewardPoints: 20,
-      basePoints: 20,
-      streakBonusPoints: 60,
+      rewardPoints: 30,
+      basePoints: 30,
+      streakBonusPoints: 90,
       streakCycleDays: 7,
       streakDays: 2,
       nextBonusInDays: 5,
@@ -964,45 +962,39 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
     assert.equal(modal.querySelectorAll('.ws-ac-tab').length, 3, 'tabs must be consolidated to 3');
     assert.ok(modal.innerHTML.includes('精英会员') && modal.innerHTML.includes('销冠会员'), 'subscription tab must display 精英会员 and 销冠会员');
     assert.ok(modal.innerHTML.includes('is-elite') && modal.innerHTML.includes('is-champion'), 'subscription plans must apply green elite and gold champion themes');
-    assert.equal(modal.innerHTML.includes('basic_yearly'), false, 'yearly plans hidden when monthly is selected');
-    assert.ok(modal.innerHTML.includes('ws-ac-wechat-buy') && modal.innerHTML.includes('wsAcRedeemCardBtn'), 'wechat recharge and card redeem must be on the same page');
-    assert.ok(modal.innerHTML.includes('ws-ac-grid-4') && modal.innerHTML.includes('ws-ac-sku'), 'recharge cards must use compact sku layout');
-    assert.ok(
-      modal.innerHTML.includes('is-promo-slate') &&
-      modal.innerHTML.includes('is-promo-emerald') &&
-      modal.innerHTML.includes('is-promo-rose') &&
-      modal.innerHTML.includes('is-promo-violet'),
-      'recharge tiers must apply distinct promo color themes'
-    );
+    assert.equal(modal.innerHTML.includes('basic_trial_7d'), true, 'points-only 7d trial should appear in points-only section');
+    assert.equal(modal.innerHTML.includes('ws-ac-wechat-buy'), false, 'recharge_ wechat buy buttons must be removed');
+    assert.equal(modal.innerHTML.includes('微信充积分'), false, 'wechat points recharge must be removed');
+    assert.ok(modal.innerHTML.includes('wsAcPointsOnlySection') && modal.innerHTML.includes('单次检视券') && modal.innerHTML.includes('500 积分'), 'points-only micro redemptions must render');
+    assert.ok(modal.innerHTML.includes('wsAcRedeemCardBtn'), 'card redeem must remain on subscription page');
     assert.ok(modal.innerHTML.includes('ws-ac-direct-pay'), 'subscription must support direct payment');
     assert.ok(modal.innerHTML.includes('<span>订阅方案</span>'), 'subscription title must omit parenthetical note');
     assert.ok(modal.innerHTML.includes('微信直付 ¥29') && modal.innerHTML.includes('微信直付 ¥65'), 'monthly direct pay buttons must display CNY prices');
+    assert.ok(modal.innerHTML.includes('直付省 ¥6') && modal.innerHTML.includes('直付省 ¥14'), 'monthly direct pay savings anchor must display');
     const styleEl = doc.getElementById('wsAccountCenterStyles');
     assert.ok(styleEl && styleEl.textContent.includes('.ws-ac-tab{display:inline-flex;align-items:center;justify-content:center;'), 'tab text must be vertically centered');
     assert.equal(modal.querySelector('#wsAcCheckinBtn'), null, 'manual checkin button must be removed');
     assert.ok(modal.innerHTML.includes('ws-ac-kpi-row is-compact'), 'subscription tab must render compact KPI summary row');
-    assert.ok(modal.innerHTML.includes('今日生成建议书 +20 积分'), 'proposal checkin status pill must render');
-    assert.ok(modal.innerHTML.includes('已连签 2 天 · 满 7 天额外 +60 积分'), 'streak progress text must render');
+    assert.ok(modal.innerHTML.includes('今日生成建议书 +30 积分'), 'proposal checkin status pill must render');
+    assert.ok(modal.innerHTML.includes('已连签 2 天 · 满 7 天额外 +90 积分'), 'streak progress text must render');
 
     modal.querySelectorAll('.ws-ac-cycle-btn').find(b => b.getAttribute('data-cycle') === 'yearly').click();
     assert.ok(modal.innerHTML.includes('basic_yearly') && modal.innerHTML.includes('pro_yearly'), 'yearly plans must show after toggle');
     assert.ok(modal.innerHTML.includes('微信直付 ¥249') && modal.innerHTML.includes('微信直付 ¥588'), 'yearly direct pay buttons must display CNY prices');
     assert.equal(modal.innerHTML.includes('basic_monthly'), false, 'monthly plans hidden when yearly is selected');
 
-    // 验证 300元 36,000 积分、以及合并扫码「充积分 / 购买补充包」Tab 切换
-    assert.ok(modal.innerHTML.includes('36,000 积分团队包'), 'recharge_300 must show 36,000 points');
-    assert.ok(modal.innerHTML.includes('微信充积分'), 'recharge tab must show wechat recharge button');
-    modal.querySelectorAll('.ws-ac-paymode-btn').find(b => b.getAttribute('data-pay-mode') === 'pack').click();
+    // 验证小额积分专享与补充包阶梯（pack_10 ¥45、pack_30 ¥100、pack_100 ¥300）
     assert.equal(modal.innerHTML.includes('wsAcPackLabelInput'), false, 'pack label input must be removed');
     assert.equal(modal.innerHTML.includes('wsAcPackLimitInput'), false, 'pack limit input must be removed');
-    assert.ok(modal.innerHTML.includes('11,000 积分') && modal.innerHTML.includes('33,000 积分'), 'pack tab must show points prices');
-    assert.ok(modal.innerHTML.includes('ws-ac-buy-pack') && modal.innerHTML.includes('微信充次数'), 'pack tab must support both points and direct pay');
-    assert.ok(modal.innerHTML.includes('¥100') && modal.innerHTML.includes('¥300'), 'pack_30 and pack_100 direct pay must show ¥100 and ¥300');
+    assert.ok(modal.innerHTML.includes('11,000 积分') && modal.innerHTML.includes('33,000 积分'), 'pack section must show points prices');
+    assert.ok(modal.innerHTML.includes('ws-ac-buy-pack') && modal.innerHTML.includes('微信直付 ¥45'), 'pack_10 direct pay must show ¥45');
+    assert.ok(modal.innerHTML.includes('微信直付 ¥100') && modal.innerHTML.includes('微信直付 ¥300'), 'pack_30 and pack_100 direct pay must show ¥100 and ¥300');
 
-    // 3. 团队与邀请合并展示工号邀请码及团队共享补充包
+    // 3. 团队与邀请合并展示两段式邀请说明及团队共享补充包
     modal.querySelectorAll('.ws-ac-tab').find(b => b.getAttribute('data-tab') === 'team').click();
     await new Promise(r => setTimeout(r, 20));
     assert.ok(modal.innerHTML.includes('我的邀请码（即登录工号）') && modal.innerHTML.includes('CN99001'));
+    assert.ok(modal.innerHTML.includes('300 积分') && modal.innerHTML.includes('700 积分'), 'referral tab must explain 2-stage reward');
     assert.ok(modal.innerHTML.includes('登记团队共享券码'), 'merged team tab must also render shared packs');
 
     AccountCenter.close();
