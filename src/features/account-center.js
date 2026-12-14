@@ -4,6 +4,7 @@
   var MODAL_ID = 'wsAccountCenterModal';
   var STYLE_ID = 'wsAccountCenterStyles';
   var RAIL_ITEM_CLASS = 'ws-account-rail-tab';
+  var HOME_BANNER_ID = 'wsHomeAccountBanner';
 
   var uiState = {
     open: false,
@@ -403,12 +404,21 @@
     var quota = snap.poiQuota || {};
     var checkin = snap.checkin || {};
     var checkedToday = Boolean(checkin.checkedInToday);
-    var checkinReward = Number(checkin.rewardPoints || 50);
+    var checkinReward = Number(checkin.rewardPoints || 20);
+    var streakDays = Number(checkin.streakDays || 0);
+    var streakBonus = Number(checkin.streakBonusPoints || 60);
+    var streakCycle = Number(checkin.streakCycleDays || 7);
     var statusText = getSubscriptionStatusText(ent);
+    var checkinPillText = checkedToday
+      ? ('✓ 今日已生成建议书（+' + checkinReward + ' 积分）')
+      : (checkinReward >= 80
+          ? ('🎁 今日生成建议书 +' + checkinReward + ' 积分')
+          : ('📄 今日生成建议书 +' + checkinReward + ' 积分'));
     return [
       '<div class="ws-ac-kpi-row">',
       '<div class="ws-ac-kpi"><div class="ws-ac-kpi-k">当前积分余额</div><div class="ws-ac-kpi-v">' + Number(snap.user.pointsBalance || 0).toLocaleString() + ' 积分</div>' +
-      '<div style="margin-top:6px;"><button type="button" id="wsAcCheckinBtn" class="ws-ac-btn ' + (checkedToday ? 'ws-ac-btn-ghost' : 'ws-ac-btn-primary') + ' ws-ac-btn-sm"' + (checkedToday ? ' disabled' : '') + '>' + (checkedToday ? ('✓ 今日已签到（+' + checkinReward + '）') : ('📅 每日签到 +' + checkinReward + ' 积分')) + '</button></div></div>',
+      '<div style="margin-top:6px;"><span id="wsAcCheckinStatus" class="ws-ac-inline-status ' + (checkedToday ? 'is-success' : 'is-info') + '">' + checkinPillText + '</span>' +
+      '<div class="ws-ac-muted" style="margin-top:4px;font-size:11px;">已连签 ' + streakDays + ' 天 · 满 ' + streakCycle + ' 天额外 +' + streakBonus + ' 积分</div></div></div>',
       '<div class="ws-ac-kpi"><div class="ws-ac-kpi-k">建议书优化状态</div><div class="ws-ac-kpi-v" style="font-size:14px;line-height:1.4;">' + esc(statusText) + '</div></div>',
       '<div class="ws-ac-kpi"><div class="ws-ac-kpi-k">保单检视可用总次数</div><div class="ws-ac-kpi-v">' + Number(quota.total || 0) + ' 次</div></div>',
       '<div class="ws-ac-kpi"><div class="ws-ac-kpi-k">检视次数明细</div><div class="ws-ac-kpi-v" style="font-size:12px;font-weight:600;line-height:1.5;">订阅 ' + Number(quota.subscriptionRemaining || 0) + ' 次 · 免费 ' + Number(quota.freeRemaining || 0) + ' 次<br>个人包 ' + Number(quota.ownPacksRemaining || 0) + ' 次 · 团队包 ' + Number(quota.sharedPacksRemaining || 0) + ' 次</div></div>',
@@ -489,6 +499,7 @@
     var plansHtml = subs.map(function (plan) {
       var featured = plan.tier === 'pro';
       var cycleUnit = cycle === 'yearly' ? '/年' : '/月';
+      var directFen = Number(plan.amountFen || 0) > 0 ? Number(plan.amountFen) : Number(plan.pointsPrice || 0);
       return [
         '<div class="ws-ac-plan' + (featured ? ' is-featured' : '') + '">',
         '<div>',
@@ -502,7 +513,7 @@
         '<div><span style="font-size:16px;font-weight:800;color:#D31145;">' + Number(plan.pointsPrice || 0).toLocaleString() + ' 积分</span><span class="ws-ac-muted">' + cycleUnit + '</span></div>',
         '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">',
         '<button type="button" class="ws-ac-btn ws-ac-btn-primary ws-ac-btn-sm ws-ac-buy-sub" data-plan="' + esc(plan.code) + '">积分开通</button>',
-        '<button type="button" class="ws-ac-btn ws-ac-btn-green ws-ac-btn-sm ws-ac-direct-pay" data-pkg="' + esc(plan.code) + '">直接支付</button>',
+        '<button type="button" class="ws-ac-btn ws-ac-btn-green ws-ac-btn-sm ws-ac-direct-pay" data-pkg="' + esc(plan.code) + '">微信直付 ¥' + (directFen / 100).toFixed(0) + '</button>',
         '</div>',
         '</div>',
         '</div>'
@@ -605,7 +616,7 @@
       '<span>订阅方案（支持积分或直接支付 · 不支持混合支付 · 续费自动顺延）</span>',
       '<div class="ws-ac-cycle-switch" role="group" aria-label="订阅计费周期">',
       '<button type="button" class="ws-ac-cycle-btn' + (cycle === 'monthly' ? ' active' : '') + '" data-cycle="monthly">按月付费</button>',
-      '<button type="button" class="ws-ac-cycle-btn' + (cycle === 'yearly' ? ' active' : '') + '" data-cycle="yearly">按年付费 <span class="ws-ac-cycle-save">省17%</span></button>',
+      '<button type="button" class="ws-ac-cycle-btn' + (cycle === 'yearly' ? ' active' : '') + '" data-cycle="yearly">按年付费 <span class="ws-ac-cycle-save">省28%</span></button>',
       '</div>',
       '</div>',
       '<div class="ws-ac-grid-2">' + plansHtml + '</div>',
@@ -1048,21 +1059,6 @@
       });
     });
 
-    var checkinBtn = overlay.querySelector('#wsAcCheckinBtn');
-    if (checkinBtn && client) {
-      checkinBtn.addEventListener('click', function () {
-        checkinBtn.disabled = true;
-        client.dailyCheckin().then(function (res) {
-          if (res && res.snapshot) uiState.snapshot = res.snapshot;
-          toast('签到成功，获得 +' + Number((res && res.pointsAdded) || 50) + ' 积分！', 'success');
-          return ensureLoadedData();
-        }).then(renderModal).catch(function (err) {
-          checkinBtn.disabled = false;
-          toast((err && err.message) || '签到失败', 'error');
-        });
-      });
-    }
-
     function startWechatOrderFlow(btn, pkg, opts) {
       btn.disabled = true;
       client.createWechatOrder(pkg, opts).then(function (res) {
@@ -1330,6 +1326,129 @@
   var isSyncingAcRail = false;
   var acRailSyncTimer = null;
   var lastAcRailSyncAt = 0;
+  var homeBannerSessionBound = false;
+
+  function buildHomeBannerSummary(snap) {
+    var hasUser = !!(snap && snap.user);
+    var ent = (snap && snap.entitlements) || {};
+    var quota = (snap && snap.poiQuota) || {};
+    var now = Date.now();
+    var planLabel = '未同步账号';
+    var planClass = 'is-guest';
+    var durationText = '点击右侧同步云端权益';
+
+    if (hasUser) {
+      var tier = ent.subscriptionTier;
+      var expiresAt = ent.subscriptionExpiresAt ? Number(ent.subscriptionExpiresAt) : 0;
+      var subValid = (tier === 'pro' || tier === 'basic') && (!expiresAt || expiresAt > now);
+      if (subValid && tier === 'pro') {
+        planLabel = '进阶会员';
+        planClass = 'is-pro';
+        if (expiresAt) {
+          var proDays = Math.max(0, Math.ceil((expiresAt - now) / 86400000));
+          durationText = '剩余 ' + proDays + ' 天（至 ' + fmtDate(expiresAt) + '）';
+        } else {
+          durationText = '有效期内';
+        }
+      } else if (subValid && tier === 'basic') {
+        planLabel = '基础会员';
+        planClass = 'is-basic';
+        if (expiresAt) {
+          var basicDays = Math.max(0, Math.ceil((expiresAt - now) / 86400000));
+          durationText = '剩余 ' + basicDays + ' 天（至 ' + fmtDate(expiresAt) + '）';
+        } else {
+          durationText = '有效期内';
+        }
+      } else if (ent.trialActive) {
+        planLabel = '免费试用';
+        planClass = 'is-trial';
+        durationText = '剩余 ' + Number(ent.trialDaysLeft || 0) + ' 天';
+      } else {
+        planLabel = '未订阅';
+        planClass = 'is-expired';
+        durationText = '试用已到期';
+      }
+    }
+
+    return {
+      hasUser: hasUser,
+      agentCode: hasUser ? String(snap.user.agentCode || '') : '',
+      planLabel: planLabel,
+      planClass: planClass,
+      durationText: durationText,
+      pointsText: hasUser ? (Number(snap.user.pointsBalance || 0).toLocaleString() + ' 积分') : '--',
+      quotaText: hasUser ? (Number(quota.total || 0) + ' 次') : '--'
+    };
+  }
+
+  function renderHomeMembershipBanner(overrideSnap) {
+    if (typeof document === 'undefined') return false;
+    var cont = document.querySelector('.landing_page .landing_page_cont');
+    var list = cont ? cont.querySelector('ul.cle') : null;
+    if (!cont || !list) return false;
+
+    var client = getClient();
+    var snap = overrideSnap !== undefined
+      ? overrideSnap
+      : (uiState.snapshot || (client && typeof client.getCachedSnapshot === 'function' ? client.getCachedSnapshot() : null));
+    var summary = buildHomeBannerSummary(snap);
+
+    var banner = document.getElementById(HOME_BANNER_ID);
+    if (!banner) {
+      banner = document.createElement('div');
+      banner.id = HOME_BANNER_ID;
+      banner.className = 'ws-home-account-banner';
+      cont.insertBefore(banner, list);
+    }
+
+    banner.innerHTML = [
+      '<div class="ws-home-account-left">',
+      '<span class="ws-home-plan-badge ' + summary.planClass + '">' + esc(summary.planLabel) + '</span>',
+      (summary.agentCode ? '<span class="ws-home-agent-code">工号 ' + esc(summary.agentCode) + '</span>' : ''),
+      '<div class="ws-home-account-stats">',
+      '<span class="ws-home-stat-item"><span class="ws-home-stat-k">订阅时长</span><strong class="ws-home-stat-v">' + esc(summary.durationText) + '</strong></span>',
+      '<span class="ws-home-stat-sep" aria-hidden="true">·</span>',
+      '<span class="ws-home-stat-item"><span class="ws-home-stat-k">当前积分</span><strong class="ws-home-stat-v">' + esc(summary.pointsText) + '</strong></span>',
+      '<span class="ws-home-stat-sep" aria-hidden="true">·</span>',
+      '<span class="ws-home-stat-item"><span class="ws-home-stat-k">保单检视</span><strong class="ws-home-stat-v">' + esc(summary.quotaText) + '</strong></span>',
+      '</div>',
+      '</div>',
+      '<div class="ws-home-account-actions">',
+      '<button type="button" class="ws-home-account-btn" data-ws-home-tab="profile">名片配置</button>',
+      '<button type="button" class="ws-home-account-btn is-primary" data-ws-home-tab="subscription">' + (summary.hasUser ? '会员与积分' : '同步账号') + '</button>',
+      '</div>'
+    ].join('');
+
+    if (!banner.dataset || banner.dataset.wsBound !== '1') {
+      if (banner.dataset) banner.dataset.wsBound = '1';
+      banner.addEventListener('click', function (e) {
+        var btn = e && e.target && e.target.closest ? e.target.closest('[data-ws-home-tab]') : null;
+        if (!btn) return;
+        if (typeof e.preventDefault === 'function') e.preventDefault();
+        if (typeof e.stopPropagation === 'function') e.stopPropagation();
+        var tab = btn.getAttribute('data-ws-home-tab') || 'subscription';
+        open(tab);
+      });
+    }
+    return true;
+  }
+
+  function refreshHomeMembershipData() {
+    var client = getClient();
+    if (!client) return;
+    if (!homeBannerSessionBound && typeof client.onSessionChange === 'function') {
+      homeBannerSessionBound = true;
+      client.onSessionChange(function (sess) {
+        if (sess && sess.snapshot) {
+          uiState.snapshot = sess.snapshot;
+        }
+        renderHomeMembershipBanner(uiState.snapshot);
+      });
+    }
+    ensureLoadedData().then(function () {
+      renderHomeMembershipBanner(uiState.snapshot);
+    }).catch(function () {});
+  }
 
   function ensureLeftRailAccountTab() {
     if (typeof document === 'undefined' || isSyncingAcRail) return;
@@ -1375,6 +1494,19 @@
   function init(page) {
     if (page === 'login' || typeof document === 'undefined') return;
     lastAcRailSyncAt = Date.now();
+    if (page === 'home') {
+      renderHomeMembershipBanner();
+      refreshHomeMembershipData();
+      if (typeof MutationObserver === 'function' && !window.__wsAcHomeObserver && document.body) {
+        window.__wsAcHomeObserver = new MutationObserver(function () {
+          if (!document.getElementById(HOME_BANNER_ID)) {
+            renderHomeMembershipBanner();
+          }
+        });
+        window.__wsAcHomeObserver.observe(document.body, { childList: true, subtree: true });
+      }
+      return;
+    }
     ensureLeftRailAccountTab();
     if (typeof MutationObserver === 'function' && !window.__wsAcRailObserver) {
       var target = document.querySelector('.left_bar_lef') ||
@@ -1406,7 +1538,8 @@
   var api = {
     init: init,
     open: open,
-    close: close
+    close: close,
+    _renderHomeMembershipBanner: renderHomeMembershipBanner
   };
 
   if (typeof root !== 'undefined') {

@@ -3,10 +3,82 @@ import { isWechatPayConfigured, type WechatPayEnv } from './wechatPay.ts';
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
 export const CYCLE_DAYS_MS = 30 * DAY_MS;
-export const DAILY_CHECKIN_POINTS = 50;
+export const DAILY_CHECKIN_BASE_POINTS = 20;
+export const DAILY_CHECKIN_STREAK_CYCLE = 7;
+export const DAILY_CHECKIN_STREAK_BONUS = 60;
+export const DAILY_CHECKIN_POINTS = DAILY_CHECKIN_BASE_POINTS;
 
 export function getShanghaiDateStr(now = Date.now()): string {
   return new Date(now + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+export function shiftDateStr(dateStr: string, deltaDays: number): string {
+  const parts = dateStr.split('-').map(Number);
+  const ms = Date.UTC(parts[0], (parts[1] || 1) - 1, parts[2] || 1) + deltaDays * DAY_MS;
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
+export interface CheckinStatus {
+  checkedInToday: boolean;
+  todayDate: string;
+  rewardPoints: number;
+  basePoints: number;
+  streakBonusPoints: number;
+  streakCycleDays: number;
+  streakDays: number;
+  nextBonusInDays: number;
+  isStreakBonusToday: boolean;
+}
+
+export async function getCheckinStatus(
+  db: D1Database,
+  userId: string,
+  now = Date.now()
+): Promise<CheckinStatus> {
+  const todayDate = getShanghaiDateStr(now);
+  const { results } = await db
+    .prepare(
+      `SELECT checkin_date, points_earned
+       FROM daily_checkins
+       WHERE user_id = ?
+       ORDER BY checkin_date DESC
+       LIMIT 40`
+    )
+    .bind(userId)
+    .all<{ checkin_date: string; points_earned: number }>();
+
+  const map = new Map<string, number>();
+  for (const r of results || []) {
+    map.set(String(r.checkin_date), Number(r.points_earned || DAILY_CHECKIN_BASE_POINTS));
+  }
+
+  const checkedInToday = map.has(todayDate);
+  let streakDays = 0;
+  let cursor = checkedInToday ? todayDate : shiftDateStr(todayDate, -1);
+  while (map.has(cursor)) {
+    streakDays += 1;
+    cursor = shiftDateStr(cursor, -1);
+  }
+
+  const nextBonusInDays = DAILY_CHECKIN_STREAK_CYCLE - (streakDays % DAILY_CHECKIN_STREAK_CYCLE);
+  const isStreakBonusToday = checkedInToday
+    ? Number(map.get(todayDate) || DAILY_CHECKIN_BASE_POINTS) > DAILY_CHECKIN_BASE_POINTS
+    : (streakDays + 1) % DAILY_CHECKIN_STREAK_CYCLE === 0;
+  const rewardPoints = checkedInToday
+    ? Number(map.get(todayDate) || DAILY_CHECKIN_BASE_POINTS)
+    : DAILY_CHECKIN_BASE_POINTS + (isStreakBonusToday ? DAILY_CHECKIN_STREAK_BONUS : 0);
+
+  return {
+    checkedInToday,
+    todayDate,
+    rewardPoints,
+    basePoints: DAILY_CHECKIN_BASE_POINTS,
+    streakBonusPoints: DAILY_CHECKIN_STREAK_BONUS,
+    streakCycleDays: DAILY_CHECKIN_STREAK_CYCLE,
+    streakDays,
+    nextBonusInDays,
+    isStreakBonusToday,
+  };
 }
 
 export interface AppEnv extends WechatPayEnv {
@@ -103,9 +175,9 @@ export async function refreshActiveSubscriptionCycle(
     .prepare(
       `SELECT id, cycle_poi_quota, cycle_reset_at, expires_at
        FROM subscriptions
-       WHERE user_id = ? AND status = 'active' AND expires_at > ? AND cycle_poi_quota > 0 AND cycle_reset_at IS NOT NULL AND cycle_reset_at <= ?`
+       WHERE user_id = ? AND status = 'active' AND started_at <= ? AND expires_at > ? AND cycle_poi_quota > 0 AND cycle_reset_at IS NOT NULL AND cycle_reset_at <= ?`
     )
-    .bind(userId, now, now)
+    .bind(userId, now, now, now)
     .all<{ id: string; cycle_poi_quota: number; cycle_reset_at: number; expires_at: number }>();
 
   for (const sub of results || []) {
@@ -272,8 +344,22 @@ export async function activateSubscriptionRecord(
     .bind(params.userId, params.tier, now)
     .first<{ expires_at: number }>();
 
-  const startedAt = activeSameTier ? Math.max(now, Number(activeSameTier.expires_at)) : now;
-  const expiresAt = startedAt + Number(params.durationDays) * DAY_MS;
+  let startedAt = now;
+  let expiresAt = now + Number(params.durationDays) * DAY_MS;
+  if (activeSameTier) {
+    startedAt = Math.max(now, Number(activeSameTier.expires_at));
+    expiresAt = startedAt + Number(params.durationDays) * DAY_MS;
+  } else {
+    const userRow = await db
+      .prepare('SELECT trial_expires_at FROM users WHERE id = ?')
+      .bind(params.userId)
+      .first<{ trial_expires_at: number }>();
+    const trialExpiresAt = Number(userRow?.trial_expires_at || 0);
+    if (trialExpiresAt > now) {
+      startedAt = now;
+      expiresAt = trialExpiresAt + Number(params.durationDays) * DAY_MS;
+    }
+  }
   const cyclePoi = Number(params.poiCredits || 0);
   const cycleResetAt = cyclePoi > 0 && Number(params.durationDays) > 30 ? startedAt + CYCLE_DAYS_MS : null;
   const subId = params.subId || generateId('sub');
@@ -299,6 +385,32 @@ export async function activateSubscriptionRecord(
       now
     )
     .run();
+
+  if (params.tier === 'pro') {
+    const { results: activeBasics } = await db
+      .prepare(
+        `SELECT id, started_at, expires_at
+         FROM subscriptions
+         WHERE user_id = ? AND tier = 'basic' AND status = 'active' AND expires_at > ?
+         ORDER BY started_at ASC`
+      )
+      .bind(params.userId, now)
+      .all<{ id: string; started_at: number; expires_at: number }>();
+
+    let cursor = expiresAt;
+    for (const b of activeBasics || []) {
+      const remMs = Number(b.expires_at) - Math.max(now, Number(b.started_at));
+      if (remMs > 0) {
+        const nextStart = cursor;
+        const nextEnd = cursor + remMs;
+        await db
+          .prepare('UPDATE subscriptions SET started_at = ?, expires_at = ? WHERE id = ?')
+          .bind(nextStart, nextEnd, b.id)
+          .run();
+        cursor = nextEnd;
+      }
+    }
+  }
 
   return subId;
 }
@@ -596,14 +708,20 @@ export async function buildUserSnapshot(
   let subscriptionPoiRemaining = 0;
   for (const s of subs) {
     const t = String(s.tier || '');
-    const exp = Number(s.expires_at || 0);
+    const st = Number(s.started_at || 0);
+    if (st > now) continue;
     if (t === 'pro') {
       subscriptionTier = 'pro';
-      subscriptionExpiresAt = Math.max(subscriptionExpiresAt, exp);
       subscriptionPoiRemaining += Math.max(0, Number(s.cycle_poi_remaining || 0));
     } else if (t === 'basic' && subscriptionTier === 'none') {
       subscriptionTier = 'basic';
-      subscriptionExpiresAt = Math.max(subscriptionExpiresAt, exp);
+    }
+  }
+  if (subscriptionTier !== 'none') {
+    for (const s of subs) {
+      if (String(s.tier || '') === subscriptionTier) {
+        subscriptionExpiresAt = Math.max(subscriptionExpiresAt, Number(s.expires_at || 0));
+      }
     }
   }
 
@@ -687,11 +805,7 @@ export async function buildUserSnapshot(
     .bind(userId)
     .first<{ cnt: number; total_pts: number }>();
 
-  const todayDate = getShanghaiDateStr(now);
-  const checkedToday = await db
-    .prepare('SELECT 1 AS ok FROM daily_checkins WHERE user_id = ? AND checkin_date = ?')
-    .bind(userId, todayDate)
-    .first();
+  const checkin = await getCheckinStatus(db, userId, now);
 
   const avatarKey = String(user.avatar_key || '');
   const qrcodeKey = String(user.qrcode_key || '');
@@ -703,11 +817,7 @@ export async function buildUserSnapshot(
       pointsBalance: Number(user.points_balance || 0),
       createdAt: Number(user.created_at || 0),
     },
-    checkin: {
-      checkedInToday: Boolean(checkedToday),
-      todayDate,
-      rewardPoints: DAILY_CHECKIN_POINTS,
-    },
+    checkin,
     profile: {
       displayName: String(user.display_name || ''),
       title: String(user.title || ''),

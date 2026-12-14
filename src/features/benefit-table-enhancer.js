@@ -19,6 +19,43 @@
   var dockListenersBound = false;
   var currentSettingsRef = null;
   var sessionChangeBound = false;
+  var proposalCheckinInFlight = false;
+  var lastProposalCheckinDate = '';
+
+  function maybeTriggerProposalCheckin() {
+    var acClient = getAccountClient();
+    if (!acClient || typeof acClient.dailyCheckin !== 'function') return;
+    var sess = typeof acClient.getCachedSessionSync === 'function' ? acClient.getCachedSessionSync() : null;
+    if (!sess || !sess.token) return;
+    var snap = typeof acClient.getCachedSnapshot === 'function' ? acClient.getCachedSnapshot() : null;
+    var todayDate = (snap && snap.checkin && snap.checkin.todayDate) || '';
+    if (snap && snap.checkin && snap.checkin.checkedInToday) {
+      if (todayDate) lastProposalCheckinDate = todayDate;
+      return;
+    }
+    if (proposalCheckinInFlight) return;
+    if (todayDate && lastProposalCheckinDate === todayDate) return;
+
+    proposalCheckinInFlight = true;
+    return Promise.resolve(acClient.dailyCheckin({ source: 'proposal_generated' }))
+      .then(function (res) {
+        var dateDone = (res && res.checkinDate) || (res && res.snapshot && res.snapshot.checkin && res.snapshot.checkin.todayDate) || todayDate || 'done';
+        lastProposalCheckinDate = dateDone;
+        if (res && res.ok && Number(res.pointsAdded || 0) > 0 && Settings && typeof Settings.showToast === 'function') {
+          var msg = res.isStreakBonus
+            ? ('🎉 连续 ' + Number(res.streakDays || 7) + ' 天生成建议书！获得 +' + Number(res.pointsAdded) + ' 积分')
+            : ('🎉 今日生成建议书打卡成功，获得 +' + Number(res.pointsAdded) + ' 积分（已连签 ' + Number(res.streakDays || 1) + '/7 天）');
+          Settings.showToast(msg, 'success');
+        }
+        return res;
+      })
+      .catch(function () {
+        // 静默忽略重复打卡或网络错误
+      })
+      .finally(function () {
+        proposalCheckinInFlight = false;
+      });
+  }
 
   function getAccountClient() {
     return root && root.WonderSIS && root.WonderSIS.AccountClient ? root.WonderSIS.AccountClient : null;
@@ -62,10 +99,12 @@
   }
 
   var STUDY_DISCLAIMER_TEXT = '本系统展示数据仅用于学习交流，请勿直接发送给客户，所有物料以公司官方版本为准';
+  var STICKY_DISCLAIMER_ID = 'wsProposalStickyDisclaimer';
 
-  function createStudyDisclaimerBar() {
+  function createStudyDisclaimerBar(extraClass) {
+    var cls = 'ws-suite-disclaimer-bar' + (extraClass ? (' ' + extraClass) : '');
     return createEl('div', {
-      className: 'ws-suite-disclaimer-bar',
+      className: cls,
       style: {
         display: 'flex',
         alignItems: 'center',
@@ -81,6 +120,58 @@
       },
       textContent: '⚠️ ' + STUDY_DISCLAIMER_TEXT
     });
+  }
+
+  function removeStickyDisclaimerBar() {
+    if (typeof document === 'undefined') return;
+    var existing = document.getElementById(STICKY_DISCLAIMER_ID);
+    if (existing && existing.parentNode) {
+      existing.parentNode.removeChild(existing);
+    }
+    var switchBig = document.querySelector('.tableSwitch_big');
+    if (switchBig && switchBig.classList) {
+      switchBig.classList.remove('ws-has-sticky-disclaimer');
+    }
+    var newContain = document.getElementById('newContain');
+    if (newContain && newContain.classList) {
+      newContain.classList.remove('ws-has-sticky-disclaimer');
+    }
+  }
+
+  function ensureStickyDisclaimerBar() {
+    if (typeof document === 'undefined') return null;
+    var switchBig = document.querySelector('.tableSwitch_big');
+    var newContain = document.getElementById('newContain');
+    var host = switchBig || newContain || document.body;
+    if (!host) return null;
+
+    var bar = document.getElementById(STICKY_DISCLAIMER_ID);
+    var isInSwitchBig = Boolean(switchBig);
+    if (!bar) {
+      bar = createStudyDisclaimerBar('ws-proposal-sticky-disclaimer' + (isInSwitchBig ? '' : ' ws-proposal-sticky-standalone'));
+      bar.id = STICKY_DISCLAIMER_ID;
+      if (!isInSwitchBig && bar.style) {
+        bar.style.position = 'sticky';
+        bar.style.top = '0';
+        bar.style.zIndex = '144';
+        bar.style.marginTop = '0';
+        bar.style.marginBottom = '10px';
+      }
+    }
+
+    if (isInSwitchBig) {
+      if (bar.parentNode !== switchBig) {
+        switchBig.appendChild(bar);
+      }
+      if (switchBig.classList) switchBig.classList.add('ws-has-sticky-disclaimer');
+      if (newContain && newContain.classList) newContain.classList.add('ws-has-sticky-disclaimer');
+    } else {
+      if (bar.parentNode !== host) {
+        host.insertBefore(bar, host.firstChild || null);
+      }
+      if (newContain && newContain.classList) newContain.classList.remove('ws-has-sticky-disclaimer');
+    }
+    return bar;
   }
 
   function createLockedSuiteForTable(blockEl, tableEl, gate) {
@@ -127,7 +218,7 @@
         })
       ]),
       createPrivacyNoticeBar(),
-      createStudyDisclaimerBar()
+      (typeof document !== 'undefined' && document.getElementById(STICKY_DISCLAIMER_ID)) ? null : createStudyDisclaimerBar()
     ]);
 
     var unlockBtn = card.querySelector('.ws-unlock-pro-btn');
@@ -914,7 +1005,9 @@
 
     var body = createEl('div', { className: 'ws-suite-body' });
     body.appendChild(createPrivacyNoticeBar());
-    body.appendChild(createStudyDisclaimerBar());
+    if (typeof document === 'undefined' || !document.getElementById(STICKY_DISCLAIMER_ID)) {
+      body.appendChild(createStudyDisclaimerBar());
+    }
 
     // KPI Grid
     var kpiGrid = createEl('div', { className: 'ws-kpi-grid' });
@@ -1643,7 +1736,15 @@
       }
     }
 
-    if (!settings || !settings.enabled || !settings.tableAnalytics) {
+    if (!settings || !settings.enabled) {
+      destroyAllSuites();
+      removeStickyDisclaimerBar();
+      return;
+    }
+
+    ensureStickyDisclaimerBar();
+
+    if (!settings.tableAnalytics) {
       destroyAllSuites();
       return;
     }
@@ -1672,6 +1773,8 @@
       if (activeSuiteInstances.length > 0) destroyAllSuites();
       return;
     }
+
+    maybeTriggerProposalCheckin();
 
     var gate = getProposalProGateState();
 
@@ -1732,7 +1835,7 @@
         var hasExternalMutation = !mutations || mutations.some(function (m) {
           var t = m.target;
           if (!t || typeof t.closest !== 'function') return true;
-          return !t.closest('.ws-analytics-suite, .ws-table-toolbar, .ws-modal-overlay');
+          return !t.closest('.ws-analytics-suite, .ws-table-toolbar, .ws-modal-overlay, .ws-proposal-sticky-disclaimer');
         });
         if (hasExternalMutation) debouncedScan();
       });
@@ -1769,6 +1872,8 @@
     dockFocused = false;
     dockListenersBound = false;
     currentSettingsRef = null;
+    proposalCheckinInFlight = false;
+    lastProposalCheckinDate = '';
   }
 
   var api = {
@@ -1788,7 +1893,8 @@
     _clearInjectedCols: clearInjectedCols,
     _syncFloatingDockVisibility: syncFloatingDockVisibility,
     _isNearPageBottom: isNearPageBottom,
-    _resetDockControllerForTest: resetDockControllerForTest
+    _resetDockControllerForTest: resetDockControllerForTest,
+    _maybeTriggerProposalCheckin: maybeTriggerProposalCheckin
   };
 
   if (typeof root !== 'undefined') {

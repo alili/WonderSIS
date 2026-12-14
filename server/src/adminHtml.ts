@@ -812,7 +812,7 @@ export function renderAdminPageHtml(): string {
           btn.onclick = function () {
             var code = btn.getAttribute('data-code');
             openModal('赠送订阅：' + code, [
-              '<div class="field"><label class="label">订阅方案</label><select id="mSubPlan"><option value="basic_monthly">基础订阅（30天）</option><option value="basic_yearly">基础订阅（365天）</option><option value="pro_monthly" selected>进阶订阅（30天 + 10次检视）</option><option value="pro_yearly">进阶订阅（365天 + 每周期20次）</option></select></div>',
+              '<div class="field"><label class="label">订阅方案</label><select id="mSubPlan"><option value="basic_monthly">基础订阅（30天）</option><option value="basic_yearly">基础订阅（365天）</option><option value="pro_monthly" selected>进阶订阅（30天 + 12次检视）</option><option value="pro_yearly">进阶订阅（365天 + 每周期20次）</option></select></div>',
               '<div class="field"><label class="label">备注</label><input id="mSubRemark" value="管理员后台赠送订阅" /></div>',
               '<button id="mSubSubmit" type="button" class="btn btn-primary">确认赠送</button>'
             ].join(''));

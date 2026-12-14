@@ -875,10 +875,10 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
 
   const catalog = {
     items: [
-      { code: 'basic_monthly', category: 'subscription', name: '基础订阅（月付）', description: '月付基础', pointsPrice: 2900, durationDays: 30, tier: 'basic', badge: '' },
-      { code: 'basic_yearly', category: 'subscription', name: '基础订阅（年付）', description: '年付基础', pointsPrice: 29000, durationDays: 365, tier: 'basic', badge: '省 17%' },
-      { code: 'pro_monthly', category: 'subscription', name: '进阶订阅（月付）', description: '月付进阶', pointsPrice: 6900, durationDays: 30, tier: 'pro', badge: '热门' },
-      { code: 'pro_yearly', category: 'subscription', name: '进阶订阅（年付）', description: '年付进阶', pointsPrice: 69000, durationDays: 365, tier: 'pro', badge: '省 17%' },
+      { code: 'basic_monthly', category: 'subscription', name: '基础订阅（月付）', description: '月付基础', amountFen: 2900, pointsPrice: 2900, durationDays: 30, tier: 'basic', badge: '' },
+      { code: 'basic_yearly', category: 'subscription', name: '基础订阅（年付）', description: '年付基础', amountFen: 24900, pointsPrice: 29000, durationDays: 365, tier: 'basic', badge: '直付省¥99' },
+      { code: 'pro_monthly', category: 'subscription', name: '进阶订阅（月付）', description: '月付进阶', amountFen: 6500, pointsPrice: 6900, durationDays: 30, poiCredits: 12, tier: 'pro', badge: '热门' },
+      { code: 'pro_yearly', category: 'subscription', name: '进阶订阅（年付）', description: '年付进阶', amountFen: 58800, pointsPrice: 69000, durationDays: 365, poiCredits: 20, tier: 'pro', badge: '20次/月 · 省¥192' },
       { code: 'pack_10', category: 'pack', name: '检视补充包 · 10 次', description: '10 次共享包', pointsPrice: 4900, poiCredits: 10 },
       { code: 'pack_30', category: 'pack', name: '检视补充包 · 30 次', description: '30 次共享包', amountFen: 10000, pointsPrice: 11000, poiCredits: 30, badge: '超值' },
       { code: 'pack_100', category: 'pack', name: '检视补充包 · 100 次团队包', description: '100 次共享包', amountFen: 30000, pointsPrice: 33000, poiCredits: 100, badge: '团队首选' },
@@ -891,7 +891,16 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
 
   const snap = {
     user: { agentCode: 'CN99001', pointsBalance: 8000 },
-    checkin: { checkedInToday: false, rewardPoints: 50 },
+    checkin: {
+      checkedInToday: false,
+      todayDate: '2026-12-14',
+      rewardPoints: 20,
+      basePoints: 20,
+      streakBonusPoints: 60,
+      streakCycleDays: 7,
+      streakDays: 2,
+      nextBonusInDays: 5,
+    },
     profile: { displayName: '陈顾问', title: 'MDRT', contact: '13900001111', bio: '专业规划' },
     entitlements: { trialActive: true, trialDaysLeft: 7, proposalProActive: true },
     poiQuota: { total: 3, freeRemaining: 3, subscriptionRemaining: 0, ownPacksRemaining: 0, sharedPacksRemaining: 0 },
@@ -910,14 +919,18 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
     getPointsLedger: () => Promise.resolve({ items: [] }),
     getMyPacks: () => Promise.resolve({ owned: [], joined: [] }),
     getReferralSummary: () => Promise.resolve({ records: [], rewardConfig: { inviter: 1000, invitee: 1000 } }),
-    dailyCheckin: () => {
+    dailyCheckin: (opts) => {
       checkinCalled += 1;
+      assert.equal(opts && opts.source, 'proposal_generated', 'checkin must pass proposal_generated source');
       return Promise.resolve({
         ok: true,
-        pointsAdded: 50,
+        pointsAdded: 20,
+        streakDays: 3,
+        isStreakBonus: false,
+        checkinDate: '2026-12-14',
         snapshot: Object.assign({}, snap, {
-          user: { agentCode: 'CN99001', pointsBalance: 8050 },
-          checkin: { checkedInToday: true, rewardPoints: 50 },
+          user: { agentCode: 'CN99001', pointsBalance: 8020 },
+          checkin: { checkedInToday: true, todayDate: '2026-12-14', rewardPoints: 20, streakDays: 3, streakBonusPoints: 60, streakCycleDays: 7 },
         }),
       });
     },
@@ -962,19 +975,16 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
     );
     assert.ok(modal.innerHTML.includes('ws-ac-direct-pay'), 'subscription and pack must support direct payment');
     assert.ok(modal.innerHTML.includes('不支持混合支付'), 'must clearly state mixed payment is not supported');
-    assert.equal(modal.innerHTML.includes('（¥29）'), false, 'subscription block must not display CNY price');
-    assert.equal(modal.innerHTML.includes('（¥69）'), false, 'subscription block must not display CNY price');
+    assert.ok(modal.innerHTML.includes('微信直付 ¥29') && modal.innerHTML.includes('微信直付 ¥65'), 'monthly direct pay buttons must display CNY prices');
     const styleEl = doc.getElementById('wsAccountCenterStyles');
     assert.ok(styleEl && styleEl.textContent.includes('.ws-ac-tab{display:inline-flex;align-items:center;justify-content:center;'), 'tab text must be vertically centered');
-    assert.ok(modal.innerHTML.includes('每日签到 +50 积分'), 'daily checkin +50 button must render');
-    const checkinBtn = modal.querySelector('#wsAcCheckinBtn');
-    assert.ok(checkinBtn, 'checkin button element must exist');
-    checkinBtn.click();
-    await new Promise(r => setTimeout(r, 20));
-    assert.equal(checkinCalled, 1, 'clicking checkin button must call dailyCheckin');
+    assert.equal(modal.querySelector('#wsAcCheckinBtn'), null, 'manual checkin button must be removed');
+    assert.ok(modal.innerHTML.includes('今日生成建议书 +20 积分'), 'proposal checkin status pill must render');
+    assert.ok(modal.innerHTML.includes('已连签 2 天 · 满 7 天额外 +60 积分'), 'streak progress text must render');
 
     modal.querySelectorAll('.ws-ac-cycle-btn').find(b => b.getAttribute('data-cycle') === 'yearly').click();
     assert.ok(modal.innerHTML.includes('basic_yearly') && modal.innerHTML.includes('pro_yearly'), 'yearly plans must show after toggle');
+    assert.ok(modal.innerHTML.includes('微信直付 ¥249') && modal.innerHTML.includes('微信直付 ¥588'), 'yearly direct pay buttons must display CNY prices');
     assert.equal(modal.innerHTML.includes('basic_monthly'), false, 'monthly plans hidden when yearly is selected');
 
     // 验证 300元 36,000 积分、11,000 积分换 30 次，以及合并扫码「充积分 / 充次数」Tab 切换
@@ -992,6 +1002,13 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
     assert.ok(modal.innerHTML.includes('我的邀请码（即登录工号）') && modal.innerHTML.includes('CN99001'));
 
     AccountCenter.close();
+
+    // 4. 生成建议书时自动触发打卡，且同日防重复触发
+    const BenefitTableEnhancer = require('../src/features/benefit-table-enhancer');
+    BenefitTableEnhancer._resetDockControllerForTest();
+    await BenefitTableEnhancer._maybeTriggerProposalCheckin();
+    await BenefitTableEnhancer._maybeTriggerProposalCheckin();
+    assert.equal(checkinCalled, 1, 'proposal generation checkin must trigger once per day');
   } finally {
     global.document = prevDoc;
     global.window = prevWin;

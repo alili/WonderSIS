@@ -3,7 +3,7 @@ import { cors } from 'hono/cors';
 import {
   type AppEnv,
   CYCLE_DAYS_MS,
-  DAILY_CHECKIN_POINTS,
+  DAILY_CHECKIN_BASE_POINTS,
   DAY_MS,
   activateSubscriptionRecord,
   bindReferralInternal,
@@ -12,6 +12,7 @@ import {
   createReviewPackRecord,
   creditPaymentOrderAtomic,
   deductPointsAtomic,
+  getCheckinStatus,
   getFreePoiCredits,
   getReferralPoints,
   getShanghaiDateStr,
@@ -671,30 +672,51 @@ export function createApp() {
     const userId = await requireAuth(c);
     if (!userId) return c.json({ ok: false, error: '未登录或会话已过期' }, 401);
 
+    const body = (await c.req.json().catch(() => ({}))) as { source?: string };
+    if (String(body.source || '').trim() !== 'proposal_generated') {
+      return c.json({ ok: false, code: 'PROPOSAL_REQUIRED', error: '请通过生成建议书完成今日打卡' }, 400);
+    }
+
     const now = Date.now();
-    const todayStr = getShanghaiDateStr(now);
+    const status = await getCheckinStatus(c.env.DB, userId, now);
+    if (status.checkedInToday) {
+      return c.json({ ok: false, code: 'ALREADY_CHECKED_IN', error: '今日已完成生成建议书打卡，明天再来吧' }, 409);
+    }
+
+    const pointsAdded = status.rewardPoints;
+    const newStreakDays = status.streakDays + 1;
+    const isStreakBonus = pointsAdded > DAILY_CHECKIN_BASE_POINTS;
     const ins = await c.env.DB.prepare(
       `INSERT OR IGNORE INTO daily_checkins (user_id, checkin_date, points_earned, created_at)
        VALUES (?, ?, ?, ?)`
     )
-      .bind(userId, todayStr, DAILY_CHECKIN_POINTS, now)
+      .bind(userId, status.todayDate, pointsAdded, now)
       .run();
 
     if (!ins.meta || ins.meta.changes !== 1) {
-      return c.json({ ok: false, code: 'ALREADY_CHECKED_IN', error: '今日已签到，明天再来吧' }, 409);
+      return c.json({ ok: false, code: 'ALREADY_CHECKED_IN', error: '今日已完成生成建议书打卡，明天再来吧' }, 409);
     }
 
     await grantPointsAtomic(c.env.DB, {
       userId,
-      delta: DAILY_CHECKIN_POINTS,
+      delta: pointsAdded,
       bizType: 'daily_checkin',
-      refId: todayStr,
-      remark: `每日签到 (${todayStr})`,
+      refId: status.todayDate,
+      remark: isStreakBonus
+        ? `连续 ${newStreakDays} 天生成建议书打卡奖励 (${status.todayDate})`
+        : `生成建议书打卡 (${status.todayDate})`,
       now,
     });
 
     const snapshot = await buildUserSnapshot(c.env.DB, userId, getOrigin(c.req.raw), c.env, now);
-    return c.json({ ok: true, pointsAdded: DAILY_CHECKIN_POINTS, checkinDate: todayStr, snapshot });
+    return c.json({
+      ok: true,
+      pointsAdded,
+      streakDays: newStreakDays,
+      isStreakBonus,
+      checkinDate: status.todayDate,
+      snapshot,
+    });
   });
 
   app.post('/api/v1/points/redeem-card', async (c) => {
@@ -1325,10 +1347,10 @@ export function createApp() {
       const sub = await db
         .prepare(
           `SELECT id FROM subscriptions
-           WHERE user_id = ? AND tier = 'pro' AND status = 'active' AND expires_at > ? AND cycle_poi_remaining >= 1
+           WHERE user_id = ? AND tier = 'pro' AND status = 'active' AND started_at <= ? AND expires_at > ? AND cycle_poi_remaining >= 1
            ORDER BY expires_at ASC LIMIT 1`
         )
-        .bind(userId, now)
+        .bind(userId, now, now)
         .first<{ id: string }>();
 
       if (sub) {

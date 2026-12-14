@@ -155,7 +155,7 @@ CREATE TABLE IF NOT EXISTS referral_rewards (
 CREATE TABLE IF NOT EXISTS daily_checkins (
   user_id TEXT NOT NULL REFERENCES users(id),
   checkin_date TEXT NOT NULL,
-  points_earned INTEGER NOT NULL DEFAULT 50,
+  points_earned INTEGER NOT NULL DEFAULT 20,
   created_at INTEGER NOT NULL,
   PRIMARY KEY (user_id, checkin_date)
 );
@@ -186,11 +186,11 @@ INSERT OR IGNORE INTO pricing_catalog (
   ('recharge_100', 'recharge', '11,000 积分充值包', '¥100 微信扫码直充，含额外赠送 1,000 积分', 10000, 0, 11000, 1000, 0, 0, '', '多赠 10%', 1, 30),
   ('recharge_300', 'recharge', '36,000 积分团队包', '¥300 微信扫码直充，含额外赠送 6,000 积分', 30000, 0, 36000, 6000, 0, 0, '', '团队推荐', 1, 40),
 
-  ('basic_monthly', 'subscription', '基础订阅（月付）', '解锁建议书进阶功能：IRR/单利计算、表内 IRR 列、红利模拟、图表与 JPG/Excel 导出', 0, 2900, 0, 0, 30, 0, 'basic', '', 1, 110),
-  ('basic_yearly', 'subscription', '基础订阅（年付）', '365 天建议书进阶功能全解锁，省 2 个月费用', 0, 29000, 0, 0, 365, 0, 'basic', '省 17%', 1, 120),
-  ('pro_monthly', 'subscription', '进阶订阅（月付）', '包含基础订阅全部功能 + 每周期 10 次保单检视额度', 0, 6900, 0, 0, 30, 10, 'pro', '热门', 1, 130),
-  ('pro_yearly', 'subscription', '进阶订阅（年付）', '365 天基础订阅全部功能 + 每 30 天自动刷新 20 次保单检视额度', 0, 69000, 0, 0, 365, 20, 'pro', '省 17%', 1, 140),
+  ('basic_monthly', 'subscription', '基础订阅（月付）', '解锁建议书进阶功能：IRR/单利计算、表内 IRR 列、红利模拟、图表与 JPG/Excel 导出', 2900, 2900, 0, 0, 30, 0, 'basic', '', 1, 110),
+  ('basic_yearly', 'subscription', '基础订阅（年付）', '365 天建议书进阶功能全解锁，微信直付仅 ¥249（较月付省 28%）', 24900, 29000, 0, 0, 365, 0, 'basic', '直付省¥99', 1, 120),
+  ('pro_monthly', 'subscription', '进阶订阅（月付）', '包含基础订阅全部功能 + 每周期 12 次保单检视额度（折合 3.0 元/次）', 6500, 6900, 0, 0, 30, 12, 'pro', '热门', 1, 130),
+  ('pro_yearly', 'subscription', '进阶订阅（年付）', '365 天基础订阅全部功能 + 每 30 天自动刷新 20 次检视额度（全年 240 次）', 58800, 69000, 0, 0, 365, 20, 'pro', '20次/月 · 省¥192', 1, 140),
 
-  ('pack_10', 'pack', '检视补充包 · 10 次', '永久有效，购买即生成共享券码，可多人登记使用', 0, 4900, 0, 0, 0, 10, '', '', 1, 210),
+  ('pack_10', 'pack', '检视补充包 · 10 次', '永久有效，购买即生成共享券码，可多人登记使用', 4900, 4900, 0, 0, 0, 10, '', '', 1, 210),
   ('pack_30', 'pack', '检视补充包 · 30 次', '永久有效，11,000 积分兑换或 ¥100 直购，折合 3.33 元/次', 10000, 11000, 0, 0, 0, 30, '', '超值', 1, 220),
   ('pack_100', 'pack', '检视补充包 · 100 次团队包', '永久有效，33,000 积分兑换或 ¥300 直购，折合 3.00 元/次，主管统一采购与成员用量看板', 30000, 33000, 0, 0, 0, 100, '', '团队首选', 1, 230);

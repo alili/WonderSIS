@@ -281,7 +281,7 @@ test('4. 基础与进阶订阅购买、续费顺延、试用到期门控与检�
   assert.equal(expiredMe.data.snapshot.entitlements.trialActive, false);
   assert.equal(expiredMe.data.snapshot.entitlements.proposalProActive, false);
 
-  // 发分并购买进阶订阅 (6900 积分 -> 含 10 次保单检视)
+  // 发分并购买进阶订阅 (6900 积分 -> 含 12 次保单检视)
   await req('POST', '/api/v1/admin/points/grant', {
     adminKey: 'test-admin-secret-123',
     body: { agentCode: 'CN20001', delta: 10000 },
@@ -293,9 +293,9 @@ test('4. 基础与进阶订阅购买、续费顺延、试用到期门控与检�
   assert.equal(buySub.status, 201);
   assert.equal(buySub.data.snapshot.entitlements.proposalProActive, true);
   assert.equal(buySub.data.snapshot.entitlements.subscriptionTier, 'pro');
-  assert.equal(buySub.data.snapshot.poiQuota.subscriptionRemaining, 10);
+  assert.equal(buySub.data.snapshot.poiQuota.subscriptionRemaining, 12);
   assert.equal(buySub.data.snapshot.poiQuota.freeRemaining, 3);
-  assert.equal(buySub.data.snapshot.poiQuota.total, 13);
+  assert.equal(buySub.data.snapshot.poiQuota.total, 15);
 
   // 保单检视扣次：优先扣减订阅周期次数，且同指纹 24h 去重不重复扣
   const c1 = await req('POST', '/api/v1/poi/consume', {
@@ -305,7 +305,7 @@ test('4. 基础与进阶订阅购买、续费顺延、试用到期门控与检�
   assert.equal(c1.status, 200);
   assert.equal(c1.data.charged, true);
   assert.equal(c1.data.sourceType, 'subscription');
-  assert.equal(c1.data.snapshot.poiQuota.subscriptionRemaining, 9);
+  assert.equal(c1.data.snapshot.poiQuota.subscriptionRemaining, 11);
 
   const c1Dup = await req('POST', '/api/v1/poi/consume', {
     token,
@@ -314,7 +314,7 @@ test('4. 基础与进阶订阅购买、续费顺延、试用到期门控与检�
   assert.equal(c1Dup.status, 200);
   assert.equal(c1Dup.data.charged, false);
   assert.equal(c1Dup.data.deduplicated, true);
-  assert.equal(c1Dup.data.snapshot.poiQuota.subscriptionRemaining, 9);
+  assert.equal(c1Dup.data.snapshot.poiQuota.subscriptionRemaining, 11);
 });
 
 test('5. 检视补充包多人共享、主管成员用量看板与限额/停用控制', async () => {
@@ -476,7 +476,7 @@ test('7. 管理员后台页面、用户付费与使用情况查询及运维操�
   });
   assert.equal(grantSub.status, 200);
   assert.equal(grantSub.data.snapshot.entitlements.subscriptionTier, 'pro');
-  assert.equal(grantSub.data.snapshot.poiQuota.subscriptionRemaining, 10);
+  assert.equal(grantSub.data.snapshot.poiQuota.subscriptionRemaining, 12);
 
   const grantPoi = await req('POST', '/api/v1/admin/users/ADM_U2/poi-credits', {
     adminKey: ADMIN_KEY,
@@ -516,32 +516,45 @@ test('7. 管理员后台页面、用户付费与使用情况查询及运维操�
   assert.equal(cardsRes.data.items.length, 2);
 });
 
-test('8. 每日签到 +50 积分、年付进阶每月 20 次检视、订阅与补充包微信直接支付（不支持混合支付）', async () => {
+test('8. 生成建议书打卡 +20 积分、年付进阶每月 20 次检视、订阅与补充包微信直接支付（不支持混合支付）', async () => {
   const { req } = createTestHarness();
 
   const u = await req('POST', '/api/v1/auth/session', { body: { agentCode: 'CHK_U1' } });
   assert.equal(u.status, 200);
   assert.equal(u.data.snapshot.checkin.checkedInToday, false);
-  assert.equal(u.data.snapshot.checkin.rewardPoints, 50);
+  assert.equal(u.data.snapshot.checkin.rewardPoints, 20);
 
-  // 1. 每日签到获得 50 积分，同日重复签到拦截
-  const chk1 = await req('POST', '/api/v1/points/checkin', { token: u.data.token, body: {} });
+  // 1. 未通过生成建议书触发的打卡应被拦截
+  const chkBad = await req('POST', '/api/v1/points/checkin', { token: u.data.token, body: {} });
+  assert.equal(chkBad.status, 400);
+  assert.equal(chkBad.data.code, 'PROPOSAL_REQUIRED');
+
+  // 2. 通过生成建议书打卡获得 20 积分，同日重复打卡拦截
+  const chk1 = await req('POST', '/api/v1/points/checkin', {
+    token: u.data.token,
+    body: { source: 'proposal_generated' },
+  });
   assert.equal(chk1.status, 200);
-  assert.equal(chk1.data.pointsAdded, 50);
-  assert.equal(chk1.data.snapshot.user.pointsBalance, 50);
+  assert.equal(chk1.data.pointsAdded, 20);
+  assert.equal(chk1.data.streakDays, 1);
+  assert.equal(chk1.data.isStreakBonus, false);
+  assert.equal(chk1.data.snapshot.user.pointsBalance, 20);
   assert.equal(chk1.data.snapshot.checkin.checkedInToday, true);
 
-  const chk2 = await req('POST', '/api/v1/points/checkin', { token: u.data.token, body: {} });
+  const chk2 = await req('POST', '/api/v1/points/checkin', {
+    token: u.data.token,
+    body: { source: 'proposal_generated' },
+  });
   assert.equal(chk2.status, 409);
   assert.equal(chk2.data.code, 'ALREADY_CHECKED_IN');
 
-  // 2. 年付进阶订阅微信直接支付（不扣积分、不加积分，激活每月 20 次检视额度）
+  // 3. 年付进阶订阅微信直接支付（¥588，不扣积分、不加积分，激活每月 20 次检视额度）
   const subOrder = await req('POST', '/api/v1/pay/wechat/create', {
     token: u.data.token,
     body: { packageId: 'pro_yearly' },
   });
   assert.equal(subOrder.status, 201);
-  assert.equal(subOrder.data.amountFen, 69000);
+  assert.equal(subOrder.data.amountFen, 58800);
   assert.equal(subOrder.data.points, 0);
   assert.equal(subOrder.data.packageCategory, 'subscription');
 
@@ -551,11 +564,11 @@ test('8. 每日签到 +50 积分、年付进阶每月 20 次检视、订阅与�
   });
   assert.equal(subPaid.status, 200);
   assert.equal(subPaid.data.creditedNow, true);
-  assert.equal(subPaid.data.snapshot.user.pointsBalance, 50); // 积分未变动（不支持混合支付）
+  assert.equal(subPaid.data.snapshot.user.pointsBalance, 20); // 积分未变动（不支持混合支付）
   assert.equal(subPaid.data.snapshot.entitlements.subscriptionTier, 'pro');
   assert.equal(subPaid.data.snapshot.poiQuota.subscriptionRemaining, 20);
 
-  // 3. 补充包微信直接支付（直接生成团队共享补充包，不扣积分）
+  // 4. 补充包微信直接支付（直接生成团队共享补充包，不扣积分）
   const packOrder = await req('POST', '/api/v1/pay/wechat/create', {
     token: u.data.token,
     body: { packageId: 'pack_10', label: '直付团队包', perMemberLimit: 3 },
@@ -570,7 +583,7 @@ test('8. 每日签到 +50 积分、年付进阶每月 20 次检视、订阅与�
     body: { outTradeNo: packOrder.data.outTradeNo },
   });
   assert.equal(packPaid.status, 200);
-  assert.equal(packPaid.data.snapshot.user.pointsBalance, 50);
+  assert.equal(packPaid.data.snapshot.user.pointsBalance, 20);
   assert.equal(packPaid.data.snapshot.poiQuota.ownPacksRemaining, 10);
   assert.equal(packPaid.data.snapshot.poiQuota.availablePacks[0].label, '直付团队包');
 });
@@ -631,4 +644,96 @@ test('9. 300元充值36,000积分、11,000积分换30次检视且保持¥100直�
   assert.equal(paidPack30.status, 200);
   assert.equal(paidPack30.data.snapshot.user.pointsBalance, 25000);
   assert.equal(paidPack30.data.snapshot.poiQuota.ownPacksRemaining, 60);
+});
+
+test('10. 阶梯连签第7天+80积分 & 订阅计费修复（不透支未来续费额度、保留试用期、基础升进阶顺延）', async () => {
+  const { req, DB, env } = createTestHarness();
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const now = Date.now();
+  const shanghaiDate = (ms) => new Date(ms + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+  // A. 阶梯连签：前 6 天连续生成建议书打卡后，第 7 天奖励 +80 积分
+  const u1 = await req('POST', '/api/v1/auth/session', { body: { agentCode: 'STRK_U1' } });
+  assert.equal(u1.status, 200);
+  for (let d = 1; d <= 6; d++) {
+    DB._raw
+      .prepare('INSERT INTO daily_checkins (user_id, checkin_date, points_earned, created_at) VALUES (?, ?, 20, ?)')
+      .run('STRK_U1', shanghaiDate(now - d * DAY_MS), now - d * DAY_MS);
+  }
+  const me7 = await req('GET', '/api/v1/me', { token: u1.data.token });
+  assert.equal(me7.data.snapshot.checkin.streakDays, 6);
+  assert.equal(me7.data.snapshot.checkin.rewardPoints, 80);
+
+  const chk7 = await req('POST', '/api/v1/points/checkin', {
+    token: u1.data.token,
+    body: { source: 'proposal_generated' },
+  });
+  assert.equal(chk7.status, 200);
+  assert.equal(chk7.data.pointsAdded, 80);
+  assert.equal(chk7.data.streakDays, 7);
+  assert.equal(chk7.data.isStreakBonus, true);
+  assert.equal(chk7.data.snapshot.user.pointsBalance, 80);
+
+  // 断签后重新计算：昨日缺失，仅 3 天前有记录 -> 今日仅 +20
+  await req('POST', '/api/v1/auth/session', { body: { agentCode: 'STRK_U2' } });
+  const u2 = await req('POST', '/api/v1/auth/session', { body: { agentCode: 'STRK_U2' } });
+  DB._raw
+    .prepare('INSERT INTO daily_checkins (user_id, checkin_date, points_earned, created_at) VALUES (?, ?, 20, ?)')
+    .run('STRK_U2', shanghaiDate(now - 3 * DAY_MS), now - 3 * DAY_MS);
+  const chkBroken = await req('POST', '/api/v1/points/checkin', {
+    token: u2.data.token,
+    body: { source: 'proposal_generated' },
+  });
+  assert.equal(chkBroken.status, 200);
+  assert.equal(chkBroken.data.pointsAdded, 20);
+  assert.equal(chkBroken.data.streakDays, 1);
+
+  // B. 试用期保留 + 提前续费不透支未来检视额度
+  const subU = await req('POST', '/api/v1/auth/session', { body: { agentCode: 'SUB_U1' } });
+  await req('POST', '/api/v1/admin/points/grant', {
+    adminKey: env.ADMIN_API_KEY,
+    body: { agentCode: 'SUB_U1', delta: 20000, remark: '测试订阅' },
+  });
+
+  // 第 1 次购买 pro_monthly（12次）：保留 7 天试用 -> 总有效期约 37 天
+  const sub1 = await req('POST', '/api/v1/subscriptions/purchase', {
+    token: subU.data.token,
+    body: { planCode: 'pro_monthly' },
+  });
+  assert.equal(sub1.status, 201);
+  assert.equal(sub1.data.snapshot.poiQuota.subscriptionRemaining, 12);
+  assert.ok(sub1.data.snapshot.entitlements.subscriptionExpiresAt > now + 36 * DAY_MS, 'must preserve remaining trial days');
+
+  // 提前续费第 2 次 pro_monthly：当前可用订阅检视次数仍为 12 次（不提前透支未来周期），总有效期顺延至 ~67 天
+  const sub2 = await req('POST', '/api/v1/subscriptions/purchase', {
+    token: subU.data.token,
+    body: { planCode: 'pro_monthly' },
+  });
+  assert.equal(sub2.status, 201);
+  assert.equal(sub2.data.snapshot.poiQuota.subscriptionRemaining, 12);
+  assert.ok(sub2.data.snapshot.entitlements.subscriptionExpiresAt > now + 66 * DAY_MS, 'must extend expiration by another 30 days');
+
+  // C. 基础订阅升级进阶订阅：基础残值自动顺延至进阶到期后
+  const upU = await req('POST', '/api/v1/auth/session', { body: { agentCode: 'UPG_U1' } });
+  await req('POST', '/api/v1/admin/points/grant', {
+    adminKey: env.ADMIN_API_KEY,
+    body: { agentCode: 'UPG_U1', delta: 20000, remark: '测试升级顺延' },
+  });
+  await req('POST', '/api/v1/subscriptions/purchase', {
+    token: upU.data.token,
+    body: { planCode: 'basic_monthly' },
+  });
+  const upgRes = await req('POST', '/api/v1/subscriptions/purchase', {
+    token: upU.data.token,
+    body: { planCode: 'pro_monthly' },
+  });
+  assert.equal(upgRes.status, 201);
+  assert.equal(upgRes.data.snapshot.entitlements.subscriptionTier, 'pro');
+  assert.equal(upgRes.data.snapshot.poiQuota.subscriptionRemaining, 12);
+  const subRows = DB._raw
+    .prepare('SELECT tier, started_at, expires_at FROM subscriptions WHERE user_id = ? ORDER BY created_at ASC')
+    .all('UPG_U1');
+  const basicRow = subRows.find((r) => r.tier === 'basic');
+  const proRow = subRows.find((r) => r.tier === 'pro');
+  assert.ok(basicRow.started_at >= proRow.expires_at, 'basic remaining duration must be deferred after pro expires');
 });

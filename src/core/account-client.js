@@ -1008,7 +1008,9 @@
       });
     },
     confirmSandboxOrder: function (outTradeNo) { return postAndSync('POST', '/api/v1/pay/wechat/sandbox-confirm', { outTradeNo: outTradeNo }); },
-    dailyCheckin: function () { return postAndSync('POST', '/api/v1/points/checkin', {}); },
+    dailyCheckin: function (opts) {
+      return postAndSync('POST', '/api/v1/points/checkin', Object.assign({ source: 'proposal_generated' }, opts || {}));
+    },
     redeemCard: function (code) { return postAndSync('POST', '/api/v1/points/redeem-card', { code: code }); },
     getPointsLedger: function (limit) {
       return apiRequest('GET', '/api/v1/points/ledger?limit=' + (limit || 30)).then(function (res) {
