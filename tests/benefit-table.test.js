@@ -704,3 +704,9 @@ test('BenefitTableEnhancer keeps disclaimer bar sticky at top of proposal page a
     BenefitTableEnhancer._resetDockControllerForTest();
   }
 });
+
+test('wondersis-components.css enlarges range slider thumb for iPad touch ergonomics', function () {
+  var css = fs.readFileSync(path.join(ROOT, 'src/styles/wondersis-components.css'), 'utf8');
+  assert.ok(css.includes('width: 26px !important;') && css.includes('height: 26px !important;'), 'slider thumb must be enlarged to at least 26px');
+  assert.ok(css.includes('@media (pointer: coarse)') && css.includes('width: 30px !important;'), 'coarse pointer devices (iPad) must get 30px slider thumb');
+});

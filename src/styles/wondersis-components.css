@@ -1198,8 +1198,8 @@ html.ws-enabled .ws-attr-reset-btn:disabled {
   -webkit-appearance: none !important;
   appearance: none !important;
   width: 100% !important;
-  height: 6px !important;
-  margin: 6px 0 !important;
+  height: 8px !important;
+  margin: 12px 0 !important;
   padding: 0 !important;
   border: none !important;
   border-radius: 999px !important;
@@ -1208,6 +1208,7 @@ html.ws-enabled .ws-attr-reset-btn:disabled {
   cursor: pointer !important;
   pointer-events: auto !important;
   touch-action: none !important;
+  -webkit-tap-highlight-color: transparent !important;
   user-select: auto !important;
   -webkit-user-select: auto !important;
   position: relative;
@@ -1217,13 +1218,46 @@ html.ws-enabled .ws-attr-reset-btn:disabled {
 .ws-range-slider::-webkit-slider-thumb {
   -webkit-appearance: none !important;
   appearance: none !important;
-  width: 16px !important;
-  height: 16px !important;
+  width: 26px !important;
+  height: 26px !important;
   border-radius: 50% !important;
   background: #C8102E !important;
-  border: 2px solid #FFFFFF !important;
-  box-shadow: 0 1px 4px rgba(20, 24, 33, 0.28) !important;
-  cursor: pointer !important;
+  border: 3px solid #FFFFFF !important;
+  box-shadow: 0 2px 8px rgba(20, 24, 33, 0.28) !important;
+  cursor: grab !important;
+  transition: transform 0.12s ease, box-shadow 0.12s ease !important;
+}
+
+.ws-range-slider:active::-webkit-slider-thumb {
+  cursor: grabbing !important;
+  transform: scale(1.12) !important;
+  box-shadow: 0 0 0 6px rgba(200, 16, 46, 0.16), 0 3px 10px rgba(20, 24, 33, 0.32) !important;
+}
+
+.ws-range-slider::-moz-range-thumb {
+  width: 26px !important;
+  height: 26px !important;
+  border-radius: 50% !important;
+  background: #C8102E !important;
+  border: 3px solid #FFFFFF !important;
+  box-shadow: 0 2px 8px rgba(20, 24, 33, 0.28) !important;
+  cursor: grab !important;
+  transition: transform 0.12s ease, box-shadow 0.12s ease !important;
+}
+
+@media (pointer: coarse) {
+  .ws-range-slider {
+    height: 10px !important;
+    margin: 14px 0 !important;
+  }
+  .ws-range-slider::-webkit-slider-thumb {
+    width: 30px !important;
+    height: 30px !important;
+  }
+  .ws-range-slider::-moz-range-thumb {
+    width: 30px !important;
+    height: 30px !important;
+  }
 }
 
 .ws-pills-row {
