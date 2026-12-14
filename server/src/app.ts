@@ -25,6 +25,7 @@ import {
   isWechatPayConfigured,
   queryWechatPayOrder,
 } from './lib/wechatPay.ts';
+import { renderAdminPageHtml } from './adminHtml.ts';
 
 type Variables = {
   userId: string;
@@ -1523,6 +1524,652 @@ export function createApp() {
       return c.json({ ok: false, error: `余额不足，当前余额 ${res.balanceAfter}` }, 400);
     }
     return c.json({ ok: true, agentCode, delta, balanceAfter: res.balanceAfter });
+  });
+
+  // 12. 线上运营管理后台页面与查询运维接口
+  app.get('/admin', (c) => {
+    return c.html(renderAdminPageHtml(), 200, { 'Cache-Control': 'no-store' });
+  });
+  app.get('/admin/', (c) => {
+    return c.html(renderAdminPageHtml(), 200, { 'Cache-Control': 'no-store' });
+  });
+
+  app.get('/api/v1/admin/overview', async (c) => {
+    if (!requireAdmin(c)) return c.json({ ok: false, error: '管理员密钥无效' }, 401);
+
+    const db = c.env.DB;
+    const now = Date.now();
+    const sevenDaysAgo = now - 7 * DAY_MS;
+    const fourteenDaysAgo = now - 13 * DAY_MS;
+
+    const userStats = await db
+      .prepare(
+        `SELECT
+           COUNT(*) AS total_users,
+           SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS new_users_7d
+         FROM users`
+      )
+      .bind(sevenDaysAgo)
+      .first<{ total_users: number; new_users_7d: number }>();
+
+    const activeStats = await db
+      .prepare(
+        `SELECT COUNT(*) AS cnt FROM (
+           SELECT user_id FROM sessions WHERE last_seen_at >= ?
+           UNION
+           SELECT user_id FROM poi_usage_logs WHERE created_at >= ?
+         )`
+      )
+      .bind(sevenDaysAgo, sevenDaysAgo)
+      .first<{ cnt: number }>();
+
+    const orderStats = await db
+      .prepare(
+        `SELECT
+           SUM(CASE WHEN status = 'paid' THEN 1 ELSE 0 END) AS paid_count,
+           SUM(CASE WHEN status != 'paid' THEN 1 ELSE 0 END) AS pending_count,
+           COALESCE(SUM(CASE WHEN status = 'paid' THEN amount_fen ELSE 0 END), 0) AS total_revenue_fen,
+           COALESCE(SUM(CASE WHEN status = 'paid' AND COALESCE(paid_at, created_at) >= ? THEN amount_fen ELSE 0 END), 0) AS revenue_7d_fen
+         FROM payment_orders`
+      )
+      .bind(sevenDaysAgo)
+      .first<{ paid_count: number; pending_count: number; total_revenue_fen: number; revenue_7d_fen: number }>();
+
+    const subStats = await db
+      .prepare(
+        `SELECT
+           COUNT(DISTINCT user_id) AS active_subs,
+           COUNT(DISTINCT CASE WHEN tier = 'basic' THEN user_id END) AS active_basic,
+           COUNT(DISTINCT CASE WHEN tier = 'pro' THEN user_id END) AS active_pro
+         FROM subscriptions
+         WHERE status = 'active' AND expires_at > ?`
+      )
+      .bind(now)
+      .first<{ active_subs: number; active_basic: number; active_pro: number }>();
+
+    const usageStats = await db
+      .prepare(
+        `SELECT
+           COUNT(*) AS total_usages,
+           SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS usages_7d
+         FROM poi_usage_logs`
+      )
+      .bind(sevenDaysAgo)
+      .first<{ total_usages: number; usages_7d: number }>();
+
+    const packStats = await db
+      .prepare(`SELECT COUNT(*) AS cnt FROM review_packs WHERE status = 'active' AND remaining_credits > 0`)
+      .first<{ cnt: number }>();
+
+    const cardStats = await db
+      .prepare(`SELECT COUNT(*) AS cnt FROM recharge_cards WHERE status = 'unused'`)
+      .first<{ cnt: number }>();
+
+    const dailyMap: Record<string, { date: string; newUsers: number; revenueFen: number; poiUsages: number }> = {};
+    for (let i = 13; i >= 0; i--) {
+      const d = new Date(now - i * DAY_MS).toISOString().slice(0, 10);
+      dailyMap[d] = { date: d, newUsers: 0, revenueFen: 0, poiUsages: 0 };
+    }
+
+    const recentUsersRows = await db
+      .prepare('SELECT created_at FROM users WHERE created_at >= ?')
+      .bind(fourteenDaysAgo)
+      .all<{ created_at: number }>();
+    for (const r of recentUsersRows.results || []) {
+      const k = new Date(Number(r.created_at)).toISOString().slice(0, 10);
+      if (dailyMap[k]) dailyMap[k].newUsers += 1;
+    }
+
+    const recentPaidRows = await db
+      .prepare(`SELECT amount_fen, COALESCE(paid_at, created_at) AS ts FROM payment_orders WHERE status = 'paid' AND COALESCE(paid_at, created_at) >= ?`)
+      .bind(fourteenDaysAgo)
+      .all<{ amount_fen: number; ts: number }>();
+    for (const r of recentPaidRows.results || []) {
+      const k = new Date(Number(r.ts)).toISOString().slice(0, 10);
+      if (dailyMap[k]) dailyMap[k].revenueFen += Number(r.amount_fen || 0);
+    }
+
+    const recentUsageRows = await db
+      .prepare('SELECT created_at FROM poi_usage_logs WHERE created_at >= ?')
+      .bind(fourteenDaysAgo)
+      .all<{ created_at: number }>();
+    for (const r of recentUsageRows.results || []) {
+      const k = new Date(Number(r.created_at)).toISOString().slice(0, 10);
+      if (dailyMap[k]) dailyMap[k].poiUsages += 1;
+    }
+
+    const recentOrders = await db
+      .prepare(
+        `SELECT o.out_trade_no, o.user_id, o.package_id, o.amount_fen, o.status, o.created_at, u.display_name
+         FROM payment_orders o
+         LEFT JOIN users u ON u.id = o.user_id
+         ORDER BY o.created_at DESC
+         LIMIT 8`
+      )
+      .all<Record<string, unknown>>();
+
+    const recentUsages = await db
+      .prepare(
+        `SELECT l.user_id, l.source_type, l.file_count, l.created_at, u.display_name
+         FROM poi_usage_logs l
+         LEFT JOIN users u ON u.id = l.user_id
+         ORDER BY l.created_at DESC
+         LIMIT 8`
+      )
+      .all<Record<string, unknown>>();
+
+    return c.json({
+      ok: true,
+      kpis: {
+        totalUsers: Number(userStats?.total_users || 0),
+        newUsers7d: Number(userStats?.new_users_7d || 0),
+        activeUsers7d: Number(activeStats?.cnt || 0),
+        paidOrdersCount: Number(orderStats?.paid_count || 0),
+        pendingOrdersCount: Number(orderStats?.pending_count || 0),
+        totalRevenueFen: Number(orderStats?.total_revenue_fen || 0),
+        revenue7dFen: Number(orderStats?.revenue_7d_fen || 0),
+        activeSubscriptionsCount: Number(subStats?.active_subs || 0),
+        activeBasicCount: Number(subStats?.active_basic || 0),
+        activeProCount: Number(subStats?.active_pro || 0),
+        totalPoiUsages: Number(usageStats?.total_usages || 0),
+        poiUsages7d: Number(usageStats?.usages_7d || 0),
+        activePacksCount: Number(packStats?.cnt || 0),
+        unusedCardsCount: Number(cardStats?.cnt || 0),
+        wechatPayConfigured: isWechatPayConfigured(c.env),
+      },
+      dailyTrend: Object.values(dailyMap),
+      recentOrders: (recentOrders.results || []).map((r) => ({
+        outTradeNo: String(r.out_trade_no),
+        userId: String(r.user_id),
+        displayName: String(r.display_name || ''),
+        packageId: String(r.package_id),
+        amountFen: Number(r.amount_fen || 0),
+        status: String(r.status),
+        createdAt: Number(r.created_at || 0),
+      })),
+      recentUsages: (recentUsages.results || []).map((r) => ({
+        userId: String(r.user_id),
+        displayName: String(r.display_name || ''),
+        sourceType: String(r.source_type),
+        fileCount: Number(r.file_count || 1),
+        createdAt: Number(r.created_at || 0),
+      })),
+    });
+  });
+
+  app.get('/api/v1/admin/users', async (c) => {
+    if (!requireAdmin(c)) return c.json({ ok: false, error: '管理员密钥无效' }, 401);
+
+    const db = c.env.DB;
+    const now = Date.now();
+    const q = String(c.req.query('q') || '').trim().toUpperCase();
+    const tierFilter = String(c.req.query('tier') || 'all').trim().toLowerCase();
+    const limit = Math.min(200, Math.max(1, Number(c.req.query('limit') || 50)));
+    const offset = Math.max(0, Number(c.req.query('offset') || 0));
+
+    const { results } = await db
+      .prepare(
+        `SELECT
+           u.*,
+           (SELECT s.tier FROM subscriptions s WHERE s.user_id = u.id AND s.status = 'active' AND s.expires_at > ? ORDER BY CASE s.tier WHEN 'pro' THEN 2 ELSE 1 END DESC, s.expires_at DESC LIMIT 1) AS active_tier,
+           (SELECT MAX(s.expires_at) FROM subscriptions s WHERE s.user_id = u.id AND s.status = 'active' AND s.expires_at > ?) AS sub_expires_at,
+           (SELECT COALESCE(SUM(s.cycle_poi_remaining), 0) FROM subscriptions s WHERE s.user_id = u.id AND s.status = 'active' AND s.expires_at > ?) AS sub_poi_remaining,
+           (SELECT COALESCE(SUM(rp.remaining_credits), 0) FROM review_packs rp WHERE rp.owner_user_id = u.id AND rp.status = 'active') AS own_pack_remaining,
+           (SELECT COALESCE(SUM(o.amount_fen), 0) FROM payment_orders o WHERE o.user_id = u.id AND o.status = 'paid') AS total_paid_fen,
+           (SELECT COUNT(*) FROM payment_orders o WHERE o.user_id = u.id AND o.status = 'paid') AS paid_order_count,
+           (SELECT COUNT(*) FROM poi_usage_logs l WHERE l.user_id = u.id) AS poi_usage_count,
+           (SELECT MAX(l.created_at) FROM poi_usage_logs l WHERE l.user_id = u.id) AS last_poi_used_at,
+           (SELECT MAX(ss.last_seen_at) FROM sessions ss WHERE ss.user_id = u.id) AS last_seen_at
+         FROM users u
+         ORDER BY u.created_at DESC`
+      )
+      .bind(now, now, now)
+      .all<Record<string, unknown>>();
+
+    const filtered = (results || []).filter((r) => {
+      const code = String(r.id || '').toUpperCase();
+      const name = String(r.display_name || '').toUpperCase();
+      const title = String(r.title || '').toUpperCase();
+      const contact = String(r.contact || '').toUpperCase();
+      if (q && code.indexOf(q) === -1 && name.indexOf(q) === -1 && title.indexOf(q) === -1 && contact.indexOf(q) === -1) {
+        return false;
+      }
+      const activeTier = r.active_tier ? String(r.active_tier) : '';
+      const trialActive = Number(r.trial_expires_at || 0) > now;
+      if (tierFilter === 'pro') return activeTier === 'pro';
+      if (tierFilter === 'basic') return activeTier === 'basic';
+      if (tierFilter === 'trial') return !activeTier && trialActive;
+      if (tierFilter === 'expired') return !activeTier && !trialActive;
+      return true;
+    });
+
+    const sliced = filtered.slice(offset, offset + limit).map((r) => ({
+      agentCode: String(r.id),
+      companyCode: String(r.company_code || ''),
+      displayName: String(r.display_name || ''),
+      title: String(r.title || ''),
+      contact: String(r.contact || ''),
+      pointsBalance: Number(r.points_balance || 0),
+      freePoiRemaining: Number(r.free_poi_remaining || 0),
+      trialExpiresAt: Number(r.trial_expires_at || 0),
+      subscriptionTier: r.active_tier ? String(r.active_tier) : null,
+      subscriptionExpiresAt: Number(r.sub_expires_at || 0),
+      subPoiRemaining: Number(r.sub_poi_remaining || 0),
+      ownPackRemaining: Number(r.own_pack_remaining || 0),
+      totalPaidFen: Number(r.total_paid_fen || 0),
+      paidOrderCount: Number(r.paid_order_count || 0),
+      poiUsageCount: Number(r.poi_usage_count || 0),
+      lastPoiUsedAt: Number(r.last_poi_used_at || 0),
+      lastSeenAt: Number(r.last_seen_at || 0),
+      invitedBy: r.invited_by ? String(r.invited_by) : null,
+      createdAt: Number(r.created_at || 0),
+    }));
+
+    return c.json({ ok: true, total: filtered.length, items: sliced });
+  });
+
+  app.get('/api/v1/admin/users/:agentCode', async (c) => {
+    if (!requireAdmin(c)) return c.json({ ok: false, error: '管理员密钥无效' }, 401);
+
+    const agentCode = normalizeAgentCode(c.req.param('agentCode') || '');
+    if (!agentCode) return c.json({ ok: false, error: '无效工号' }, 400);
+
+    const db = c.env.DB;
+    const snapshot = await buildUserSnapshot(db, agentCode, getOrigin(c.req.raw), c.env);
+    if (!snapshot) return c.json({ ok: false, error: '用户不存在' }, 404);
+
+    const [sessionsRes, subsRes, ordersRes, ledgerRes, usageRes, ownedRes, joinedRes] = await Promise.all([
+      db.prepare('SELECT device_id, client_type, last_seen_at, created_at FROM sessions WHERE user_id = ? ORDER BY last_seen_at DESC LIMIT 20')
+        .bind(agentCode).all<Record<string, unknown>>(),
+      db.prepare('SELECT id, plan_code, tier, status, started_at, expires_at, cycle_poi_quota, cycle_poi_remaining, points_cost, created_at FROM subscriptions WHERE user_id = ? ORDER BY created_at DESC LIMIT 20')
+        .bind(agentCode).all<Record<string, unknown>>(),
+      db.prepare('SELECT out_trade_no, package_id, provider, amount_fen, points_to_grant, status, transaction_id, paid_at, created_at FROM payment_orders WHERE user_id = ? ORDER BY created_at DESC LIMIT 30')
+        .bind(agentCode).all<Record<string, unknown>>(),
+      db.prepare('SELECT id, delta, balance_after, biz_type, ref_id, amount_fen, remark, created_at FROM points_ledger WHERE user_id = ? ORDER BY created_at DESC LIMIT 50')
+        .bind(agentCode).all<Record<string, unknown>>(),
+      db.prepare('SELECT id, source_type, source_id, report_hash, file_count, credits_used, created_at FROM poi_usage_logs WHERE user_id = ? ORDER BY created_at DESC LIMIT 50')
+        .bind(agentCode).all<Record<string, unknown>>(),
+      db.prepare('SELECT id, pack_code, label, share_code, share_enabled, total_credits, remaining_credits, created_at FROM review_packs WHERE owner_user_id = ? ORDER BY created_at DESC')
+        .bind(agentCode).all<Record<string, unknown>>(),
+      db.prepare(
+        `SELECT rp.id, rp.label, rp.owner_user_id, rpm.used_credits, rpm.member_limit, rpm.status
+         FROM review_pack_members rpm
+         JOIN review_packs rp ON rp.id = rpm.pack_id
+         WHERE rpm.user_id = ?`
+      ).bind(agentCode).all<Record<string, unknown>>(),
+    ]);
+
+    return c.json({
+      ok: true,
+      snapshot,
+      sessions: (sessionsRes.results || []).map((r) => ({
+        deviceId: String(r.device_id || ''),
+        clientType: String(r.client_type || ''),
+        lastSeenAt: Number(r.last_seen_at || 0),
+        createdAt: Number(r.created_at || 0),
+      })),
+      subscriptions: (subsRes.results || []).map((r) => ({
+        id: String(r.id),
+        planCode: String(r.plan_code),
+        tier: String(r.tier),
+        status: String(r.status),
+        startedAt: Number(r.started_at || 0),
+        expiresAt: Number(r.expires_at || 0),
+        cyclePoiQuota: Number(r.cycle_poi_quota || 0),
+        cyclePoiRemaining: Number(r.cycle_poi_remaining || 0),
+        pointsCost: Number(r.points_cost || 0),
+        createdAt: Number(r.created_at || 0),
+      })),
+      orders: (ordersRes.results || []).map((r) => ({
+        outTradeNo: String(r.out_trade_no),
+        packageId: String(r.package_id),
+        provider: String(r.provider),
+        amountFen: Number(r.amount_fen || 0),
+        pointsToGrant: Number(r.points_to_grant || 0),
+        status: String(r.status),
+        transactionId: String(r.transaction_id || ''),
+        paidAt: Number(r.paid_at || 0),
+        createdAt: Number(r.created_at || 0),
+      })),
+      ledger: (ledgerRes.results || []).map((r) => ({
+        id: String(r.id),
+        delta: Number(r.delta || 0),
+        balanceAfter: Number(r.balance_after || 0),
+        bizType: String(r.biz_type),
+        refId: String(r.ref_id || ''),
+        amountFen: Number(r.amount_fen || 0),
+        remark: String(r.remark || ''),
+        createdAt: Number(r.created_at || 0),
+      })),
+      poiUsages: (usageRes.results || []).map((r) => ({
+        id: String(r.id),
+        sourceType: String(r.source_type),
+        sourceId: String(r.source_id || ''),
+        reportHash: String(r.report_hash || ''),
+        fileCount: Number(r.file_count || 1),
+        creditsUsed: Number(r.credits_used || 1),
+        createdAt: Number(r.created_at || 0),
+      })),
+      ownedPacks: ownedRes.results || [],
+      joinedPacks: joinedRes.results || [],
+    });
+  });
+
+  app.post('/api/v1/admin/users/:agentCode/subscription', async (c) => {
+    if (!requireAdmin(c)) return c.json({ ok: false, error: '管理员密钥无效' }, 401);
+
+    const agentCode = normalizeAgentCode(c.req.param('agentCode') || '');
+    const exists = await c.env.DB.prepare('SELECT id, points_balance FROM users WHERE id = ?')
+      .bind(agentCode)
+      .first<{ id: string; points_balance: number }>();
+    if (!exists) return c.json({ ok: false, error: '目标工号尚未注册' }, 404);
+
+    const body = (await c.req.json().catch(() => ({}))) as {
+      planCode?: string;
+      tier?: string;
+      durationDays?: number;
+      poiCredits?: number;
+      remark?: string;
+    };
+
+    let planCode = String(body.planCode || '').trim();
+    let tier = String(body.tier || '').trim().toLowerCase();
+    let durationDays = Math.floor(Number(body.durationDays || 0));
+    let poiCredits = Math.max(0, Math.floor(Number(body.poiCredits || 0)));
+
+    if (planCode) {
+      const cat = await c.env.DB.prepare(
+        `SELECT code, tier, duration_days, poi_credits FROM pricing_catalog WHERE code = ? AND category = 'subscription'`
+      )
+        .bind(planCode)
+        .first<{ code: string; tier: string; duration_days: number; poi_credits: number }>();
+      if (!cat) return c.json({ ok: false, error: '未找到对应订阅方案' }, 400);
+      tier = String(cat.tier);
+      durationDays = Number(cat.duration_days || 30);
+      poiCredits = Number(cat.poi_credits || 0);
+    } else {
+      if (tier !== 'basic' && tier !== 'pro') {
+        return c.json({ ok: false, error: 'tier 必须为 basic 或 pro' }, 400);
+      }
+      if (durationDays <= 0) durationDays = 30;
+      planCode = `admin_${tier}_${durationDays}d`;
+    }
+
+    const now = Date.now();
+    await refreshActiveSubscriptionCycle(c.env.DB, agentCode, now);
+    const curSub = await c.env.DB.prepare(
+      `SELECT expires_at FROM subscriptions WHERE user_id = ? AND status = 'active' AND expires_at > ? ORDER BY expires_at DESC LIMIT 1`
+    )
+      .bind(agentCode, now)
+      .first<{ expires_at: number }>();
+
+    const startAt = curSub && Number(curSub.expires_at) > now ? Number(curSub.expires_at) : now;
+    const expiresAt = startAt + durationDays * DAY_MS;
+    const cycleResetAt = poiCredits > 0 && durationDays > 30 ? startAt + CYCLE_DAYS_MS : null;
+    const subId = generateId('sub');
+
+    await c.env.DB.prepare(
+      `INSERT INTO subscriptions (
+         id, user_id, plan_code, tier, status, started_at, expires_at,
+         cycle_poi_quota, cycle_poi_remaining, cycle_reset_at, points_cost, created_at
+       ) VALUES (?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, 0, ?)`
+    )
+      .bind(subId, agentCode, planCode, tier, startAt, expiresAt, poiCredits, poiCredits, cycleResetAt, now)
+      .run();
+
+    await c.env.DB.prepare(
+      `INSERT INTO points_ledger (id, user_id, delta, balance_after, biz_type, ref_id, amount_fen, remark, created_at)
+       VALUES (?, ?, 0, ?, 'admin_subscription', ?, 0, ?, ?)`
+    )
+      .bind(generateId('led'), agentCode, Number(exists.points_balance || 0), subId, String(body.remark || `管理员赠送订阅 (${planCode})`), now)
+      .run();
+
+    const snapshot = await buildUserSnapshot(c.env.DB, agentCode, getOrigin(c.req.raw), c.env, now);
+    return c.json({ ok: true, subscriptionId: subId, snapshot });
+  });
+
+  app.post('/api/v1/admin/users/:agentCode/poi-credits', async (c) => {
+    if (!requireAdmin(c)) return c.json({ ok: false, error: '管理员密钥无效' }, 401);
+
+    const agentCode = normalizeAgentCode(c.req.param('agentCode') || '');
+    const user = await c.env.DB.prepare('SELECT id, points_balance, free_poi_remaining, trial_expires_at FROM users WHERE id = ?')
+      .bind(agentCode)
+      .first<{ id: string; points_balance: number; free_poi_remaining: number; trial_expires_at: number }>();
+    if (!user) return c.json({ ok: false, error: '目标工号尚未注册' }, 404);
+
+    const body = (await c.req.json().catch(() => ({}))) as {
+      freePoiDelta?: number;
+      extendTrialDays?: number;
+      remark?: string;
+    };
+    const freePoiDelta = Math.floor(Number(body.freePoiDelta || 0));
+    const extendTrialDays = Math.max(0, Math.floor(Number(body.extendTrialDays || 0)));
+    if (freePoiDelta === 0 && extendTrialDays === 0) {
+      return c.json({ ok: false, error: 'freePoiDelta 与 extendTrialDays 不能同时为 0' }, 400);
+    }
+
+    const now = Date.now();
+    const nextFree = Math.max(0, Number(user.free_poi_remaining || 0) + freePoiDelta);
+    const baseTrial = Math.max(now, Number(user.trial_expires_at || 0));
+    const nextTrial = extendTrialDays > 0 ? baseTrial + extendTrialDays * DAY_MS : Number(user.trial_expires_at || 0);
+
+    await c.env.DB.prepare('UPDATE users SET free_poi_remaining = ?, trial_expires_at = ?, updated_at = ? WHERE id = ?')
+      .bind(nextFree, nextTrial, now, agentCode)
+      .run();
+
+    await c.env.DB.prepare(
+      `INSERT INTO points_ledger (id, user_id, delta, balance_after, biz_type, ref_id, amount_fen, remark, created_at)
+       VALUES (?, ?, 0, ?, 'admin_quota', ?, 0, ?, ?)`
+    )
+      .bind(
+        generateId('led'),
+        agentCode,
+        Number(user.points_balance || 0),
+        '',
+        String(body.remark || `管理员调整额度 (检视${freePoiDelta >= 0 ? '+' : ''}${freePoiDelta}, 试用+${extendTrialDays}天)`),
+        now
+      )
+      .run();
+
+    const snapshot = await buildUserSnapshot(c.env.DB, agentCode, getOrigin(c.req.raw), c.env, now);
+    return c.json({ ok: true, snapshot });
+  });
+
+  app.get('/api/v1/admin/orders', async (c) => {
+    if (!requireAdmin(c)) return c.json({ ok: false, error: '管理员密钥无效' }, 401);
+
+    const statusFilter = String(c.req.query('status') || 'all').trim().toLowerCase();
+    const q = String(c.req.query('q') || '').trim().toUpperCase();
+    const limit = Math.min(200, Math.max(1, Number(c.req.query('limit') || 50)));
+    const offset = Math.max(0, Number(c.req.query('offset') || 0));
+
+    const { results } = await c.env.DB.prepare(
+      `SELECT o.*, u.display_name
+       FROM payment_orders o
+       LEFT JOIN users u ON u.id = o.user_id
+       ORDER BY o.created_at DESC`
+    ).all<Record<string, unknown>>();
+
+    const filtered = (results || []).filter((r) => {
+      const st = String(r.status || '');
+      if (statusFilter === 'paid' && st !== 'paid') return false;
+      if (statusFilter === 'pending' && st === 'paid') return false;
+      if (q) {
+        const no = String(r.out_trade_no || '').toUpperCase();
+        const uid = String(r.user_id || '').toUpperCase();
+        const uname = String(r.display_name || '').toUpperCase();
+        if (no.indexOf(q) === -1 && uid.indexOf(q) === -1 && uname.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
+
+    let paidCount = 0;
+    let paidRevenueFen = 0;
+    let pendingCount = 0;
+    for (const r of filtered) {
+      if (String(r.status) === 'paid') {
+        paidCount += 1;
+        paidRevenueFen += Number(r.amount_fen || 0);
+      } else {
+        pendingCount += 1;
+      }
+    }
+
+    return c.json({
+      ok: true,
+      summary: { totalCount: filtered.length, paidCount, paidRevenueFen, pendingCount },
+      items: filtered.slice(offset, offset + limit).map((r) => ({
+        outTradeNo: String(r.out_trade_no),
+        userId: String(r.user_id),
+        displayName: String(r.display_name || ''),
+        packageId: String(r.package_id),
+        provider: String(r.provider || ''),
+        amountFen: Number(r.amount_fen || 0),
+        pointsToGrant: Number(r.points_to_grant || 0),
+        status: String(r.status),
+        transactionId: String(r.transaction_id || ''),
+        paidAt: Number(r.paid_at || 0),
+        createdAt: Number(r.created_at || 0),
+      })),
+    });
+  });
+
+  app.post('/api/v1/admin/orders/:outTradeNo/confirm', async (c) => {
+    if (!requireAdmin(c)) return c.json({ ok: false, error: '管理员密钥无效' }, 401);
+
+    const outTradeNo = String(c.req.param('outTradeNo') || '').trim();
+    if (!outTradeNo) return c.json({ ok: false, error: '无效订单号' }, 400);
+
+    const body = (await c.req.json().catch(() => ({}))) as { transactionId?: string };
+    const result = await creditPaymentOrderAtomic(c.env.DB, {
+      outTradeNo,
+      transactionId: String(body.transactionId || `ADMIN_MANUAL_${Date.now()}`),
+      paidAtMs: Date.now(),
+    });
+    if (!result.order) {
+      return c.json({ ok: false, error: '订单不存在' }, 404);
+    }
+    return c.json({ ok: true, creditedNow: result.creditedNow, order: result.order });
+  });
+
+  app.get('/api/v1/admin/usage', async (c) => {
+    if (!requireAdmin(c)) return c.json({ ok: false, error: '管理员密钥无效' }, 401);
+
+    const db = c.env.DB;
+    const q = String(c.req.query('q') || '').trim().toUpperCase();
+    const sourceType = String(c.req.query('sourceType') || 'all').trim();
+    const limit = Math.min(200, Math.max(1, Number(c.req.query('limit') || 50)));
+    const offset = Math.max(0, Number(c.req.query('offset') || 0));
+
+    const [logsRes, topRes, packsRes] = await Promise.all([
+      db.prepare(
+        `SELECT l.*, u.display_name
+         FROM poi_usage_logs l
+         LEFT JOIN users u ON u.id = l.user_id
+         ORDER BY l.created_at DESC
+         LIMIT 500`
+      ).all<Record<string, unknown>>(),
+      db.prepare(
+        `SELECT l.user_id, u.display_name, COUNT(*) AS usage_count, COALESCE(SUM(l.file_count), 0) AS total_files, MAX(l.created_at) AS last_used_at
+         FROM poi_usage_logs l
+         LEFT JOIN users u ON u.id = l.user_id
+         GROUP BY l.user_id
+         ORDER BY usage_count DESC, last_used_at DESC
+         LIMIT 20`
+      ).all<Record<string, unknown>>(),
+      db.prepare(
+        `SELECT rp.*, u.display_name AS owner_name,
+           (SELECT COUNT(*) FROM review_pack_members rpm WHERE rpm.pack_id = rp.id) AS member_count
+         FROM review_packs rp
+         LEFT JOIN users u ON u.id = rp.owner_user_id
+         ORDER BY rp.created_at DESC
+         LIMIT 100`
+      ).all<Record<string, unknown>>(),
+    ]);
+
+    const filteredLogs = (logsRes.results || []).filter((r) => {
+      if (sourceType !== 'all' && String(r.source_type) !== sourceType) return false;
+      if (q) {
+        const uid = String(r.user_id || '').toUpperCase();
+        const uname = String(r.display_name || '').toUpperCase();
+        if (uid.indexOf(q) === -1 && uname.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
+
+    return c.json({
+      ok: true,
+      logs: filteredLogs.slice(offset, offset + limit).map((r) => ({
+        id: String(r.id),
+        userId: String(r.user_id),
+        displayName: String(r.display_name || ''),
+        sourceType: String(r.source_type),
+        sourceId: String(r.source_id || ''),
+        reportHash: String(r.report_hash || ''),
+        fileCount: Number(r.file_count || 1),
+        creditsUsed: Number(r.credits_used || 1),
+        createdAt: Number(r.created_at || 0),
+      })),
+      topUsers: (topRes.results || []).map((r) => ({
+        userId: String(r.user_id),
+        displayName: String(r.display_name || ''),
+        usageCount: Number(r.usage_count || 0),
+        totalFiles: Number(r.total_files || 0),
+        lastUsedAt: Number(r.last_used_at || 0),
+      })),
+      packs: (packsRes.results || []).map((r) => ({
+        id: String(r.id),
+        ownerUserId: String(r.owner_user_id),
+        ownerName: String(r.owner_name || ''),
+        packCode: String(r.pack_code),
+        label: String(r.label || ''),
+        shareCode: String(r.share_code),
+        shareEnabled: Number(r.share_enabled || 0) === 1,
+        totalCredits: Number(r.total_credits || 0),
+        remainingCredits: Number(r.remaining_credits || 0),
+        memberCount: Number(r.member_count || 0),
+        createdAt: Number(r.created_at || 0),
+      })),
+    });
+  });
+
+  app.get('/api/v1/admin/cards', async (c) => {
+    if (!requireAdmin(c)) return c.json({ ok: false, error: '管理员密钥无效' }, 401);
+
+    const statusFilter = String(c.req.query('status') || 'all').trim().toLowerCase();
+    const q = String(c.req.query('q') || '').trim().toUpperCase();
+    const limit = Math.min(200, Math.max(1, Number(c.req.query('limit') || 50)));
+
+    const { results } = await c.env.DB.prepare(
+      'SELECT * FROM recharge_cards ORDER BY created_at DESC LIMIT 500'
+    ).all<Record<string, unknown>>();
+
+    const filtered = (results || []).filter((r) => {
+      const st = String(r.status || '');
+      if (statusFilter === 'unused' && st !== 'unused') return false;
+      if (statusFilter === 'redeemed' && st === 'unused') return false;
+      if (q) {
+        const code = String(r.code || '').toUpperCase();
+        const batch = String(r.batch_no || '').toUpperCase();
+        const rb = String(r.redeemed_by || '').toUpperCase();
+        if (code.indexOf(q) === -1 && batch.indexOf(q) === -1 && rb.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
+
+    return c.json({
+      ok: true,
+      summary: { total: filtered.length },
+      items: filtered.slice(0, limit).map((r) => ({
+        code: String(r.code),
+        points: Number(r.points || 0),
+        batchNo: String(r.batch_no || ''),
+        status: String(r.status || ''),
+        redeemedBy: r.redeemed_by ? String(r.redeemed_by) : null,
+        redeemedAt: Number(r.redeemed_at || 0),
+        createdAt: Number(r.created_at || 0),
+      })),
+    });
   });
 
   return app;

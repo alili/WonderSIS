@@ -417,3 +417,101 @@ test('6. 双边邀请奖励（禁止自邀、禁止重复绑定，双方均入�
   });
   assert.equal(dupBind.status, 400);
 });
+
+test('7. 管理员后台页面、用户付费与使用情况查询及运维操作', async () => {
+  const { req } = createTestHarness();
+  const ADMIN_KEY = 'test-admin-secret-123';
+
+  // 1. /admin 返回 HTML 页面
+  const adminPage = await req('GET', '/admin');
+  assert.equal(adminPage.status, 200);
+  assert.ok(String(adminPage.headers.get('Content-Type') || '').includes('text/html'));
+  assert.ok(String(adminPage.data).includes('WonderSIS 运营管理后台'));
+
+  // 2. 无管理员密钥访问接口返回 401
+  for (const p of ['/api/v1/admin/overview', '/api/v1/admin/users', '/api/v1/admin/orders', '/api/v1/admin/usage', '/api/v1/admin/cards']) {
+    const unauth = await req('GET', p);
+    assert.equal(unauth.status, 401, `${p} must require X-Admin-Key`);
+  }
+
+  // 3. 构造用户、充值订单（已支付 + 待支付）、使用流水、卡密
+  const u1 = await req('POST', '/api/v1/auth/session', { body: { agentCode: 'ADM_U1' } });
+  const u2 = await req('POST', '/api/v1/auth/session', { body: { agentCode: 'ADM_U2' } });
+  await req('PUT', '/api/v1/profile', { token: u1.data.token, body: { displayName: '张总监', title: 'MDRT' } });
+
+  const ord1 = await req('POST', '/api/v1/pay/wechat/create', { token: u1.data.token, body: { packageId: 'recharge_100' } });
+  await req('POST', '/api/v1/pay/wechat/sandbox-confirm', { token: u1.data.token, body: { outTradeNo: ord1.data.outTradeNo } });
+  const ord2Pending = await req('POST', '/api/v1/pay/wechat/create', { token: u2.data.token, body: { packageId: 'recharge_30' } });
+
+  await req('POST', '/api/v1/poi/consume', { token: u1.data.token, body: { reportHash: 'adm_r1', fileCount: 2 } });
+  await req('POST', '/api/v1/admin/cards/generate', { adminKey: ADMIN_KEY, body: { points: 2000, count: 2, batchNo: 'B_ADMIN' } });
+
+  // 4. 概览统计
+  const ov = await req('GET', '/api/v1/admin/overview', { adminKey: ADMIN_KEY });
+  assert.equal(ov.status, 200);
+  assert.equal(ov.data.kpis.totalUsers, 2);
+  assert.equal(ov.data.kpis.paidOrdersCount, 1);
+  assert.equal(ov.data.kpis.pendingOrdersCount, 1);
+  assert.equal(ov.data.kpis.totalRevenueFen, 10000);
+  assert.equal(ov.data.kpis.totalPoiUsages, 1);
+  assert.equal(ov.data.kpis.unusedCardsCount, 2);
+  assert.equal(ov.data.dailyTrend.length, 14);
+
+  // 5. 用户列表与详情
+  const usersRes = await req('GET', '/api/v1/admin/users?q=张总监', { adminKey: ADMIN_KEY });
+  assert.equal(usersRes.status, 200);
+  assert.equal(usersRes.data.total, 1);
+  assert.equal(usersRes.data.items[0].totalPaidFen, 10000);
+  assert.equal(usersRes.data.items[0].poiUsageCount, 1);
+
+  const detailRes = await req('GET', '/api/v1/admin/users/ADM_U1', { adminKey: ADMIN_KEY });
+  assert.equal(detailRes.status, 200);
+  assert.equal(detailRes.data.orders.length, 1);
+  assert.equal(detailRes.data.poiUsages.length, 1);
+
+  // 6. 管理员赠送订阅 & 补充检视次数/延长试用
+  const grantSub = await req('POST', '/api/v1/admin/users/ADM_U2/subscription', {
+    adminKey: ADMIN_KEY,
+    body: { planCode: 'pro_monthly', remark: '测试赠订' },
+  });
+  assert.equal(grantSub.status, 200);
+  assert.equal(grantSub.data.snapshot.entitlements.subscriptionTier, 'pro');
+  assert.equal(grantSub.data.snapshot.poiQuota.subscriptionRemaining, 10);
+
+  const grantPoi = await req('POST', '/api/v1/admin/users/ADM_U2/poi-credits', {
+    adminKey: ADMIN_KEY,
+    body: { freePoiDelta: 5, extendTrialDays: 10 },
+  });
+  assert.equal(grantPoi.status, 200);
+  assert.equal(grantPoi.data.snapshot.poiQuota.freeRemaining, 8);
+
+  // 7. 订单查询与手动确认入账（幂等）
+  const ordersRes = await req('GET', '/api/v1/admin/orders?status=pending', { adminKey: ADMIN_KEY });
+  assert.equal(ordersRes.status, 200);
+  assert.equal(ordersRes.data.items.length, 1);
+  assert.equal(ordersRes.data.items[0].outTradeNo, ord2Pending.data.outTradeNo);
+
+  const manualConfirm = await req('POST', `/api/v1/admin/orders/${ord2Pending.data.outTradeNo}/confirm`, {
+    adminKey: ADMIN_KEY,
+    body: {},
+  });
+  assert.equal(manualConfirm.status, 200);
+  assert.equal(manualConfirm.data.creditedNow, true);
+
+  const manualConfirmAgain = await req('POST', `/api/v1/admin/orders/${ord2Pending.data.outTradeNo}/confirm`, {
+    adminKey: ADMIN_KEY,
+    body: {},
+  });
+  assert.equal(manualConfirmAgain.status, 200);
+  assert.equal(manualConfirmAgain.data.creditedNow, false);
+
+  // 8. 使用情况与卡密台账
+  const usageRes = await req('GET', '/api/v1/admin/usage?sourceType=free_trial', { adminKey: ADMIN_KEY });
+  assert.equal(usageRes.status, 200);
+  assert.equal(usageRes.data.logs.length, 1);
+  assert.equal(usageRes.data.topUsers[0].userId, 'ADM_U1');
+
+  const cardsRes = await req('GET', '/api/v1/admin/cards?status=unused&q=B_ADMIN', { adminKey: ADMIN_KEY });
+  assert.equal(cardsRes.status, 200);
+  assert.equal(cardsRes.data.items.length, 2);
+});
