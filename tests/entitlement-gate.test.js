@@ -31,6 +31,10 @@ test('POI footer includes editable independent advisor Title field and crossorig
   assert.ok(poiHtml.includes('crossorigin="anonymous"'));
   assert.ok(poiApp.includes('poi_agent_title'));
   assert.ok(poiApp.includes('consumePoiCredit'));
+  assert.ok(poiHtml.includes('id="poiQuotaExhaustedModal"'), 'POI index.html must define custom quota exhausted modal');
+  assert.ok(poiHtml.includes('购买补充包 / 订阅') && poiHtml.includes('登记团队共享券码'));
+  assert.equal(poiApp.includes("confirm('保单检视可用次数不足"), false, 'must not use native confirm() for quota exhausted');
+  assert.ok(poiApp.includes('openPoiQuotaExhaustedModal'), 'must open custom modal when POI quota is exhausted');
 });
 
 test('BenefitTableEnhancer locks advanced analytics when cloud snapshot trial is expired and no active subscription', () => {

@@ -7425,9 +7425,7 @@ async function uploadPdfFiles(files, explicitPwd = '') {
       } catch (consumeErr) {
         if (consumeErr && (consumeErr.code === 'INSUFFICIENT_CREDITS' || consumeErr.status === 402)) {
           hideUploadMask();
-          if (confirm('保单检视可用次数不足，是否前往账户中心购买补充包或登记团队共享券码？')) {
-            window.WonderSIS?.AccountCenter?.open?.('packs');
-          }
+          window.openPoiQuotaExhaustedModal?.();
           return;
         }
       }
@@ -8596,6 +8594,26 @@ function initAgentInfo() {
     });
   }
 }
+
+window.openPoiQuotaExhaustedModal = function (customDesc) {
+  const modal = document.getElementById('poiQuotaExhaustedModal');
+  if (!modal) return;
+  const descEl = document.getElementById('poiQuotaExhaustedDesc');
+  if (descEl && customDesc) {
+    descEl.textContent = String(customDesc);
+  }
+  modal.style.display = 'flex';
+};
+
+window.closePoiQuotaExhaustedModal = function () {
+  const modal = document.getElementById('poiQuotaExhaustedModal');
+  if (modal) modal.style.display = 'none';
+};
+
+window.goToAccountCenterFromQuotaModal = function (tabId) {
+  window.closePoiQuotaExhaustedModal();
+  window.WonderSIS?.AccountCenter?.open?.(tabId || 'subscription');
+};
 
 window.addEventListener('message', (e) => {
   if (e && e.data && e.data.type === 'WS_ACCOUNT_SYNC' && e.data.session) {
@@ -9784,6 +9802,15 @@ function renderInsurersLibraryList() {
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       window.closeQuickProposalPicker?.();
+      window.closePoiQuotaExhaustedModal?.();
+    }
+  });
+
+  document.addEventListener("click", (e) => {
+    const quotaModal = document.getElementById("poiQuotaExhaustedModal");
+    if (quotaModal && e.target === quotaModal) {
+      window.closePoiQuotaExhaustedModal?.();
+      return;
     }
   });
 
@@ -9897,6 +9924,12 @@ function renderInsurersLibraryList() {
         break;
       case "closeQuickProposalPicker":
         window.closeQuickProposalPicker?.();
+        break;
+      case "closePoiQuotaExhaustedModal":
+        window.closePoiQuotaExhaustedModal?.();
+        break;
+      case "goToAccountCenterFromQuotaModal":
+        window.goToAccountCenterFromQuotaModal?.(arg || "subscription");
         break;
       case "quickCreateProposalFromCard":
         window.quickCreateProposalFromCard?.(arg, el.getAttribute("data-plan-source") || "dim", idxStr !== null ? idx : null);
