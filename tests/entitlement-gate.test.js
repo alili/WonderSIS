@@ -543,7 +543,7 @@ test('AccountCenter switches all tabs immediately even if getCatalog hangs, and 
     assert.ok(modal.innerHTML.includes('value="CN888888"'), 'agentCode must default to detected login identity');
 
     // When cloud sync fails/is pending, the 3 subsequent tabs must switch immediately AND must NOT show the login form
-    for (const tabId of ['subscription', 'packs', 'referral']) {
+    for (const tabId of ['subscription', 'team']) {
       const tabBtn = modal.querySelectorAll('.ws-ac-tab').find(b => b.getAttribute('data-tab') === tabId);
       assert.ok(tabBtn, `tab ${tabId} must exist`);
       tabBtn.click();
@@ -953,14 +953,15 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
     await new Promise(r => setTimeout(r, 20));
     assert.ok(modal.innerHTML.includes('用户信息配置已保存并同步云端'), 'must render persistent inline save success status');
     assert.ok(modal.innerHTML.includes('积分：8,000') && modal.innerHTML.includes('保单检视：3 次'), 'header must explicitly display points and POI review credits');
-    assert.ok(modal.innerHTML.includes('当前可用积分') && modal.innerHTML.includes('保单检视可用'), 'profile tab must also display points and POI review quota summary');
+    assert.ok(modal.innerHTML.includes('ws-ac-profile-fields') && modal.innerHTML.includes('ws-ac-profile-bottom'), 'profile form must use compact structured layout');
+    assert.ok(modal.innerHTML.includes('ws-ac-kpi-row is-compact'), 'profile tab must use compact KPI summary');
     const toastEl = doc.getElementById('wsAcToast');
     assert.ok(toastEl && toastEl.textContent.includes('用户信息配置已保存并同步云端'), 'must display visible floating toast');
 
     // 2. 订阅与购买合并到同一页，并支持月付 / 年付切换；open("wallet") 自动兼容到 subscription
     AccountCenter.open('wallet');
     await new Promise(r => setTimeout(r, 20));
-    assert.equal(modal.querySelectorAll('.ws-ac-tab').length, 4, 'tabs must be consolidated to 4');
+    assert.equal(modal.querySelectorAll('.ws-ac-tab').length, 3, 'tabs must be consolidated to 3');
     assert.ok(modal.innerHTML.includes('精英会员') && modal.innerHTML.includes('销冠会员'), 'subscription tab must display 精英会员 and 销冠会员');
     assert.ok(modal.innerHTML.includes('is-elite') && modal.innerHTML.includes('is-champion'), 'subscription plans must apply green elite and gold champion themes');
     assert.equal(modal.innerHTML.includes('basic_yearly'), false, 'yearly plans hidden when monthly is selected');
@@ -992,15 +993,17 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
     assert.ok(modal.innerHTML.includes('36,000 积分团队包'), 'recharge_300 must show 36,000 points');
     assert.ok(modal.innerHTML.includes('微信充积分'), 'recharge tab must show wechat recharge button');
     modal.querySelectorAll('.ws-ac-paymode-btn').find(b => b.getAttribute('data-pay-mode') === 'pack').click();
-    assert.ok(modal.innerHTML.includes('wsAcPackLabelInput') && modal.innerHTML.includes('wsAcPackLimitInput'), 'pack tab must show label and member limit inputs');
+    assert.equal(modal.innerHTML.includes('wsAcPackLabelInput'), false, 'pack label input must be removed');
+    assert.equal(modal.innerHTML.includes('wsAcPackLimitInput'), false, 'pack limit input must be removed');
     assert.ok(modal.innerHTML.includes('11,000 积分') && modal.innerHTML.includes('33,000 积分'), 'pack tab must show points prices');
     assert.ok(modal.innerHTML.includes('ws-ac-buy-pack') && modal.innerHTML.includes('微信充次数'), 'pack tab must support both points and direct pay');
     assert.ok(modal.innerHTML.includes('¥100') && modal.innerHTML.includes('¥300'), 'pack_30 and pack_100 direct pay must show ¥100 and ¥300');
 
-    // 3. 邀请有礼展示工号作为邀请码
-    modal.querySelectorAll('.ws-ac-tab').find(b => b.getAttribute('data-tab') === 'referral').click();
+    // 3. 团队与邀请合并展示工号邀请码及团队共享补充包
+    modal.querySelectorAll('.ws-ac-tab').find(b => b.getAttribute('data-tab') === 'team').click();
     await new Promise(r => setTimeout(r, 20));
     assert.ok(modal.innerHTML.includes('我的邀请码（即登录工号）') && modal.innerHTML.includes('CN99001'));
+    assert.ok(modal.innerHTML.includes('登记团队共享券码'), 'merged team tab must also render shared packs');
 
     AccountCenter.close();
 

@@ -11,8 +11,6 @@
     activeTab: 'profile',
     billingCycle: 'monthly',
     wechatPayMode: 'recharge',
-    packLabelDraft: '',
-    packLimitDraft: '',
     snapshot: null,
     catalog: null,
     packs: null,
@@ -118,15 +116,18 @@
       '.ws-ac-card{border:1px solid #e2e8f0;border-radius:12px;padding:14px 16px;background:#fff;}',
       '.ws-ac-card-title{font-size:14px;font-weight:800;color:#0f172a;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;}',
       '.ws-ac-grid-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;}',
+      '.ws-ac-grid-2>*{min-width:0;}',
+      '.ws-ac-profile-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:8px;}',
+      '@media (max-width:680px){.ws-ac-profile-fields{grid-template-columns:1fr;}}',
+      '.ws-ac-profile-fields .ws-ac-field{margin-bottom:0;min-width:0;}',
+      '.ws-ac-profile-bottom{display:grid;grid-template-columns:220px minmax(0,1fr);gap:12px;align-items:stretch;margin-top:12px;padding-top:12px;border-top:1px solid #f1f5f9;}',
+      '@media (max-width:680px){.ws-ac-profile-bottom{grid-template-columns:1fr;}}',
       '.ws-ac-grid-3{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;}',
       '.ws-ac-grid-4{display:grid;grid-template-columns:repeat(auto-fit,minmax(172px,1fr));gap:8px;}',
-      '.ws-ac-pack-title-row{flex-wrap:wrap;}',
-      '.ws-ac-pack-inline-inputs{display:flex;align-items:center;gap:8px;flex:1;justify-content:flex-end;flex-wrap:wrap;min-width:260px;}',
-      '.ws-ac-input-compact{padding:5px 9px;font-size:12px;width:190px;max-width:100%;}',
-      '.ws-ac-input-num{width:170px;}',
-      '.ws-ac-field{display:flex;flex-direction:column;gap:5px;margin-bottom:10px;}',
+      '.ws-ac-field{display:flex;flex-direction:column;gap:4px;margin-bottom:8px;min-width:0;}',
       '.ws-ac-label{font-size:12px;font-weight:700;color:#475569;}',
-      '.ws-ac-input,.ws-ac-textarea{width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;font-size:13px;color:#0f172a;background:#fff;}',
+      '.ws-ac-input,.ws-ac-textarea{width:100%;max-width:100%;min-width:0;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:8px;padding:7px 10px;font-size:13px;color:#0f172a;background:#fff;display:block;}',
+      '.ws-ac-textarea{resize:vertical;line-height:1.45;min-height:54px;}',
       '.ws-ac-input:focus,.ws-ac-textarea:focus{outline:none;border-color:#D31145;box-shadow:0 0 0 2px rgba(211,17,69,.12);}',
       '.ws-ac-btn{border:none;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;}',
       '.ws-ac-btn-primary{background:#D31145;color:#fff;}',
@@ -517,51 +518,51 @@
     var isConnected = !!(snap && snap.user);
     var avatarSrc = p.avatarUrl || 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="32" fill="#fce7f3"/><circle cx="32" cy="25" r="11" fill="#d31145"/><path d="M12 56c3-11 11-16 20-16s17 5 20 16" fill="#d31145"/></svg>');
     return [
-      (isConnected ? renderQuotaSummaryKpis(snap) : ''),
+      (isConnected ? renderQuotaSummaryKpis(snap, { compact: true }) : ''),
       '<div class="ws-ac-card">',
-      '<div class="ws-ac-card-title"><span>用户信息配置（同步展示于保单检视报告底部与体检卡）</span><span class="ws-ac-muted">' + (isConnected ? ('工号：' + esc(snap.user.agentCode)) : '本地持久化模式（登录后可同步云端）') + '</span></div>',
-      '<div class="ws-ac-grid-2">',
-      '<div>',
+      '<div class="ws-ac-card-title"><span>用户信息配置（展示于保单检视报告底部与体检卡）</span><span class="ws-ac-muted">' + (isConnected ? ('工号：' + esc(snap.user.agentCode)) : '本地持久化模式（登录后可同步云端）') + '</span></div>',
+      '<div class="ws-ac-profile-fields">',
       '<div class="ws-ac-field"><label class="ws-ac-label">顾问姓名</label><input id="wsAcProfName" class="ws-ac-input" placeholder="如 王顾问" value="' + esc(p.displayName || '') + '"></div>',
       '<div class="ws-ac-field"><label class="ws-ac-label">Title / 职级头衔</label><input id="wsAcProfTitle" class="ws-ac-input" placeholder="如 资深保险规划顾问 · MDRT" value="' + esc(p.title || '') + '"></div>',
       '<div class="ws-ac-field"><label class="ws-ac-label">联系方式（手机/微信）</label><input id="wsAcProfContact" class="ws-ac-input" placeholder="如 138-0000-0000" value="' + esc(p.contact || '') + '"></div>',
-      '<div class="ws-ac-field"><label class="ws-ac-label">个人说明</label><textarea id="wsAcProfBio" class="ws-ac-textarea" rows="3" placeholder="' + esc(DEFAULT_LOCAL_BIO) + '">' + esc(p.bio || '') + '</textarea></div>',
+      '</div>',
+      '<div class="ws-ac-field"><label class="ws-ac-label">个人说明</label><textarea id="wsAcProfBio" class="ws-ac-textarea" rows="2" placeholder="' + esc(DEFAULT_LOCAL_BIO) + '">' + esc(p.bio || '') + '</textarea></div>',
       '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">',
-      '<button type="button" id="wsAcSaveProfileBtn" class="ws-ac-btn ws-ac-btn-primary">' + (isConnected ? '保存配置并同步云端' : '保存用户信息配置') + '</button>',
+      '<button type="button" id="wsAcSaveProfileBtn" class="ws-ac-btn ws-ac-btn-primary ws-ac-btn-sm">' + (isConnected ? '保存配置并同步云端' : '保存用户信息配置') + '</button>',
       (uiState.profileStatus ? '<span id="wsAcProfileStatus" class="ws-ac-inline-status is-' + esc(uiState.profileStatus.type || 'info') + '">' + esc(uiState.profileStatus.message || '') + '</span>' : '<span id="wsAcProfileStatus" class="ws-ac-inline-status" style="display:none;"></span>'),
       '</div>',
-      '</div>',
-      '<div style="display:flex;flex-direction:column;gap:12px;">',
-      '<div class="ws-ac-card" style="background:#f8fafc;">',
-      '<div class="ws-ac-label" style="margin-bottom:8px;">头像与微信二维码上传</div>',
-      '<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">',
-      '<div style="display:flex;flex-direction:column;align-items:center;gap:6px;">',
-      '<img id="wsAcAvatarPreview" src="' + esc(avatarSrc) + '" class="ws-ac-preview-avatar" alt="头像">',
+      '<div class="ws-ac-profile-bottom">',
+      '<div class="ws-ac-card" style="background:#f8fafc;padding:10px 12px;display:flex;flex-direction:column;justify-content:center;">',
+      '<div class="ws-ac-label" style="margin-bottom:8px;">头像与微信二维码</div>',
+      '<div style="display:flex;align-items:center;justify-content:space-around;gap:10px;">',
+      '<div style="display:flex;flex-direction:column;align-items:center;gap:5px;">',
+      '<img id="wsAcAvatarPreview" src="' + esc(avatarSrc) + '" class="ws-ac-preview-avatar" style="width:46px;height:46px;" alt="头像">',
       '<input type="file" id="wsAcAvatarInput" accept="image/*" style="display:none;">',
-      '<button type="button" id="wsAcPickAvatarBtn" class="ws-ac-btn ws-ac-btn-ghost ws-ac-btn-sm">上传头像</button>',
+      '<button type="button" id="wsAcPickAvatarBtn" class="ws-ac-btn ws-ac-btn-ghost ws-ac-btn-xs">上传头像</button>',
       '</div>',
-      '<div style="display:flex;flex-direction:column;align-items:center;gap:6px;">',
+      '<div style="display:flex;flex-direction:column;align-items:center;gap:5px;">',
       (p.qrcodeUrl
-        ? '<img id="wsAcQrPreview" src="' + esc(p.qrcodeUrl) + '" style="width:68px;height:68px;border-radius:8px;border:1px solid #cbd5e1;object-fit:cover;" alt="二维码">'
-        : '<div id="wsAcQrPreview" style="width:68px;height:68px;border-radius:8px;border:1px dashed #cbd5e1;display:flex;align-items:center;justify-content:center;font-size:11px;color:#94a3b8;">未上传</div>'),
+        ? '<img id="wsAcQrPreview" src="' + esc(p.qrcodeUrl) + '" style="width:46px;height:46px;border-radius:8px;border:1px solid #cbd5e1;object-fit:cover;" alt="二维码">'
+        : '<div id="wsAcQrPreview" style="width:46px;height:46px;border-radius:8px;border:1px dashed #cbd5e1;display:flex;align-items:center;justify-content:center;font-size:10.5px;color:#94a3b8;">未上传</div>'),
       '<input type="file" id="wsAcQrInput" accept="image/*" style="display:none;">',
-      '<button type="button" id="wsAcPickQrBtn" class="ws-ac-btn ws-ac-btn-ghost ws-ac-btn-sm">上传二维码</button>',
+      '<button type="button" id="wsAcPickQrBtn" class="ws-ac-btn ws-ac-btn-ghost ws-ac-btn-xs">上传二维码</button>',
       '</div>',
       '</div>',
       '</div>',
-      '<div><div class="ws-ac-label" style="margin-bottom:6px;">保单检视底部展示预览</div>',
-      '<div class="ws-ac-preview-footer">',
+      '<div style="min-width:0;display:flex;flex-direction:column;">',
+      '<div class="ws-ac-label" style="margin-bottom:6px;">保单检视底部展示预览</div>',
+      '<div class="ws-ac-preview-footer" style="flex:1;">',
       '<div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">',
-      '<img src="' + esc(avatarSrc) + '" class="ws-ac-preview-avatar" alt="预览头像">',
+      '<img src="' + esc(avatarSrc) + '" class="ws-ac-preview-avatar" style="width:48px;height:48px;" alt="预览头像">',
       '<div style="min-width:0;">',
-      '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><strong style="font-size:14px;">' + esc(p.displayName || '专属保险规划顾问') + '</strong><span class="ws-ac-preview-title-pill">' + esc(p.title || '资深保险规划顾问') + '</span></div>',
+      '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><strong style="font-size:13.5px;">' + esc(p.displayName || '专属保险规划顾问') + '</strong><span class="ws-ac-preview-title-pill">' + esc(p.title || '资深保险规划顾问') + '</span></div>',
       '<div style="font-size:12px;color:#334155;margin-top:2px;">📱 ' + esc(p.contact || '138-0000-0000') + '</div>',
-      '<div style="font-size:11.5px;color:#64748b;margin-top:2px;">' + esc(p.bio || DEFAULT_LOCAL_BIO) + '</div>',
+      '<div style="font-size:11.5px;color:#64748b;margin-top:2px;word-break:break-word;">' + esc(p.bio || DEFAULT_LOCAL_BIO) + '</div>',
       '</div></div>',
-      (p.qrcodeUrl ? '<img src="' + esc(p.qrcodeUrl) + '" style="width:54px;height:54px;border-radius:6px;border:1px solid #cbd5e1;" alt="预览二维码">' : ''),
+      (p.qrcodeUrl ? '<img src="' + esc(p.qrcodeUrl) + '" style="width:50px;height:50px;border-radius:6px;border:1px solid #cbd5e1;flex-shrink:0;" alt="预览二维码">' : ''),
       '</div></div>',
       '</div>',
-      '</div></div>',
+      '</div>',
       (!isConnected ? renderLoginRequiredHtml() : '')
     ].join('');
   }
@@ -698,7 +699,7 @@
       '<div class="ws-ac-grid-2">' + plansHtml + '</div>',
       '</div>',
       '<div id="wsAcRechargeSection" class="ws-ac-card">',
-      '<div class="ws-ac-card-title ws-ac-pack-title-row">',
+      '<div class="ws-ac-card-title">',
       '<span>微信扫码充值与购买（当前余额：' + Number(snap.user.pointsBalance || 0).toLocaleString() + ' 积分）</span>',
       '<div class="ws-ac-cycle-switch" role="group" aria-label="扫码充值类型">',
       '<button type="button" class="ws-ac-paymode-btn' + (payMode === 'recharge' ? ' active' : '') + '" data-pay-mode="recharge">充积分</button>',
@@ -706,13 +707,7 @@
       '</div>',
       '</div>',
       (payMode === 'pack'
-        ? [
-            '<div class="ws-ac-pack-inline-inputs" style="justify-content:flex-start;margin-bottom:10px;">',
-            '<input id="wsAcPackLabelInput" class="ws-ac-input ws-ac-input-compact" placeholder="备注名（选填，如 3月团队包）" value="' + esc(uiState.packLabelDraft || '') + '">',
-            '<input id="wsAcPackLimitInput" type="number" min="1" class="ws-ac-input ws-ac-input-compact ws-ac-input-num" placeholder="单人次数上限（留空不限）" value="' + esc(uiState.packLimitDraft || '') + '">',
-            '</div>',
-            '<div class="ws-ac-grid-3" style="margin-bottom:8px;">' + packDirectHtml + '</div>'
-          ].join('')
+        ? '<div class="ws-ac-grid-3" style="margin-bottom:8px;">' + packDirectHtml + '</div>'
         : '<div class="ws-ac-grid-4" style="margin-bottom:8px;">' + rechargeHtml + '</div>'),
       '<div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:6px;border-top:1px solid #f1f5f9;">',
       '<input id="wsAcCardCodeInput" class="ws-ac-input" style="flex:1;min-width:200px;" placeholder="输入充值卡密，如 WS-XXXX-XXXX-XXXX">',
@@ -843,8 +838,7 @@
     var tabs = [
       { id: 'profile', label: '用户信息' },
       { id: 'subscription', label: '订阅与购买' },
-      { id: 'packs', label: '团队共享' },
-      { id: 'referral', label: '邀请有礼' }
+      { id: 'team', label: '团队与邀请' }
     ];
 
     var bodyHtml = '';
@@ -854,10 +848,8 @@
       bodyHtml = renderTabSyncPendingHtml(uiState.activeTab);
     } else if (uiState.activeTab === 'subscription') {
       bodyHtml = renderSubscriptionTab(snap);
-    } else if (uiState.activeTab === 'packs') {
-      bodyHtml = renderPacksTab();
     } else {
-      bodyHtml = renderReferralTab(snap);
+      bodyHtml = renderReferralTab(snap) + renderPacksTab();
     }
 
     overlay.innerHTML = [
@@ -1172,28 +1164,9 @@
     overlay.querySelectorAll('.ws-ac-direct-pay').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var pkg = btn.getAttribute('data-pkg');
-        var kind = btn.getAttribute('data-kind');
-        var opts = null;
-        if (kind === 'pack') {
-          var label = (overlay.querySelector('#wsAcPackLabelInput') || {}).value || '';
-          var limitRaw = (overlay.querySelector('#wsAcPackLimitInput') || {}).value || '';
-          opts = {
-            label: label,
-            perMemberLimit: limitRaw ? Number(limitRaw) : null
-          };
-        }
-        startWechatOrderFlow(btn, pkg, opts);
+        startWechatOrderFlow(btn, pkg, null);
       });
     });
-
-    var packLabelInput = overlay.querySelector('#wsAcPackLabelInput');
-    if (packLabelInput) {
-      packLabelInput.addEventListener('input', function () { uiState.packLabelDraft = packLabelInput.value || ''; });
-    }
-    var packLimitInput = overlay.querySelector('#wsAcPackLimitInput');
-    if (packLimitInput) {
-      packLimitInput.addEventListener('input', function () { uiState.packLimitDraft = packLimitInput.value || ''; });
-    }
 
     var sandboxBtn = overlay.querySelector('#wsAcSandboxPayBtn');
     if (sandboxBtn && client && uiState.activeWechatOrder) {
@@ -1247,11 +1220,8 @@
     overlay.querySelectorAll('.ws-ac-buy-pack').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var packCode = btn.getAttribute('data-pack');
-        var label = (overlay.querySelector('#wsAcPackLabelInput') || {}).value || '';
-        var limitRaw = (overlay.querySelector('#wsAcPackLimitInput') || {}).value || '';
-        var perMemberLimit = limitRaw ? Number(limitRaw) : null;
         btn.disabled = true;
-        client.purchasePack(packCode, label, perMemberLimit).then(function (res) {
+        client.purchasePack(packCode, '', null).then(function (res) {
           uiState.snapshot = res.snapshot;
           toast('补充包购买成功！共享券码：' + res.pack.shareCode, 'success');
           return ensureLoadedData();
@@ -1343,7 +1313,9 @@
   }
 
   function open(defaultTab) {
-    var normalized = defaultTab === 'wallet' ? 'subscription' : (defaultTab || 'profile');
+    var normalized = defaultTab === 'wallet'
+      ? 'subscription'
+      : ((defaultTab === 'packs' || defaultTab === 'referral') ? 'team' : (defaultTab || 'profile'));
     uiState.activeTab = normalized;
     uiState.open = true;
     uiState.loginStatus = null;
