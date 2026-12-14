@@ -11,6 +11,8 @@
     activeTab: 'profile',
     billingCycle: 'monthly',
     wechatPayMode: 'recharge',
+    packLabelDraft: '',
+    packLimitDraft: '',
     snapshot: null,
     catalog: null,
     packs: null,
@@ -622,23 +624,6 @@
       return palette[idx % palette.length];
     }
 
-    var buyPackHtml = packDefs.map(function (pk, idx) {
-      var promoClass = getPromoThemeClass(pk, idx, 'pack');
-      return [
-        '<div class="ws-ac-sku ' + promoClass + '">',
-        '<div>',
-        '<div class="ws-ac-sku-head"><span class="ws-ac-sku-name" title="' + esc(pk.name) + '">' + esc(pk.name) + '</span>' + (pk.badge ? '<span class="ws-ac-promo-badge">' + esc(pk.badge) + '</span>' : '') + '</div>',
-        '<p class="ws-ac-sku-desc" title="' + esc(pk.description) + '">' + esc(pk.description) + '</p>',
-        '</div>',
-        '<div class="ws-ac-sku-foot">',
-        '<strong class="ws-ac-sku-price">' + Number(pk.pointsPrice || 0).toLocaleString() + ' 积分</strong>',
-        '<div class="ws-ac-sku-actions">',
-        '<button type="button" class="ws-ac-btn ws-ac-btn-primary ws-ac-btn-xs ws-ac-buy-pack" data-pack="' + esc(pk.code) + '">积分购买</button>',
-        '</div>',
-        '</div></div>'
-      ].join('');
-    }).join('');
-
     var order = uiState.activeWechatOrder;
     var qrHtml = '';
     if (order && order.codeUrl) {
@@ -685,8 +670,11 @@
         '<p class="ws-ac-sku-desc" title="' + esc(pk.description) + '">' + esc(pk.description) + '</p>',
         '</div>',
         '<div class="ws-ac-sku-foot">',
-        '<strong class="ws-ac-sku-price">¥' + (directFen / 100).toFixed(0) + '</strong>',
+        '<strong class="ws-ac-sku-price">' + Number(pk.pointsPrice || 0).toLocaleString() + ' 积分 / ¥' + (directFen / 100).toFixed(0) + '</strong>',
+        '<div class="ws-ac-sku-actions">',
+        '<button type="button" class="ws-ac-btn ws-ac-btn-primary ws-ac-btn-xs ws-ac-buy-pack" data-pack="' + esc(pk.code) + '">积分兑换</button>',
         '<button type="button" class="ws-ac-btn ws-ac-btn-green ws-ac-btn-xs ws-ac-direct-pay" data-pkg="' + esc(pk.code) + '" data-kind="pack">微信充次数</button>',
+        '</div>',
         '</div></div>'
       ].join('');
     }).join('');
@@ -709,26 +697,22 @@
       '</div>',
       '<div class="ws-ac-grid-2">' + plansHtml + '</div>',
       '</div>',
-      '<div class="ws-ac-card">',
-      '<div class="ws-ac-card-title ws-ac-pack-title-row">',
-      '<span>购买保单检视补充包</span>',
-      '<div class="ws-ac-pack-inline-inputs">',
-      '<input id="wsAcPackLabelInput" class="ws-ac-input ws-ac-input-compact" placeholder="备注名（选填，如 3月团队包）">',
-      '<input id="wsAcPackLimitInput" type="number" min="1" class="ws-ac-input ws-ac-input-compact ws-ac-input-num" placeholder="单人次数上限（留空不限）">',
-      '</div>',
-      '</div>',
-      '<div class="ws-ac-grid-3">' + buyPackHtml + '</div>',
-      '</div>',
       '<div id="wsAcRechargeSection" class="ws-ac-card">',
-      '<div class="ws-ac-card-title">',
+      '<div class="ws-ac-card-title ws-ac-pack-title-row">',
       '<span>微信扫码充值与购买（当前余额：' + Number(snap.user.pointsBalance || 0).toLocaleString() + ' 积分）</span>',
       '<div class="ws-ac-cycle-switch" role="group" aria-label="扫码充值类型">',
       '<button type="button" class="ws-ac-paymode-btn' + (payMode === 'recharge' ? ' active' : '') + '" data-pay-mode="recharge">充积分</button>',
-      '<button type="button" class="ws-ac-paymode-btn' + (payMode === 'pack' ? ' active' : '') + '" data-pay-mode="pack">充次数（检视包）</button>',
+      '<button type="button" class="ws-ac-paymode-btn' + (payMode === 'pack' ? ' active' : '') + '" data-pay-mode="pack">购买补充包</button>',
       '</div>',
       '</div>',
       (payMode === 'pack'
-        ? '<div class="ws-ac-grid-3" style="margin-bottom:8px;">' + packDirectHtml + '</div>'
+        ? [
+            '<div class="ws-ac-pack-inline-inputs" style="justify-content:flex-start;margin-bottom:10px;">',
+            '<input id="wsAcPackLabelInput" class="ws-ac-input ws-ac-input-compact" placeholder="备注名（选填，如 3月团队包）" value="' + esc(uiState.packLabelDraft || '') + '">',
+            '<input id="wsAcPackLimitInput" type="number" min="1" class="ws-ac-input ws-ac-input-compact ws-ac-input-num" placeholder="单人次数上限（留空不限）" value="' + esc(uiState.packLimitDraft || '') + '">',
+            '</div>',
+            '<div class="ws-ac-grid-3" style="margin-bottom:8px;">' + packDirectHtml + '</div>'
+          ].join('')
         : '<div class="ws-ac-grid-4" style="margin-bottom:8px;">' + rechargeHtml + '</div>'),
       '<div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:6px;border-top:1px solid #f1f5f9;">',
       '<input id="wsAcCardCodeInput" class="ws-ac-input" style="flex:1;min-width:200px;" placeholder="输入充值卡密，如 WS-XXXX-XXXX-XXXX">',
@@ -1201,6 +1185,15 @@
         startWechatOrderFlow(btn, pkg, opts);
       });
     });
+
+    var packLabelInput = overlay.querySelector('#wsAcPackLabelInput');
+    if (packLabelInput) {
+      packLabelInput.addEventListener('input', function () { uiState.packLabelDraft = packLabelInput.value || ''; });
+    }
+    var packLimitInput = overlay.querySelector('#wsAcPackLimitInput');
+    if (packLimitInput) {
+      packLimitInput.addEventListener('input', function () { uiState.packLimitDraft = packLimitInput.value || ''; });
+    }
 
     var sandboxBtn = overlay.querySelector('#wsAcSandboxPayBtn');
     if (sandboxBtn && client && uiState.activeWechatOrder) {

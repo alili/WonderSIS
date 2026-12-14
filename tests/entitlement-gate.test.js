@@ -964,19 +964,17 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
     assert.ok(modal.innerHTML.includes('精英会员') && modal.innerHTML.includes('销冠会员'), 'subscription tab must display 精英会员 and 销冠会员');
     assert.ok(modal.innerHTML.includes('is-elite') && modal.innerHTML.includes('is-champion'), 'subscription plans must apply green elite and gold champion themes');
     assert.equal(modal.innerHTML.includes('basic_yearly'), false, 'yearly plans hidden when monthly is selected');
-    assert.ok(modal.innerHTML.includes('ws-ac-buy-pack') && modal.innerHTML.includes('ws-ac-wechat-buy') && modal.innerHTML.includes('wsAcRedeemCardBtn'), 'pack purchase, wechat recharge, and card redeem must be on the same page');
-    assert.ok(modal.innerHTML.includes('ws-ac-grid-4') && modal.innerHTML.includes('ws-ac-sku'), 'pack and recharge cards must use compact sku layout');
+    assert.ok(modal.innerHTML.includes('ws-ac-wechat-buy') && modal.innerHTML.includes('wsAcRedeemCardBtn'), 'wechat recharge and card redeem must be on the same page');
+    assert.ok(modal.innerHTML.includes('ws-ac-grid-4') && modal.innerHTML.includes('ws-ac-sku'), 'recharge cards must use compact sku layout');
     assert.ok(
       modal.innerHTML.includes('is-promo-slate') &&
       modal.innerHTML.includes('is-promo-emerald') &&
-      modal.innerHTML.includes('is-promo-amber') &&
       modal.innerHTML.includes('is-promo-rose') &&
       modal.innerHTML.includes('is-promo-violet'),
-      'pack and recharge tiers must apply distinct promo color themes'
+      'recharge tiers must apply distinct promo color themes'
     );
-    assert.ok(modal.innerHTML.includes('ws-ac-direct-pay'), 'subscription and pack must support direct payment');
+    assert.ok(modal.innerHTML.includes('ws-ac-direct-pay'), 'subscription must support direct payment');
     assert.ok(modal.innerHTML.includes('<span>订阅方案</span>'), 'subscription title must omit parenthetical note');
-    assert.ok(modal.innerHTML.includes('<span>购买保单检视补充包</span>') && modal.innerHTML.includes('ws-ac-pack-inline-inputs'), 'pack inputs must sit inline behind pack title');
     assert.ok(modal.innerHTML.includes('微信直付 ¥29') && modal.innerHTML.includes('微信直付 ¥65'), 'monthly direct pay buttons must display CNY prices');
     const styleEl = doc.getElementById('wsAccountCenterStyles');
     assert.ok(styleEl && styleEl.textContent.includes('.ws-ac-tab{display:inline-flex;align-items:center;justify-content:center;'), 'tab text must be vertically centered');
@@ -990,13 +988,13 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
     assert.ok(modal.innerHTML.includes('微信直付 ¥249') && modal.innerHTML.includes('微信直付 ¥588'), 'yearly direct pay buttons must display CNY prices');
     assert.equal(modal.innerHTML.includes('basic_monthly'), false, 'monthly plans hidden when yearly is selected');
 
-    // 验证 300元 36,000 积分、11,000 积分换 30 次，以及合并扫码「充积分 / 充次数」Tab 切换
+    // 验证 300元 36,000 积分、以及合并扫码「充积分 / 购买补充包」Tab 切换
     assert.ok(modal.innerHTML.includes('36,000 积分团队包'), 'recharge_300 must show 36,000 points');
-    assert.ok(modal.innerHTML.includes('11,000 积分'), 'pack_30 must cost 11,000 points');
     assert.ok(modal.innerHTML.includes('微信充积分'), 'recharge tab must show wechat recharge button');
-    assert.ok(modal.innerHTML.includes('33,000 积分'), 'pack_100 must cost 33,000 points');
     modal.querySelectorAll('.ws-ac-paymode-btn').find(b => b.getAttribute('data-pay-mode') === 'pack').click();
-    assert.ok(modal.innerHTML.includes('微信充次数'), 'pack pay mode must show direct pack purchase button');
+    assert.ok(modal.innerHTML.includes('wsAcPackLabelInput') && modal.innerHTML.includes('wsAcPackLimitInput'), 'pack tab must show label and member limit inputs');
+    assert.ok(modal.innerHTML.includes('11,000 积分') && modal.innerHTML.includes('33,000 积分'), 'pack tab must show points prices');
+    assert.ok(modal.innerHTML.includes('ws-ac-buy-pack') && modal.innerHTML.includes('微信充次数'), 'pack tab must support both points and direct pay');
     assert.ok(modal.innerHTML.includes('¥100') && modal.innerHTML.includes('¥300'), 'pack_30 and pack_100 direct pay must show ¥100 and ¥300');
 
     // 3. 邀请有礼展示工号作为邀请码
