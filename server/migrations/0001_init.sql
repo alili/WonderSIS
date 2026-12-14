@@ -134,6 +134,7 @@ CREATE TABLE IF NOT EXISTS payment_orders (
   status TEXT NOT NULL DEFAULT 'pending',
   code_url TEXT NOT NULL DEFAULT '',
   transaction_id TEXT NOT NULL DEFAULT '',
+  meta_json TEXT NOT NULL DEFAULT '',
   paid_at INTEGER,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
@@ -148,6 +149,15 @@ CREATE TABLE IF NOT EXISTS referral_rewards (
   inviter_points INTEGER NOT NULL,
   invitee_points INTEGER NOT NULL,
   created_at INTEGER NOT NULL
+);
+
+-- 12. 每日签到记录表（按北京时间自然日防重）
+CREATE TABLE IF NOT EXISTS daily_checkins (
+  user_id TEXT NOT NULL REFERENCES users(id),
+  checkin_date TEXT NOT NULL,
+  points_earned INTEGER NOT NULL DEFAULT 50,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (user_id, checkin_date)
 );
 
 -- 11. 定价与权益目录表（1 元 = 100 积分）
@@ -179,7 +189,7 @@ INSERT OR IGNORE INTO pricing_catalog (
   ('basic_monthly', 'subscription', '基础订阅（月付）', '解锁建议书进阶功能：IRR/单利计算、表内 IRR 列、红利模拟、图表与 JPG/Excel 导出', 0, 2900, 0, 0, 30, 0, 'basic', '', 1, 110),
   ('basic_yearly', 'subscription', '基础订阅（年付）', '365 天建议书进阶功能全解锁，省 2 个月费用', 0, 29000, 0, 0, 365, 0, 'basic', '省 17%', 1, 120),
   ('pro_monthly', 'subscription', '进阶订阅（月付）', '包含基础订阅全部功能 + 每周期 10 次保单检视额度', 0, 6900, 0, 0, 30, 10, 'pro', '热门', 1, 130),
-  ('pro_yearly', 'subscription', '进阶订阅（年付）', '365 天基础订阅全部功能 + 每 30 天自动刷新 10 次保单检视额度', 0, 69000, 0, 0, 365, 10, 'pro', '省 17%', 1, 140),
+  ('pro_yearly', 'subscription', '进阶订阅（年付）', '365 天基础订阅全部功能 + 每 30 天自动刷新 20 次保单检视额度', 0, 69000, 0, 0, 365, 20, 'pro', '省 17%', 1, 140),
 
   ('pack_10', 'pack', '检视补充包 · 10 次', '永久有效，购买即生成共享券码，可多人登记使用', 0, 4900, 0, 0, 0, 10, '', '', 1, 210),
   ('pack_30', 'pack', '检视补充包 · 30 次', '永久有效，折合 4.3 元/次，适合高频顾问或小组共享', 0, 12900, 0, 0, 0, 30, '', '超值', 1, 220),

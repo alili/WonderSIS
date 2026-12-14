@@ -990,7 +990,14 @@
     updateProfile: updateProfile,
     uploadMedia: uploadMedia,
     deleteMedia: deleteMedia,
-    createWechatOrder: function (packageId) { return postAndSync('POST', '/api/v1/pay/wechat/create', { packageId: packageId }); },
+    createWechatOrder: function (packageId, opts) {
+      var payload = { packageId: packageId };
+      if (opts && typeof opts === 'object') {
+        if (opts.label !== undefined) payload.label = opts.label;
+        if (opts.perMemberLimit !== undefined) payload.perMemberLimit = opts.perMemberLimit;
+      }
+      return postAndSync('POST', '/api/v1/pay/wechat/create', payload);
+    },
     queryWechatOrder: function (outTradeNo) {
       return apiRequest('GET', '/api/v1/pay/wechat/order?outTradeNo=' + encodeURIComponent(outTradeNo)).then(function (res) {
         if (!res.ok || !res.data) throw new Error('查询订单失败');
@@ -1001,6 +1008,7 @@
       });
     },
     confirmSandboxOrder: function (outTradeNo) { return postAndSync('POST', '/api/v1/pay/wechat/sandbox-confirm', { outTradeNo: outTradeNo }); },
+    dailyCheckin: function () { return postAndSync('POST', '/api/v1/points/checkin', {}); },
     redeemCard: function (code) { return postAndSync('POST', '/api/v1/points/redeem-card', { code: code }); },
     getPointsLedger: function (limit) {
       return apiRequest('GET', '/api/v1/points/ledger?limit=' + (limit || 30)).then(function (res) {

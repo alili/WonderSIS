@@ -3,6 +3,11 @@ import { isWechatPayConfigured, type WechatPayEnv } from './wechatPay.ts';
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
 export const CYCLE_DAYS_MS = 30 * DAY_MS;
+export const DAILY_CHECKIN_POINTS = 50;
+
+export function getShanghaiDateStr(now = Date.now()): string {
+  return new Date(now + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
 
 export interface AppEnv extends WechatPayEnv {
   DB: D1Database;
@@ -242,6 +247,108 @@ export async function deductPointsAtomic(
   return { ok: true, balanceAfter };
 }
 
+export async function activateSubscriptionRecord(
+  db: D1Database,
+  params: {
+    userId: string;
+    planCode: string;
+    tier: string;
+    durationDays: number;
+    poiCredits: number;
+    pointsCost: number;
+    subId?: string;
+    now?: number;
+  }
+): Promise<string> {
+  const now = params.now ?? Date.now();
+  await refreshActiveSubscriptionCycle(db, params.userId, now);
+
+  const activeSameTier = await db
+    .prepare(
+      `SELECT expires_at FROM subscriptions
+       WHERE user_id = ? AND tier = ? AND status = 'active' AND expires_at > ?
+       ORDER BY expires_at DESC LIMIT 1`
+    )
+    .bind(params.userId, params.tier, now)
+    .first<{ expires_at: number }>();
+
+  const startedAt = activeSameTier ? Math.max(now, Number(activeSameTier.expires_at)) : now;
+  const expiresAt = startedAt + Number(params.durationDays) * DAY_MS;
+  const cyclePoi = Number(params.poiCredits || 0);
+  const cycleResetAt = cyclePoi > 0 && Number(params.durationDays) > 30 ? startedAt + CYCLE_DAYS_MS : null;
+  const subId = params.subId || generateId('sub');
+
+  await db
+    .prepare(
+      `INSERT INTO subscriptions (
+         id, user_id, plan_code, tier, status, started_at, expires_at,
+         cycle_poi_quota, cycle_poi_remaining, cycle_reset_at, points_cost, created_at
+       ) VALUES (?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .bind(
+      subId,
+      params.userId,
+      params.planCode,
+      params.tier,
+      startedAt,
+      expiresAt,
+      cyclePoi,
+      cyclePoi,
+      cycleResetAt,
+      params.pointsCost,
+      now
+    )
+    .run();
+
+  return subId;
+}
+
+export async function createReviewPackRecord(
+  db: D1Database,
+  params: {
+    userId: string;
+    packCode: string;
+    packName: string;
+    label?: string;
+    perMemberLimit?: number | null;
+    credits: number;
+    pointsCost: number;
+    packId?: string;
+    now?: number;
+  }
+) {
+  const now = params.now ?? Date.now();
+  const packId = params.packId || generateId('pack');
+  const shareCode = await generateUniqueShareCode(db);
+  const label = String(params.label || params.packName).trim().slice(0, 60) || params.packName;
+  const perMemberLimit =
+    params.perMemberLimit !== null && params.perMemberLimit !== undefined && Number(params.perMemberLimit) > 0
+      ? Math.floor(Number(params.perMemberLimit))
+      : null;
+  const credits = Number(params.credits || 0);
+
+  await db
+    .prepare(
+      `INSERT INTO review_packs (
+         id, owner_user_id, pack_code, label, share_code, share_enabled, per_member_limit,
+         total_credits, remaining_credits, points_cost, status, created_at, updated_at
+       ) VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, 'active', ?, ?)`
+    )
+    .bind(packId, params.userId, params.packCode, label, shareCode, perMemberLimit, credits, credits, params.pointsCost, now, now)
+    .run();
+
+  return {
+    id: packId,
+    packCode: params.packCode,
+    label,
+    shareCode,
+    totalCredits: credits,
+    remainingCredits: credits,
+    shareEnabled: true,
+    perMemberLimit,
+  };
+}
+
 export async function creditPaymentOrderAtomic(
   db: D1Database,
   params: {
@@ -273,16 +380,97 @@ export async function creditPaymentOrderAtomic(
   }
 
   if (updateRes.meta && updateRes.meta.changes === 1) {
-    const totalPoints = Number(order.points_to_grant || 0);
-    await grantPointsAtomic(db, {
-      userId: String(order.user_id),
-      delta: totalPoints,
-      bizType: 'payment_order',
-      refId: params.outTradeNo,
-      amountFen: Number(order.amount_fen || 0),
-      remark: `微信充值到账 (${String(order.package_id)})`,
-      now,
-    });
+    const userId = String(order.user_id);
+    const packageId = String(order.package_id);
+    const catalogItem = await db
+      .prepare('SELECT code, category, name, duration_days, poi_credits, tier FROM pricing_catalog WHERE code = ?')
+      .bind(packageId)
+      .first<{
+        code: string;
+        category: string;
+        name: string;
+        duration_days: number;
+        poi_credits: number;
+        tier: string;
+      }>();
+
+    if (catalogItem && catalogItem.category === 'subscription') {
+      await activateSubscriptionRecord(db, {
+        userId,
+        planCode: catalogItem.code,
+        tier: catalogItem.tier,
+        durationDays: Number(catalogItem.duration_days || 30),
+        poiCredits: Number(catalogItem.poi_credits || 0),
+        pointsCost: 0,
+        now,
+      });
+      const userRow = await db
+        .prepare('SELECT points_balance FROM users WHERE id = ?')
+        .bind(userId)
+        .first<{ points_balance: number }>();
+      await db
+        .prepare(
+          `INSERT INTO points_ledger (id, user_id, delta, balance_after, biz_type, ref_id, amount_fen, remark, created_at)
+           VALUES (?, ?, 0, ?, 'sub_direct_pay', ?, ?, ?, ?)`
+        )
+        .bind(
+          generateId('ptx'),
+          userId,
+          Number(userRow?.points_balance || 0),
+          params.outTradeNo,
+          Number(order.amount_fen || 0),
+          `微信直付开通 ${catalogItem.name}`,
+          now
+        )
+        .run();
+    } else if (catalogItem && catalogItem.category === 'pack') {
+      let meta: { label?: string; perMemberLimit?: number | null } = {};
+      try {
+        if (order.meta_json) meta = JSON.parse(String(order.meta_json));
+      } catch {
+        meta = {};
+      }
+      await createReviewPackRecord(db, {
+        userId,
+        packCode: catalogItem.code,
+        packName: catalogItem.name,
+        label: meta.label,
+        perMemberLimit: meta.perMemberLimit,
+        credits: Number(catalogItem.poi_credits || 0),
+        pointsCost: 0,
+        now,
+      });
+      const userRow = await db
+        .prepare('SELECT points_balance FROM users WHERE id = ?')
+        .bind(userId)
+        .first<{ points_balance: number }>();
+      await db
+        .prepare(
+          `INSERT INTO points_ledger (id, user_id, delta, balance_after, biz_type, ref_id, amount_fen, remark, created_at)
+           VALUES (?, ?, 0, ?, 'pack_direct_pay', ?, ?, ?, ?)`
+        )
+        .bind(
+          generateId('ptx'),
+          userId,
+          Number(userRow?.points_balance || 0),
+          params.outTradeNo,
+          Number(order.amount_fen || 0),
+          `微信直付购买 ${catalogItem.name}`,
+          now
+        )
+        .run();
+    } else {
+      const totalPoints = Number(order.points_to_grant || 0);
+      await grantPointsAtomic(db, {
+        userId,
+        delta: totalPoints,
+        bizType: 'payment_order',
+        refId: params.outTradeNo,
+        amountFen: Number(order.amount_fen || 0),
+        remark: `微信充值到账 (${packageId})`,
+        now,
+      });
+    }
     return { creditedNow: true, order };
   }
 
@@ -499,6 +687,12 @@ export async function buildUserSnapshot(
     .bind(userId)
     .first<{ cnt: number; total_pts: number }>();
 
+  const todayDate = getShanghaiDateStr(now);
+  const checkedToday = await db
+    .prepare('SELECT 1 AS ok FROM daily_checkins WHERE user_id = ? AND checkin_date = ?')
+    .bind(userId, todayDate)
+    .first();
+
   const avatarKey = String(user.avatar_key || '');
   const qrcodeKey = String(user.qrcode_key || '');
 
@@ -508,6 +702,11 @@ export async function buildUserSnapshot(
       companyCode: String(user.company_code || ''),
       pointsBalance: Number(user.points_balance || 0),
       createdAt: Number(user.created_at || 0),
+    },
+    checkin: {
+      checkedInToday: Boolean(checkedToday),
+      todayDate,
+      rewardPoints: DAILY_CHECKIN_POINTS,
     },
     profile: {
       displayName: String(user.display_name || ''),

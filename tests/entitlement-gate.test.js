@@ -823,6 +823,9 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
           while ((m = cycleRe.exec(this._html)) !== null) {
             this.children.push(makeEl('button', { classes: ['ws-ac-cycle-btn'], attrs: { 'data-cycle': m[1] } }));
           }
+          if (this._html.includes('id="wsAcCheckinBtn"')) {
+            this.children.push(makeEl('button', { id: 'wsAcCheckinBtn' }));
+          }
         }
       },
       contains: (node) => {
@@ -879,12 +882,14 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
 
   const snap = {
     user: { agentCode: 'CN99001', pointsBalance: 8000 },
+    checkin: { checkedInToday: false, rewardPoints: 50 },
     profile: { displayName: '陈顾问', title: 'MDRT', contact: '13900001111', bio: '专业规划' },
     entitlements: { trialActive: true, trialDaysLeft: 7, proposalProActive: true },
     poiQuota: { total: 3, freeRemaining: 3, subscriptionRemaining: 0, ownPacksRemaining: 0, sharedPacksRemaining: 0 },
     referral: { inviteCode: 'CN99001', invitedCount: 0, totalEarnedPoints: 0 },
   };
 
+  let checkinCalled = 0;
   const sess = { agentCode: 'CN99001', token: 'tok_ok', snapshot: snap };
   const mockClient = {
     PRIVACY_NOTICE_TEXT: PRIVACY_TEXT,
@@ -896,6 +901,17 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
     getPointsLedger: () => Promise.resolve({ items: [] }),
     getMyPacks: () => Promise.resolve({ owned: [], joined: [] }),
     getReferralSummary: () => Promise.resolve({ records: [], rewardConfig: { inviter: 1000, invitee: 1000 } }),
+    dailyCheckin: () => {
+      checkinCalled += 1;
+      return Promise.resolve({
+        ok: true,
+        pointsAdded: 50,
+        snapshot: Object.assign({}, snap, {
+          user: { agentCode: 'CN99001', pointsBalance: 8050 },
+          checkin: { checkedInToday: true, rewardPoints: 50 },
+        }),
+      });
+    },
     updateProfile: (patch) => Promise.resolve({ snapshot: Object.assign({}, snap, { profile: Object.assign({}, snap.profile, patch) }) }),
   };
 
@@ -924,6 +940,18 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
     assert.ok(modal.innerHTML.includes('basic_monthly') && modal.innerHTML.includes('pro_monthly'), 'monthly plans visible by default');
     assert.equal(modal.innerHTML.includes('basic_yearly'), false, 'yearly plans hidden when monthly is selected');
     assert.ok(modal.innerHTML.includes('ws-ac-buy-pack') && modal.innerHTML.includes('ws-ac-wechat-buy') && modal.innerHTML.includes('wsAcRedeemCardBtn'), 'pack purchase, wechat recharge, and card redeem must be on the same page');
+    assert.ok(modal.innerHTML.includes('ws-ac-direct-pay'), 'subscription and pack must support direct payment');
+    assert.ok(modal.innerHTML.includes('不支持混合支付'), 'must clearly state mixed payment is not supported');
+    assert.equal(modal.innerHTML.includes('（¥29）'), false, 'subscription block must not display CNY price');
+    assert.equal(modal.innerHTML.includes('（¥69）'), false, 'subscription block must not display CNY price');
+    const styleEl = doc.getElementById('wsAccountCenterStyles');
+    assert.ok(styleEl && styleEl.textContent.includes('.ws-ac-tab{display:inline-flex;align-items:center;justify-content:center;'), 'tab text must be vertically centered');
+    assert.ok(modal.innerHTML.includes('每日签到 +50 积分'), 'daily checkin +50 button must render');
+    const checkinBtn = modal.querySelector('#wsAcCheckinBtn');
+    assert.ok(checkinBtn, 'checkin button element must exist');
+    checkinBtn.click();
+    await new Promise(r => setTimeout(r, 20));
+    assert.equal(checkinCalled, 1, 'clicking checkin button must call dailyCheckin');
 
     modal.querySelectorAll('.ws-ac-cycle-btn').find(b => b.getAttribute('data-cycle') === 'yearly').click();
     assert.ok(modal.innerHTML.includes('basic_yearly') && modal.innerHTML.includes('pro_yearly'), 'yearly plans must show after toggle');

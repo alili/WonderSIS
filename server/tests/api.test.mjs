@@ -515,3 +515,62 @@ test('7. 管理员后台页面、用户付费与使用情况查询及运维操�
   assert.equal(cardsRes.status, 200);
   assert.equal(cardsRes.data.items.length, 2);
 });
+
+test('8. 每日签到 +50 积分、年付进阶每月 20 次检视、订阅与补充包微信直接支付（不支持混合支付）', async () => {
+  const { req } = createTestHarness();
+
+  const u = await req('POST', '/api/v1/auth/session', { body: { agentCode: 'CHK_U1' } });
+  assert.equal(u.status, 200);
+  assert.equal(u.data.snapshot.checkin.checkedInToday, false);
+  assert.equal(u.data.snapshot.checkin.rewardPoints, 50);
+
+  // 1. 每日签到获得 50 积分，同日重复签到拦截
+  const chk1 = await req('POST', '/api/v1/points/checkin', { token: u.data.token, body: {} });
+  assert.equal(chk1.status, 200);
+  assert.equal(chk1.data.pointsAdded, 50);
+  assert.equal(chk1.data.snapshot.user.pointsBalance, 50);
+  assert.equal(chk1.data.snapshot.checkin.checkedInToday, true);
+
+  const chk2 = await req('POST', '/api/v1/points/checkin', { token: u.data.token, body: {} });
+  assert.equal(chk2.status, 409);
+  assert.equal(chk2.data.code, 'ALREADY_CHECKED_IN');
+
+  // 2. 年付进阶订阅微信直接支付（不扣积分、不加积分，激活每月 20 次检视额度）
+  const subOrder = await req('POST', '/api/v1/pay/wechat/create', {
+    token: u.data.token,
+    body: { packageId: 'pro_yearly' },
+  });
+  assert.equal(subOrder.status, 201);
+  assert.equal(subOrder.data.amountFen, 69000);
+  assert.equal(subOrder.data.points, 0);
+  assert.equal(subOrder.data.packageCategory, 'subscription');
+
+  const subPaid = await req('POST', '/api/v1/pay/wechat/sandbox-confirm', {
+    token: u.data.token,
+    body: { outTradeNo: subOrder.data.outTradeNo },
+  });
+  assert.equal(subPaid.status, 200);
+  assert.equal(subPaid.data.creditedNow, true);
+  assert.equal(subPaid.data.snapshot.user.pointsBalance, 50); // 积分未变动（不支持混合支付）
+  assert.equal(subPaid.data.snapshot.entitlements.subscriptionTier, 'pro');
+  assert.equal(subPaid.data.snapshot.poiQuota.subscriptionRemaining, 20);
+
+  // 3. 补充包微信直接支付（直接生成团队共享补充包，不扣积分）
+  const packOrder = await req('POST', '/api/v1/pay/wechat/create', {
+    token: u.data.token,
+    body: { packageId: 'pack_10', label: '直付团队包', perMemberLimit: 3 },
+  });
+  assert.equal(packOrder.status, 201);
+  assert.equal(packOrder.data.amountFen, 4900);
+  assert.equal(packOrder.data.points, 0);
+  assert.equal(packOrder.data.packageCategory, 'pack');
+
+  const packPaid = await req('POST', '/api/v1/pay/wechat/sandbox-confirm', {
+    token: u.data.token,
+    body: { outTradeNo: packOrder.data.outTradeNo },
+  });
+  assert.equal(packPaid.status, 200);
+  assert.equal(packPaid.data.snapshot.user.pointsBalance, 50);
+  assert.equal(packPaid.data.snapshot.poiQuota.ownPacksRemaining, 10);
+  assert.equal(packPaid.data.snapshot.poiQuota.availablePacks[0].label, '直付团队包');
+});

@@ -3,15 +3,18 @@ import { cors } from 'hono/cors';
 import {
   type AppEnv,
   CYCLE_DAYS_MS,
+  DAILY_CHECKIN_POINTS,
   DAY_MS,
+  activateSubscriptionRecord,
   bindReferralInternal,
   buildMediaUrl,
   buildUserSnapshot,
+  createReviewPackRecord,
   creditPaymentOrderAtomic,
   deductPointsAtomic,
-  generateUniqueShareCode,
   getFreePoiCredits,
   getReferralPoints,
+  getShanghaiDateStr,
   getTrialDays,
   grantPointsAtomic,
   isValidAgentCode,
@@ -424,26 +427,62 @@ export function createApp() {
     return new Response(obj.body, { status: 200, headers });
   });
 
-  // 5. 微信支付 API v3 充值积分（参考 podcraft-studio 实现）
+  // 5. 微信支付 API v3（支持积分充值、订阅直付、补充包直付；不支持混合支付）
   app.post('/api/v1/pay/wechat/create', async (c) => {
     const userId = await requireAuth(c);
     if (!userId) return c.json({ ok: false, error: '未登录或会话已过期' }, 401);
 
-    const body = (await c.req.json().catch(() => ({}))) as { packageId?: string };
+    const body = (await c.req.json().catch(() => ({}))) as {
+      packageId?: string;
+      label?: string;
+      perMemberLimit?: number | null;
+    };
     const packageId = String(body.packageId || '').trim();
-    if (!packageId) return c.json({ ok: false, error: '请选择积分充值档位' }, 400);
+    if (!packageId) return c.json({ ok: false, error: '请选择充值档位或商品' }, 400);
 
     const pkg = await c.env.DB.prepare(
-      `SELECT code, name, amount_fen, points_grant, bonus_points
+      `SELECT code, category, name, amount_fen, points_price, points_grant, bonus_points
        FROM pricing_catalog
-       WHERE code = ? AND category = 'recharge' AND active = 1`
+       WHERE code = ? AND category IN ('recharge', 'subscription', 'pack') AND active = 1`
     )
       .bind(packageId)
-      .first<{ code: string; name: string; amount_fen: number; points_grant: number; bonus_points: number }>();
+      .first<{
+        code: string;
+        category: string;
+        name: string;
+        amount_fen: number;
+        points_price: number;
+        points_grant: number;
+        bonus_points: number;
+      }>();
 
-    if (!pkg || Number(pkg.amount_fen) <= 0 || Number(pkg.points_grant) <= 0) {
-      return c.json({ ok: false, error: '无效的积分充值档位' }, 400);
+    if (!pkg) {
+      return c.json({ ok: false, error: '无效的商品或充值档位' }, 400);
     }
+
+    const isRecharge = pkg.category === 'recharge';
+    const amountFen = isRecharge
+      ? Number(pkg.amount_fen || 0)
+      : Number(pkg.amount_fen || 0) > 0
+        ? Number(pkg.amount_fen)
+        : Number(pkg.points_price || 0);
+    const pointsToGrant = isRecharge ? Number(pkg.points_grant || 0) : 0;
+    const bonusPoints = isRecharge ? Number(pkg.bonus_points || 0) : 0;
+
+    if (amountFen <= 0 || (isRecharge && pointsToGrant <= 0)) {
+      return c.json({ ok: false, error: '无效的商品金额配置' }, 400);
+    }
+
+    const metaJson =
+      pkg.category === 'pack' && (body.label || body.perMemberLimit !== undefined)
+        ? JSON.stringify({
+            label: String(body.label || '').trim().slice(0, 60),
+            perMemberLimit:
+              body.perMemberLimit !== null && body.perMemberLimit !== undefined && Number(body.perMemberLimit) > 0
+                ? Math.floor(Number(body.perMemberLimit))
+                : null,
+          })
+        : '';
 
     const now = Date.now();
     const outTradeNo = `ws_${now}_${randomHex(4)}`;
@@ -457,7 +496,7 @@ export function createApp() {
       const nativeRes = await createNativePayOrder(c.env, {
         outTradeNo,
         description: `WonderSIS - ${pkg.name}`,
-        amountFen: Number(pkg.amount_fen),
+        amountFen,
         notifyUrl,
       });
       codeUrl = nativeRes.codeUrl;
@@ -467,18 +506,19 @@ export function createApp() {
     await c.env.DB.prepare(
       `INSERT INTO payment_orders (
          out_trade_no, user_id, package_id, provider, amount_fen, points_to_grant, bonus_points,
-         status, code_url, transaction_id, created_at, updated_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, '', ?, ?)`
+         status, code_url, transaction_id, meta_json, created_at, updated_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, '', ?, ?, ?)`
     )
       .bind(
         outTradeNo,
         userId,
         pkg.code,
         mode,
-        Number(pkg.amount_fen),
-        Number(pkg.points_grant),
-        Number(pkg.bonus_points || 0),
+        amountFen,
+        pointsToGrant,
+        bonusPoints,
         codeUrl,
+        metaJson,
         now,
         now
       )
@@ -490,10 +530,11 @@ export function createApp() {
         mode,
         outTradeNo,
         packageId: pkg.code,
+        packageCategory: pkg.category,
         packageName: pkg.name,
-        amountFen: Number(pkg.amount_fen),
-        points: Number(pkg.points_grant),
-        bonusPoints: Number(pkg.bonus_points || 0),
+        amountFen,
+        points: pointsToGrant,
+        bonusPoints,
         codeUrl,
         status: 'pending',
       },
@@ -625,7 +666,37 @@ export function createApp() {
     return c.json({ code: 'SUCCESS', message: '成功' });
   });
 
-  // 6. 卡密兑换与积分流水
+  // 6. 卡密兑换、每日签到与积分流水
+  app.post('/api/v1/points/checkin', async (c) => {
+    const userId = await requireAuth(c);
+    if (!userId) return c.json({ ok: false, error: '未登录或会话已过期' }, 401);
+
+    const now = Date.now();
+    const todayStr = getShanghaiDateStr(now);
+    const ins = await c.env.DB.prepare(
+      `INSERT OR IGNORE INTO daily_checkins (user_id, checkin_date, points_earned, created_at)
+       VALUES (?, ?, ?, ?)`
+    )
+      .bind(userId, todayStr, DAILY_CHECKIN_POINTS, now)
+      .run();
+
+    if (!ins.meta || ins.meta.changes !== 1) {
+      return c.json({ ok: false, code: 'ALREADY_CHECKED_IN', error: '今日已签到，明天再来吧' }, 409);
+    }
+
+    await grantPointsAtomic(c.env.DB, {
+      userId,
+      delta: DAILY_CHECKIN_POINTS,
+      bizType: 'daily_checkin',
+      refId: todayStr,
+      remark: `每日签到 (${todayStr})`,
+      now,
+    });
+
+    const snapshot = await buildUserSnapshot(c.env.DB, userId, getOrigin(c.req.raw), c.env, now);
+    return c.json({ ok: true, pointsAdded: DAILY_CHECKIN_POINTS, checkinDate: todayStr, snapshot });
+  });
+
   app.post('/api/v1/points/redeem-card', async (c) => {
     const userId = await requireAuth(c);
     if (!userId) return c.json({ ok: false, error: '未登录或会话已过期' }, 401);
@@ -750,40 +821,16 @@ export function createApp() {
       );
     }
 
-    // 查找同 tier 有效订阅，若有则在原到期时间后顺延
-    const activeSameTier = await c.env.DB.prepare(
-      `SELECT expires_at FROM subscriptions
-       WHERE user_id = ? AND tier = ? AND status = 'active' AND expires_at > ?
-       ORDER BY expires_at DESC LIMIT 1`
-    )
-      .bind(userId, plan.tier, now)
-      .first<{ expires_at: number }>();
-
-    const startedAt = activeSameTier ? Math.max(now, Number(activeSameTier.expires_at)) : now;
-    const expiresAt = startedAt + Number(plan.duration_days) * DAY_MS;
-    const cyclePoi = Number(plan.poi_credits || 0);
-    const cycleResetAt = cyclePoi > 0 && Number(plan.duration_days) > 30 ? startedAt + CYCLE_DAYS_MS : null;
-
-    await c.env.DB.prepare(
-      `INSERT INTO subscriptions (
-         id, user_id, plan_code, tier, status, started_at, expires_at,
-         cycle_poi_quota, cycle_poi_remaining, cycle_reset_at, points_cost, created_at
-       ) VALUES (?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, ?, ?)`
-    )
-      .bind(
-        subId,
-        userId,
-        plan.code,
-        plan.tier,
-        startedAt,
-        expiresAt,
-        cyclePoi,
-        cyclePoi,
-        cycleResetAt,
-        cost,
-        now
-      )
-      .run();
+    await activateSubscriptionRecord(c.env.DB, {
+      userId,
+      planCode: plan.code,
+      tier: plan.tier,
+      durationDays: Number(plan.duration_days),
+      poiCredits: Number(plan.poi_credits || 0),
+      pointsCost: cost,
+      subId,
+      now,
+    });
 
     const snapshot = await buildUserSnapshot(c.env.DB, userId, getOrigin(c.req.raw), c.env, now);
     return c.json({ ok: true, subscriptionId: subId, snapshot }, 201);
@@ -833,37 +880,23 @@ export function createApp() {
       );
     }
 
-    const shareCode = await generateUniqueShareCode(c.env.DB);
-    const label = String(body.label || packDef.name).trim().slice(0, 60);
-    const perMemberLimit =
-      body.perMemberLimit !== null && body.perMemberLimit !== undefined && Number(body.perMemberLimit) > 0
-        ? Math.floor(Number(body.perMemberLimit))
-        : null;
-    const credits = Number(packDef.poi_credits || 0);
-
-    await c.env.DB.prepare(
-      `INSERT INTO review_packs (
-         id, owner_user_id, pack_code, label, share_code, share_enabled, per_member_limit,
-         total_credits, remaining_credits, points_cost, status, created_at, updated_at
-       ) VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, 'active', ?, ?)`
-    )
-      .bind(packId, userId, packDef.code, label, shareCode, perMemberLimit, credits, credits, cost, now, now)
-      .run();
+    const pack = await createReviewPackRecord(c.env.DB, {
+      userId,
+      packCode: packDef.code,
+      packName: packDef.name,
+      label: body.label,
+      perMemberLimit: body.perMemberLimit,
+      credits: Number(packDef.poi_credits || 0),
+      pointsCost: cost,
+      packId,
+      now,
+    });
 
     const snapshot = await buildUserSnapshot(c.env.DB, userId, getOrigin(c.req.raw), c.env, now);
     return c.json(
       {
         ok: true,
-        pack: {
-          id: packId,
-          packCode: packDef.code,
-          label,
-          shareCode,
-          totalCredits: credits,
-          remainingCredits: credits,
-          shareEnabled: true,
-          perMemberLimit,
-        },
+        pack,
         snapshot,
       },
       201
