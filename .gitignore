@@ -8,3 +8,7 @@ dist/
 server/.dev.vars
 server/.wrangler/
 server/node_modules/
+*.pem
+*.key
+*.p12
+*.pfx
