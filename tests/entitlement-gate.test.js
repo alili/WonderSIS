@@ -876,7 +876,12 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
       { code: 'pro_monthly', category: 'subscription', name: '进阶订阅（月付）', description: '月付进阶', pointsPrice: 6900, durationDays: 30, tier: 'pro', badge: '热门' },
       { code: 'pro_yearly', category: 'subscription', name: '进阶订阅（年付）', description: '年付进阶', pointsPrice: 69000, durationDays: 365, tier: 'pro', badge: '省 17%' },
       { code: 'pack_10', category: 'pack', name: '检视补充包 · 10 次', description: '10 次共享包', pointsPrice: 4900, poiCredits: 10 },
-      { code: 'recharge_30', category: 'recharge', name: '3,200 积分充值包', description: '¥30 充值', amountFen: 3000, pointsGrant: 3200 },
+      { code: 'pack_30', category: 'pack', name: '检视补充包 · 30 次', description: '30 次共享包', pointsPrice: 12900, poiCredits: 30, badge: '超值' },
+      { code: 'pack_100', category: 'pack', name: '检视补充包 · 100 次团队包', description: '100 次共享包', pointsPrice: 36000, poiCredits: 100, badge: '团队首选' },
+      { code: 'recharge_10', category: 'recharge', name: '1,000 积分充值包', description: '¥10 充值', amountFen: 1000, pointsGrant: 1000 },
+      { code: 'recharge_30', category: 'recharge', name: '3,200 积分充值包', description: '¥30 充值', amountFen: 3000, pointsGrant: 3200, badge: '多赠 200' },
+      { code: 'recharge_100', category: 'recharge', name: '11,000 积分充值包', description: '¥100 充值', amountFen: 10000, pointsGrant: 11000, badge: '多赠 10%' },
+      { code: 'recharge_300', category: 'recharge', name: '35,000 积分团队包', description: '¥300 充值', amountFen: 30000, pointsGrant: 35000, badge: '团队推荐' },
     ],
   };
 
@@ -930,6 +935,8 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
     modal.querySelector('#wsAcSaveProfileBtn').click();
     await new Promise(r => setTimeout(r, 20));
     assert.ok(modal.innerHTML.includes('用户信息配置已保存并同步云端'), 'must render persistent inline save success status');
+    assert.ok(modal.innerHTML.includes('积分：8,000') && modal.innerHTML.includes('保单检视：3 次'), 'header must explicitly display points and POI review credits');
+    assert.ok(modal.innerHTML.includes('当前积分余额') && modal.innerHTML.includes('保单检视可用总次数'), 'profile tab must also display points and POI review quota summary');
     const toastEl = doc.getElementById('wsAcToast');
     assert.ok(toastEl && toastEl.textContent.includes('用户信息配置已保存并同步云端'), 'must display visible floating toast');
 
@@ -940,6 +947,15 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
     assert.ok(modal.innerHTML.includes('basic_monthly') && modal.innerHTML.includes('pro_monthly'), 'monthly plans visible by default');
     assert.equal(modal.innerHTML.includes('basic_yearly'), false, 'yearly plans hidden when monthly is selected');
     assert.ok(modal.innerHTML.includes('ws-ac-buy-pack') && modal.innerHTML.includes('ws-ac-wechat-buy') && modal.innerHTML.includes('wsAcRedeemCardBtn'), 'pack purchase, wechat recharge, and card redeem must be on the same page');
+    assert.ok(modal.innerHTML.includes('ws-ac-grid-4') && modal.innerHTML.includes('ws-ac-sku'), 'pack and recharge cards must use compact sku layout');
+    assert.ok(
+      modal.innerHTML.includes('is-promo-slate') &&
+      modal.innerHTML.includes('is-promo-emerald') &&
+      modal.innerHTML.includes('is-promo-amber') &&
+      modal.innerHTML.includes('is-promo-rose') &&
+      modal.innerHTML.includes('is-promo-violet'),
+      'pack and recharge tiers must apply distinct promo color themes'
+    );
     assert.ok(modal.innerHTML.includes('ws-ac-direct-pay'), 'subscription and pack must support direct payment');
     assert.ok(modal.innerHTML.includes('不支持混合支付'), 'must clearly state mixed payment is not supported');
     assert.equal(modal.innerHTML.includes('（¥29）'), false, 'subscription block must not display CNY price');
