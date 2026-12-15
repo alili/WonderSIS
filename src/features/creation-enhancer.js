@@ -5615,6 +5615,93 @@
     }
 
     markAmountColumns();
+
+    function shouldAutoSkipOverview() {
+      var ref = String((typeof document !== 'undefined' && document.referrer) || '').toLowerCase();
+      if (ref.indexOf('recommendation') !== -1 || ref.indexOf('profitdemo') !== -1) {
+        try {
+          if (typeof localStorage !== 'undefined' && localStorage) {
+            localStorage.removeItem('ws_skip_overview_ts');
+          }
+        } catch (e) {}
+        return false;
+      }
+      if (ref.indexOf('calculaedpremium') !== -1 || ref.indexOf('calculatedpremium') !== -1) {
+        return true;
+      }
+      try {
+        if (typeof localStorage !== 'undefined' && localStorage) {
+          var ts = Number(localStorage.getItem('ws_skip_overview_ts') || 0);
+          if (ts > 0 && Date.now() - ts < 60 * 1000) {
+            return true;
+          }
+        }
+      } catch (e2) {}
+      return false;
+    }
+
+    function findOverviewNextButton(scope) {
+      var container = scope || rootEl || document.body;
+      if (!container || typeof container.querySelectorAll !== 'function') return null;
+      var priorityGroups = [
+        container.querySelectorAll('.prev_next_btn a, .prev_next_btn button, p.font_rig a, p.font_rig button, .btn_box a, .btn_box button'),
+        container.querySelectorAll('a, button, input[type="button"], input[type="submit"]')
+      ];
+      for (var gi = 0; gi < priorityGroups.length; gi++) {
+        var candidates = priorityGroups[gi];
+        for (var ci = 0; ci < candidates.length; ci++) {
+          var el = candidates[ci];
+          if (!el || (el.classList && el.classList.contains('lastStep'))) continue;
+          if (el.style && el.style.display === 'none') continue;
+          var txt = String(el.tagName === 'INPUT' ? (el.value || '') : (el.textContent || '')).replace(/\s+/g, '');
+          var onclickAttr = String((typeof el.getAttribute === 'function' ? el.getAttribute('onclick') : '') || '');
+          if (/上一步|返回|修改|取消|重置/.test(txt)) continue;
+          if (/^(?:生成建议书|预览建议书|查看建议书|确认生成|下一步|继续)$/.test(txt) ||
+              /生成建议书|预览建议书|下一步/.test(txt)) {
+            return el;
+          }
+          if (onclickAttr && /(?:next|create|submit|recommendation|profit)/i.test(onclickAttr) &&
+              !/(?:last|prev|back|return)/i.test(onclickAttr)) {
+            return el;
+          }
+        }
+      }
+      return null;
+    }
+
+    function tryAutoSkipOverview() {
+      if (rootEl.dataset && rootEl.dataset.wsOverviewAutoSkipped === '1') return true;
+      if (!shouldAutoSkipOverview()) return true;
+      var nextBtn = findOverviewNextButton(document.body || rootEl);
+      if (!nextBtn || typeof nextBtn.click !== 'function') return false;
+
+      if (rootEl.dataset) rootEl.dataset.wsOverviewAutoSkipped = '1';
+      try {
+        if (typeof localStorage !== 'undefined' && localStorage) {
+          localStorage.removeItem('ws_skip_overview_ts');
+        }
+      } catch (e) {}
+      toast('正在为您直接生成建议书…', 'info');
+      var t = setTimeout(function () {
+        nextBtn.click();
+      }, 60);
+      if (t && typeof t.unref === 'function') t.unref();
+      return true;
+    }
+
+    if (!tryAutoSkipOverview() && typeof MutationObserver !== 'undefined' && document.body && !document.body.dataset.wsOverviewSkipObserver) {
+      document.body.dataset.wsOverviewSkipObserver = '1';
+      var skipObs = new MutationObserver(function () {
+        if (tryAutoSkipOverview()) {
+          skipObs.disconnect();
+        }
+      });
+      skipObs.observe(document.body, { childList: true, subtree: true });
+      var timeoutTimer = setTimeout(function () {
+        skipObs.disconnect();
+      }, 5000);
+      if (timeoutTimer && typeof timeoutTimer.unref === 'function') timeoutTimer.unref();
+    }
   }
 
   function enhanceRidersStep() {
@@ -6943,13 +7030,61 @@
       });
     }
 
+    function bindPremiumNextButton() {
+      var candidates = rootEl.querySelectorAll('a[onclick*="stepOneEventNext"], .prev_next_btn a, .prev_next_btn button');
+      candidates.forEach(function (el) {
+        if (!el || (el.classList && el.classList.contains('lastStep'))) return;
+        var txt = String(el.textContent || '').replace(/\s+/g, '');
+        var onclickAttr = String((typeof el.getAttribute === 'function' ? el.getAttribute('onclick') : '') || '');
+        if (/上一步|返回/.test(txt)) return;
+        if (onclickAttr.indexOf('stepOneEventNext') !== -1 || /下一步|生成|继续/.test(txt)) {
+          if (el.dataset && el.dataset.wsPremNextBound === '1') return;
+          if (el.dataset) el.dataset.wsPremNextBound = '1';
+          if (typeof el.addEventListener === 'function') {
+            el.addEventListener('click', function () {
+              try {
+                if (typeof localStorage !== 'undefined' && localStorage) {
+                  localStorage.setItem('ws_skip_overview_ts', String(Date.now()));
+                }
+              } catch (e) {}
+            });
+          }
+        }
+      });
+    }
+
     bindPlanCards();
+    bindPremiumNextButton();
 
     var multiContainer = document.getElementById('multipleJsbf');
     if (multiContainer && !multiContainer.dataset.wsPremObserver) {
       multiContainer.dataset.wsPremObserver = '1';
       var obs = new MutationObserver(function () {
-        bindPlanCards();
+        function bindPremiumNextButton() {
+      var candidates = rootEl.querySelectorAll('a[onclick*="stepOneEventNext"], .prev_next_btn a, .prev_next_btn button');
+      candidates.forEach(function (el) {
+        if (!el || (el.classList && el.classList.contains('lastStep'))) return;
+        var txt = String(el.textContent || '').replace(/\s+/g, '');
+        var onclickAttr = String((typeof el.getAttribute === 'function' ? el.getAttribute('onclick') : '') || '');
+        if (/上一步|返回/.test(txt)) return;
+        if (onclickAttr.indexOf('stepOneEventNext') !== -1 || /下一步|生成|继续/.test(txt)) {
+          if (el.dataset && el.dataset.wsPremNextBound === '1') return;
+          if (el.dataset) el.dataset.wsPremNextBound = '1';
+          if (typeof el.addEventListener === 'function') {
+            el.addEventListener('click', function () {
+              try {
+                if (typeof localStorage !== 'undefined' && localStorage) {
+                  localStorage.setItem('ws_skip_overview_ts', String(Date.now()));
+                }
+              } catch (e) {}
+            });
+          }
+        }
+      });
+    }
+
+    bindPlanCards();
+    bindPremiumNextButton();
       });
       obs.observe(multiContainer, { childList: true, subtree: true });
     }
@@ -7299,6 +7434,7 @@
     _enhanceProductExpress: enhanceProductExpress,
     _syncProductExpressState: syncProductExpressState,
     _enhancePremiumStep: enhancePremiumStep,
+    _enhanceOverviewStep: enhanceOverviewStep,
     _hydrateCustomerProposalCounts: hydrateCustomerProposalCounts,
     _resetMyCustomersCacheForTest: resetMyCustomersCacheForTest,
     _applyQuickProposalOnCustomer: applyQuickProposalOnCustomer,

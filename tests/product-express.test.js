@@ -765,6 +765,92 @@ test('CreationEnhancer._enhancePremiumStep auto-fills 12000 premium for personal
   }
 });
 
+test('CreationEnhancer._enhanceOverviewStep auto-skips overview after step-premium but does not skip when returning from proposal-view', async () => {
+  function setupOverviewDom(referrer) {
+    const doc = {
+      body: null,
+      referrer: referrer || '',
+      createElement: (tag) => {
+        const el = createFakeElement(tag, doc);
+        el.removeAttribute = (k) => { delete el[k]; el.attributes?.delete?.(k); };
+        el.insertAdjacentElement = (pos, newEl) => {
+          if (el.parentNode) el.parentNode.insertBefore(newEl, el);
+        };
+        return el;
+      },
+      createTextNode: (txt) => ({ nodeType: 3, textContent: String(txt), parentNode: null, children: [] }),
+      getElementById: (id) => doc.body.querySelector('#' + id),
+      querySelector: (sel) => doc.body.querySelector(sel),
+      querySelectorAll: (sel) => doc.body.querySelectorAll(sel)
+    };
+    doc.body = createFakeElement('body', doc);
+    const contain = doc.createElement('div');
+    contain.className = 'contain2';
+    doc.body.appendChild(contain);
+
+    const btnBox = doc.createElement('div');
+    btnBox.className = 'prev_next_btn';
+    const prevBtn = doc.createElement('a');
+    prevBtn.className = 'lastStep';
+    prevBtn.textContent = '上一步';
+    let nextClicks = 0;
+    const nextBtn = doc.createElement('a');
+    nextBtn.textContent = '生成建议书';
+    nextBtn.addEventListener('click', () => { nextClicks += 1; });
+    nextBtn.click = () => nextBtn.dispatchEvent({ type: 'click' });
+    btnBox.appendChild(prevBtn);
+    btnBox.appendChild(nextBtn);
+    contain.appendChild(btnBox);
+
+    return { doc, getNextClicks: () => nextClicks };
+  }
+
+  const prevDoc = global.document;
+  const prevWin = global.window;
+  const prevLS = global.localStorage;
+  const prevMO = global.MutationObserver;
+  const lsMap = new Map();
+  global.MutationObserver = function () { return { observe() {}, disconnect() {} }; };
+  global.localStorage = {
+    getItem: (k) => (lsMap.has(k) ? lsMap.get(k) : null),
+    setItem: (k, v) => lsMap.set(k, String(v)),
+    removeItem: (k) => lsMap.delete(k)
+  };
+
+  try {
+    // 1. Forward from step-premium via ws_skip_overview_ts
+    lsMap.set('ws_skip_overview_ts', String(Date.now()));
+    const ov1 = setupOverviewDom('');
+    global.document = ov1.doc;
+    global.window = { location: { pathname: '/NewSIS/SIS/web/createRecommendation/profitShowIndex.html' } };
+    CreationEnhancer._enhanceOverviewStep();
+    await new Promise((r) => setTimeout(r, 90));
+    assert.equal(ov1.getNextClicks(), 1, 'must auto-click 生成建议书 once when coming from step-premium');
+    assert.equal(lsMap.has('ws_skip_overview_ts'), false, 'must clear ws_skip_overview_ts after skipping');
+
+    // 2. Forward via calculaedPremium referrer even without localStorage flag
+    const ov2 = setupOverviewDom('https://m.aia.com.cn/NewSIS/SIS/web/calculaedPremium/calculaedPremium_1_multiple_all.html');
+    global.document = ov2.doc;
+    CreationEnhancer._enhanceOverviewStep();
+    await new Promise((r) => setTimeout(r, 90));
+    assert.equal(ov2.getNextClicks(), 1, 'must auto-skip when referrer is calculaedPremium');
+
+    // 3. Returning from proposal-view must NOT auto-skip
+    lsMap.set('ws_skip_overview_ts', String(Date.now()));
+    const ov3 = setupOverviewDom('https://m.aia.com.cn/NewSIS/SIS/web/recommendation/recommendation-new.html');
+    global.document = ov3.doc;
+    CreationEnhancer._enhanceOverviewStep();
+    await new Promise((r) => setTimeout(r, 90));
+    assert.equal(ov3.getNextClicks(), 0, 'must not auto-skip when returning from proposal-view');
+    assert.equal(lsMap.has('ws_skip_overview_ts'), false, 'must clear stale flag when returning from proposal-view');
+  } finally {
+    global.document = prevDoc;
+    global.window = prevWin;
+    global.localStorage = prevLS;
+    global.MutationObserver = prevMO;
+  }
+});
+
 test('CreationEnhancer._enhancePremiumStep auto-fills minimum coverage when low-coverage popup or alert appears', async () => {
   const doc = {
     body: null,
