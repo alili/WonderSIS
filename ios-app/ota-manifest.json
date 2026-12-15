@@ -1,10 +1,10 @@
 {
-  "version": "1.2.77",
+  "version": "1.2.82",
   "minNativeVersion": "1.2.76",
-  "latestNativeVersion": "1.2.77",
+  "latestNativeVersion": "1.2.82",
   "nativeInstallUrl": "",
-  "releaseNotes": "WonderSIS v1.2.77 资源更新",
-  "generatedAt": "2026-12-15T12:22:58.485Z",
+  "releaseNotes": "WonderSIS v1.2.82 资源更新",
+  "generatedAt": "2026-12-15T14:10:04.483Z",
   "fileCount": 208,
   "files": [
     {
@@ -94,8 +94,8 @@
     },
     {
       "path": "src/features/account-center.js",
-      "sha256": "0898417772157a951d62971458e36d55e77e81e293cb00e1399e35e33c8e7203",
-      "size": 139234
+      "sha256": "b5a7d3fc3fb1fec2ad54096578b8c290a2a226a9421177fefdf305277dbf6bd1",
+      "size": 138547
     },
     {
       "path": "src/features/benefit-table-enhancer.js",
@@ -104,8 +104,8 @@
     },
     {
       "path": "src/features/creation-enhancer.js",
-      "sha256": "09908eaf89de4ad865d6d7a88da28b838cc798baeba46e80dd7f7b15e9f68637",
-      "size": 311859
+      "sha256": "c2c06f03e701f6d5ecaadd315e6aaa97f4cea552cec3cac61a86fc40c1e9a64a",
+      "size": 312978
     },
     {
       "path": "src/features/login-enhancer.js",
@@ -124,8 +124,8 @@
     },
     {
       "path": "src/poi/index.html",
-      "sha256": "83241acbcdf81d6b66adc7b4325cd853b9294a369eba34b480fac92ae9ab1c86",
-      "size": 224805
+      "sha256": "ed1106a0c7b4410183bba5257ac0f971271d3f79d83cb52384e0444da3603af3",
+      "size": 225222
     },
     {
       "path": "src/poi/insurers.html",
@@ -139,8 +139,8 @@
     },
     {
       "path": "src/poi/static/app.js",
-      "sha256": "e3d3ff94f0a3abf0fbca82d817f13dcf89122e8fdd3e0b0c14d3ca7e541be258",
-      "size": 442196
+      "sha256": "010823fcdd05872f4cac0cb46e251f6bc9e3061e9c8c7597261da6f324ecd602",
+      "size": 443509
     },
     {
       "path": "src/poi/static/bootstrap.mjs",
@@ -1044,8 +1044,8 @@
     },
     {
       "path": "src/styles/wondersis-theme.css",
-      "sha256": "6bb9a160dd11a6bd2bad4855ce75ba09662238cecf88d202ec10f5a0e42fe46d",
-      "size": 376975
+      "sha256": "c2fa25e3b5290326328da666677cb6294bdbcfbe8c1ee3d9a91ecd26beea47c7",
+      "size": 377862
     }
   ]
 }
