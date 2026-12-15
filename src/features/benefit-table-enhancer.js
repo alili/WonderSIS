@@ -2061,6 +2061,29 @@
     window.addEventListener('resize', onResize, { passive: true });
   }
 
+  function autoExpandCollapsedBenefitSections(lyysRoot) {
+    if (!lyysRoot || typeof lyysRoot.querySelectorAll !== 'function') return false;
+    var sections = lyysRoot.querySelectorAll('.in-content');
+    var triggered = false;
+    sections.forEach(function (sec) {
+      if (!sec || (sec.dataset && sec.dataset.wsAutoExpanded === '1')) return;
+      var zkBtn = sec.querySelector('.zk');
+      if (!zkBtn || typeof zkBtn.click !== 'function') return;
+      if (zkBtn.style && zkBtn.style.display === 'none') return;
+      var newTitle = sec.querySelector('.newTitle');
+      var isCollapsedAttr = newTitle && typeof newTitle.getAttribute === 'function' && newTitle.getAttribute('incontent') === '-1';
+      var hasPopulatedTable = Boolean(sec.querySelector('.mytable table tbody tr, .mytable table tr'));
+      if (isCollapsedAttr || !hasPopulatedTable) {
+        if (sec.dataset) sec.dataset.wsAutoExpanded = '1';
+        triggered = true;
+        setTimeout(function () {
+          try { zkBtn.click(); } catch (e) {}
+        }, 20);
+      }
+    });
+    return triggered;
+  }
+
   function collectBenefitTableCandidates(lyysRoot) {
     var rootNode = lyysRoot || (typeof document !== 'undefined' ? (document.getElementById('lyysTableId') || document.getElementById('bzlybgId') || document) : null);
     if (!rootNode || typeof rootNode.querySelectorAll !== 'function') return [];
@@ -2135,6 +2158,9 @@
     }
 
     var lyysRoot = document.getElementById('lyysTableId') || document.getElementById('bzlybgId') || document;
+    if (lyysRoot && (!lyysRoot.style || lyysRoot.style.display !== 'none')) {
+      autoExpandCollapsedBenefitSections(lyysRoot);
+    }
     var candidates = collectBenefitTableCandidates(lyysRoot);
 
     if (candidates.length === 0) {
@@ -2229,6 +2255,18 @@
         debouncedScan();
       });
       tabObserver.observe(tabList, { attributes: true, subtree: true, attributeFilter: ['style', 'class'] });
+    }
+
+    var multiTabBar = document.querySelector('.multipleTab');
+    if (multiTabBar && !multiTabBar.dataset.wsMultiObs) {
+      multiTabBar.dataset.wsMultiObs = '1';
+      var multiObs = new MutationObserver(function () {
+        activeMultiTableIndex = 0;
+        syncTopTabsActiveState();
+        syncStickyDisclaimerVisibility(currentSettingsRef);
+        debouncedScan();
+      });
+      multiObs.observe(multiTabBar, { attributes: true, subtree: true, attributeFilter: ['class'] });
     }
   }
 

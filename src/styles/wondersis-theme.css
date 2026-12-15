@@ -8625,6 +8625,100 @@ html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .left_bar {
   width: 96px !important;
 }
 
+/* Multi-product top bar (.multipleTab) & overview (#nojtxId) on recommendation-new-multiple.html */
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] div:has(> .multipleTab) {
+  overflow-y: auto !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .multipleTab.allContain {
+  position: fixed !important;
+  top: 0 !important;
+  left: 96px !important;
+  right: 0 !important;
+  width: auto !important;
+  height: 52px !important;
+  padding: 8px 24px !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  background: rgba(255, 255, 255, 0.97) !important;
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--ws-border) !important;
+  box-sizing: border-box !important;
+  z-index: 146 !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .multipleTab.allContain > div {
+  flex: 0 0 auto !important;
+  width: auto !important;
+  height: 34px !important;
+  line-height: 34px !important;
+  padding: 0 14px !important;
+  margin: 0 !important;
+  border-radius: 8px !important;
+  border: 1px solid var(--ws-border) !important;
+  background: var(--ws-surface-subtle) !important;
+  color: var(--ws-text-secondary) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+  transition: all 0.14s ease !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .multipleTab.allContain > div:hover {
+  border-color: var(--ws-crimson-border) !important;
+  color: var(--ws-text) !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .multipleTab.allContain > div.activeTitle {
+  background: var(--ws-crimson) !important;
+  border-color: var(--ws-crimson) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 2px 8px rgba(200, 16, 46, 0.22) !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] body:has(.multipleTab) .tableSwitch_big.allContain {
+  top: 52px !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] body:has(.multipleTab) #newContain,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] body:has(.multipleTab) #newContain.contain.widthContain.allContain {
+  padding-top: 120px !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] body:has(.multipleTab) #newContain.ws-has-sticky-disclaimer,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] body:has(.multipleTab) #newContain.contain.widthContain.allContain.ws-has-sticky-disclaimer {
+  padding-top: 160px !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .page1:has(#nojtxId),
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] body:has(.multipleTab) .page1 {
+  margin-left: 96px !important;
+  width: calc(100% - 96px) !important;
+  padding: 68px 24px 92px !important;
+  box-sizing: border-box !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId {
+  width: 100% !important;
+  max-width: 1460px !important;
+  margin: 0 auto !important;
+  box-sizing: border-box !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table[id^="contractPlan_"] {
+  width: 100% !important;
+  border-collapse: collapse !important;
+  background: var(--ws-surface) !important;
+  border: 1px solid var(--ws-border) !important;
+  border-radius: 10px !important;
+  overflow: hidden !important;
+  margin-bottom: 14px !important;
+}
+
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .tableSwitch_big.allContain {
   position: fixed !important;
   top: 0 !important;
@@ -9053,7 +9147,7 @@ html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .mytable > table td.ws
 }
 
 /* Multi-table segmented switcher for 主险 + 附加万能险 */
-html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.ws-multi-tabs-active .zk {
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.ws-multi-tabs-active .in-content:has(.mytable table tr) .zk {
   display: none !important;
 }
 

@@ -986,3 +986,43 @@ test('BenefitTableEnhancer discovers multiple products inside shared .in-content
     global.document.createElement = origCreate;
   }
 });
+
+test('BenefitTableEnhancer auto-expands collapsed .in-content sections with .zk (recommendation-new-multiple.html)', async function () {
+  setupMockDocument();
+  BenefitTableEnhancer._resetDockControllerForTest();
+
+  var zkClicks = 0;
+  var sec = {
+    dataset: {},
+    querySelector: function (sel) {
+      if (sel === '.zk') {
+        return {
+          style: { display: '' },
+          click: function () { zkClicks += 1; }
+        };
+      }
+      if (sel === '.newTitle') {
+        return { getAttribute: function (k) { return k === 'incontent' ? '-1' : null; } };
+      }
+      return null;
+    }
+  };
+  var lyysRoot = {
+    style: { display: 'block' },
+    querySelectorAll: function (sel) {
+      if (sel === '.in-content') return [sec];
+      return [];
+    }
+  };
+  global.document.getElementById = function (id) {
+    if (id === 'lyysTableId') return lyysRoot;
+    return null;
+  };
+  global.document.querySelector = function () { return null; };
+  global.document.querySelectorAll = function () { return []; };
+  global.document.addEventListener = function () {};
+
+  BenefitTableEnhancer.init({ enabled: true, tableAnalytics: true, modernTheme: true });
+  await new Promise(function (r) { setTimeout(r, 40); });
+  assert.equal(zkClicks, 1, 'must auto-click .zk once to expand lazy-collapsed benefit section');
+});
