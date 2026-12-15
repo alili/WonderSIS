@@ -1044,7 +1044,9 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
     assert.ok(headerHtml.includes('ws-ac-header-stats') && headerHtml.includes('wsAcHeaderPointsBadge') && headerHtml.includes('8,000'), 'header must clearly display points balance');
     assert.ok(headerHtml.includes('wsAcHeaderPoiBadge') && headerHtml.includes('保单检视') && headerHtml.includes('3<span class="ws-ac-header-stat-unit">次</span>'), 'header must clearly display POI review credits');
     assert.ok(modal.innerHTML.includes('ws-ac-profile-fields') && modal.innerHTML.includes('ws-ac-profile-bottom'), 'profile form must use compact structured layout');
-    assert.ok(modal.innerHTML.includes('ws-ac-kpi-row is-compact'), 'profile tab must use compact KPI summary');
+    assert.ok(modal.innerHTML.includes('ws-ac-kpi-row'), 'profile tab must render KPI summary cards');
+    assert.ok(modal.innerHTML.includes('wsAcGoProposalBtn') && modal.innerHTML.includes('未打卡'), 'points card must render clickable un-checked-in button in corner');
+    assert.ok(modal.innerHTML.includes('wsAcDedupInfoBtn') && modal.innerHTML.includes('基于文件指纹校对验证，不收集保单隐私信息'), 'POI quota card must render clickable dedup privacy explanation');
     const toastEl = doc.getElementById('wsAcToast');
     assert.ok(toastEl && toastEl.textContent.includes('用户信息配置已保存并同步云端'), 'must display visible floating toast');
 
@@ -1072,7 +1074,8 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
     assert.ok(styleEl && styleEl.textContent.includes('.ws-ac-tab{display:inline-flex;align-items:center;justify-content:center;'), 'tab text must be vertically centered');
     assert.ok(styleEl && styleEl.textContent.includes('.ws-ac-sku-actions.is-grid-2'), 'pack action grid style must exist to prevent button overflow');
     assert.equal(modal.querySelector('#wsAcCheckinBtn'), null, 'manual checkin button must be removed');
-    assert.ok(modal.innerHTML.includes('ws-ac-kpi-row is-compact'), 'subscription tab must render compact KPI summary row');
+    assert.equal(modal.innerHTML.includes('ws-ac-kpi-row'), false, 'subscription tab must not display top 4 quota KPI cards');
+    assert.ok(styleEl && styleEl.textContent.includes('.ws-ac-quota-chip b{font-size:16px;'), 'quota source numbers must use enlarged font size');
     assert.equal(modal.innerHTML.includes('ws-ac-btn-gold ws-ac-btn-sm ws-ac-direct-pay'), true, 'subscription direct pay must use gold button');
 
     modal.querySelectorAll('.ws-ac-cycle-btn').find(b => b.getAttribute('data-cycle') === 'yearly').click();

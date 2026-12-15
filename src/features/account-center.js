@@ -171,9 +171,16 @@
       '.ws-ac-tier-pill.is-elite{background:linear-gradient(135deg,#047857 0%,#059669 52%,#10b981 100%);color:#fff;box-shadow:0 2px 6px rgba(5,150,105,.24);}',
       '.ws-ac-tier-pill.is-trial{background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;}',
       '.ws-ac-tier-pill.is-expired{background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;}',
-      '.ws-ac-quota-chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:6px;}',
-      '.ws-ac-quota-chip{background:#f8fafc;border:1px solid #e2e8f0;border-radius:7px;padding:4px 7px;font-size:11px;color:#475569;display:flex;align-items:center;justify-content:space-between;gap:4px;}',
-      '.ws-ac-quota-chip b{color:#0f172a;font-weight:800;font-variant-numeric:tabular-nums;}',
+      '.ws-ac-quota-chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px;}',
+      '.ws-ac-quota-chip{background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:6px 10px;font-size:12.5px;font-weight:600;color:#475569;display:flex;align-items:center;justify-content:space-between;gap:6px;}',
+      '.ws-ac-quota-chip b{font-size:16px;color:#0f172a;font-weight:800;font-variant-numeric:tabular-nums;}',
+      '.ws-ac-checkin-corner{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:800;white-space:nowrap;}',
+      '.ws-ac-checkin-corner.is-done{background:#dcfce7;color:#047857;border:1px solid #a7f3d0;}',
+      '.ws-ac-checkin-corner.is-todo{background:#fff1f2;color:#D31145;border:1px solid #fecdd3;cursor:pointer;transition:all .14s ease;}',
+      '.ws-ac-checkin-corner.is-todo:hover{background:#D31145;color:#fff;border-color:#D31145;}',
+      '.ws-ac-dedup-btn{appearance:none;background:transparent;border:none;padding:0;margin-top:5px;font-size:11.5px;color:#047857;font-weight:600;cursor:pointer;text-align:left;display:inline-flex;align-items:center;gap:4px;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:2px;}',
+      '.ws-ac-dedup-btn:hover{color:#065f46;}',
+      '.ws-ac-dedup-note{margin-top:6px;padding:6px 8px;border-radius:7px;background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;font-size:11.5px;line-height:1.45;}',
       '.ws-ac-streak-bar{height:4px;border-radius:999px;background:#e2e8f0;overflow:hidden;margin-top:5px;}',
       '.ws-ac-streak-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#f59e0b,#d97706);}',
       '.ws-ac-kpi-row.is-compact{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;}',
@@ -673,6 +680,10 @@
       remainingSub = '7 天免费试用中';
     }
 
+    var checkinCornerHtml = checkedToday
+      ? '<span id="wsAcCheckinCorner" class="ws-ac-checkin-corner is-done">✓ 已打卡</span>'
+      : '<button type="button" id="wsAcGoProposalBtn" class="ws-ac-checkin-corner is-todo" title="前往新建建议书完成今日打卡">未打卡 · 去做建议书 →</button>';
+
     var checkinBonusPrefix = (checkin.isStreakBonusToday || checkinReward >= 200) ? '🎁 ' : '';
     var checkinPillHtml = checkedToday
       ? ('<span class="ws-ac-checkin-tag is-done">✓ 已完成</span><span>今日生成建议书 +' + checkinReward + ' 积分已入账</span>')
@@ -685,7 +696,7 @@
       '<div class="ws-ac-muted ws-ac-kpi-sub" style="margin-top:5px;">' + esc(remainingSub) + '</div>',
       '</div>',
       '<div class="ws-ac-kpi">',
-      '<div class="ws-ac-kpi-head"><span class="ws-ac-kpi-k">💎 当前可用积分</span></div>',
+      '<div class="ws-ac-kpi-head"><span class="ws-ac-kpi-k">💎 当前可用积分</span>' + checkinCornerHtml + '</div>',
       '<div class="ws-ac-kpi-v">' + Number(snap.user.pointsBalance || 0).toLocaleString() + ' <span style="font-size:12px;font-weight:700;color:#64748b;">积分</span></div>',
       '<div class="ws-ac-kpi-sub" style="margin-top:5px;"><span id="wsAcCheckinStatus" class="ws-ac-inline-status ' + (checkedToday ? 'is-done' : 'is-pending') + '">' + checkinPillHtml + '</span>',
       '<div class="ws-ac-streak-bar"><div class="ws-ac-streak-fill" style="width:' + streakPct + '%;"></div></div>',
@@ -694,7 +705,8 @@
       '<div class="ws-ac-kpi is-emerald">',
       '<div class="ws-ac-kpi-head"><span class="ws-ac-kpi-k">🛡️ 保单检视可用</span></div>',
       '<div class="ws-ac-kpi-v">' + Number(quota.total || 0) + ' <span style="font-size:12px;font-weight:700;color:#64748b;">次</span></div>',
-      '<div class="ws-ac-muted ws-ac-kpi-sub" style="margin-top:5px;">24 小时内同份保单重复检视不重复扣次</div>',
+      '<button type="button" id="wsAcDedupInfoBtn" class="ws-ac-dedup-btn" aria-expanded="false">ⓘ 同内容的保单重复检视不重复扣次数</button>',
+      '<div id="wsAcDedupNote" class="ws-ac-dedup-note" style="display:none;">基于文件指纹校对验证，不收集保单隐私信息</div>',
       '</div>',
       '<div class="ws-ac-kpi is-slate">',
       '<div class="ws-ac-kpi-head"><span class="ws-ac-kpi-k">📊 检视额度来源</span></div>',
@@ -715,7 +727,7 @@
     var avatarSrc = p.avatarUrl || 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="32" fill="#fce7f3"/><circle cx="32" cy="25" r="11" fill="#d31145"/><path d="M12 56c3-11 11-16 20-16s17 5 20 16" fill="#d31145"/></svg>');
     var devCount = isConnected && snap.user.activeDeviceCount > 1 ? (' · ' + snap.user.activeDeviceCount + ' 台设备同工号已同步') : '';
     return [
-      (isConnected ? renderQuotaSummaryKpis(snap, { compact: true }) : ''),
+      (isConnected ? renderQuotaSummaryKpis(snap) : ''),
       '<div class="ws-ac-card">',
       '<div class="ws-ac-card-title"><span>用户信息配置（展示于保单检视报告底部与体检卡）</span><span class="ws-ac-muted">' + (isConnected ? ('工号：' + esc(snap.user.agentCode) + esc(devCount)) : '本地持久化模式（登录后可同步云端）') + '</span></div>',
       '<div class="ws-ac-profile-fields">',
@@ -1145,7 +1157,6 @@
     }).join('');
 
     return [
-      renderQuotaSummaryKpis(snap, { compact: true }),
       renderQuotaOrExpiryBanner(snap),
       renderWechatOrderQrBox(),
       '<div id="wsAcSubscriptionBlock" class="ws-ac-card">',
@@ -1543,6 +1554,34 @@
     if (retrySyncBtn && client) {
       retrySyncBtn.addEventListener('click', function () {
         triggerSyncSession(retrySyncBtn, '重新同步云端权益', '', '');
+      });
+    }
+
+    var dedupBtn = overlay.querySelector('#wsAcDedupInfoBtn');
+    if (dedupBtn) {
+      dedupBtn.addEventListener('click', function () {
+        var note = overlay.querySelector('#wsAcDedupNote');
+        if (note) {
+          var nextShow = note.style.display === 'none';
+          note.style.display = nextShow ? 'block' : 'none';
+          dedupBtn.setAttribute('aria-expanded', nextShow ? 'true' : 'false');
+        }
+        toast('基于文件指纹校对验证，不收集保单隐私信息', 'info');
+      });
+    }
+
+    var goProposalBtn = overlay.querySelector('#wsAcGoProposalBtn');
+    if (goProposalBtn) {
+      goProposalBtn.addEventListener('click', function () {
+        close();
+        if (typeof window !== 'undefined' && window.location) {
+          var p = String(window.location.pathname || '');
+          var idx = p.indexOf('/NewSIS/SIS/web/');
+          var targetUrl = idx !== -1
+            ? (p.slice(0, idx) + '/NewSIS/SIS/web/createRecommendation/createRecommendationIndex.html')
+            : '/NewSIS/SIS/web/createRecommendation/createRecommendationIndex.html';
+          window.location.href = targetUrl;
+        }
       });
     }
 
