@@ -1041,6 +1041,12 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
     assert.equal(modal.querySelectorAll('.ws-ac-tab').length, 4, 'tabs must be 4 standalone sections');
     assert.ok(modal.innerHTML.includes('wsAcTierComparisonBlock') && modal.innerHTML.includes('普通 / 精英 / 销冠 三级权益对比'), 'subscription tab must render 3-tier comparison table');
     assert.ok(modal.innerHTML.includes('仅看收藏') && modal.innerHTML.includes('wsAcSubscriptionBlock'), 'comparison must include favorites gate and subscription block');
+    assert.ok(
+      modal.innerHTML.indexOf('wsAcSubscriptionBlock') < modal.innerHTML.indexOf('wsAcTierComparisonBlock'),
+      'subscription plans block must appear above tier comparison table'
+    );
+    assert.ok(modal.innerHTML.includes('is-current-col'), 'current tier column must be framed with is-current-col');
+    assert.ok(modal.innerHTML.includes('is-upgrade-cell'), 'next tier upgrade benefits must be highlighted with is-upgrade-cell');
     assert.equal(modal.innerHTML.includes('wsAcPacksBlock'), false, 'packs block must move to team tab');
     assert.equal(modal.innerHTML.includes('wsAcActivitiesBlock'), false, 'activities block must move to activities tab');
     assert.ok(modal.innerHTML.includes('精英会员') && modal.innerHTML.includes('销冠会员'), 'subscription tab must display 精英会员 and 销冠会员');

@@ -248,12 +248,21 @@
       '.ws-ac-alert-banner.is-danger{border-color:#fda4af;background:linear-gradient(135deg,#fff1f2 0%,#fff5f5 100%);color:#9f1239;}',
       '.ws-ac-alert-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex-shrink:0;}',
       '.ws-ac-compare-wrap{overflow-x:auto;}',
-      '.ws-ac-compare-table{width:100%;border-collapse:collapse;font-size:12.5px;min-width:560px;}',
+      '.ws-ac-compare-table{width:100%;border-collapse:separate;border-spacing:0;font-size:12.5px;min-width:560px;}',
       '.ws-ac-compare-table th,.ws-ac-compare-table td{padding:9px 10px;border-bottom:1px solid #e2e8f0;text-align:center;vertical-align:middle;}',
       '.ws-ac-compare-table th:first-child,.ws-ac-compare-table td:first-child{text-align:left;font-weight:700;color:#334155;}',
       '.ws-ac-compare-table thead th{background:#f8fafc;color:#475569;font-weight:800;}',
-      '.ws-ac-compare-table th.is-col-elite,.ws-ac-compare-table td.is-col-elite{background:#f0fdf4;}',
-      '.ws-ac-compare-table th.is-col-champion,.ws-ac-compare-table td.is-col-champion{background:#fffbeb;}',
+      '.ws-ac-compare-table th.is-col-elite,.ws-ac-compare-table td.is-col-elite{background:#f8fafc;}',
+      '.ws-ac-compare-table th.is-col-champion,.ws-ac-compare-table td.is-col-champion{background:#f8fafc;}',
+      '.ws-ac-compare-table th.is-current-col,.ws-ac-compare-table td.is-current-col{background:#fff1f2 !important;border-left:2px solid #D31145;border-right:2px solid #D31145;}',
+      '.ws-ac-compare-table thead th.is-current-col{border-top:2px solid #D31145;border-top-left-radius:10px;border-top-right-radius:10px;color:#9f1239;}',
+      '.ws-ac-compare-table tbody tr:last-child td.is-current-col{border-bottom:2px solid #D31145;border-bottom-left-radius:10px;border-bottom-right-radius:10px;}',
+      '.ws-ac-compare-table th.is-next-tier-col{background:#fffbeb !important;color:#92400e;}',
+      '.ws-ac-compare-table td.is-next-tier-col{background:#fffdf5;}',
+      '.ws-ac-compare-table td.is-upgrade-cell{background:linear-gradient(135deg,#fef3c7 0%,#fffbeb 100%) !important;color:#92400e !important;font-weight:800 !important;box-shadow:inset 0 0 0 1px #fcd34d;}',
+      '.ws-ac-compare-col-tag{display:inline-block;margin-left:4px;padding:1px 6px;border-radius:999px;font-size:10px;font-weight:800;vertical-align:middle;}',
+      '.ws-ac-compare-col-tag.is-current{background:#D31145;color:#fff;}',
+      '.ws-ac-compare-col-tag.is-upgrade{background:#d97706;color:#fff;}',
       '.ws-ac-compare-yes{color:#059669;font-weight:800;}',
       '.ws-ac-compare-no{color:#94a3b8;font-weight:700;}',
       '.ws-ac-team-notice{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border-radius:11px;border:1.5px solid #bfdbfe;background:linear-gradient(135deg,#eff6ff 0%,#f8fafc 100%);color:#1e3a8a;font-size:12.5px;line-height:1.5;}'
@@ -964,33 +973,121 @@
     var expiresAt = ent.subscriptionExpiresAt ? Number(ent.subscriptionExpiresAt) : 0;
     var tier = ent.subscriptionTier;
     var subValid = (tier === 'pro' || tier === 'basic') && (!expiresAt || expiresAt > now);
-    var currentTierLabel = subValid && tier === 'pro'
+    var currentTierKey = (subValid && tier === 'pro')
+      ? 'champion'
+      : ((subValid && tier === 'basic') ? 'elite' : 'free');
+    var nextTierKey = currentTierKey === 'free'
+      ? 'elite'
+      : (currentTierKey === 'elite' ? 'champion' : null);
+
+    var currentTierLabel = currentTierKey === 'champion'
       ? '当前：销冠会员'
-      : (subValid && tier === 'basic'
+      : (currentTierKey === 'elite'
         ? '当前：精英会员'
         : (ent.trialActive ? '当前：7 天免费体验中' : '当前：普通用户'));
 
     var rows = [
-      ['自动登录、静态资源加速、现代主题与创建流程优化', '<span class="ws-ac-compare-yes">✅ 免费</span>', '<span class="ws-ac-compare-yes">✅</span>', '<span class="ws-ac-compare-yes">✅</span>'],
-      ['顾问个人名片配置与每日建议书打卡积分', '<span class="ws-ac-compare-yes">✅ 免费</span>', '<span class="ws-ac-compare-yes">✅</span>', '<span class="ws-ac-compare-yes">✅</span>'],
-      ['产品直通车 / 选主险「★ 仅看收藏」与常用产品收藏', '<span class="ws-ac-compare-no">❌ 仅限会员</span>', '<span class="ws-ac-compare-yes">✅ 解锁</span>', '<span class="ws-ac-compare-yes">✅ 解锁</span>'],
-      ['建议书表内注入 IRR（内部收益率）与单利列', '<span class="ws-ac-compare-no">❌ 仅限会员</span>', '<span class="ws-ac-compare-yes">✅ 解锁</span>', '<span class="ws-ac-compare-yes">✅ 解锁</span>'],
-      ['利益分析套件（KPI 卡片、收益走势图表、红利实现率模拟）', '<span class="ws-ac-compare-no">❌ 仅限会员</span>', '<span class="ws-ac-compare-yes">✅ 解锁</span>', '<span class="ws-ac-compare-yes">✅ 解锁</span>'],
-      ['利益表行列筛选、增强 Excel / 图表 JPG 导出', '<span class="ws-ac-compare-no">❌ 仅限会员</span>', '<span class="ws-ac-compare-yes">✅ 解锁</span>', '<span class="ws-ac-compare-yes">✅ 解锁</span>'],
-      ['保单检视与缺口分析月度赠送额度', '<span class="ws-ac-compare-no">新用户送 3 次</span>', '<span class="ws-ac-compare-no">按次另购/兑换</span>', '<span class="ws-ac-compare-yes">👑 12次/月（年付20次/月）</span>'],
-      ['团队共享补充包（券码共享）与积分团队赠与', '<span class="ws-ac-compare-yes">✅ 支持</span>', '<span class="ws-ac-compare-yes">✅ 支持</span>', '<span class="ws-ac-compare-yes">✅ 支持</span>']
+      {
+        label: '自动登录、静态资源加速、现代主题与创建流程优化',
+        free: '<span class="ws-ac-compare-yes">✅ 免费</span>',
+        elite: '<span class="ws-ac-compare-yes">✅</span>',
+        champion: '<span class="ws-ac-compare-yes">✅</span>',
+        upgradeFrom: null
+      },
+      {
+        label: '顾问个人名片配置与每日建议书打卡积分',
+        free: '<span class="ws-ac-compare-yes">✅ 免费</span>',
+        elite: '<span class="ws-ac-compare-yes">✅</span>',
+        champion: '<span class="ws-ac-compare-yes">✅</span>',
+        upgradeFrom: null
+      },
+      {
+        label: '产品直通车 / 选主险「★ 仅看收藏」与常用产品收藏',
+        free: '<span class="ws-ac-compare-no">❌ 仅限会员</span>',
+        elite: '<span class="ws-ac-compare-yes">✅ 解锁</span>',
+        champion: '<span class="ws-ac-compare-yes">✅ 解锁</span>',
+        upgradeFrom: 'free'
+      },
+      {
+        label: '建议书表内注入 IRR（内部收益率）与单利列',
+        free: '<span class="ws-ac-compare-no">❌ 仅限会员</span>',
+        elite: '<span class="ws-ac-compare-yes">✅ 解锁</span>',
+        champion: '<span class="ws-ac-compare-yes">✅ 解锁</span>',
+        upgradeFrom: 'free'
+      },
+      {
+        label: '利益分析套件（KPI 卡片、收益走势图表、红利实现率模拟）',
+        free: '<span class="ws-ac-compare-no">❌ 仅限会员</span>',
+        elite: '<span class="ws-ac-compare-yes">✅ 解锁</span>',
+        champion: '<span class="ws-ac-compare-yes">✅ 解锁</span>',
+        upgradeFrom: 'free'
+      },
+      {
+        label: '利益表行列筛选、增强 Excel / 图表 JPG 导出',
+        free: '<span class="ws-ac-compare-no">❌ 仅限会员</span>',
+        elite: '<span class="ws-ac-compare-yes">✅ 解锁</span>',
+        champion: '<span class="ws-ac-compare-yes">✅ 解锁</span>',
+        upgradeFrom: 'free'
+      },
+      {
+        label: '保单检视与缺口分析月度赠送额度',
+        free: '<span class="ws-ac-compare-no">新用户送 3 次</span>',
+        elite: '<span class="ws-ac-compare-no">按次另购/兑换</span>',
+        champion: '<span class="ws-ac-compare-yes">👑 12次/月（年付20次/月）</span>',
+        upgradeFrom: 'elite'
+      },
+      {
+        label: '团队共享补充包（券码共享）与积分团队赠与',
+        free: '<span class="ws-ac-compare-yes">✅ 支持</span>',
+        elite: '<span class="ws-ac-compare-yes">✅ 支持</span>',
+        champion: '<span class="ws-ac-compare-yes">✅ 支持</span>',
+        upgradeFrom: null
+      }
     ];
 
+    function buildColClass(colKey, baseCls, row) {
+      var cls = [];
+      if (baseCls) cls.push(baseCls);
+      if (currentTierKey === colKey) cls.push('is-current-col');
+      if (nextTierKey === colKey) {
+        cls.push('is-next-tier-col');
+        if (row && row.upgradeFrom === currentTierKey) {
+          cls.push('is-upgrade-cell');
+        }
+      }
+      return cls.join(' ');
+    }
+
+    function buildHeadTag(colKey) {
+      if (currentTierKey === colKey) return '<span class="ws-ac-compare-col-tag is-current">当前</span>';
+      if (nextTierKey === colKey) return '<span class="ws-ac-compare-col-tag is-upgrade">升级推荐</span>';
+      return '';
+    }
+
     var rowsHtml = rows.map(function (r) {
-      return '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td><td class="is-col-elite">' + r[2] + '</td><td class="is-col-champion">' + r[3] + '</td></tr>';
+      var freeCls = buildColClass('free', '', r);
+      var eliteCls = buildColClass('elite', 'is-col-elite', r);
+      var champCls = buildColClass('champion', 'is-col-champion', r);
+      return '<tr><td>' + r.label + '</td>' +
+        '<td' + (freeCls ? ' class="' + freeCls + '"' : '') + '>' + r.free + '</td>' +
+        '<td class="' + eliteCls + '">' + r.elite + '</td>' +
+        '<td class="' + champCls + '">' + r.champion + '</td></tr>';
     }).join('');
+
+    var thFreeCls = buildColClass('free', '', null);
+    var thEliteCls = buildColClass('elite', 'is-col-elite', null);
+    var thChampCls = buildColClass('champion', 'is-col-champion', null);
 
     return [
       '<div id="wsAcTierComparisonBlock" class="ws-ac-card">',
       '<div class="ws-ac-card-title"><span>📋 普通 / 精英 / 销冠 三级权益对比</span><span class="ws-ac-preview-title-pill">' + esc(currentTierLabel) + '</span></div>',
       '<div class="ws-ac-compare-wrap">',
       '<table class="ws-ac-compare-table">',
-      '<thead><tr><th>核心功能与权益</th><th>普通用户<div class="ws-ac-muted" style="font-weight:500;">免费 / 试用到期</div></th><th class="is-col-elite">✦ 精英会员<div class="ws-ac-muted" style="font-weight:500;">¥29/月 · ¥249/年</div></th><th class="is-col-champion">👑 销冠会员<div class="ws-ac-muted" style="font-weight:500;">¥65/月 · ¥588/年</div></th></tr></thead>',
+      '<thead><tr><th>核心功能与权益</th>' +
+      '<th' + (thFreeCls ? ' class="' + thFreeCls + '"' : '') + '>普通用户' + buildHeadTag('free') + '<div class="ws-ac-muted" style="font-weight:500;">免费 / 试用到期</div></th>' +
+      '<th class="' + thEliteCls + '">✦ 精英会员' + buildHeadTag('elite') + '<div class="ws-ac-muted" style="font-weight:500;">¥29/月 · ¥249/年</div></th>' +
+      '<th class="' + thChampCls + '">👑 销冠会员' + buildHeadTag('champion') + '<div class="ws-ac-muted" style="font-weight:500;">¥65/月 · ¥588/年</div></th>' +
+      '</tr></thead>',
       '<tbody>' + rowsHtml + '</tbody>',
       '</table>',
       '</div>',
@@ -1051,7 +1148,6 @@
       renderQuotaSummaryKpis(snap, { compact: true }),
       renderQuotaOrExpiryBanner(snap),
       renderWechatOrderQrBox(),
-      renderTierComparisonCard(snap),
       '<div id="wsAcSubscriptionBlock" class="ws-ac-card">',
       '<div class="ws-ac-card-title">',
       '<span>订阅方案</span>',
@@ -1062,7 +1158,8 @@
       '</div>',
       '<div class="ws-ac-grid-2">' + plansHtml + '</div>',
       renderPointsOnlyStrip(pointsOnlySubs, userPoints),
-      '</div>'
+      '</div>',
+      renderTierComparisonCard(snap)
     ].join('');
   }
 
