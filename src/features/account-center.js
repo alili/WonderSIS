@@ -534,7 +534,7 @@
       packs: '同步云端工号后，可购买保单检视补充包与管理团队共享券码。',
       referral: '同步云端工号后，可使用工号作为邀请码并查看累计邀请奖励。'
     };
-    var title = tabTitles[tabId] || '用户权益';
+    var title = tabTitles[tabId] || '用户中心';
     var desc = tabDescs[tabId] || '';
     var st = uiState.loginStatus;
     var stColor = st && st.type === 'error' ? '#dc2626' : (st && st.type === 'success' ? '#059669' : '#475569');
@@ -1423,9 +1423,9 @@
     }
 
     rootEl.innerHTML = [
-      '<div class="ws-ac-page" role="main" aria-label="WonderSIS 用户权益与信息中心">',
+      '<div class="ws-ac-page" role="main" aria-label="WonderSIS 用户中心">',
       '<div class="ws-ac-page-header-wrap"><div class="ws-ac-page-inner"><div class="ws-ac-header">',
-      '<div class="ws-ac-title-wrap"><span class="ws-ac-title">WonderSIS 用户权益与信息中心</span></div>',
+      '<div class="ws-ac-title-wrap"><span class="ws-ac-title">WonderSIS 用户中心</span></div>',
       (snap && snap.user
         ? '<div class="ws-ac-header-stats">' +
           '<div class="ws-ac-header-stat is-points" id="wsAcHeaderPointsBadge"><span class="ws-ac-header-stat-ico" aria-hidden="true">💎</span><div class="ws-ac-header-stat-meta"><span class="ws-ac-header-stat-k">可用积分</span><strong class="ws-ac-header-stat-v">' + Number(snap.user.pointsBalance || 0).toLocaleString() + '</strong></div></div>' +
@@ -1598,6 +1598,7 @@
         var msg = keyField === 'avatarUrl' ? '头像已保存到本地' : '二维码已保存到本地';
         uiState.profileStatus = { type: 'success', message: '✓ ' + msg };
         toast(msg, 'success');
+        refreshLeftRailAccountTab();
         renderView();
       };
       reader.readAsDataURL(file);
@@ -2169,6 +2170,60 @@
     }).catch(function () {});
   }
 
+  function resolveAccountAvatarUrl(overrideSnap) {
+    var client = getClient();
+    var snap = overrideSnap !== undefined
+      ? overrideSnap
+      : (uiState.snapshot || (client && typeof client.getCachedSnapshot === 'function' ? client.getCachedSnapshot() : null));
+    var merged = getMergedProfile(snap);
+    var url = merged && merged.avatarUrl ? String(merged.avatarUrl).trim() : '';
+    if (!url) {
+      try {
+        if (typeof localStorage !== 'undefined' && localStorage) {
+          url = String(localStorage.getItem('poi_agent_avatar') || '').trim();
+        }
+      } catch (e) {}
+    }
+    return url;
+  }
+
+  function setIconElContent(iconEl, overrideSnap) {
+    if (!iconEl || typeof document === 'undefined') return;
+    var avatarUrl = resolveAccountAvatarUrl(overrideSnap);
+    if (avatarUrl) {
+      var curImg = iconEl.querySelector ? iconEl.querySelector('.ws-rail-avatar') : null;
+      if (curImg && curImg.getAttribute && curImg.getAttribute('src') === avatarUrl) {
+        return;
+      }
+      iconEl.innerHTML = '';
+      if (iconEl.children) iconEl.children.length = 0;
+      var img = document.createElement('img');
+      img.className = 'ws-rail-avatar';
+      img.setAttribute('src', avatarUrl);
+      img.setAttribute('alt', '用户头像');
+      iconEl.appendChild(img);
+      return;
+    }
+    if (iconEl.children && iconEl.children.length > 0) {
+      iconEl.children.length = 0;
+    }
+    iconEl.innerHTML = makeUserRightsSvg();
+  }
+
+  function refreshLeftRailAccountTab(overrideSnap) {
+    if (typeof document === 'undefined') return;
+    var tab = document.querySelector ? document.querySelector('.' + RAIL_ITEM_CLASS) : null;
+    if (!tab) return;
+    var iconEl = tab.querySelector ? tab.querySelector('.ws-rail-icon') : null;
+    if (iconEl) {
+      setIconElContent(iconEl, overrideSnap);
+    }
+    var labelEl = tab.querySelector ? tab.querySelector('p') : null;
+    if (labelEl && labelEl.textContent !== '用户中心') {
+      labelEl.textContent = '用户中心';
+    }
+  }
+
   function ensureLeftRailAccountTab() {
     if (typeof document === 'undefined' || isSyncingAcRail) return;
     isSyncingAcRail = true;
@@ -2176,6 +2231,7 @@
       var ul = document.querySelector('ul.left-header');
       if (!ul) return;
       if (ul.querySelector('.' + RAIL_ITEM_CLASS)) {
+        refreshLeftRailAccountTab();
         ensureBottomMarker(ul);
         return;
       }
@@ -2193,8 +2249,15 @@
       li.className = RAIL_ITEM_CLASS + ' left-header ws-rail-item';
       li.setAttribute('role', 'button');
       li.setAttribute('tabindex', '0');
-      li.setAttribute('title', '用户权益与用户信息配置');
-      li.innerHTML = '<span class="ws-rail-icon" aria-hidden="true">' + makeUserRightsSvg() + '</span><p>用户权益</p>';
+      li.setAttribute('title', '用户中心与权益配置');
+      var iconSpan = document.createElement('span');
+      iconSpan.className = 'ws-rail-icon';
+      iconSpan.setAttribute('aria-hidden', 'true');
+      setIconElContent(iconSpan);
+      var labelP = document.createElement('p');
+      labelP.textContent = '用户中心';
+      li.appendChild(iconSpan);
+      li.appendChild(labelP);
       li.addEventListener('click', function (e) {
         if (e && e.preventDefault) e.preventDefault();
         if (e && e.stopPropagation) e.stopPropagation();
@@ -2227,6 +2290,24 @@
       return;
     }
     ensureLeftRailAccountTab();
+    var client = getClient();
+    if (client && typeof client.loadSession === 'function') {
+      client.loadSession().then(function (sess) {
+        if (sess && sess.snapshot) {
+          uiState.snapshot = sess.snapshot;
+          refreshLeftRailAccountTab(sess.snapshot);
+        }
+      }).catch(function () {});
+    }
+    if (client && typeof client.onSessionChange === 'function' && !window.__wsAcRailSessionBound) {
+      window.__wsAcRailSessionBound = true;
+      client.onSessionChange(function (sess) {
+        if (sess && sess.snapshot) {
+          uiState.snapshot = sess.snapshot;
+        }
+        refreshLeftRailAccountTab(sess && sess.snapshot);
+      });
+    }
     if (typeof MutationObserver === 'function' && !window.__wsAcRailObserver) {
       var target = document.querySelector('.left_bar_lef') ||
         document.querySelector('.headUl') ||
@@ -2260,7 +2341,8 @@
     open: open,
     close: close,
     buildAccountPageUrl: buildAccountPageUrl,
-    _renderHomeMembershipBanner: renderHomeMembershipBanner
+    _renderHomeMembershipBanner: renderHomeMembershipBanner,
+    _refreshLeftRailAccountTab: refreshLeftRailAccountTab
   };
 
   if (typeof root !== 'undefined') {

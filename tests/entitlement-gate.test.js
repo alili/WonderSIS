@@ -162,8 +162,21 @@ test('Left rail places 用户权益 and 开门红 toggle switch at bottom, and �
     CreationEnhancer.enhanceLeftRail();
 
     const acTab = ul.querySelector('.ws-account-rail-tab');
-    assert.ok(acTab, 'left rail must include 用户权益 tab');
-    assert.ok(acTab.innerHTML.includes('用户权益'));
+    assert.ok(acTab, 'left rail must include 用户中心 tab');
+    const acLabel = acTab.querySelector('p');
+    const acIcon = acTab.querySelector('.ws-rail-icon');
+    assert.ok(acLabel && acLabel.textContent === '用户中心');
+    assert.ok(acIcon && acIcon.innerHTML.includes('<svg'), 'left rail should render default svg icon when no avatar is set');
+
+    // When user has avatarUrl, left rail must show avatar image and CreationEnhancer must not hide it
+    AccountCenter._refreshLeftRailAccountTab({
+      user: { agentCode: 'CN12345' },
+      profile: { avatarUrl: 'https://example.com/avatar.png' }
+    });
+    CreationEnhancer.enhanceLeftRail();
+    const avatarImg = acTab.querySelector('.ws-rail-avatar');
+    assert.ok(avatarImg && avatarImg.getAttribute('src') === 'https://example.com/avatar.png', 'left rail must render avatar img when avatarUrl exists');
+    assert.ok(!avatarImg.classList.contains('ws-rail-native-icon-hidden'), 'CreationEnhancer must not hide .ws-rail-avatar');
 
     assert.equal(goodStartLi.querySelectorAll('.ws-rail-icon').length, 0, 'goodStart must not get standard rail icon');
     assert.ok(goodStartLi.querySelector('.ws-rail-switch-ui'), 'goodStart must render toggle switch UI');

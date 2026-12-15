@@ -6370,6 +6370,7 @@
 
           var nativeIcons = li.querySelectorAll('img, i, svg:not(.ws-rail-svg)');
           for (var j = 0; j < nativeIcons.length; j++) {
+            if (nativeIcons[j].classList && nativeIcons[j].classList.contains('ws-rail-avatar')) continue;
             if (nativeIcons[j].classList && !nativeIcons[j].classList.contains('ws-rail-native-icon-hidden')) {
               nativeIcons[j].classList.add('ws-rail-native-icon-hidden');
             }
