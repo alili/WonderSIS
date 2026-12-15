@@ -6685,6 +6685,11 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-premium"] .contain2 > .prev_next_
 }
 
 /* Step 3: 利益演示概览 (profitShowIndex.html / profitShowIndex-multiple.html) */
+html.ws-enabled.ws-overview-skipping[data-ws-page="step-overview"] body {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
 html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2,
 html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2.allContain {
   padding: 10px 24px 20px !important;

@@ -40,6 +40,24 @@
     return /(?:^|[?&])ws_(?:route|page)=policy-review(?:&|$)/i.test(search);
   }
 
+  function shouldSkipOverview(settings, page) {
+    if (!settings || !settings.enabled || settings.creationEnhance === false || page !== 'step-overview') return false;
+    try {
+      var ref = String((typeof document !== 'undefined' && document.referrer) || '').toLowerCase();
+      if (ref.indexOf('recommendation') !== -1 || ref.indexOf('profitdemo.html') !== -1) {
+        return false;
+      }
+      if (ref.indexOf('calculaedpremium') !== -1 || ref.indexOf('calculatedpremium') !== -1) {
+        return true;
+      }
+      if (typeof localStorage !== 'undefined' && localStorage) {
+        var ts = Number(localStorage.getItem('ws_skip_overview_ts') || 0);
+        if (ts > 0 && Date.now() - ts < 60 * 1000) return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+
   function applyEarlyFlags(settings) {
     var html = document.documentElement;
     if (!html) return;
@@ -47,6 +65,7 @@
     html.dataset.wsPage = page;
     html.classList.toggle('ws-enabled', Boolean(settings.enabled));
     html.classList.toggle('ws-theme-on', Boolean(settings.enabled && settings.modernTheme));
+    html.classList.toggle('ws-overview-skipping', shouldSkipOverview(settings, page));
     var isPoiRoute = Boolean(settings.enabled && settings.policyReview !== false && page !== 'login' && isPolicyReviewRoute());
     html.classList.toggle('ws-poi-open', isPoiRoute);
     if (html.dataset) {
@@ -89,7 +108,9 @@
         header.className = 'ws-loader-header';
         var title = document.createElement('span');
         title.className = 'ws-loader-title';
-        title.textContent = '页面加载中…';
+        title.textContent = document.documentElement && document.documentElement.classList && document.documentElement.classList.contains('ws-overview-skipping')
+          ? '正在计算保费并生成建议书…'
+          : '页面加载中…';
         var pctEl = document.createElement('span');
         pctEl.className = 'ws-loader-pct';
         pctEl.textContent = '0%';
@@ -173,18 +194,23 @@
   if (initial.enabled && typeof document !== 'undefined') {
     var loader = createTopLoader();
     window.__wsPageLoader = loader;
+    var isSkippingOverview = document.documentElement && document.documentElement.classList && document.documentElement.classList.contains('ws-overview-skipping');
     if (document.readyState === 'loading') {
-      loader.start(25, 10000);
+      loader.start(25, isSkippingOverview ? 12000 : 10000);
       document.addEventListener('DOMContentLoaded', function () {
         loader.set(78);
       }, { once: true });
       window.addEventListener('load', function () {
-        loader.done();
+        if (!document.documentElement.classList.contains('ws-overview-skipping')) {
+          loader.done();
+        }
       }, { once: true });
     } else if (document.readyState === 'interactive') {
-      loader.start(65, 8000);
+      loader.start(65, isSkippingOverview ? 10000 : 8000);
       window.addEventListener('load', function () {
-        loader.done();
+        if (!document.documentElement.classList.contains('ws-overview-skipping')) {
+          loader.done();
+        }
       }, { once: true });
     }
   }

@@ -5644,7 +5644,7 @@
 
     function shouldAutoSkipOverview() {
       var ref = String((typeof document !== 'undefined' && document.referrer) || '').toLowerCase();
-      if (ref.indexOf('recommendation') !== -1 || ref.indexOf('profitdemo') !== -1) {
+      if (ref.indexOf('recommendation') !== -1 || ref.indexOf('profitdemo.html') !== -1) {
         try {
           if (typeof localStorage !== 'undefined' && localStorage) {
             localStorage.removeItem('ws_skip_overview_ts');
@@ -5695,19 +5695,83 @@
       return null;
     }
 
+    function revealOverviewOnAbort() {
+      if (typeof document !== 'undefined' && document.documentElement && document.documentElement.classList) {
+        document.documentElement.classList.remove('ws-overview-skipping');
+      }
+      if (typeof window !== 'undefined' && window.__wsPageLoader && typeof window.__wsPageLoader.done === 'function') {
+        window.__wsPageLoader.done();
+      }
+    }
+
+    function isOverviewBenefitReady() {
+      if (typeof window !== 'undefined') {
+        if (window.zhaohui === false) return false;
+        if (Array.isArray(window.saveRecommendationDataList) && window.saveRecommendationDataList.length > 0) {
+          return window.saveRecommendationDataList.every(function (item) {
+            return item && item.calculateBenefitA && item.calculateBenefitA.proposalId;
+          });
+        }
+        if (window.saveRecommendationData && typeof window.saveRecommendationData === 'object') {
+          return Boolean(window.saveRecommendationData.calculateBenefitA && window.saveRecommendationData.calculateBenefitA.proposalId);
+        }
+      }
+      try {
+        if (typeof localStorage !== 'undefined' && localStorage) {
+          var rawList = localStorage.getItem('saveRecommendationDataList');
+          if (rawList) {
+            var parsedList = JSON.parse(rawList);
+            if (Array.isArray(parsedList) && parsedList.length > 0) {
+              return parsedList.every(function (item) {
+                return item && item.calculateBenefitA && item.calculateBenefitA.proposalId;
+              });
+            }
+          }
+          var rawSingle = localStorage.getItem('saveRecommendationData');
+          if (rawSingle) {
+            var parsedSingle = JSON.parse(rawSingle);
+            if (parsedSingle && typeof parsedSingle === 'object') {
+              return Boolean(parsedSingle.calculateBenefitA && parsedSingle.calculateBenefitA.proposalId);
+            }
+          }
+        }
+      } catch (e) {}
+      return true;
+    }
+
+    function hasBlockingOverviewLayer() {
+      if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return false;
+      return Boolean(document.querySelector('.layui-layer-dialog, .layui-layer-page:not(.ws-hidden)'));
+    }
+
     function tryAutoSkipOverview() {
       if (rootEl.dataset && rootEl.dataset.wsOverviewAutoSkipped === '1') return true;
-      if (!shouldAutoSkipOverview()) return true;
+      if (!shouldAutoSkipOverview()) {
+        revealOverviewOnAbort();
+        return true;
+      }
+      if (hasBlockingOverviewLayer() || (typeof window !== 'undefined' && window.zhaohui === false)) {
+        revealOverviewOnAbort();
+        return false;
+      }
+      if (!isOverviewBenefitReady()) {
+        return false;
+      }
       var nextBtn = findOverviewNextButton(document.body || rootEl);
       if (!nextBtn || typeof nextBtn.click !== 'function') return false;
 
       if (rootEl.dataset) rootEl.dataset.wsOverviewAutoSkipped = '1';
+      if (typeof document !== 'undefined' && document.documentElement && document.documentElement.classList) {
+        document.documentElement.classList.add('ws-overview-skipping');
+      }
       try {
         if (typeof localStorage !== 'undefined' && localStorage) {
           localStorage.removeItem('ws_skip_overview_ts');
         }
       } catch (e) {}
-      toast('正在为您直接生成建议书…', 'info');
+      if (typeof window !== 'undefined' && window.__wsPageLoader && typeof window.__wsPageLoader.set === 'function') {
+        window.__wsPageLoader.set(90);
+      }
       var t = setTimeout(function () {
         nextBtn.click();
       }, 60);
@@ -5715,18 +5779,34 @@
       return true;
     }
 
-    if (!tryAutoSkipOverview() && typeof MutationObserver !== 'undefined' && document.body && !document.body.dataset.wsOverviewSkipObserver) {
-      document.body.dataset.wsOverviewSkipObserver = '1';
-      var skipObs = new MutationObserver(function () {
+    if (!tryAutoSkipOverview()) {
+      var skipStartedAt = Date.now();
+      var pollTimer = setInterval(function () {
         if (tryAutoSkipOverview()) {
-          skipObs.disconnect();
+          clearInterval(pollTimer);
+        } else if (Date.now() - skipStartedAt > 10000) {
+          clearInterval(pollTimer);
+          revealOverviewOnAbort();
         }
-      });
-      skipObs.observe(document.body, { childList: true, subtree: true });
-      var timeoutTimer = setTimeout(function () {
-        skipObs.disconnect();
-      }, 5000);
-      if (timeoutTimer && typeof timeoutTimer.unref === 'function') timeoutTimer.unref();
+      }, 80);
+      if (pollTimer && typeof pollTimer.unref === 'function') pollTimer.unref();
+
+      if (typeof MutationObserver !== 'undefined' && document.body && !document.body.dataset.wsOverviewSkipObserver) {
+        document.body.dataset.wsOverviewSkipObserver = '1';
+        var skipObs = new MutationObserver(function () {
+          if (tryAutoSkipOverview()) {
+            skipObs.disconnect();
+            clearInterval(pollTimer);
+          }
+        });
+        skipObs.observe(document.body, { childList: true, subtree: true });
+        var timeoutTimer = setTimeout(function () {
+          skipObs.disconnect();
+          clearInterval(pollTimer);
+          revealOverviewOnAbort();
+        }, 10000);
+        if (timeoutTimer && typeof timeoutTimer.unref === 'function') timeoutTimer.unref();
+      }
     }
   }
 

@@ -1124,3 +1124,69 @@ test('CreationEnhancer._enhanceProductExpress hides favorites and 仅看收藏 f
     global.WonderSIS = prevWS;
   }
 });
+
+test('CreationEnhancer._enhanceOverviewStep waits for calculateBenefitA before clicking 生成建议书 and hides overview via early-init', async () => {
+  const prevDoc = global.document;
+  const prevWin = global.window;
+  const prevLS = global.localStorage;
+
+  const { doc, setBodyChildren } = (() => {
+    const d = setupProductExpressDom().doc;
+    return { doc: d, setBodyChildren: () => {} };
+  })();
+  void setBodyChildren;
+
+  doc.referrer = 'https://m.aia.com.cn/NewSIS/SIS/web/calculaedPremium/calculaedPremium_1_multiple_all.html';
+  doc.readyState = 'complete';
+  const contain = doc.createElement('div');
+  contain.className = 'contain2';
+  const btnWrap = doc.createElement('div');
+  btnWrap.className = 'prev_next_btn';
+  const buildBtn = doc.createElement('a');
+  buildBtn.className = 'buildProposal';
+  buildBtn.textContent = '生成建议书';
+  let buildClicks = 0;
+  buildBtn.click = () => { buildClicks += 1; };
+  btnWrap.appendChild(buildBtn);
+  contain.appendChild(btnWrap);
+  doc.body.appendChild(contain);
+
+  const lsMap = new Map([
+    ['ws_skip_overview_ts', String(Date.now())],
+    ['saveRecommendationDataList', JSON.stringify([{ proposalId: 'P1' }])]
+  ]);
+  global.document = doc;
+  global.window = {
+    location: { pathname: '/NewSIS/SIS/web/profitDemo/profitShowIndex-multiple.html' },
+    zhaohui: true,
+    saveRecommendationDataList: [{ proposalId: 'P1' }]
+  };
+  global.localStorage = {
+    getItem: (k) => (lsMap.has(k) ? lsMap.get(k) : null),
+    setItem: (k, v) => lsMap.set(k, String(v)),
+    removeItem: (k) => lsMap.delete(k)
+  };
+
+  try {
+    // 1. early-init 在 step-overview + calculaedPremium referrer 时应立即可见隐藏标记 ws-overview-skipping
+    const earlyCode = fs.readFileSync(path.join(ROOT, 'src/content/early-init.js'), 'utf8');
+    const cssTheme = fs.readFileSync(path.join(ROOT, 'src/styles/wondersis-theme.css'), 'utf8');
+    assert.ok(earlyCode.includes('ws-overview-skipping'), 'early-init must mark ws-overview-skipping');
+    assert.ok(cssTheme.includes('html.ws-enabled.ws-overview-skipping[data-ws-page="step-overview"] body'), 'CSS must hide overview body while skipping');
+
+    // 2. calculateBenefitA 未就绪前，不应提前点击生成建议书
+    CreationEnhancer._enhanceOverviewStep();
+    await new Promise((r) => setTimeout(r, 100));
+    assert.equal(buildClicks, 0, 'must wait until calculateBenefitA is populated');
+
+    // 3. calculateBenefitA 就绪后，自动点击生成建议书
+    global.window.saveRecommendationDataList[0].calculateBenefitA = { proposalId: 'P1', benefitList: [] };
+    lsMap.set('saveRecommendationDataList', JSON.stringify(global.window.saveRecommendationDataList));
+    await new Promise((r) => setTimeout(r, 180));
+    assert.equal(buildClicks, 1, 'must auto-click 生成建议书 once calculateBenefitA is ready');
+  } finally {
+    global.document = prevDoc;
+    global.window = prevWin;
+    global.localStorage = prevLS;
+  }
+});
