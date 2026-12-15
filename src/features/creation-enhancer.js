@@ -2777,6 +2777,21 @@
             return;
           }
 
+          if (!li.dataset.wsLastExpressBound && typeof li.addEventListener === 'function') {
+            li.dataset.wsLastExpressBound = '1';
+            li.addEventListener('click', function () {
+              try {
+                if (typeof localStorage !== 'undefined' && localStorage) {
+                  localStorage.setItem('ws_last_express_product_v1', JSON.stringify({
+                    code: info.code,
+                    name: info.titleText,
+                    ts: Date.now()
+                  }));
+                }
+              } catch (e) {}
+            });
+          }
+
           validLis.push(li);
           if (activeTabName && info.titleText) {
             cachedProductsForTab.push({ code: info.code, name: info.titleText });
@@ -5996,11 +6011,92 @@
       }
     }
 
+    function isPersonalPensionCard(card) {
+      if (!card) return false;
+      var titleEl = card.querySelector('.jsbfTitle .planName');
+      var nameEl = card.querySelector('td[rel="mainRisksName"]');
+      var codeEl = card.querySelector('td[rel="mainRisksCode"]');
+      var text = [
+        titleEl ? titleEl.textContent : '',
+        nameEl ? nameEl.textContent : '',
+        codeEl ? codeEl.textContent : ''
+      ].join(' ');
+      if (/个人养老金|优享未来|优享年年|利享年年/.test(text)) {
+        return true;
+      }
+      try {
+        if (typeof localStorage !== 'undefined' && localStorage) {
+          var directRaw = localStorage.getItem('directData');
+          if (directRaw) {
+            var d = JSON.parse(directRaw);
+            if (d && (d.optionalCode === 'G_PPB' || d.productCode === 'G_PPB' || /个人养老金/.test(String(d.productName || d.optionalName || '')))) {
+              return true;
+            }
+          }
+          var lastRaw = localStorage.getItem('ws_last_express_product_v1');
+          if (lastRaw) {
+            var last = JSON.parse(lastRaw);
+            if (last && (!last.ts || Date.now() - Number(last.ts) < 30 * 60 * 1000)) {
+              if (last.code === 'G_PPB' || /个人养老金/.test(String(last.name || ''))) {
+                return true;
+              }
+            }
+          }
+        }
+      } catch (e) {}
+      return false;
+    }
+
+    function findCardPremiumInput(card) {
+      if (!card) return null;
+      var direct = card.querySelector('td[rel="mainRiskspreniumEnable"] input:not([type="hidden"]):not([type="radio"]):not([type="checkbox"]):not([disabled]):not([readonly])');
+      if (direct) return direct;
+      var byId = card.querySelector('input[id^="baofei"]:not([type="hidden"]):not([disabled]):not([readonly])');
+      if (byId) return byId;
+      var tables = card.querySelectorAll('table');
+      for (var ti = 0; ti < tables.length; ti++) {
+        var tbl = tables[ti];
+        var ths = tbl.querySelectorAll('thead th, tr:first-child th');
+        var premIdx = -1;
+        for (var hi = 0; hi < ths.length; hi++) {
+          if (/保费/.test(String(ths[hi].textContent || ''))) {
+            premIdx = hi;
+            break;
+          }
+        }
+        if (premIdx !== -1) {
+          var rows = tbl.querySelectorAll('tbody tr, tr');
+          for (var ri = 0; ri < rows.length; ri++) {
+            var cells = rows[ri].cells || rows[ri].querySelectorAll('td');
+            if (cells && cells[premIdx]) {
+              var inp = cells[premIdx].querySelector('input:not([type="hidden"]):not([type="radio"]):not([type="checkbox"]):not([disabled]):not([readonly])');
+              if (inp) return inp;
+            }
+          }
+        }
+      }
+      return null;
+    }
+
+    function maybeAutoFillPersonalPensionPremium(card) {
+      if (!card || card.dataset.wsPensionDefaultApplied === '1') return;
+      if (!isPersonalPensionCard(card)) return;
+      var premInput = findCardPremiumInput(card);
+      if (!premInput) return;
+      var rawVal = String(premInput.value || '').replace(/[,，\s]/g, '').trim();
+      var numVal = rawVal ? Number(rawVal) : 0;
+      if (!rawVal || (Number.isFinite(numVal) && numVal === 0)) {
+        card.dataset.wsPensionDefaultApplied = '1';
+        setInputValue(premInput, '12000');
+      }
+    }
+
     function bindPlanCards() {
       tagPremiumToolButtons(rootEl);
       var cards = document.querySelectorAll('#multipleJsbf .panel.product_table, .contain2 > .panel.product_table');
       var badgeIdx = 0;
       cards.forEach(function (card) {
+        maybeAutoFillPersonalPensionPremium(card);
         var calcBtn = card.querySelector('a[onclick*="stepOneEventMoney"]');
         if (!calcBtn) return;
 
@@ -6444,6 +6540,7 @@
     _syncMyCustomersState: syncMyCustomersState,
     _enhanceProductExpress: enhanceProductExpress,
     _syncProductExpressState: syncProductExpressState,
+    _enhancePremiumStep: enhancePremiumStep,
     _hydrateCustomerProposalCounts: hydrateCustomerProposalCounts,
     _resetMyCustomersCacheForTest: resetMyCustomersCacheForTest,
     _applyQuickProposalOnCustomer: applyQuickProposalOnCustomer,

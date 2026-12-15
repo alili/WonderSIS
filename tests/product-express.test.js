@@ -191,7 +191,14 @@ function createFakeElement(tagName, ownerDocument) {
 function setupProductExpressDom() {
   const doc = {
     body: null,
-    createElement: (tag) => createFakeElement(tag, doc),
+    createElement: (tag) => {
+      const el = createFakeElement(tag, doc);
+      el.removeAttribute = (k) => { delete el[k]; el.attributes?.delete?.(k); };
+      el.insertAdjacentElement = (pos, newEl) => {
+        if (el.parentNode) el.parentNode.insertBefore(newEl, el);
+      };
+      return el;
+    },
     createTextNode: (txt) => ({ nodeType: 3, textContent: String(txt), parentNode: null, children: [] }),
     getElementById: (id) => doc.body.querySelector('#' + id),
     querySelector: (sel) => doc.body.querySelector(sel),
@@ -628,5 +635,107 @@ test('CreationEnhancer._enhanceProductExpress expands multi-tab sections, toggle
     assert.equal(li1.classList.contains('ws-card-hidden'), false);
   } finally {
     global.localStorage = prevLS;
+  }
+});
+
+test('CreationEnhancer._enhancePremiumStep auto-fills 12000 premium for personal pension products when empty or zero', () => {
+  const doc = {
+    body: null,
+    createElement: (tag) => {
+      const el = createFakeElement(tag, doc);
+      el.removeAttribute = (k) => { delete el[k]; el.attributes?.delete?.(k); };
+      el.insertAdjacentElement = (pos, newEl) => {
+        if (el.parentNode) el.parentNode.insertBefore(newEl, el);
+      };
+      return el;
+    },
+    createTextNode: (txt) => ({ nodeType: 3, textContent: String(txt), parentNode: null, children: [] }),
+    getElementById: (id) => doc.body.querySelector('#' + id),
+    querySelector: (sel) => doc.body.querySelector(sel),
+    querySelectorAll: (sel) => doc.body.querySelectorAll(sel)
+  };
+  doc.body = createFakeElement('body', doc);
+
+  const contain = doc.createElement('div');
+  contain.className = 'contain2';
+  doc.body.appendChild(contain);
+
+  const multi = doc.createElement('div');
+  multi.id = 'multipleJsbf';
+  contain.appendChild(multi);
+
+  function buildCard(id, planName, mainName, premVal) {
+    const card = doc.createElement('div');
+    card.className = 'panel product_table';
+    card.id = id;
+    const titleBox = doc.createElement('div');
+    titleBox.className = 'jsbfTitle';
+    const pn = doc.createElement('span');
+    pn.className = 'planName';
+    pn.textContent = planName;
+    titleBox.appendChild(pn);
+    card.appendChild(titleBox);
+
+    const tdName = doc.createElement('td');
+    tdName.setAttribute('rel', 'mainRisksName');
+    tdName.textContent = mainName;
+    card.appendChild(tdName);
+
+    const tdPrem = doc.createElement('td');
+    tdPrem.setAttribute('rel', 'mainRiskspreniumEnable');
+    const inp = doc.createElement('input');
+    inp.type = 'text';
+    inp.id = 'baofeiId_' + id;
+    inp.value = premVal;
+    let inputEvents = 0;
+    inp.addEventListener('input', () => { inputEvents += 1; });
+    inp._getInputEvents = () => inputEvents;
+    tdPrem.appendChild(inp);
+    card.appendChild(tdPrem);
+
+    const calcBtn = doc.createElement('a');
+    calcBtn.setAttribute('onclick', 'stepOneEventMoney(0)');
+    calcBtn.textContent = '计算保费';
+    calcBtn.insertAdjacentElement = (pos, el) => card.insertBefore(el, calcBtn);
+    card.appendChild(calcBtn);
+    multi.appendChild(card);
+    return { card, inp };
+  }
+
+  const pensionEmpty = buildCard('c0', '>利享年年2026年金保险（分红型）', '主险:>利享年年2026年金保险（分红型）', '');
+  const pensionExisting = buildCard('c1', '>优享未来（2025）A款', '主险:>优享未来（2025）A款', '20000');
+  const normalCard = buildCard('c2', '>传世盈佳终身寿险', '主险:>传世盈佳终身寿险', '');
+
+  const prevDoc = global.document;
+  const prevWin = global.window;
+  const prevLS = global.localStorage;
+  const prevMO = global.MutationObserver;
+  const lsMap = new Map();
+  global.document = doc;
+  global.window = { location: { pathname: '/NewSIS/SIS/web/calculaedPremium/calculaedPremium_1_multiple_all.html' } };
+  global.MutationObserver = function () { return { observe() {}, disconnect() {} }; };
+  global.localStorage = {
+    getItem: (k) => (lsMap.has(k) ? lsMap.get(k) : null),
+    setItem: (k, v) => lsMap.set(k, String(v)),
+    removeItem: (k) => lsMap.delete(k)
+  };
+
+  try {
+    CreationEnhancer._enhancePremiumStep();
+    assert.equal(pensionEmpty.inp.value, '12000', 'empty personal pension premium must be auto-filled to 12000');
+    assert.equal(pensionEmpty.inp._getInputEvents(), 1, 'auto-fill must dispatch input event');
+    assert.equal(pensionExisting.inp.value, '20000', 'existing non-zero premium must not be overwritten');
+    assert.equal(normalCard.inp.value, '', 'non-pension product must remain empty');
+
+    // Also test directData optionalCode === G_PPB matching
+    lsMap.set('directData', JSON.stringify({ optionalCode: 'G_PPB' }));
+    const expressGppb = buildCard('c3', '>其他养老产品', '主险:>其他养老产品', '0');
+    CreationEnhancer._enhancePremiumStep();
+    assert.equal(expressGppb.inp.value, '12000', 'G_PPB directData product must auto-fill 12000 when zero');
+  } finally {
+    global.document = prevDoc;
+    global.window = prevWin;
+    global.localStorage = prevLS;
+    global.MutationObserver = prevMO;
   }
 });
