@@ -2796,14 +2796,31 @@
           var anchorNodes = nativeList.querySelectorAll ? nativeList.querySelectorAll('a') : [];
           if (anchorNodes && anchorNodes.length > 0) {
             candidates = Array.prototype.slice.call(anchorNodes);
-          } else if (nativeList.children && nativeList.children.length > 0) {
-            Array.prototype.forEach.call(nativeList.children, function (child) {
-              if (!child || isHiddenNode(child)) return;
-              if (child.tagName === 'UL' || child.tagName === 'OL') return;
-              candidates.push(child);
-            });
-          } else if (nativeList.querySelectorAll) {
-            candidates = Array.prototype.slice.call(nativeList.querySelectorAll('div, p'));
+          } else {
+            // Unwrap single wrapper container(s) (e.g. .userCustomerListCss > div > div*N)
+            var container = nativeList;
+            var depth = 0;
+            while (
+              container &&
+              container.children &&
+              container.children.length === 1 &&
+              container.children[0] &&
+              container.children[0].children &&
+              container.children[0].children.length > 0 &&
+              depth < 4
+            ) {
+              container = container.children[0];
+              depth++;
+            }
+            if (container && container.children && container.children.length > 0) {
+              Array.prototype.forEach.call(container.children, function (child) {
+                if (!child || isHiddenNode(child)) return;
+                if (child.tagName === 'UL' || child.tagName === 'OL') return;
+                candidates.push(child);
+              });
+            } else if (nativeList.querySelectorAll) {
+              candidates = Array.prototype.slice.call(nativeList.querySelectorAll('div, p'));
+            }
           }
         }
 

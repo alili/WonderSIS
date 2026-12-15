@@ -4499,12 +4499,12 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .ws-customer-suggest-d
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .ws-customer-suggest-label {
-  flex: 0 0 auto !important;
-  font-size: 12px !important;
+  flex: 1 0 100% !important;
+  font-size: 11.5px !important;
   font-weight: 600 !important;
-  line-height: 26px !important;
+  line-height: 1.3 !important;
   color: var(--ws-text-secondary) !important;
-  margin-right: 2px !important;
+  margin: 0 !important;
   white-space: nowrap !important;
 }
 

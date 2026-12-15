@@ -789,7 +789,23 @@ test('CreationEnhancer._setupInlineCustomerSuggestions mirrors native suggestion
     const css = fs.readFileSync(path.join(ROOT, 'src/styles/wondersis-theme.css'), 'utf8');
     assert.ok(css.includes('.ws-customer-suggest-div') && css.includes('flex-wrap: wrap !important;'), 'suggest container must wrap chips cleanly');
     assert.ok(css.includes('.ws-customer-suggest-chip') && css.includes('white-space: normal !important;'), 'suggest chips must allow wrapping long customer text');
-    await new Promise(r => setTimeout(r, 45));
+    assert.ok(css.includes('.ws-customer-suggest-label') && css.includes('flex: 1 0 100% !important;'), 'suggest label must sit on its own row above wrapped chips');
+
+    // Also verify nested single-wrapper div structure (.userCustomerListCss > div.inner > div*2) unwraps into 2 separate chips
+    nativeList.innerHTML = '';
+    nativeList.children.length = 0;
+    const innerWrap = makeEl('div', 'inner-wrap');
+    const rowA = makeEl('div', '');
+    rowA.textContent = '王五 1991-03-04';
+    const rowB = makeEl('div', '');
+    rowB.textContent = '赵六 1985-08-19';
+    innerWrap.appendChild(rowA);
+    innerWrap.appendChild(rowB);
+    nativeList.appendChild(innerWrap);
+    CreationEnhancer._setupInlineCustomerSuggestions();
+    assert.equal(boxEl.children.length, 3, 'single wrapper div must unwrap into 2 separate customer chips');
+    assert.equal(boxEl.children[1].textContent, '王五 1991-03-04');
+    assert.equal(boxEl.children[2].textContent, '赵六 1985-08-19');
   } finally {
     global.document = origDocument;
     global.MutationObserver = origMutationObserver;
