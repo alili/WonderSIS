@@ -8686,12 +8686,22 @@ html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] body:has(.multipleTab)
 
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] body:has(.multipleTab) #newContain,
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] body:has(.multipleTab) #newContain.contain.widthContain.allContain {
-  padding-top: 120px !important;
+  padding-top: 108px !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] body:has(.multipleTab) #newContain.ws-has-sticky-disclaimer,
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] body:has(.multipleTab) #newContain.contain.widthContain.allContain.ws-has-sticky-disclaimer {
-  padding-top: 160px !important;
+  padding-top: 146px !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 {
+  margin-top: 0 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .ws-native-title-hidden,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .ws-native-age-search-hidden,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId .newTitle.title.martop15 {
+  display: none !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .page1:has(#nojtxId),

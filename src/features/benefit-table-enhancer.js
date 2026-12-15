@@ -2061,6 +2061,33 @@
     window.addEventListener('resize', onResize, { passive: true });
   }
 
+  function hideNativeRedundantChrome(lyysRoot) {
+    if (!lyysRoot || typeof lyysRoot.querySelectorAll !== 'function') return;
+    lyysRoot.querySelectorAll('.newTitle.title.martop15').forEach(function (el) {
+      if (el && el.classList) el.classList.add('ws-native-title-hidden');
+    });
+    var ageInputs = lyysRoot.querySelectorAll('input[placeholder*="精准利益"], input[placeholder*="连续输入年龄"]');
+    ageInputs.forEach(function (inp) {
+      if (!inp || (inp.closest && inp.closest('.ws-analytics-suite, .ws-table-toolbar'))) return;
+      var cur = inp.parentElement;
+      var targetRow = cur;
+      while (cur && cur !== lyysRoot) {
+        var cls = String(cur.className || '');
+        if (cur.id === 'lyysTableId' || cur.id === 'bzlybgId' || cur.id === 'newContain' ||
+            /\bin-content\b/.test(cls) || /mylycx_/.test(cls)) {
+          break;
+        }
+        targetRow = cur;
+        var hasBtn = Boolean(cur.querySelector && cur.querySelector('button, a, input[type="button"]'));
+        if (hasBtn) break;
+        cur = cur.parentElement;
+      }
+      if (targetRow && targetRow.classList) {
+        targetRow.classList.add('ws-native-age-search-hidden');
+      }
+    });
+  }
+
   function autoExpandCollapsedBenefitSections(lyysRoot) {
     if (!lyysRoot || typeof lyysRoot.querySelectorAll !== 'function') return false;
     var sections = lyysRoot.querySelectorAll('.in-content');
@@ -2159,6 +2186,7 @@
 
     var lyysRoot = document.getElementById('lyysTableId') || document.getElementById('bzlybgId') || document;
     if (lyysRoot && (!lyysRoot.style || lyysRoot.style.display !== 'none')) {
+      hideNativeRedundantChrome(lyysRoot);
       autoExpandCollapsedBenefitSections(lyysRoot);
     }
     var candidates = collectBenefitTableCandidates(lyysRoot);

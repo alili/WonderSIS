@@ -1026,3 +1026,50 @@ test('BenefitTableEnhancer auto-expands collapsed .in-content sections with .zk 
   await new Promise(function (r) { setTimeout(r, 40); });
   assert.equal(zkClicks, 1, 'must auto-click .zk once to expand lazy-collapsed benefit section');
 });
+
+test('BenefitTableEnhancer hides native redundant title and age search bar without hiding .in-content', function () {
+  setupMockDocument();
+  BenefitTableEnhancer._resetDockControllerForTest();
+
+  var titleEl = { classList: makeClassList('newTitle title martop15') };
+  var queryBtn = { tagName: 'BUTTON', textContent: '查询' };
+  var ageInput = {
+    tagName: 'INPUT',
+    closest: function () { return null; },
+    parentElement: null
+  };
+  var searchRow = {
+    className: 'search-row',
+    classList: makeClassList('search-row'),
+    parentElement: null,
+    querySelector: function (sel) { return sel.indexOf('button') !== -1 ? queryBtn : null; }
+  };
+  ageInput.parentElement = searchRow;
+  var inContent = {
+    className: 'in-content',
+    classList: makeClassList('in-content'),
+    parentElement: null
+  };
+  searchRow.parentElement = inContent;
+
+  var lyysRoot = {
+    id: 'lyysTableId',
+    style: { display: 'block' },
+    querySelectorAll: function (sel) {
+      if (sel === '.newTitle.title.martop15') return [titleEl];
+      if (sel.indexOf('精准利益') !== -1) return [ageInput];
+      return [];
+    }
+  };
+  inContent.parentElement = lyysRoot;
+
+  global.document.getElementById = function (id) { return id === 'lyysTableId' ? lyysRoot : null; };
+  global.document.querySelector = function () { return null; };
+  global.document.querySelectorAll = function () { return []; };
+  global.document.addEventListener = function () {};
+
+  BenefitTableEnhancer.init({ enabled: true, tableAnalytics: true, modernTheme: true });
+  assert.equal(titleEl.classList.contains('ws-native-title-hidden'), true);
+  assert.equal(searchRow.classList.contains('ws-native-age-search-hidden'), true);
+  assert.equal(inContent.classList.contains('ws-native-age-search-hidden'), false);
+});
