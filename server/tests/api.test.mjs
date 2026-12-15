@@ -985,3 +985,15 @@ test('iPad OTA update manifest and asset endpoints serve R2 overrides and enforc
   const badRes2 = await req('GET', '/api/v1/app/ipad/asset/server/src/app.ts');
   assert.equal(badRes2.status, 400);
 });
+
+test('GET / renders WonderSIS official homepage HTML with features, pricing, privacy, and install guide', async () => {
+  const { req } = createTestHarness();
+  const res = await req('GET', '/');
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get('content-type') || '', /text\/html/);
+  assert.equal(res.data.includes('WonderSIS'), true);
+  assert.equal(res.data.includes('私人银行级'), true);
+  assert.equal(res.data.includes('本系统不上传任何客户隐私信息到服务器，所有计算均依赖官方接口和互联网公开信息'), true);
+  assert.equal(res.data.includes('精英会员') && res.data.includes('销冠会员'), true);
+  assert.equal(res.data.includes('https://github.com/alili/WonderSIS'), true);
+});

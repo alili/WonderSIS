@@ -33,6 +33,7 @@ import {
   queryWechatPayOrder,
 } from './lib/wechatPay.ts';
 import { renderAdminPageHtml } from './adminHtml.ts';
+import { renderHomePageHtml } from './homeHtml.ts';
 
 type Variables = {
   userId: string;
@@ -165,6 +166,12 @@ export function createApp() {
   }
 
   // 健康检查
+  app.get('/', (c) => {
+    return c.html(renderHomePageHtml(), 200, {
+      'Cache-Control': 'public, max-age=300',
+    });
+  });
+
   app.get('/api/v1/health', (c) => {
     return c.json({
       ok: true,
