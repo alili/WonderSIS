@@ -1195,7 +1195,14 @@
     ].join('');
   }
 
+  function isAppleIapMode() {
+    var client = getClient();
+    return Boolean(client && typeof client.isAppleIAPAvailable === 'function' && client.isAppleIAPAvailable());
+  }
+
   function renderSubscriptionTab(snap) {
+    var useIap = isAppleIapMode();
+    var payPrefix = useIap ? 'App 内购 ¥' : '微信直付 ¥';
     var catItems = (uiState.catalog && uiState.catalog.items) || [];
     var allSubs = catItems.filter(function (i) { return i.category === 'subscription'; });
     var directSubs = allSubs.filter(function (plan) { return Number(plan.amountFen || 0) > 0; });
@@ -1236,7 +1243,7 @@
         '<div class="ws-ac-muted" style="font-size:11.5px;">或 ' + pointsPrice.toLocaleString() + ' 积分兑换</div>',
         '</div>',
         '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">',
-        '<button type="button" class="ws-ac-btn ws-ac-btn-gold ws-ac-btn-sm ws-ac-direct-pay" data-pkg="' + esc(plan.code) + '">微信直付 ¥' + directYuan + '</button>',
+        '<button type="button" class="ws-ac-btn ws-ac-btn-gold ws-ac-btn-sm ws-ac-direct-pay" data-pkg="' + esc(plan.code) + '">' + payPrefix + directYuan + '</button>',
         renderPointsRedeemBtn(userPoints, pointsPrice, 'ws-ac-btn-sm', 'ws-ac-buy-sub', 'data-plan="' + esc(plan.code) + '"', '积分开通', plan.name),
         '</div>',
         '</div>',
@@ -1257,9 +1264,12 @@
       '<div id="wsAcSubscriptionBlock" class="ws-ac-card">',
       '<div class="ws-ac-card-title">',
       '<span>订阅方案</span>',
+      '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">',
+      (useIap ? '<button type="button" id="wsAcRestoreIapBtn" class="ws-ac-btn ws-ac-btn-ghost ws-ac-btn-xs">恢复购买</button>' : ''),
       '<div class="ws-ac-cycle-switch" role="group" aria-label="订阅计费周期">',
       '<button type="button" class="ws-ac-cycle-btn' + (cycle === 'monthly' ? ' active' : '') + '" data-cycle="monthly">按月付费</button>',
       '<button type="button" class="ws-ac-cycle-btn' + (cycle === 'yearly' ? ' active' : '') + '" data-cycle="yearly">按年付费 <span class="ws-ac-cycle-save">省28%</span></button>',
+      '</div>',
       '</div>',
       '</div>',
       '<div class="ws-ac-grid-2">' + plansHtml + '</div>',
@@ -1290,6 +1300,8 @@
   }
 
   function renderTeamPacksCatalogBlock(snap) {
+    var useIap = isAppleIapMode();
+    var payPrefix = useIap ? 'App 内购 ¥' : '微信直付 ¥';
     var catItems = (uiState.catalog && uiState.catalog.items) || [];
     var packDefs = catItems.filter(function (i) { return i.category === 'pack'; });
     var directPacks = packDefs.filter(function (pk) { return Number(pk.amountFen || 0) > 0; });
@@ -1309,7 +1321,7 @@
         '<div class="ws-ac-sku-foot is-stacked">',
         '<div class="ws-ac-sku-price-row"><strong class="ws-ac-sku-price">¥' + directYuan + '</strong><span class="ws-ac-muted" style="font-size:11.5px;white-space:nowrap;">或 ' + Number(pk.pointsPrice || 0).toLocaleString() + ' 积分</span></div>',
         '<div class="ws-ac-sku-actions is-grid-2">',
-        '<button type="button" class="ws-ac-btn ws-ac-btn-gold ws-ac-btn-xs ws-ac-direct-pay" data-pkg="' + esc(pk.code) + '" data-kind="pack">微信直付 ¥' + directYuan + '</button>',
+        '<button type="button" class="ws-ac-btn ws-ac-btn-gold ws-ac-btn-xs ws-ac-direct-pay" data-pkg="' + esc(pk.code) + '" data-kind="pack">' + payPrefix + directYuan + '</button>',
         renderPointsRedeemBtn(userPoints, pk.pointsPrice, 'ws-ac-btn-xs', 'ws-ac-buy-pack', 'data-pack="' + esc(pk.code) + '"', '积分兑换', pk.name),
         '</div>',
         '</div></div>'
@@ -1857,6 +1869,18 @@
 
     function startWechatOrderFlow(btn, pkg, opts) {
       btn.disabled = true;
+      if (isAppleIapMode() && typeof client.purchaseAppleIAP === 'function') {
+        client.purchaseAppleIAP(pkg).then(function (res) {
+          if (res && res.snapshot) uiState.snapshot = res.snapshot;
+          toast('购买成功，权益已到账！', 'success');
+          return ensureLoadedData().then(renderView);
+        }).catch(function (err) {
+          btn.disabled = false;
+          if (err && err.cancelled) return;
+          toast((err && err.message) || 'Apple 内购失败', 'error');
+        });
+        return;
+      }
       client.createWechatOrder(pkg, opts).then(function (res) {
         uiState.activeWechatOrder = res;
         renderView();
@@ -1897,6 +1921,24 @@
         startWechatOrderFlow(btn, pkg, null);
       });
     });
+
+    var restoreIapBtn = overlay.querySelector('#wsAcRestoreIapBtn');
+    if (restoreIapBtn && client && typeof client.restoreAppleIAP === 'function') {
+      restoreIapBtn.addEventListener('click', function () {
+        restoreIapBtn.disabled = true;
+        restoreIapBtn.textContent = '正在恢复...';
+        client.restoreAppleIAP().then(function (res) {
+          if (res && res.snapshot) uiState.snapshot = res.snapshot;
+          var cnt = Number((res && res.restoredCount) || 0);
+          toast(cnt > 0 ? ('已恢复 ' + cnt + ' 笔购买权益！') : '暂无需要恢复的购买记录', cnt > 0 ? 'success' : 'info');
+          return ensureLoadedData().then(renderView);
+        }).catch(function (err) {
+          restoreIapBtn.disabled = false;
+          restoreIapBtn.textContent = '恢复购买';
+          toast((err && err.message) || '恢复购买失败', 'error');
+        });
+      });
+    }
 
     var sandboxBtn = overlay.querySelector('#wsAcSandboxPayBtn');
     if (sandboxBtn && client && uiState.activeWechatOrder) {

@@ -29,6 +29,7 @@ struct WebViewContainer: UIViewRepresentable {
         contentController.add(context.coordinator, name: "wsDownload")
         contentController.add(context.coordinator, name: "wsPolicyReview")
         contentController.add(context.coordinator, name: "wsAccountCenter")
+        contentController.add(context.coordinator, name: "wsAppleIAP")
         contentController.add(context.coordinator, name: "wsAccountSync")
         contentController.add(context.coordinator, name: "wsExpressProducts")
         Self.injectWonderSISScripts(into: contentController, settings: settings)
@@ -326,6 +327,51 @@ struct WebViewContainer: UIViewRepresentable {
                 return
             }
 
+            if message.name == "wsAppleIAP",
+               let body = message.body as? [String: Any],
+               let action = body["action"] as? String {
+                let requestId = (body["requestId"] as? String) ?? ""
+                weak var targetWebView = message.webView ?? self.webView
+
+                func sendResult(_ payload: [String: Any]) {
+                    var merged = payload
+                    merged["requestId"] = requestId
+                    guard let data = try? JSONSerialization.data(withJSONObject: merged),
+                          let jsonStr = String(data: data, encoding: .utf8) else {
+                        return
+                    }
+                    DispatchQueue.main.async {
+                        targetWebView?.evaluateJavaScript("window.__wsOnAppleIAPResult && window.__wsOnAppleIAPResult(\(jsonStr));", completionHandler: nil)
+                    }
+                }
+
+                if action == "finish", let txId = body["transactionId"] as? String, !txId.isEmpty {
+                    Task {
+                        await AppleIAPManager.shared.finishTransaction(transactionId: txId)
+                    }
+                    return
+                }
+
+                if action == "purchase", let productId = body["productId"] as? String, !productId.isEmpty {
+                    Task {
+                        let res = await AppleIAPManager.shared.purchase(productId: productId)
+                        sendResult(res)
+                    }
+                    return
+                }
+
+                if action == "restore" {
+                    Task {
+                        let res = await AppleIAPManager.shared.restorePurchases()
+                        sendResult(res)
+                    }
+                    return
+                }
+
+                sendResult(["ok": false, "error": "不支持的 Apple IAP 操作"])
+                return
+            }
+
             guard message.name == "wsDownload",
                   let body = message.body as? [String: Any],
                   let filename = body["filename"] as? String,
@@ -500,6 +546,7 @@ struct PolicyReviewWebView: UIViewRepresentable {
         controller.add(context.coordinator, name: "wsDownload")
         controller.add(context.coordinator, name: "wsAccountSync")
         controller.add(context.coordinator, name: "wsAccountCenter")
+        controller.add(context.coordinator, name: "wsAppleIAP")
         controller.add(context.coordinator, name: "wsQuickProposal")
         if let savedSessionData = UserDefaults.standard.data(forKey: "ws_native_account_session"),
            let savedSessionJson = String(data: savedSessionData, encoding: .utf8) {
@@ -581,6 +628,7 @@ struct AccountCenterWebView: UIViewRepresentable {
         let controller = WKUserContentController()
         controller.add(context.coordinator, name: "wsAccountSync")
         controller.add(context.coordinator, name: "wsAccountCenter")
+        controller.add(context.coordinator, name: "wsAppleIAP")
         if let savedSessionData = UserDefaults.standard.data(forKey: "ws_native_account_session"),
            let savedSessionJson = String(data: savedSessionData, encoding: .utf8) {
             let sessionInject = "window.__wsNativeAccountSession = \(savedSessionJson);"

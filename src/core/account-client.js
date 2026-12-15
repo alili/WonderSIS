@@ -11,6 +11,47 @@
 
   var sessionListeners = [];
   var inFlightSessionPromise = null;
+  var appleIapPendingMap = {};
+  var appleIapSeq = 0;
+
+  function callNativeAppleIAP(payload) {
+    if (typeof window === 'undefined' || !window.webkit || !window.webkit.messageHandlers || !window.webkit.messageHandlers.wsAppleIAP) {
+      return Promise.reject(new Error('Apple IAP 桥接不可用'));
+    }
+    if (!window.__wsOnAppleIAPResult) {
+      window.__wsOnAppleIAPResult = function (res) {
+        if (!res || !res.requestId) return;
+        var entry = appleIapPendingMap[res.requestId];
+        if (!entry) return;
+        delete appleIapPendingMap[res.requestId];
+        if (entry.timer) clearTimeout(entry.timer);
+        if (res.ok) {
+          entry.resolve(res);
+        } else {
+          var err = new Error(res.error || 'Apple 内购未完成');
+          if (res.cancelled) err.cancelled = true;
+          entry.reject(err);
+        }
+      };
+    }
+    var reqId = 'iap_req_' + (++appleIapSeq) + '_' + Date.now();
+    return new Promise(function (resolve, reject) {
+      var timer = setTimeout(function () {
+        if (appleIapPendingMap[reqId]) {
+          delete appleIapPendingMap[reqId];
+          reject(new Error('Apple 内购请求超时'));
+        }
+      }, 120000);
+      appleIapPendingMap[reqId] = { resolve: resolve, reject: reject, timer: timer };
+      try {
+        window.webkit.messageHandlers.wsAppleIAP.postMessage(Object.assign({ requestId: reqId }, payload));
+      } catch (e) {
+        delete appleIapPendingMap[reqId];
+        clearTimeout(timer);
+        reject(e);
+      }
+    });
+  }
 
   function safeJsonParse(raw) {
     if (!raw || typeof raw !== 'string') return null;
@@ -1034,6 +1075,63 @@
       });
     },
     confirmSandboxOrder: function (outTradeNo) { return postAndSync('POST', '/api/v1/pay/wechat/sandbox-confirm', { outTradeNo: outTradeNo }); },
+    isAppleIAPAvailable: function () {
+      return typeof window !== 'undefined' &&
+        Boolean(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.wsAppleIAP);
+    },
+    getAppleProductId: function (packageId) {
+      var clean = String(packageId || '').trim();
+      if (!clean) return '';
+      if (clean.indexOf('com.alili.WonderSISApp.') === 0) return clean;
+      return 'com.alili.WonderSISApp.' + clean;
+    },
+    verifyAppleIAP: function (payload) {
+      return postAndSync('POST', '/api/v1/pay/apple/verify', payload || {});
+    },
+    restoreAppleIAP: function () {
+      var self = this;
+      if (!self.isAppleIAPAvailable()) {
+        return Promise.reject(new Error('当前环境不支持 Apple 内购恢复'));
+      }
+      return callNativeAppleIAP({ action: 'restore' }).then(function (nativeRes) {
+        var txs = Array.isArray(nativeRes && nativeRes.transactions) ? nativeRes.transactions : [];
+        if (!txs.length) {
+          return { ok: true, restoredCount: 0, snapshot: getCachedSnapshot() };
+        }
+        return postAndSync('POST', '/api/v1/pay/apple/restore', { transactions: txs });
+      });
+    },
+    purchaseAppleIAP: function (packageId) {
+      var self = this;
+      if (!self.isAppleIAPAvailable()) {
+        return Promise.reject(new Error('当前环境不支持 Apple 内购'));
+      }
+      var productId = self.getAppleProductId(packageId);
+      return callNativeAppleIAP({
+        action: 'purchase',
+        packageId: packageId,
+        productId: productId
+      }).then(function (nativeRes) {
+        return self.verifyAppleIAP({
+          packageId: packageId,
+          productId: (nativeRes && nativeRes.productId) || productId,
+          transactionId: nativeRes && nativeRes.transactionId,
+          originalTransactionId: nativeRes && nativeRes.originalTransactionId,
+          jwsRepresentation: nativeRes && nativeRes.jwsRepresentation,
+          environment: nativeRes && nativeRes.environment
+        }).then(function (verifyRes) {
+          try {
+            if (nativeRes && nativeRes.transactionId && window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.wsAppleIAP) {
+              window.webkit.messageHandlers.wsAppleIAP.postMessage({
+                action: 'finish',
+                transactionId: String(nativeRes.transactionId)
+              });
+            }
+          } catch (e) {}
+          return verifyRes;
+        });
+      });
+    },
     dailyCheckin: function (opts) {
       return postAndSync('POST', '/api/v1/points/checkin', Object.assign({ source: 'proposal_generated' }, opts || {}));
     },

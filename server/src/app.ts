@@ -32,6 +32,10 @@ import {
   isWechatPayConfigured,
   queryWechatPayOrder,
 } from './lib/wechatPay.ts';
+import {
+  mapAppleProductToCatalogCode,
+  verifyAppleStoreKitJws,
+} from './lib/appleIap.ts';
 import { renderAdminPageHtml } from './adminHtml.ts';
 import { renderHomePageHtml } from './homeHtml.ts';
 
@@ -771,6 +775,192 @@ export function createApp() {
       ok: true,
       creditedNow: credited.creditedNow,
       orderStatus: credited.order ? String(credited.order.status) : 'paid',
+      snapshot,
+    });
+  });
+
+  // 5b. Apple IAP StoreKit 2 验签与发奖（支持订阅、补充包、积分充值）
+  async function settleAppleIapTransaction(
+    c: { env: AppEnv; req: { raw: Request } },
+    userId: string,
+    input: {
+      packageId?: string;
+      productId?: string;
+      transactionId?: string;
+      originalTransactionId?: string;
+      jwsRepresentation?: string;
+      environment?: string;
+    }
+  ): Promise<{ ok: boolean; statusCode: number; error?: string; creditedNow?: boolean; outTradeNo?: string; packageId?: string }> {
+    const jws = String(input.jwsRepresentation || '').trim();
+    const allowXcodeEnv = (c.env as unknown as Record<string, string>).APPLE_IAP_ALLOW_XCODE !== '0';
+
+    let verifiedTxId = String(input.transactionId || '').trim();
+    let verifiedProductId = String(input.productId || '').trim();
+    let verifiedEnv = String(input.environment || 'Production');
+    let purchaseMs = Date.now();
+
+    if (jws) {
+      const verifyRes = await verifyAppleStoreKitJws(jws, { allowXcodeEnv });
+      if (!verifyRes.valid || !verifyRes.payload) {
+        return { ok: false, statusCode: 400, error: verifyRes.error || 'Apple 内购凭证校验失败' };
+      }
+      verifiedTxId = String(verifyRes.payload.transactionId);
+      verifiedProductId = String(verifyRes.payload.productId);
+      verifiedEnv = String(verifyRes.payload.environment || verifiedEnv);
+      if (verifyRes.payload.purchaseDate) {
+        purchaseMs = Number(verifyRes.payload.purchaseDate);
+      }
+    } else if ((c.env as unknown as Record<string, string>).APPLE_IAP_ALLOW_SANDBOX === '1' && verifiedTxId) {
+      verifiedEnv = 'Sandbox';
+    } else {
+      return { ok: false, statusCode: 400, error: '缺少 Apple StoreKit 2 交易凭证 (jwsRepresentation)' };
+    }
+
+    const catalogCode = String(input.packageId || '').trim() || mapAppleProductToCatalogCode(verifiedProductId);
+    if (!catalogCode) {
+      return { ok: false, statusCode: 400, error: '无法识别的商品编码' };
+    }
+
+    const pkg = await c.env.DB.prepare(
+      `SELECT code, category, name, amount_fen, points_grant, bonus_points
+       FROM pricing_catalog
+       WHERE code = ? AND category IN ('recharge', 'subscription', 'pack') AND active = 1`
+    )
+      .bind(catalogCode)
+      .first<{
+        code: string;
+        category: string;
+        name: string;
+        amount_fen: number;
+        points_grant: number;
+        bonus_points: number;
+      }>();
+
+    if (!pkg) {
+      return { ok: false, statusCode: 400, error: `未知的商品编码：${catalogCode}` };
+    }
+
+    // 按 transactionId 全局幂等防重（同一笔 Apple 交易只能兑换一次）
+    const existingByTx = await c.env.DB.prepare(
+      `SELECT out_trade_no, user_id, status FROM payment_orders
+       WHERE provider = 'apple_iap' AND transaction_id = ? LIMIT 1`
+    )
+      .bind(verifiedTxId)
+      .first<{ out_trade_no: string; user_id: string; status: string }>();
+
+    if (existingByTx) {
+      if (existingByTx.user_id !== userId) {
+        return { ok: false, statusCode: 409, error: '该 Apple 交易已被其他工号绑定核销' };
+      }
+      if (existingByTx.status === 'paid') {
+        return { ok: true, statusCode: 200, creditedNow: false, outTradeNo: existingByTx.out_trade_no, packageId: pkg.code };
+      }
+    }
+
+    const now = Date.now();
+    const outTradeNo = existingByTx ? existingByTx.out_trade_no : `iap_${verifiedTxId}`;
+    const isRecharge = pkg.category === 'recharge';
+    const amountFen = Number(pkg.amount_fen || 0);
+    const pointsToGrant = isRecharge ? Number(pkg.points_grant || 0) : 0;
+    const bonusPoints = isRecharge ? Number(pkg.bonus_points || 0) : 0;
+
+    if (!existingByTx) {
+      const metaJson = JSON.stringify({
+        productId: verifiedProductId || `com.alili.WonderSISApp.${pkg.code}`,
+        originalTransactionId: String(input.originalTransactionId || verifiedTxId),
+        environment: verifiedEnv,
+      });
+      await c.env.DB.prepare(
+        `INSERT INTO payment_orders (
+           out_trade_no, user_id, package_id, provider, amount_fen, points_to_grant, bonus_points,
+           status, code_url, transaction_id, meta_json, created_at, updated_at
+         ) VALUES (?, ?, ?, 'apple_iap', ?, ?, ?, 'pending', '', ?, ?, ?, ?)`
+      )
+        .bind(
+          outTradeNo,
+          userId,
+          pkg.code,
+          amountFen,
+          pointsToGrant,
+          bonusPoints,
+          verifiedTxId,
+          metaJson,
+          now,
+          now
+        )
+        .run();
+    }
+
+    const credited = await creditPaymentOrderAtomic(c.env.DB, {
+      outTradeNo,
+      transactionId: verifiedTxId,
+      paidAtMs: purchaseMs || now,
+    });
+
+    return {
+      ok: true,
+      statusCode: 200,
+      creditedNow: credited.creditedNow,
+      outTradeNo,
+      packageId: pkg.code,
+    };
+  }
+
+  app.post('/api/v1/pay/apple/verify', async (c) => {
+    const userId = await requireAuth(c);
+    if (!userId) return c.json({ ok: false, error: '未登录或会话已过期' }, 401);
+
+    const body = (await c.req.json().catch(() => ({}))) as {
+      packageId?: string;
+      productId?: string;
+      transactionId?: string;
+      originalTransactionId?: string;
+      jwsRepresentation?: string;
+      environment?: string;
+    };
+
+    const res = await settleAppleIapTransaction(c, userId, body);
+    if (!res.ok) {
+      return c.json({ ok: false, error: res.error || 'Apple 内购验证失败' }, res.statusCode as 400);
+    }
+
+    const snapshot = await buildUserSnapshot(c.env.DB, userId, getOrigin(c.req.raw), c.env);
+    return c.json({
+      ok: true,
+      creditedNow: Boolean(res.creditedNow),
+      outTradeNo: res.outTradeNo,
+      packageId: res.packageId,
+      snapshot,
+    });
+  });
+
+  app.post('/api/v1/pay/apple/restore', async (c) => {
+    const userId = await requireAuth(c);
+    if (!userId) return c.json({ ok: false, error: '未登录或会话已过期' }, 401);
+
+    const body = (await c.req.json().catch(() => ({}))) as {
+      transactions?: Array<{
+        packageId?: string;
+        productId?: string;
+        transactionId?: string;
+        originalTransactionId?: string;
+        jwsRepresentation?: string;
+        environment?: string;
+      }>;
+    };
+
+    const list = Array.isArray(body.transactions) ? body.transactions : [];
+    let restoredCount = 0;
+    for (const item of list.slice(0, 30)) {
+      const r = await settleAppleIapTransaction(c, userId, item);
+      if (r.ok && r.creditedNow) restoredCount += 1;
+    }
+
+    const snapshot = await buildUserSnapshot(c.env.DB, userId, getOrigin(c.req.raw), c.env);
+    return c.json({
+      ok: true,
+      restoredCount,
       snapshot,
     });
   });

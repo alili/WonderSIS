@@ -1,10 +1,10 @@
 {
-  "version": "1.2.82",
+  "version": "1.2.83",
   "minNativeVersion": "1.2.76",
-  "latestNativeVersion": "1.2.82",
+  "latestNativeVersion": "1.2.83",
   "nativeInstallUrl": "",
-  "releaseNotes": "WonderSIS v1.2.82 资源更新",
-  "generatedAt": "2026-12-15T14:10:04.483Z",
+  "releaseNotes": "WonderSIS v1.2.83 资源更新",
+  "generatedAt": "2026-12-15T14:20:41.043Z",
   "fileCount": 208,
   "files": [
     {
@@ -64,8 +64,8 @@
     },
     {
       "path": "src/core/account-client.js",
-      "sha256": "113b5321bd58abe98d0718faa64a2928477039da6265bc1175b0ce5403afc5ac",
-      "size": 39832
+      "sha256": "5d043f71da40cd305cdddd0dd7d010b5cc824f13ecd5acc08533f21a764d7f74",
+      "size": 43855
     },
     {
       "path": "src/core/asset-cache.js",
@@ -94,8 +94,8 @@
     },
     {
       "path": "src/features/account-center.js",
-      "sha256": "b5a7d3fc3fb1fec2ad54096578b8c290a2a226a9421177fefdf305277dbf6bd1",
-      "size": 138547
+      "sha256": "3fe313db44be5d9419090005cd10b3780eed041bcea957d9c28200529ba27c07",
+      "size": 140613
     },
     {
       "path": "src/features/benefit-table-enhancer.js",

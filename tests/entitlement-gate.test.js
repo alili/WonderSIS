@@ -1442,3 +1442,83 @@ test('AccountCenter header top-right displays current membership plan and remain
     global.WonderSIS = prevWS;
   }
 });
+
+test('AccountClient & AccountCenter use Apple IAP bridge on iPadOS when wsAppleIAP handler is present', async () => {
+  const prevWin = global.window;
+  const prevFetch = global.fetch;
+
+  const postedMessages = [];
+  const fetchCalls = [];
+  global.window = {
+    location: { protocol: 'wondersis-app:', pathname: '/src/account/index.html' },
+    webkit: {
+      messageHandlers: {
+        wsAppleIAP: {
+          postMessage: (msg) => {
+            postedMessages.push(msg);
+            if (msg.action === 'purchase') {
+              setTimeout(() => {
+                global.window.__wsOnAppleIAPResult({
+                  requestId: msg.requestId,
+                  ok: true,
+                  productId: msg.productId,
+                  transactionId: 'tx_iap_999',
+                  originalTransactionId: 'tx_iap_999',
+                  jwsRepresentation: 'hdr.pay.sig',
+                  environment: 'Xcode'
+                });
+              }, 5);
+            } else if (msg.action === 'restore') {
+              setTimeout(() => {
+                global.window.__wsOnAppleIAPResult({
+                  requestId: msg.requestId,
+                  ok: true,
+                  transactions: [{ productId: 'com.alili.WonderSISApp.basic_monthly', transactionId: 'tx_iap_888', jwsRepresentation: 'h.p.s' }]
+                });
+              }, 5);
+            }
+          }
+        }
+      }
+    }
+  };
+  global.fetch = async (url, init) => {
+    fetchCalls.push({ url, body: JSON.parse(init.body || '{}') });
+    return {
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({
+        ok: true,
+        creditedNow: true,
+        restoredCount: 1,
+        snapshot: { user: { agentCode: 'CN888', pointsBalance: 100 }, entitlements: { subscriptionTier: 'basic' }, poiQuota: { total: 3 } }
+      })
+    };
+  };
+
+  try {
+    delete require.cache[require.resolve('../src/core/account-client')];
+    const AccountClient = require('../src/core/account-client');
+    assert.equal(AccountClient.isAppleIAPAvailable(), true);
+    assert.equal(AccountClient.getAppleProductId('basic_monthly'), 'com.alili.WonderSISApp.basic_monthly');
+
+    await AccountClient.saveSession({ token: 'tok_iap', agentCode: 'CN888', snapshot: { user: { agentCode: 'CN888' } } });
+
+    const res = await AccountClient.purchaseAppleIAP('basic_monthly');
+    assert.equal(res.ok, true);
+    assert.equal(postedMessages[0].action, 'purchase');
+    assert.equal(postedMessages[0].productId, 'com.alili.WonderSISApp.basic_monthly');
+    assert.equal(postedMessages[1].action, 'finish');
+    assert.equal(postedMessages[1].transactionId, 'tx_iap_999');
+    assert.ok(fetchCalls[0].url.endsWith('/api/v1/pay/apple/verify'));
+    assert.equal(fetchCalls[0].body.transactionId, 'tx_iap_999');
+
+    const restoreRes = await AccountClient.restoreAppleIAP();
+    assert.equal(restoreRes.ok, true);
+    assert.equal(restoreRes.restoredCount, 1);
+    assert.ok(fetchCalls[1].url.endsWith('/api/v1/pay/apple/restore'));
+  } finally {
+    global.window = prevWin;
+    global.fetch = prevFetch;
+  }
+});

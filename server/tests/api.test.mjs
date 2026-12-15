@@ -997,3 +997,60 @@ test('GET / renders WonderSIS official homepage HTML with features, pricing, pri
   assert.equal(res.data.includes('精英会员') && res.data.includes('销冠会员'), true);
   assert.equal(res.data.includes('https://github.com/alili/WonderSIS'), true);
 });
+
+test('Apple IAP StoreKit 2 verify & restore settle entitlements idempotently and prevent cross-agent replay', async () => {
+  const { req } = createTestHarness();
+
+  const b64u = (obj) => Buffer.from(JSON.stringify(obj)).toString('base64url');
+  const makeXcodeJws = (payload) => `${b64u({ alg: 'ES256', typ: 'JWT' })}.${b64u(payload)}.sig_mock`;
+
+  // 1. 两个工号登录
+  const s1 = await req('POST', '/api/v1/auth/session', { body: { agentCode: 'CNIAP01', deviceId: 'dev1' } });
+  const tok1 = s1.data.token;
+  const s2 = await req('POST', '/api/v1/auth/session', { body: { agentCode: 'CNIAP02', deviceId: 'dev2' } });
+  const tok2 = s2.data.token;
+
+  // 2. 校验 Apple IAP 购买销冠月卡 (pro_monthly)
+  const jwsPro = makeXcodeJws({
+    transactionId: 'tx_apple_10001',
+    originalTransactionId: 'tx_apple_10001',
+    bundleId: 'com.alili.WonderSISApp',
+    productId: 'com.alili.WonderSISApp.pro_monthly',
+    environment: 'Xcode',
+    purchaseDate: Date.now()
+  });
+
+  const v1 = await req('POST', '/api/v1/pay/apple/verify', { body: { jwsRepresentation: jwsPro }, token: tok1 });
+  assert.equal(v1.status, 200);
+  assert.equal(v1.data.ok, true);
+  assert.equal(v1.data.creditedNow, true);
+  assert.equal(v1.data.snapshot.entitlements.subscriptionTier, 'pro');
+  assert.equal(v1.data.snapshot.poiQuota.total, 15); // 3 free + 12 pro
+
+  // 3. 同一笔交易重复提交必须幂等不重复发奖
+  const vRepeat = await req('POST', '/api/v1/pay/apple/verify', { body: { jwsRepresentation: jwsPro }, token: tok1 });
+  assert.equal(vRepeat.status, 200);
+  assert.equal(vRepeat.data.creditedNow, false);
+  assert.equal(vRepeat.data.snapshot.poiQuota.total, 15);
+
+  // 4. 其他工号重放同一笔 transactionId 返回 409
+  const vCross = await req('POST', '/api/v1/pay/apple/verify', { body: { jwsRepresentation: jwsPro }, token: tok2 });
+  assert.equal(vCross.status, 409);
+
+  // 5. restore 接口恢复补充包 pack_10
+  const jwsPack = makeXcodeJws({
+    transactionId: 'tx_apple_10002',
+    originalTransactionId: 'tx_apple_10002',
+    bundleId: 'com.alili.WonderSISApp',
+    productId: 'com.alili.WonderSISApp.pack_10',
+    environment: 'Xcode',
+    purchaseDate: Date.now()
+  });
+  const restoreRes = await req('POST', '/api/v1/pay/apple/restore', {
+    body: { transactions: [{ jwsRepresentation: jwsPro }, { jwsRepresentation: jwsPack }] },
+    token: tok1
+  });
+  assert.equal(restoreRes.status, 200);
+  assert.equal(restoreRes.data.restoredCount, 1);
+  assert.equal(restoreRes.data.snapshot.poiQuota.total, 25);
+});
