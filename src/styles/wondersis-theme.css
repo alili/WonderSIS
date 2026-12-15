@@ -8736,21 +8736,7 @@ html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId {
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId .title.titleTips {
-  margin: 0 !important;
-  padding: 14px 18px !important;
-  background: var(--ws-surface) !important;
-  border: 1px solid var(--ws-border) !important;
-  border-left: 4px solid var(--ws-crimson) !important;
-  border-radius: 12px !important;
-  box-shadow: var(--ws-shadow-sm) !important;
-  font-size: 17px !important;
-  font-weight: 800 !important;
-  color: var(--ws-text) !important;
-  text-align: left !important;
-  line-height: 1.4 !important;
-  height: auto !important;
-  width: 100% !important;
-  box-sizing: border-box !important;
+  display: none !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId #multipleCustomerDetailId {
@@ -8776,24 +8762,47 @@ html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId #multipleCust
   border: none !important;
 }
 
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId #multipleCustomerDetailId img,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId #multipleCustomerDetailId dt:has(img),
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId #multipleCustomerDetailId .avatar,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId #multipleCustomerDetailId [class*="headImg"],
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId #multipleCustomerDetailId [class*="avatar"] {
+  display: none !important;
+}
+
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId #multipleCustomerDetailId li,
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId #multipleCustomerDetailId dd,
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId #multipleCustomerDetailId dt {
   width: auto !important;
-  min-width: 130px !important;
-  flex: 1 1 160px !important;
+  min-width: 150px !important;
+  flex: 1 1 180px !important;
   float: none !important;
   height: auto !important;
-  line-height: 1.5 !important;
+  line-height: 1.6 !important;
   margin: 0 !important;
-  padding: 8px 12px !important;
+  padding: 10px 14px !important;
   background: var(--ws-surface-subtle) !important;
   border: 1px solid var(--ws-border-subtle) !important;
   border-radius: 8px !important;
-  font-size: 13px !important;
+  font-size: 15px !important;
+  font-weight: 600 !important;
   color: var(--ws-text) !important;
   text-align: left !important;
   box-sizing: border-box !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId #multipleCustomerDetailId p,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId #multipleCustomerDetailId span,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId #multipleCustomerDetailId td,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId #multipleCustomerDetailId th {
+  font-size: 15px !important;
+  line-height: 1.6 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId #multipleCustomerDetailId b,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId #multipleCustomerDetailId strong {
+  font-size: 16px !important;
+  font-weight: 700 !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId .lit-title {
@@ -8820,7 +8829,12 @@ html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId .mutipleConte
   box-sizing: border-box !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table[id^="contractPlan_"] {
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table.ws-plan-source-hidden {
+  display: none !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table[id^="contractPlan_"],
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table.ws-unified-plan-table {
   width: 100% !important;
   border-collapse: separate !important;
   border-spacing: 0 !important;
@@ -8835,12 +8849,13 @@ html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table[id^="co
 
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table[id^="contractPlan_"] tr:first-child th,
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table[id^="contractPlan_"] thead th,
-html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table[id^="contractPlan_"] thead td {
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table[id^="contractPlan_"] thead td,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table.ws-unified-plan-table thead th {
   background: #F8FAFC !important;
   color: var(--ws-text) !important;
-  font-size: 12.5px !important;
+  font-size: 13px !important;
   font-weight: 700 !important;
-  padding: 11px 14px !important;
+  padding: 12px 14px !important;
   border-bottom: 2px solid var(--ws-crimson) !important;
   border-right: 1px solid var(--ws-border-subtle) !important;
   text-align: center !important;
@@ -8849,13 +8864,15 @@ html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table[id^="co
 
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table[id^="contractPlan_"] tr:first-child th:first-child,
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table[id^="contractPlan_"] thead th:first-child,
-html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table[id^="contractPlan_"] thead td:first-child {
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table[id^="contractPlan_"] thead td:first-child,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table.ws-unified-plan-table thead th:first-child {
   text-align: left !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table[id^="contractPlan_"] td {
-  padding: 11px 14px !important;
-  font-size: 13px !important;
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table[id^="contractPlan_"] td,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table.ws-unified-plan-table td {
+  padding: 12px 14px !important;
+  font-size: 13.5px !important;
   line-height: 1.5 !important;
   color: var(--ws-text) !important;
   border-bottom: 1px solid var(--ws-border-subtle) !important;
@@ -8865,26 +8882,67 @@ html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table[id^="co
   background: var(--ws-surface) !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table[id^="contractPlan_"] td:first-child {
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table[id^="contractPlan_"] td:first-child,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table.ws-unified-plan-table td:first-child {
   text-align: left !important;
-  font-weight: 600 !important;
-  color: var(--ws-text) !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table[id^="contractPlan_"] tr:nth-child(even) td {
-  background: #F9FAFB !important;
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table.ws-unified-plan-table tr.ws-plan-row-main td {
+  font-weight: 700 !important;
+  background: #FFFFFF !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table[id^="contractPlan_"] tbody tr:hover td {
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table.ws-unified-plan-table tr.ws-plan-row-rider td {
+  font-weight: 500 !important;
+  color: var(--ws-text-secondary) !important;
+  background: #FAFBFD !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table.ws-unified-plan-table tr.ws-plan-row-rider td:first-child {
+  padding-left: 28px !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table.ws-unified-plan-table tr.ws-plan-group-start td {
+  border-top: 2px solid #E2E8F0 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId .ws-plan-badge {
+  display: inline-flex !important;
+  align-items: center !important;
+  padding: 2px 7px !important;
+  border-radius: 5px !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  margin-right: 8px !important;
+  vertical-align: middle !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId .ws-plan-badge-main {
+  background: #FFF1F2 !important;
+  color: var(--ws-crimson) !important;
+  border: 1px solid rgba(200, 16, 46, 0.2) !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId .ws-plan-badge-rider {
+  background: #F1F5F9 !important;
+  color: #475569 !important;
+  border: 1px solid #CBD5E1 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table[id^="contractPlan_"] tbody tr:hover td,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table.ws-unified-plan-table tbody tr:hover td {
   background: #FFF1F2 !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table[id^="contractPlan_"] tr:last-child td {
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table[id^="contractPlan_"] tr:last-child td,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table.ws-unified-plan-table tr:last-child td {
   border-bottom: none !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table[id^="contractPlan_"] th:last-child,
-html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table[id^="contractPlan_"] td:last-child {
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table[id^="contractPlan_"] td:last-child,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table.ws-unified-plan-table th:last-child,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table.ws-unified-plan-table td:last-child {
   border-right: none !important;
 }
 

@@ -1077,7 +1077,95 @@ test('BenefitTableEnhancer hides native redundant title and age search bar witho
 test('wondersis-theme.css styles multi-product overview (#nojtxId, #multipleCustomerDetailId, contractPlan tables)', function () {
   var css = fs.readFileSync(path.join(ROOT, 'src/styles/wondersis-theme.css'), 'utf8');
   assert.match(css, /#nojtxId\s+\.title\.titleTips/);
+  assert.match(css, /#nojtxId\s+#multipleCustomerDetailId\s+img/);
   assert.match(css, /#nojtxId\s+#multipleCustomerDetailId/);
   assert.match(css, /#nojtxId\s+\.mutipleContent/);
-  assert.match(css, /#nojtxId\s+table\[id\^="contractPlan_"\]/);
+  assert.match(css, /#nojtxId\s+table\.ws-unified-plan-table/);
+});
+
+test('BenefitTableEnhancer._enhanceMultiPlanOverview merges main & rider plans into one unified table', function () {
+  setupMockDocument();
+
+  function makeEl(tag, cls) {
+    var el = {
+      tagName: String(tag || 'div').toUpperCase(),
+      _className: cls || '',
+      classList: makeClassList(cls || ''),
+      get className() { return this._className; },
+      set className(v) { this._className = String(v || ''); this.classList = makeClassList(this._className); },
+      children: [],
+      dataset: {},
+      textContent: '',
+      setAttribute: function (k, v) { this[k] = v; },
+      appendChild: function (c) { c.parentNode = this; this.children.push(c); return c; },
+      querySelector: function (sel) { return this.querySelectorAll(sel)[0] || null; },
+      querySelectorAll: function (sel) {
+        var res = [];
+        function walk(node) {
+          for (var i = 0; i < (node.children || []).length; i++) {
+            var ch = node.children[i];
+            if (sel === 'tr' && ch.tagName === 'TR') res.push(ch);
+            else if (sel === 'table[id^="contractPlan_"]' && ch.tagName === 'TABLE' && String(ch.id || '').indexOf('contractPlan_') === 0) res.push(ch);
+            else if (sel === '.ws-unified-plan-table' && ch.classList.contains('ws-unified-plan-table')) res.push(ch);
+            walk(ch);
+          }
+        }
+        walk(this);
+        return res;
+      }
+    };
+    return el;
+  }
+
+  var origCreate = global.document.createElement;
+  global.document.createElement = function (tag) { return makeEl(tag, ''); };
+  try {
+    var container = makeEl('div', 'mutipleContent');
+    function makePlanTable(id, rowsData) {
+      var tbl = makeEl('table', '');
+      tbl.id = id;
+      rowsData.forEach(function (r, idx) {
+        var tr = makeEl('tr', '');
+        r.forEach(function (txt) {
+          var cell = makeEl(idx === 0 ? 'th' : 'td', '');
+          cell.textContent = txt;
+          tr.appendChild(cell);
+        });
+        tbl.appendChild(tr);
+      });
+      return tbl;
+    }
+
+    var t0 = makePlanTable('contractPlan_0', [
+      ['险种名称', '基本保额', '首年保费', '交费年期', '保障期限'],
+      ['>友邦利享年年2026年金保险（分红型）', '18,207.60', '12,000.00', '20年', '至85周岁']
+    ]);
+    var t1 = makePlanTable('contractPlan_1', [
+      ['险种名称', '基本保额', '首年保费', '交费年期', '保障期限'],
+      ['>友邦传世未来2026荣耀版年金保险（分红型）', '3,000.00', '48,768.00', '10年', '至88周岁'],
+      ['友邦增利宝（2025）终身寿险（万能型）', '—', '100.00', '趸交', '终身']
+    ]);
+    container.appendChild(t0);
+    container.appendChild(t1);
+
+    global.document.querySelectorAll = function (sel) {
+      if (sel === '#nojtxId .mutipleContent') return [container];
+      return [];
+    };
+
+    BenefitTableEnhancer._enhanceMultiPlanOverview();
+    assert.equal(t0.classList.contains('ws-plan-source-hidden'), true);
+    assert.equal(t1.classList.contains('ws-plan-source-hidden'), true);
+
+    var unified = container.querySelector('.ws-unified-plan-table');
+    assert.ok(unified, 'must render a single unified plan table');
+    var bodyRows = unified.children[1].children;
+    assert.equal(bodyRows.length, 3, 'unified table must include all main and rider rows across plans');
+    assert.equal(bodyRows[0].classList.contains('ws-plan-row-main'), true);
+    assert.equal(bodyRows[1].classList.contains('ws-plan-row-main'), true);
+    assert.equal(bodyRows[1].classList.contains('ws-plan-group-start'), true);
+    assert.equal(bodyRows[2].classList.contains('ws-plan-row-rider'), true);
+  } finally {
+    global.document.createElement = origCreate;
+  }
 });

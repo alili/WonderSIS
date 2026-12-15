@@ -2061,6 +2061,122 @@
     window.addEventListener('resize', onResize, { passive: true });
   }
 
+  function enhanceMultiPlanOverview() {
+    if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
+    var containers = document.querySelectorAll('#nojtxId .mutipleContent');
+    if (!containers || containers.length === 0) return;
+
+    containers.forEach(function (container) {
+      if (!container || typeof container.querySelectorAll !== 'function') return;
+      var rawTables = Array.prototype.filter.call(
+        container.querySelectorAll('table[id^="contractPlan_"]'),
+        function (t) { return !t.classList || !t.classList.contains('ws-unified-plan-table'); }
+      );
+      if (rawTables.length === 0) return;
+
+      var sigParts = [];
+      rawTables.forEach(function (t) {
+        var rCount = t.querySelectorAll ? t.querySelectorAll('tr').length : 0;
+        sigParts.push((t.id || '') + ':' + rCount);
+      });
+      var sig = sigParts.join('|');
+      if (container.dataset && container.dataset.wsUnifiedSig === sig && container.querySelector('.ws-unified-plan-table')) {
+        return;
+      }
+
+      var headerCells = null;
+      var planGroups = [];
+
+      rawTables.forEach(function (tbl, planIdx) {
+        var trs = Array.prototype.slice.call(tbl.querySelectorAll('tr'));
+        if (trs.length === 0) return;
+        var rows = [];
+        trs.forEach(function (tr, rIdx) {
+          var cells = Array.prototype.slice.call(tr.children || []);
+          if (cells.length === 0) return;
+          var texts = cells.map(function (c) { return String(c.textContent || '').replace(/\s+/g, ' ').trim(); });
+          var isHdr = rIdx === 0 && (cells[0].tagName === 'TH' || /险种|产品|保额|保费|交费|保障/.test(texts.join(' ')));
+          if (isHdr) {
+            if (!headerCells) headerCells = texts;
+            return;
+          }
+          if (texts.every(function (t) { return !t; })) return;
+          rows.push({ texts: texts });
+        });
+        if (rows.length > 0) {
+          planGroups.push({ index: planIdx, rows: rows });
+        }
+      });
+
+      if (planGroups.length === 0) return;
+
+      isMutatingDom = true;
+      try {
+        if (container.dataset) container.dataset.wsUnifiedSig = sig;
+        var prevUnified = container.querySelector('.ws-unified-plan-table');
+        if (prevUnified && prevUnified.parentNode) {
+          prevUnified.parentNode.removeChild(prevUnified);
+        }
+
+        rawTables.forEach(function (tbl) {
+          if (tbl.classList) tbl.classList.add('ws-plan-source-hidden');
+        });
+
+        var unified = createEl('table', { className: 'ws-unified-plan-table' });
+        if (headerCells && headerCells.length > 0) {
+          var thead = createEl('thead');
+          var hdrTr = createEl('tr');
+          headerCells.forEach(function (hTxt) {
+            hdrTr.appendChild(createEl('th', { textContent: hTxt }));
+          });
+          thead.appendChild(hdrTr);
+          unified.appendChild(thead);
+        }
+
+        var tbody = createEl('tbody');
+        planGroups.forEach(function (group, gIdx) {
+          group.rows.forEach(function (rowObj, rIdx) {
+            var firstText = String(rowObj.texts[0] || '').trim();
+            var isMain = rIdx === 0 || firstText.indexOf('>') === 0 || (firstText.indexOf('主险') !== -1 && firstText.indexOf('附加') === -1);
+            var isRider = !isMain || firstText.indexOf('附加') !== -1;
+            if (rIdx === 0 && firstText.indexOf('附加') === -1) {
+              isMain = true;
+              isRider = false;
+            }
+            var rowCls = isRider ? 'ws-plan-row-rider' : 'ws-plan-row-main';
+            if (gIdx > 0 && rIdx === 0) rowCls += ' ws-plan-group-start';
+
+            var tr = createEl('tr', { className: rowCls });
+            rowObj.texts.forEach(function (cellTxt, cIdx) {
+              var td = createEl('td');
+              if (cIdx === 0) {
+                var cleanName = cellTxt.replace(/^>\s*/, '');
+                var badgeText = isRider ? '附加险' : (planGroups.length > 1 ? ('计划' + (gIdx + 1) + ' 主险') : '主险');
+                td.appendChild(createEl('span', {
+                  className: isRider ? 'ws-plan-badge ws-plan-badge-rider' : 'ws-plan-badge ws-plan-badge-main',
+                  textContent: badgeText
+                }));
+                td.appendChild(createEl('span', {
+                  className: 'ws-plan-name-text',
+                  textContent: cleanName
+                }));
+              } else {
+                td.textContent = cellTxt;
+              }
+              tr.appendChild(td);
+            });
+            tbody.appendChild(tr);
+          });
+        });
+
+        unified.appendChild(tbody);
+        container.appendChild(unified);
+      } finally {
+        isMutatingDom = false;
+      }
+    });
+  }
+
   function hideNativeRedundantChrome(lyysRoot) {
     if (!lyysRoot || typeof lyysRoot.querySelectorAll !== 'function') return;
     lyysRoot.querySelectorAll('.newTitle.title.martop15').forEach(function (el) {
@@ -2184,6 +2300,8 @@
       return;
     }
 
+    enhanceMultiPlanOverview();
+
     var lyysRoot = document.getElementById('lyysTableId') || document.getElementById('bzlybgId') || document;
     if (lyysRoot && (!lyysRoot.style || lyysRoot.style.display !== 'none')) {
       hideNativeRedundantChrome(lyysRoot);
@@ -2252,14 +2370,14 @@
       });
     }
 
-    var container = document.getElementById('newContain') || document.body;
+    var container = document.body || document.getElementById('newContain');
     if (container && !mainObserver) {
       mainObserver = new MutationObserver(function (mutations) {
         if (isMutatingDom) return;
         var hasExternalMutation = !mutations || mutations.some(function (m) {
           var t = m.target;
           if (!t || typeof t.closest !== 'function') return true;
-          return !t.closest('.ws-analytics-suite, .ws-table-toolbar, .ws-modal-overlay, .ws-proposal-sticky-disclaimer, .ws-multi-table-switcher');
+          return !t.closest('.ws-analytics-suite, .ws-table-toolbar, .ws-modal-overlay, .ws-proposal-sticky-disclaimer, .ws-multi-table-switcher, .ws-unified-plan-table');
         });
         if (hasExternalMutation) debouncedScan();
       });
@@ -2335,7 +2453,8 @@
     _maybeTriggerProposalCheckin: maybeTriggerProposalCheckin,
     _collectBenefitTableCandidates: collectBenefitTableCandidates,
     _syncMultiTableTabs: syncMultiTableTabs,
-    _extractBlockTitle: extractBlockTitle
+    _extractBlockTitle: extractBlockTitle,
+    _enhanceMultiPlanOverview: enhanceMultiPlanOverview
   };
 
   if (typeof root !== 'undefined') {
