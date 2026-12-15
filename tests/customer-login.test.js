@@ -649,4 +649,5 @@ test('wondersis-theme.css renders name suggestions inline below name input row w
   const css = fs.readFileSync(path.join(ROOT, 'src/styles/wondersis-theme.css'), 'utf8');
   assert.ok(css.includes('.userCustomerListCss:not([style*="display: none"])') && css.includes('position: static !important;'));
   assert.ok(css.includes('.bbrCustomerListCss:not([style*="display: none"])') && css.includes('flex-wrap: wrap !important;'));
+  assert.ok(css.includes('overflow: visible !important;') && css.includes('background: transparent !important;'));
 });

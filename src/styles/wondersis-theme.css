@@ -4471,13 +4471,13 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .bbrCustomerListCss:no
   right: auto !important;
   width: 100% !important;
   max-width: 100% !important;
-  max-height: 140px !important;
-  overflow-y: auto !important;
-  margin: 6px 0 0 !important;
-  padding: 6px 8px !important;
-  background: var(--ws-surface-subtle) !important;
-  border: 1px solid var(--ws-border-subtle) !important;
-  border-radius: 8px !important;
+  max-height: none !important;
+  overflow: visible !important;
+  margin: 8px 0 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
   box-shadow: none !important;
   box-sizing: border-box !important;
   display: flex !important;
@@ -4487,18 +4487,30 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .bbrCustomerListCss:no
   z-index: auto !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .userCustomerListCss > *,
-html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .bbrCustomerListCss > * {
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .userCustomerListCss > ul,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .bbrCustomerListCss > ul {
+  display: contents !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  list-style: none !important;
+  border: none !important;
+  background: transparent !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .userCustomerListCss > *:not(ul),
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .bbrCustomerListCss > *:not(ul),
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .userCustomerListCss > ul > li,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .bbrCustomerListCss > ul > li {
   display: inline-flex !important;
   align-items: center !important;
   width: auto !important;
   margin: 0 !important;
-  padding: 4px 10px !important;
+  padding: 4px 11px !important;
   border-radius: 999px !important;
-  background: var(--ws-surface) !important;
+  background: var(--ws-surface-subtle) !important;
   border: 1px solid var(--ws-border) !important;
   color: var(--ws-text) !important;
-  font-size: 12px !important;
+  font-size: 12.5px !important;
   font-weight: 500 !important;
   line-height: 1.35 !important;
   cursor: pointer !important;
@@ -4506,8 +4518,10 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .bbrCustomerListCss > 
   transition: border-color 0.12s ease, background-color 0.12s ease, color 0.12s ease !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .userCustomerListCss > *:hover,
-html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .bbrCustomerListCss > *:hover {
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .userCustomerListCss > *:not(ul):hover,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .bbrCustomerListCss > *:not(ul):hover,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .userCustomerListCss > ul > li:hover,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .bbrCustomerListCss > ul > li:hover {
   border-color: var(--ws-crimson-border) !important;
   background: var(--ws-crimson-soft) !important;
   color: var(--ws-crimson) !important;
