@@ -18,8 +18,12 @@ cp "$ROOT_DIR/ios-app/project.yml" "$WORK_DIR/project.yml"
 cp -R "$ROOT_DIR/ios-app/WonderSISApp" "$WORK_DIR/WonderSISApp"
 
 mkdir -p "$WORK_DIR/ExtensionAssets"
+node "$ROOT_DIR/scripts/generate-ota-manifest.mjs"
 cp -R "$ROOT_DIR/src" "$WORK_DIR/ExtensionAssets/src"
 cp -R "$ROOT_DIR/icons" "$WORK_DIR/ExtensionAssets/icons"
+if [[ -f "$ROOT_DIR/ios-app/ota-manifest.json" ]]; then
+  cp "$ROOT_DIR/ios-app/ota-manifest.json" "$WORK_DIR/ExtensionAssets/ota-manifest.json"
+fi
 
 # Generate AppIcon.appiconset from icons/icon128.png using sips
 ICON_SET="$WORK_DIR/WonderSISApp/Assets.xcassets/AppIcon.appiconset"

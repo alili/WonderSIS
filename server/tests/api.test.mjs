@@ -947,3 +947,41 @@ test('12. 同工号不同设备识别为同一人：共享积分、名片资料�
   assert.equal(dev2Me.status, 200);
   assert.equal(dev2Me.data.snapshot.user.agentCode, 'MULTI001');
 });
+
+test('iPad OTA update manifest and asset endpoints serve R2 overrides and enforce path whitelist', async () => {
+  const { req, env } = createTestHarness();
+  const sampleManifest = {
+    version: '1.2.99',
+    minNativeVersion: '1.2.76',
+    latestNativeVersion: '1.2.99',
+    releaseNotes: 'Test OTA release',
+    files: [{ path: 'src/core/settings.js', sha256: 'abc123', size: 12 }],
+  };
+  await env.ASSETS_BUCKET.put(
+    'ota/ipad/manifest.json',
+    new TextEncoder().encode(JSON.stringify(sampleManifest))
+  );
+  await env.ASSETS_BUCKET.put(
+    'ota/ipad/files/src/core/settings.js',
+    new TextEncoder().encode('console.log(1);'),
+    { httpMetadata: { contentType: 'application/javascript; charset=utf-8' } }
+  );
+
+  const manifestRes = await req('GET', '/api/v1/app/ipad/manifest');
+  assert.equal(manifestRes.status, 200);
+  assert.equal(manifestRes.data.ok, true);
+  assert.equal(manifestRes.data.source, 'r2');
+  assert.equal(manifestRes.data.version, '1.2.99');
+  assert.equal(manifestRes.data.files.length, 1);
+
+  const assetRes = await req('GET', '/api/v1/app/ipad/asset/src/core/settings.js?v=1.2.99');
+  assert.equal(assetRes.status, 200);
+  assert.equal(assetRes.data, 'console.log(1);');
+  assert.match(assetRes.headers.get('content-type') || '', /javascript/);
+
+  const badRes1 = await req('GET', '/api/v1/app/ipad/asset/src/..%2fetc/passwd');
+  assert.equal(badRes1.status, 400);
+
+  const badRes2 = await req('GET', '/api/v1/app/ipad/asset/server/src/app.ts');
+  assert.equal(badRes2.status, 400);
+});

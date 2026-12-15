@@ -31,7 +31,7 @@ struct WebViewContainer: UIViewRepresentable {
         contentController.add(context.coordinator, name: "wsAccountCenter")
         contentController.add(context.coordinator, name: "wsAccountSync")
         contentController.add(context.coordinator, name: "wsExpressProducts")
-        injectWonderSISScripts(into: contentController, settings: settings)
+        Self.injectWonderSISScripts(into: contentController, settings: settings)
         config.userContentController = contentController
 
         let webView = WKWebView(frame: .zero, configuration: config)
@@ -51,14 +51,11 @@ struct WebViewContainer: UIViewRepresentable {
         context.coordinator.latestSettings = settings
     }
 
-    private func readAsset(_ relativePath: String) -> String? {
-        let url = Bundle.main.bundleURL
-            .appendingPathComponent("ExtensionAssets")
-            .appendingPathComponent(relativePath)
-        return try? String(contentsOf: url, encoding: .utf8)
+    private static func readAsset(_ relativePath: String) -> String? {
+        return ExtensionAssetStore.shared.readString(relativePath)
     }
 
-    private func jsStringLiteral(_ value: String) -> String {
+    private static func jsStringLiteral(_ value: String) -> String {
         guard let data = try? JSONEncoder().encode(value),
               let encoded = String(data: data, encoding: .utf8) else {
             return "\"\""
@@ -66,7 +63,7 @@ struct WebViewContainer: UIViewRepresentable {
         return encoded
     }
 
-    private func wrapForNewSIS(_ scriptBody: String) -> String {
+    private static func wrapForNewSIS(_ scriptBody: String) -> String {
         return """
         (function() {
           try {
@@ -77,7 +74,7 @@ struct WebViewContainer: UIViewRepresentable {
         """
     }
 
-    private func injectWonderSISScripts(into controller: WKUserContentController, settings: WonderSISSettings) {
+    static func injectWonderSISScripts(into controller: WKUserContentController, settings: WonderSISSettings) {
         let settingsJSON = settings.toJSONString()
         let bridgeScript = """
         (function() {
@@ -247,6 +244,13 @@ struct WebViewContainer: UIViewRepresentable {
             navModel.syncSettingsAction = { [weak webView] updated in
                 let json = updated.toJSONString()
                 webView?.evaluateJavaScript("window.__wsSyncAppSettings && window.__wsSyncAppSettings(\(json));", completionHandler: nil)
+            }
+            navModel.reloadAssetsAction = { [weak self, weak webView] in
+                guard let self = self, let webView = webView else { return }
+                let ucc = webView.configuration.userContentController
+                ucc.removeAllUserScripts()
+                WebViewContainer.injectWonderSISScripts(into: ucc, settings: self.latestSettings)
+                webView.reload()
             }
         }
 
@@ -444,8 +448,6 @@ private struct RawWebView: UIViewRepresentable {
 }
 
 final class BundleAssetSchemeHandler: NSObject, WKURLSchemeHandler {
-    private let baseURL: URL = Bundle.main.bundleURL.appendingPathComponent("ExtensionAssets")
-
     func webView(_ webView: WKWebView, start urlSchemeTask: WKURLSchemeTask) {
         guard let reqURL = urlSchemeTask.request.url else {
             urlSchemeTask.didFailWithError(NSError(domain: "WonderSISBundle", code: 400))
@@ -453,14 +455,13 @@ final class BundleAssetSchemeHandler: NSObject, WKURLSchemeHandler {
         }
         let rawPath = reqURL.path
         let trimmed = rawPath.hasPrefix("/") ? String(rawPath.dropFirst()) : rawPath
-        let fileURL = baseURL.appendingPathComponent(trimmed).standardizedFileURL
-        guard fileURL.path.hasPrefix(baseURL.standardizedFileURL.path),
-              let data = try? Data(contentsOf: fileURL) else {
+        guard let data = ExtensionAssetStore.shared.readData(trimmed) else {
             urlSchemeTask.didFailWithError(NSError(domain: "WonderSISBundle", code: 404))
             return
         }
 
-        let mime = Self.mimeType(for: fileURL.pathExtension.lowercased())
+        let ext = (trimmed as NSString).pathExtension.lowercased()
+        let mime = Self.mimeType(for: ext)
         let response = URLResponse(url: reqURL, mimeType: mime, expectedContentLength: data.count, textEncodingName: mime.hasPrefix("text/") || mime.contains("javascript") || mime.contains("json") ? "utf-8" : nil)
         urlSchemeTask.didReceive(response)
         urlSchemeTask.didReceive(data)

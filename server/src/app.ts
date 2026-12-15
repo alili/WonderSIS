@@ -40,6 +40,36 @@ type Variables = {
 
 const MAX_MEDIA_BYTES = 512 * 1024;
 const SESSION_TTL_MS = 90 * DAY_MS;
+const IPAD_OTA_GITHUB_RAW_BASE = 'https://raw.githubusercontent.com/alili/WonderSIS/main';
+
+function sanitizeOtaAssetPath(rawPath: string): string | null {
+  let decoded = '';
+  try {
+    decoded = decodeURIComponent(rawPath || '').replace(/^\/+/, '');
+  } catch {
+    return null;
+  }
+  if (!decoded || decoded.includes('..') || decoded.includes('\\') || decoded.includes('\0')) {
+    return null;
+  }
+  if (!decoded.startsWith('src/') && !decoded.startsWith('icons/')) {
+    return null;
+  }
+  return decoded;
+}
+
+function otaAssetContentType(assetPath: string): string {
+  const lower = assetPath.toLowerCase();
+  if (lower.endsWith('.html')) return 'text/html; charset=utf-8';
+  if (lower.endsWith('.js') || lower.endsWith('.mjs')) return 'application/javascript; charset=utf-8';
+  if (lower.endsWith('.css')) return 'text/css; charset=utf-8';
+  if (lower.endsWith('.json')) return 'application/json; charset=utf-8';
+  if (lower.endsWith('.png')) return 'image/png';
+  if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
+  if (lower.endsWith('.svg')) return 'image/svg+xml';
+  if (lower.endsWith('.webp')) return 'image/webp';
+  return 'application/octet-stream';
+}
 
 function getOrigin(req: Request): string {
   try {
@@ -141,6 +171,101 @@ export function createApp() {
       service: 'wondersis-api',
       wechatPayConfigured: isWechatPayConfigured(c.env),
       timestamp: Date.now(),
+    });
+  });
+
+  // iPad 独立版在线更新清单（优先 R2 覆盖，默认回源 GitHub main）
+  app.get('/api/v1/app/ipad/manifest', async (c) => {
+    const force = c.req.query('force') === '1';
+    const r2Key = 'ota/ipad/manifest.json';
+    let rawJsonText: string | null = null;
+    let source = 'github';
+
+    if (c.env.ASSETS_BUCKET) {
+      const r2Obj = await c.env.ASSETS_BUCKET.get(r2Key);
+      if (r2Obj?.body) {
+        rawJsonText = await new Response(r2Obj.body as BodyInit).text();
+        source = 'r2';
+      }
+    }
+
+    if (!rawJsonText) {
+      const upstreamUrl = `${IPAD_OTA_GITHUB_RAW_BASE}/ios-app/ota-manifest.json${force ? `?t=${Date.now()}` : ''}`;
+      const fetchOpts: RequestInit & { cf?: Record<string, unknown> } = {
+        headers: { 'User-Agent': 'WonderSIS-OTA-Worker/1.0' },
+        cf: { cacheTtl: force ? 0 : 60, cacheEverything: !force },
+      };
+      const upstreamRes = await fetch(upstreamUrl, fetchOpts);
+      if (!upstreamRes.ok) {
+        return c.json({ ok: false, error: `获取更新清单失败 (${upstreamRes.status})` }, 502);
+      }
+      rawJsonText = await upstreamRes.text();
+    }
+
+    let parsed: Record<string, unknown>;
+    try {
+      parsed = JSON.parse(rawJsonText) as Record<string, unknown>;
+    } catch {
+      return c.json({ ok: false, error: '更新清单格式无效' }, 502);
+    }
+
+    const origin = getOrigin(c.req.raw);
+    return c.json(
+      {
+        ok: true,
+        source,
+        ...parsed,
+        assetBaseUrl: origin ? `${origin}/api/v1/app/ipad/asset` : '/api/v1/app/ipad/asset',
+      },
+      200,
+      {
+        'Cache-Control': force ? 'no-store' : 'public, max-age=60',
+      }
+    );
+  });
+
+  // iPad 独立版在线更新资源文件代理（带路径白名单与缓存）
+  app.get('/api/v1/app/ipad/asset/*', async (c) => {
+    const prefix = '/api/v1/app/ipad/asset/';
+    const rawRel = c.req.path.startsWith(prefix) ? c.req.path.slice(prefix.length) : '';
+    const relPath = sanitizeOtaAssetPath(rawRel);
+    if (!relPath) {
+      return c.json({ ok: false, error: '无效的资源路径' }, 400);
+    }
+
+    const versionTag = String(c.req.query('v') || '').trim();
+    const contentType = otaAssetContentType(relPath);
+    const cacheHeader = versionTag ? 'public, max-age=31536000, immutable' : 'public, max-age=300';
+
+    if (c.env.ASSETS_BUCKET) {
+      const r2Obj = await c.env.ASSETS_BUCKET.get(`ota/ipad/files/${relPath}`);
+      if (r2Obj?.body) {
+        return new Response(r2Obj.body as BodyInit, {
+          status: 200,
+          headers: {
+            'Content-Type': r2Obj.httpMetadata?.contentType || contentType,
+            'Cache-Control': cacheHeader,
+          },
+        });
+      }
+    }
+
+    const upstreamUrl = `${IPAD_OTA_GITHUB_RAW_BASE}/${relPath}`;
+    const upstreamRes = await fetch(upstreamUrl, {
+      headers: { 'User-Agent': 'WonderSIS-OTA-Worker/1.0' },
+      cf: { cacheTtl: versionTag ? 86400 : 300, cacheEverything: true },
+    } as RequestInit);
+
+    if (!upstreamRes.ok) {
+      return c.json({ ok: false, error: `资源不存在 (${upstreamRes.status})` }, upstreamRes.status === 404 ? 404 : 502);
+    }
+
+    return new Response(upstreamRes.body, {
+      status: 200,
+      headers: {
+        'Content-Type': contentType,
+        'Cache-Control': cacheHeader,
+      },
     });
   });
 
