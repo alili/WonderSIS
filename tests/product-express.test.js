@@ -194,6 +194,7 @@ function setupProductExpressDom() {
     createElement: (tag) => {
       const el = createFakeElement(tag, doc);
       el.removeAttribute = (k) => { delete el[k]; el.attributes?.delete?.(k); };
+      el.remove = () => { if (el.parentNode) el.parentNode.removeChild(el); };
       el.insertAdjacentElement = (pos, newEl) => {
         if (el.parentNode) el.parentNode.insertBefore(newEl, el);
       };
@@ -644,6 +645,7 @@ test('CreationEnhancer._enhancePremiumStep auto-fills 12000 premium for personal
     createElement: (tag) => {
       const el = createFakeElement(tag, doc);
       el.removeAttribute = (k) => { delete el[k]; el.attributes?.delete?.(k); };
+      el.remove = () => { if (el.parentNode) el.parentNode.removeChild(el); };
       el.insertAdjacentElement = (pos, newEl) => {
         if (el.parentNode) el.parentNode.insertBefore(newEl, el);
       };
@@ -769,6 +771,7 @@ test('CreationEnhancer._enhancePremiumStep auto-fills minimum coverage when low-
     createElement: (tag) => {
       const el = createFakeElement(tag, doc);
       el.removeAttribute = (k) => { delete el[k]; el.attributes?.delete?.(k); };
+      el.remove = () => { if (el.parentNode) el.parentNode.removeChild(el); };
       el.insertAdjacentElement = (pos, newEl) => {
         if (el.parentNode) el.parentNode.insertBefore(newEl, el);
       };
@@ -806,12 +809,21 @@ test('CreationEnhancer._enhancePremiumStep auto-fills minimum coverage when low-
   tdCov.appendChild(unitFont);
   card.appendChild(tdCov);
 
+  const tdPrem = doc.createElement('td');
+  tdPrem.setAttribute('rel', 'mainRiskspreniumEnable');
+  const premInp = doc.createElement('input');
+  premInp.type = 'text';
+  premInp.id = 'baofei_0';
+  premInp.value = '';
+  tdPrem.appendChild(premInp);
+  card.appendChild(tdPrem);
+
   let calcClicks = 0;
   const calcBtn = doc.createElement('a');
   calcBtn.setAttribute('onclick', 'stepOneEventMoney(0)');
   calcBtn.textContent = '计算保费';
   calcBtn.insertAdjacentElement = (pos, el) => card.insertBefore(el, calcBtn);
-  calcBtn.addEventListener('click', () => { calcClicks += 1; });
+  calcBtn.click = () => { calcClicks += 1; };
   card.appendChild(calcBtn);
   multi.appendChild(card);
 
@@ -851,7 +863,7 @@ test('CreationEnhancer._enhancePremiumStep auto-fills minimum coverage when low-
     let dismissed = false;
     const okBtn = doc.createElement('a');
     okBtn.className = 'layui-layer-btn0';
-    okBtn.addEventListener('click', () => { dismissed = true; });
+    okBtn.click = () => { dismissed = true; };
     layer.appendChild(content);
     layer.appendChild(okBtn);
     doc.body.appendChild(layer);
