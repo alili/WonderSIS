@@ -6277,7 +6277,7 @@
       var styleDisp = li.style && li.style.display;
       var attrStyle = li.getAttribute ? String(li.getAttribute('style') || '') : '';
       if (styleDisp === 'none' || /display\s*:\s*none/i.test(attrStyle)) continue;
-      var ord = li.classList.contains('ws-account-rail-tab') ? 95 : 90;
+      var ord = li.classList.contains('ws-account-rail-tab') ? 90 : 95;
       if (ord < bestOrder) {
         bestOrder = ord;
         firstBottom = li;
@@ -6918,25 +6918,84 @@
       return found;
     }
 
+    function findCardEditableAmountInputs(card) {
+      if (!card) return [];
+      var found = [];
+      var seen = new Set();
+      findCardAllPremiumInputs(card).forEach(function (inp) {
+        if (inp && !seen.has(inp)) {
+          seen.add(inp);
+          found.push(inp);
+        }
+      });
+      findCardCoverageInputs(card).forEach(function (entry) {
+        var inp = entry && entry.input;
+        if (inp && !seen.has(inp)) {
+          seen.add(inp);
+          found.push(inp);
+        }
+      });
+      return found;
+    }
+
+    function computeAmountInputsSignature(inputs) {
+      return (inputs || []).map(function (inp) {
+        return String(inp.value || '').replace(/[,，\s]/g, '').trim();
+      }).join('|');
+    }
+
+    function areAllAmountInputsFilled(inputs) {
+      if (!inputs || inputs.length === 0) return false;
+      return inputs.every(function (inp) {
+        var raw = String(inp.value || '').replace(/[,，\s]/g, '').trim();
+        if (!raw) return false;
+        var num = Number(raw);
+        return Number.isFinite(num) && num > 0;
+      });
+    }
+
+    function scheduleAutoCalculatePremium(card, calcBtn, dirtyBadge, delayMs) {
+      if (!card || !calcBtn || typeof calcBtn.click !== 'function') return;
+      if (card._wsAutoCalcTimer) {
+        clearTimeout(card._wsAutoCalcTimer);
+        card._wsAutoCalcTimer = null;
+      }
+      var editableInputs = findCardEditableAmountInputs(card);
+      if (!areAllAmountInputsFilled(editableInputs)) return;
+
+      var sig = computeAmountInputsSignature(editableInputs);
+      if (card._wsLastAutoCalcSig === sig) return;
+
+      var wait = typeof delayMs === 'number' ? delayMs : 500;
+      var t = setTimeout(function () {
+        card._wsAutoCalcTimer = null;
+        var latestInputs = findCardEditableAmountInputs(card);
+        if (!areAllAmountInputsFilled(latestInputs)) return;
+        var latestSig = computeAmountInputsSignature(latestInputs);
+        if (card._wsLastAutoCalcSig === latestSig) return;
+        card._wsLastAutoCalcSig = latestSig;
+        lastCalcCard = card;
+        if (dirtyBadge && dirtyBadge.classList) dirtyBadge.classList.add('ws-hidden');
+        calcBtn.click();
+      }, wait);
+      if (t && typeof t.unref === 'function') t.unref();
+      card._wsAutoCalcTimer = t;
+    }
+
     function maybeAutoCalculatePremium(card, cardIdx, calcBtn, dirtyBadge) {
       if (!card || !calcBtn || typeof calcBtn.click !== 'function') return;
       if (!rootEl._wsAutoCalcDoneMap) rootEl._wsAutoCalcDoneMap = {};
       var cardKey = card.id || ('card_' + cardIdx);
       if (rootEl._wsAutoCalcDoneMap[cardKey]) return;
 
-      var premInputs = findCardAllPremiumInputs(card);
-      if (premInputs.length === 0) return;
+      var editableInputs = findCardEditableAmountInputs(card);
+      if (!areAllAmountInputsFilled(editableInputs)) return;
 
-      var allFilled = premInputs.every(function (inp) {
-        var raw = String(inp.value || '').replace(/[,，\s]/g, '').trim();
-        if (!raw) return false;
-        var num = Number(raw);
-        return Number.isFinite(num) && num > 0;
-      });
-      if (!allFilled) return;
-
+      var sig = computeAmountInputsSignature(editableInputs);
       rootEl._wsAutoCalcDoneMap[cardKey] = true;
+      card._wsLastAutoCalcSig = sig;
       var t = setTimeout(function () {
+        lastCalcCard = card;
         if (dirtyBadge && dirtyBadge.classList) dirtyBadge.classList.add('ws-hidden');
         calcBtn.click();
       }, 60);
@@ -6972,10 +7031,21 @@
             lastEditedCoverageInput = inp;
             rootEl._wsMinCoverageAppliedMap = {};
             dirtyBadge.classList.remove('ws-hidden');
+            scheduleAutoCalculatePremium(card, calcBtn, dirtyBadge, 500);
+          });
+          inp.addEventListener('change', function () {
+            lastEditedCoverageInput = inp;
+            scheduleAutoCalculatePremium(card, calcBtn, dirtyBadge, 120);
           });
           inp.addEventListener('keydown', function (e) {
             if (e.key === 'Enter') {
               e.preventDefault();
+              if (card._wsAutoCalcTimer) {
+                clearTimeout(card._wsAutoCalcTimer);
+                card._wsAutoCalcTimer = null;
+              }
+              var latestInputs = findCardEditableAmountInputs(card);
+              card._wsLastAutoCalcSig = computeAmountInputsSignature(latestInputs);
               lastCalcCard = card;
               dirtyBadge.classList.add('ws-hidden');
               calcBtn.click();
@@ -6987,6 +7057,7 @@
           calcBtn.dataset.wsCleanBound = '1';
           calcBtn.addEventListener('click', function () {
             lastCalcCard = card;
+            card._wsLastAutoCalcSig = computeAmountInputsSignature(findCardEditableAmountInputs(card));
             dirtyBadge.classList.add('ws-hidden');
           });
         }

@@ -644,3 +644,9 @@ test('CreationEnhancer replaces Mobiscroll with calendar view DOB picker while s
     global.Event = origEvent;
   }
 });
+
+test('wondersis-theme.css renders name suggestions inline below name input row without floating sug dropdown', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'src/styles/wondersis-theme.css'), 'utf8');
+  assert.ok(css.includes('.userCustomerListCss:not([style*="display: none"])') && css.includes('position: static !important;'));
+  assert.ok(css.includes('.bbrCustomerListCss:not([style*="display: none"])') && css.includes('flex-wrap: wrap !important;'));
+});

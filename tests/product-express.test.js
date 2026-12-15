@@ -989,6 +989,100 @@ test('CreationEnhancer._enhancePremiumStep auto-fills minimum coverage when low-
   }
 });
 
+test('CreationEnhancer._enhancePremiumStep auto-calculates when all editable premium/coverage inputs are filled', async () => {
+  const prevDoc = global.document;
+  const prevWin = global.window;
+  const prevLS = global.localStorage;
+  const prevMO = global.MutationObserver;
+
+  const doc = {
+    body: null,
+    createElement: (tag) => {
+      const el = createFakeElement(tag, doc);
+      el.removeAttribute = (k) => { delete el[k]; el.attributes?.delete?.(k); };
+      el.remove = () => { if (el.parentNode) el.parentNode.removeChild(el); };
+      el.insertAdjacentElement = (pos, newEl) => {
+        if (el.parentNode) el.parentNode.insertBefore(newEl, el);
+      };
+      return el;
+    },
+    createTextNode: (txt) => ({ nodeType: 3, textContent: String(txt), parentNode: null, children: [] }),
+    getElementById: (id) => doc.body.querySelector('#' + id),
+    querySelector: (sel) => doc.body.querySelector(sel),
+    querySelectorAll: (sel) => doc.body.querySelectorAll(sel)
+  };
+  doc.body = createFakeElement('body', doc);
+  const contain = doc.createElement('div');
+  contain.className = 'contain2';
+  doc.body.appendChild(contain);
+
+  const card = doc.createElement('div');
+  card.className = 'panel product_table';
+  card.id = 'planCardAutoCalc';
+
+  const premCell = doc.createElement('td');
+  premCell.setAttribute('rel', 'mainRiskspreniumEnable');
+  const premInp = doc.createElement('input');
+  premInp.id = 'baofei_1';
+  premInp.value = '';
+  premCell.appendChild(premInp);
+
+  const covCell = doc.createElement('td');
+  covCell.setAttribute('rel', 'mainRiskscoverageEnable');
+  const covInp = doc.createElement('input');
+  covInp.id = 'baoe_1';
+  covInp.value = '';
+  covCell.appendChild(covInp);
+
+  let calcClicks = 0;
+  const calcBtn = doc.createElement('a');
+  calcBtn.setAttribute('onclick', 'stepOneEventMoney(0)');
+  calcBtn.textContent = '计算保费';
+  calcBtn.click = () => { calcClicks += 1; };
+
+  card.appendChild(premCell);
+  card.appendChild(covCell);
+  card.appendChild(calcBtn);
+  contain.appendChild(card);
+
+  global.document = doc;
+  global.window = {
+    document: doc,
+    location: { pathname: '/NewSIS/SIS/web/calculaedPremium/calculaedPremium_1_multiple_all.html' },
+    innerWidth: 1280,
+    innerHeight: 800
+  };
+  global.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+  global.MutationObserver = function () { return { observe() {}, disconnect() {} }; };
+
+  try {
+    CreationEnhancer._enhancePremiumStep();
+    assert.equal(calcClicks, 0, 'must not calculate when inputs are empty');
+
+    // Fill only one of two editable inputs -> must NOT auto-calculate yet
+    premInp.value = '50000';
+    premInp.dispatchEvent({ type: 'input', target: premInp, bubbles: true });
+    await new Promise((r) => setTimeout(r, 150));
+    assert.equal(calcClicks, 0, 'must wait until all editable premium/coverage inputs are filled');
+
+    // Fill second editable input and trigger change -> auto-calculates once
+    covInp.value = '100000';
+    covInp.dispatchEvent({ type: 'change', target: covInp, bubbles: true });
+    await new Promise((r) => setTimeout(r, 160));
+    assert.equal(calcClicks, 1, 'must auto-calculate once all editable inputs are filled');
+
+    // Re-firing change with identical values must NOT duplicate calculation
+    covInp.dispatchEvent({ type: 'change', target: covInp, bubbles: true });
+    await new Promise((r) => setTimeout(r, 160));
+    assert.equal(calcClicks, 1, 'must not re-calculate when values signature is unchanged');
+  } finally {
+    global.document = prevDoc;
+    global.window = prevWin;
+    global.localStorage = prevLS;
+    global.MutationObserver = prevMO;
+  }
+});
+
 test('CreationEnhancer._enhanceProductExpress hides favorites and 仅看收藏 for non-member expired users', () => {
   const { doc } = setupProductExpressDom();
   const prevWS = global.WonderSIS;
