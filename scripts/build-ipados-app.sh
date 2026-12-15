@@ -39,10 +39,59 @@ EOF
 
 SRC_ICON="$ROOT_DIR/icons/icon128.png"
 if [[ -f "$SRC_ICON" ]]; then
-  sips -z 1024 1024 "$SRC_ICON" --out "$ICON_SET/icon-1024.png" >/dev/null
-  sips -z 152 152 "$SRC_ICON" --out "$ICON_SET/icon-76@2x.png" >/dev/null
-  sips -z 167 167 "$SRC_ICON" --out "$ICON_SET/icon-83.5@2x.png" >/dev/null
-  sips -z 120 120 "$SRC_ICON" --out "$ICON_SET/icon-60@2x.png" >/dev/null
+  OPAQUE_ICON="$ICON_SET/icon-1024.png"
+  swift - "$SRC_ICON" "$OPAQUE_ICON" <<'SWIFT'
+import Foundation
+import CoreGraphics
+import ImageIO
+import UniformTypeIdentifiers
+
+let srcPath = CommandLine.arguments[1]
+let dstPath = CommandLine.arguments[2]
+let size = 1024
+
+guard let srcUrl = URL(fileURLWithPath: srcPath) as CFURL?,
+      let imgSrc = CGImageSourceCreateWithURL(srcUrl, nil),
+      let cgImg = CGImageSourceCreateImageAtIndex(imgSrc, 0, nil) else {
+  fputs("Failed to load source icon\n", stderr)
+  exit(1)
+}
+
+let colorSpace = CGColorSpaceCreateDeviceRGB()
+guard let ctx = CGContext(
+  data: nil,
+  width: size,
+  height: size,
+  bitsPerComponent: 8,
+  bytesPerRow: size * 4,
+  space: colorSpace,
+  bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+) else {
+  fputs("Failed to create CGContext\n", stderr)
+  exit(1)
+}
+
+ctx.setFillColor(red: 1.0, green: 1.0, blue: 1.0, alpha: 1.0)
+ctx.fill(CGRect(x: 0, y: 0, width: size, height: size))
+ctx.interpolationQuality = .high
+ctx.draw(cgImg, in: CGRect(x: 0, y: 0, width: size, height: size))
+
+guard let outImg = ctx.makeImage(),
+      let dstUrl = URL(fileURLWithPath: dstPath) as CFURL?,
+      let dest = CGImageDestinationCreateWithURL(dstUrl, UTType.png.identifier as CFString, 1, nil) else {
+  fputs("Failed to write opaque PNG\n", stderr)
+  exit(1)
+}
+CGImageDestinationAddImage(dest, outImg, nil)
+if !CGImageDestinationFinalize(dest) {
+  fputs("Failed to finalize PNG\n", stderr)
+  exit(1)
+}
+SWIFT
+
+  sips -z 152 152 "$OPAQUE_ICON" --out "$ICON_SET/icon-76@2x.png" >/dev/null
+  sips -z 167 167 "$OPAQUE_ICON" --out "$ICON_SET/icon-83.5@2x.png" >/dev/null
+  sips -z 120 120 "$OPAQUE_ICON" --out "$ICON_SET/icon-60@2x.png" >/dev/null
   cat > "$ICON_SET/Contents.json" <<'EOF'
 {
   "images" : [
