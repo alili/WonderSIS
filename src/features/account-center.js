@@ -231,6 +231,11 @@
       '.ws-ac-inline-status.is-success{background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;}',
       '.ws-ac-inline-status.is-error{background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;}',
       '.ws-ac-inline-status.is-info{background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;}',
+      '.ws-ac-inline-status.is-pending{background:#fffbeb;color:#b45309;border:1px solid #fcd34d;}',
+      '.ws-ac-inline-status.is-done{background:#ecfdf5;color:#047857;border:1px solid #6ee7b7;}',
+      '.ws-ac-checkin-tag{display:inline-flex;align-items:center;padding:1px 6px;border-radius:999px;font-size:10px;font-weight:800;line-height:1.35;flex-shrink:0;}',
+      '.ws-ac-checkin-tag.is-pending{background:#d97706;color:#fff;}',
+      '.ws-ac-checkin-tag.is-done{background:#059669;color:#fff;}',
       '.ws-ac-cycle-switch{display:inline-flex;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:9px;padding:3px;gap:4px;}',
       '.ws-ac-cycle-btn,.ws-ac-paymode-btn{border:none;background:transparent;color:#475569;padding:5px 12px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:4px;}',
       '.ws-ac-cycle-btn.active,.ws-ac-paymode-btn.active{background:#fff;color:#D31145;box-shadow:0 1px 3px rgba(15,23,42,.12);}',
@@ -633,11 +638,10 @@
       remainingSub = '7 天免费试用中';
     }
 
-    var checkinPillText = checkedToday
-      ? ('✓ 今日已生成建议书（+' + checkinReward + ' 积分）')
-      : ((checkin.isStreakBonusToday || checkinReward >= 200)
-          ? ('🎁 今日生成建议书 +' + checkinReward + ' 积分')
-          : ('📄 今日生成建议书 +' + checkinReward + ' 积分'));
+    var checkinBonusPrefix = (checkin.isStreakBonusToday || checkinReward >= 200) ? '🎁 ' : '';
+    var checkinPillHtml = checkedToday
+      ? ('<span class="ws-ac-checkin-tag is-done">✓ 已完成</span><span>今日生成建议书 +' + checkinReward + ' 积分已入账</span>')
+      : ('<span class="ws-ac-checkin-tag is-pending">待完成</span><span>' + checkinBonusPrefix + '今日生成建议书 +' + checkinReward + ' 积分</span>');
     return [
       '<div class="ws-ac-kpi-row' + (compact ? ' is-compact' : '') + '">',
       '<div class="ws-ac-kpi ' + tierCardClass + '">',
@@ -648,7 +652,7 @@
       '<div class="ws-ac-kpi">',
       '<div class="ws-ac-kpi-head"><span class="ws-ac-kpi-k">💎 当前可用积分</span></div>',
       '<div class="ws-ac-kpi-v">' + Number(snap.user.pointsBalance || 0).toLocaleString() + ' <span style="font-size:12px;font-weight:700;color:#64748b;">积分</span></div>',
-      '<div class="ws-ac-kpi-sub" style="margin-top:5px;"><span id="wsAcCheckinStatus" class="ws-ac-inline-status ' + (checkedToday ? 'is-success' : 'is-info') + '">' + checkinPillText + '</span>',
+      '<div class="ws-ac-kpi-sub" style="margin-top:5px;"><span id="wsAcCheckinStatus" class="ws-ac-inline-status ' + (checkedToday ? 'is-done' : 'is-pending') + '">' + checkinPillHtml + '</span>',
       '<div class="ws-ac-streak-bar"><div class="ws-ac-streak-fill" style="width:' + streakPct + '%;"></div></div>',
       '<div class="ws-ac-muted ws-ac-kpi-sub" style="margin-top:3px;font-size:11px;">已连签 ' + streakDays + ' 天 · 满 ' + streakCycle + ' 天额外 +' + streakBonus + ' 积分</div></div>',
       '</div>',
@@ -1101,7 +1105,7 @@
     var client = getClient();
     var snap = uiState.snapshot || (client ? client.getCachedSnapshot() : null);
 
-    var privacyText = (client && client.PRIVACY_NOTICE_TEXT) || '本系统不上传任何客户隐私信息到服务器，所有计算均在本地 iPad 完成';
+    var privacyText = (client && client.PRIVACY_NOTICE_TEXT) || '本系统不上传任何客户隐私信息到服务器，所有计算均依赖官方接口和互联网公开信息';
     var tabs = [
       { id: 'profile', label: '用户信息' },
       { id: 'subscription', label: '订阅与购买' },

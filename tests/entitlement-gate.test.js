@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..');
-const PRIVACY_TEXT = '本系统不上传任何客户隐私信息到服务器，所有计算均在本地 iPad 完成';
+const PRIVACY_TEXT = '本系统不上传任何客户隐私信息到服务器，所有计算均依赖官方接口和互联网公开信息';
 
 test('Privacy notice banner is prominently present across POI, Popup, AccountCenter, BenefitTable, and iPadOS Settings', () => {
   const poiHtml = fs.readFileSync(path.join(ROOT, 'src/poi/index.html'), 'utf8');
@@ -1057,8 +1057,29 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
     assert.ok(modal.innerHTML.includes('ws-ac-sku-foot is-stacked') && modal.innerHTML.includes('ws-ac-sku-actions is-grid-2'), 'pack cards must stack price and 2-col actions');
     assert.equal(modal.querySelector('#wsAcCheckinBtn'), null, 'manual checkin button must be removed');
     assert.ok(modal.innerHTML.includes('ws-ac-kpi-row is-compact'), 'subscription tab must render compact KPI summary row');
-    assert.ok(modal.innerHTML.includes('今日生成建议书 +50 积分'), 'proposal checkin status pill must render');
+    assert.ok(
+      modal.innerHTML.includes('ws-ac-inline-status is-pending') &&
+      modal.innerHTML.includes('ws-ac-checkin-tag is-pending') &&
+      modal.innerHTML.includes('待完成') &&
+      modal.innerHTML.includes('今日生成建议书 +50 积分'),
+      'pending proposal checkin status pill must clearly show 待完成'
+    );
     assert.ok(modal.innerHTML.includes('已连签 2 天 · 满 7 天额外 +150 积分'), 'streak progress text must render');
+
+    // 切换为已完成态校验 ✓ 已完成 展示
+    snap.checkin.checkedInToday = true;
+    AccountCenter.open('wallet');
+    await new Promise(r => setTimeout(r, 20));
+    assert.ok(
+      modal.innerHTML.includes('ws-ac-inline-status is-done') &&
+      modal.innerHTML.includes('ws-ac-checkin-tag is-done') &&
+      modal.innerHTML.includes('✓ 已完成') &&
+      modal.innerHTML.includes('今日生成建议书 +50 积分已入账'),
+      'completed proposal checkin status pill must clearly show ✓ 已完成'
+    );
+    snap.checkin.checkedInToday = false;
+    AccountCenter.open('wallet');
+    await new Promise(r => setTimeout(r, 20));
 
     // 点击领取活动奖励
     const claimBtn = modal.querySelector('.ws-ac-claim-activity');

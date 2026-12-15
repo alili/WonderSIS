@@ -79,7 +79,7 @@
 
   function createPrivacyNoticeBar() {
     var client = getAccountClient();
-    var text = (client && client.PRIVACY_NOTICE_TEXT) || '本系统不上传任何客户隐私信息到服务器，所有计算均在本地 iPad 完成';
+    var text = (client && client.PRIVACY_NOTICE_TEXT) || '本系统不上传任何客户隐私信息到服务器，所有计算均依赖官方接口和互联网公开信息';
     return createEl('div', {
       className: 'ws-suite-privacy-bar',
       style: {

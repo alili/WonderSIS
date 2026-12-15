@@ -21,7 +21,7 @@ struct SettingsSheet: View {
                         Image(systemName: "lock.shield.fill")
                             .foregroundColor(Color(red: 5/255, green: 150/255, blue: 105/255))
                             .font(.title3)
-                        Text("本系统不上传任何客户隐私信息到服务器，所有计算均在本地 iPad 完成")
+                        Text("本系统不上传任何客户隐私信息到服务器，所有计算均依赖官方接口和互联网公开信息")
                             .font(.footnote.weight(.semibold))
                             .foregroundColor(Color(red: 6/255, green: 95/255, blue: 70/255))
                     }

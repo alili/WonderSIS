@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
 
-  var PRIVACY_NOTICE_TEXT = '本系统不上传任何客户隐私信息到服务器，所有计算均在本地 iPad 完成';
+  var PRIVACY_NOTICE_TEXT = '本系统不上传任何客户隐私信息到服务器，所有计算均依赖官方接口和互联网公开信息';
   var DEFAULT_API_BASE = 'https://wonder-sis.defu.wang';
   var SESSION_STORAGE_KEY = 'ws_account_session_v1';
   var PROFILE_CACHE_KEY = 'ws_advisor_profile_v1';
