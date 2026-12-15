@@ -149,19 +149,27 @@ function createMockElement(tagName, opts = {}) {
 
 test('CreationEnhancer.BUILTIN_PRESETS include valid official AIA occupation names and codes', () => {
   const presets = CreationEnhancer.BUILTIN_PRESETS;
-  assert.ok(presets.length >= 4);
+  assert.ok(presets.length >= 6);
 
   const adultOffice = presets.filter((p) => p.relation === 0);
-  assert.equal(adultOffice.length, 2);
+  assert.equal(adultOffice.length, 4);
   for (const p of adultOffice) {
     assert.equal(p.tJobName, '企业内勤人员(不从事危险工作)');
     assert.equal(p.tJobCode, 'AA1');
+    assert.equal(p.label.includes('本人'), false, 'adult preset label must omit 本人');
   }
 
   assert.equal(presets.some((p) => p.id === 'builtin_m45' || p.label.includes('45岁男')), false, '45岁男 preset must be removed');
+  const m60 = presets.find((p) => p.id === 'builtin_m60');
+  const f60 = presets.find((p) => p.id === 'builtin_f60');
+  assert.ok(m60 && m60.label === '60岁男' && m60.tAge === 60 && m60.tGender === 'M', 'must include 60岁男 preset');
+  assert.ok(f60 && f60.label === '60岁女' && f60.tAge === 60 && f60.tGender === 'F', 'must include 60岁女 preset');
+
+  const childMale = presets.find((p) => p.id === 'builtin_child0');
   const childFemale = presets.find((p) => p.id === 'builtin_child0_f');
+  assert.ok(childMale && childMale.label === '0岁男宝', 'must include 0岁男宝 preset without 给子女');
   assert.ok(childFemale, 'must include 0岁女宝 preset');
-  assert.equal(childFemale.label, '0岁女宝・给子女');
+  assert.equal(childFemale.label, '0岁女宝');
   assert.equal(childFemale.bAge, 0);
   assert.equal(childFemale.bGender, 'F');
   assert.equal(childFemale.bJobName, '儿童');
@@ -169,7 +177,7 @@ test('CreationEnhancer.BUILTIN_PRESETS include valid official AIA occupation nam
 
   const secondPreset = presets[1];
   assert.equal(secondPreset.id, 'builtin_f30');
-  assert.equal(secondPreset.label, '30岁女・本人');
+  assert.equal(secondPreset.label, '30岁女');
   assert.equal(secondPreset.tAge, 30);
   assert.equal(secondPreset.tGender, 'F');
   assert.equal(secondPreset.relation, 0);
@@ -300,13 +308,21 @@ test('CreationEnhancer._applyCustomerPreset fills occupation fields cleanly with
     assert.equal(bbrjobId.classList.contains('borr_red'), false);
     assert.equal(byClass['.careerName1'][0].style.display, 'none');
 
-    // 3. Apply second preset (30岁女・本人) -> age 30, female, remark updated, AA1 occupation
+    // 3. Apply second preset (30岁女) after child preset -> insured DOB & age must stay in sync with 30
     const f30 = CreationEnhancer.BUILTIN_PRESETS[1];
     CreationEnhancer._applyCustomerPreset(f30);
     await new Promise((r) => setTimeout(r, 120));
 
+    const expected30 = new Date(now.getFullYear() - 30, now.getMonth(), now.getDate() - 7);
+    const expectedDob30 = expected30.getFullYear() + '-' +
+      String(expected30.getMonth() + 1).padStart(2, '0') + '-' +
+      String(expected30.getDate()).padStart(2, '0');
     assert.equal(userName.value, '李女士');
     assert.equal(userAge.value, '30');
+    assert.equal(byId.get('test1').value, expectedDob30);
+    assert.equal(byId.get('bbrNameId').value, '李女士');
+    assert.equal(byId.get('bbrAgeId').value, '30', 'insured age must sync back to 30 after child preset');
+    assert.equal(byId.get('test2').value, expectedDob30, 'insured DOB must sync back to 30-year DOB after child preset');
     assert.equal(tF.checked, true);
     assert.equal(tM.checked, false);
     assert.equal(remark.value, '李女士_30岁计划书');
@@ -314,6 +330,19 @@ test('CreationEnhancer._applyCustomerPreset fills occupation fields cleanly with
     assert.equal(jobId.value, 'AA1');
     assert.equal(bbrjobId1.value, '企业内勤人员(不从事危险工作)');
     assert.equal(bbrjobId.value, 'AA1');
+
+    // 4. Apply 60岁男 preset -> age 60, male, insured DOB & age match
+    const m60 = CreationEnhancer.BUILTIN_PRESETS.find((p) => p.id === 'builtin_m60');
+    CreationEnhancer._applyCustomerPreset(m60);
+    await new Promise((r) => setTimeout(r, 120));
+    const expected60 = new Date(now.getFullYear() - 60, now.getMonth(), now.getDate() - 7);
+    const expectedDob60 = expected60.getFullYear() + '-' +
+      String(expected60.getMonth() + 1).padStart(2, '0') + '-' +
+      String(expected60.getDate()).padStart(2, '0');
+    assert.equal(userAge.value, '60');
+    assert.equal(byId.get('bbrAgeId').value, '60');
+    assert.equal(byId.get('test1').value, expectedDob60);
+    assert.equal(byId.get('test2').value, expectedDob60);
   } finally {
     global.document = origDocument;
     global.Event = origEvent;

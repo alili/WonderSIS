@@ -31,7 +31,7 @@
   var BUILTIN_PRESETS = [
     {
       id: 'builtin_m30',
-      label: '30岁男・本人',
+      label: '30岁男',
       builtin: true,
       relation: 0, // 本人
       tName: '王先生',
@@ -42,7 +42,7 @@
     },
     {
       id: 'builtin_f30',
-      label: '30岁女・本人',
+      label: '30岁女',
       builtin: true,
       relation: 0,
       tName: '李女士',
@@ -52,8 +52,30 @@
       tJobCode: 'AA1'
     },
     {
+      id: 'builtin_m60',
+      label: '60岁男',
+      builtin: true,
+      relation: 0,
+      tName: '陈先生',
+      tAge: 60,
+      tGender: 'M',
+      tJobName: '企业内勤人员(不从事危险工作)',
+      tJobCode: 'AA1'
+    },
+    {
+      id: 'builtin_f60',
+      label: '60岁女',
+      builtin: true,
+      relation: 0,
+      tName: '赵女士',
+      tAge: 60,
+      tGender: 'F',
+      tJobName: '企业内勤人员(不从事危险工作)',
+      tJobCode: 'AA1'
+    },
+    {
       id: 'builtin_child0',
-      label: '0岁男宝・给子女',
+      label: '0岁男宝',
       builtin: true,
       relation: 3, // 子女
       tName: '张先生',
@@ -69,7 +91,7 @@
     },
     {
       id: 'builtin_child0_f',
-      label: '0岁女宝・给子女',
+      label: '0岁女宝',
       builtin: true,
       relation: 3, // 子女
       tName: '林女士',
@@ -137,6 +159,13 @@
   }
 
   function commitDobAndAge(dobInput, ageInput, iso, ageVal) {
+    if (dobInput && iso !== undefined && iso !== null) {
+      assignRawInputValue(dobInput, iso);
+      if (typeof dobInput.dispatchEvent === 'function') {
+        dobInput.dispatchEvent(new Event('input', { bubbles: true }));
+        dobInput.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    }
     if (ageInput && ageVal !== undefined && ageVal !== null) {
       assignRawInputValue(ageInput, String(ageVal));
       if (typeof ageInput.dispatchEvent === 'function') {
@@ -144,14 +173,9 @@
         ageInput.dispatchEvent(new Event('change', { bubbles: true }));
       }
     }
-    if (dobInput && iso !== undefined && iso !== null) {
-      assignRawInputValue(dobInput, iso);
-      if (typeof dobInput.dispatchEvent === 'function') {
-        dobInput.dispatchEvent(new Event('input', { bubbles: true }));
-        dobInput.dispatchEvent(new Event('change', { bubbles: true }));
-      }
+    if (dobInput || ageInput) {
       setTimeout(function () {
-        if (dobInput && dobInput.value !== iso) {
+        if (dobInput && iso !== undefined && iso !== null && dobInput.value !== iso) {
           assignRawInputValue(dobInput, iso);
           if (typeof dobInput.dispatchEvent === 'function') {
             dobInput.dispatchEvent(new Event('change', { bubbles: true }));
@@ -159,6 +183,9 @@
         }
         if (ageInput && ageVal !== undefined && ageVal !== null && ageInput.value !== String(ageVal)) {
           assignRawInputValue(ageInput, String(ageVal));
+          if (typeof ageInput.dispatchEvent === 'function') {
+            ageInput.dispatchEvent(new Event('change', { bubbles: true }));
+          }
         }
       }, 0);
     }
@@ -174,9 +201,10 @@
       var pd = String(prev.getDate()).padStart(2, '0');
       return py + '-' + pm + '-' + pd;
     }
-    var year = d.getFullYear() - numAge;
-    var m = String(d.getMonth() + 1).padStart(2, '0');
-    var day = String(Math.min(d.getDate(), 28)).padStart(2, '0');
+    var safeDate = new Date(d.getFullYear() - numAge, d.getMonth(), d.getDate() - 7);
+    var year = safeDate.getFullYear();
+    var m = String(safeDate.getMonth() + 1).padStart(2, '0');
+    var day = String(safeDate.getDate()).padStart(2, '0');
     return year + '-' + m + '-' + day;
   }
 
@@ -2091,6 +2119,16 @@
       }, 80);
     } else {
       setTimeout(function () {
+        var selfDob = preset.tBirthDate || computeBirthDate(preset.tAge);
+        setInputValue(document.getElementById('bbrNameId'), preset.tName || '');
+        commitDobAndAge(
+          document.getElementById('test2'),
+          document.getElementById('bbrAgeId'),
+          selfDob,
+          preset.tAge
+        );
+        var bSelfGenderEl = document.getElementById(preset.tGender === 'F' ? 'b_f' : 'b_m');
+        if (bSelfGenderEl) bSelfGenderEl.click();
         if (preset.tJobName || preset.tJobCode) {
           setOccupationFields(
             document.getElementById('bbrjobId1'),
