@@ -482,14 +482,6 @@ html.ws-enabled.ws-theme-on[data-ws-page="home"] .logo_head {
   flex: 0 0 auto !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="home"] .logo_head::after {
-  content: "友邦中国";
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--ws-text-secondary);
-  letter-spacing: 0.2px;
-}
-
 html.ws-enabled.ws-theme-on[data-ws-page="home"] .logo_head img {
   width: auto !important;
   height: 36px !important;
