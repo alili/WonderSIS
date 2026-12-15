@@ -1026,7 +1026,10 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
     modal.querySelector('#wsAcSaveProfileBtn').click();
     await new Promise(r => setTimeout(r, 20));
     assert.ok(modal.innerHTML.includes('用户信息配置已保存并同步云端'), 'must render persistent inline save success status');
-    assert.ok(modal.innerHTML.includes('积分：8,000') && modal.innerHTML.includes('保单检视：3 次'), 'header must explicitly display points and POI review credits');
+    const headerHtml = modal.innerHTML.split('ws-ac-privacy-wrap')[0] || '';
+    assert.equal(headerHtml.includes('工号 CN99001'), false, 'top header must not display agentCode');
+    assert.ok(headerHtml.includes('ws-ac-header-stats') && headerHtml.includes('wsAcHeaderPointsBadge') && headerHtml.includes('8,000'), 'header must clearly display points balance');
+    assert.ok(headerHtml.includes('wsAcHeaderPoiBadge') && headerHtml.includes('保单检视') && headerHtml.includes('3<span class="ws-ac-header-stat-unit">次</span>'), 'header must clearly display POI review credits');
     assert.ok(modal.innerHTML.includes('ws-ac-profile-fields') && modal.innerHTML.includes('ws-ac-profile-bottom'), 'profile form must use compact structured layout');
     assert.ok(modal.innerHTML.includes('ws-ac-kpi-row is-compact'), 'profile tab must use compact KPI summary');
     const toastEl = doc.getElementById('wsAcToast');
@@ -1217,6 +1220,8 @@ test('AccountCenter renders home membership banner with plan, points, and subscr
     const banner = doc.getElementById('wsHomeAccountBanner');
     assert.ok(banner, 'home membership banner must be mounted before ul.cle');
     assert.equal(cont.children[0], banner);
+    assert.equal(banner.innerHTML.includes('ws-home-agent-code'), false, 'home banner must not render agentCode element');
+    assert.equal(banner.innerHTML.includes('工号 CN88001'), false, 'home banner must not display agentCode');
     assert.ok(banner.innerHTML.includes('销冠会员'), 'banner must display 销冠会员');
     assert.ok(banner.className.includes('is-pro'), 'banner must apply pro gold theme class');
     assert.ok(banner.innerHTML.includes('3,450'), 'banner must display points balance');

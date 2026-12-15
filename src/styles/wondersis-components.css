@@ -2586,7 +2586,9 @@ html[data-ws-page="home"] #wsPolicyReviewWorkspace.ws-poi-workspace {
 }
 
 .ws-home-stat-pill.is-time .ws-home-stat-ico { background: #FEF3C7; }
-.ws-home-stat-pill.is-points .ws-home-stat-ico { background: #FCE7F3; }
+.ws-home-stat-pill.is-points { background: rgba(255, 251, 235, 0.94); border-color: rgba(251, 191, 36, 0.55); }
+.ws-home-stat-pill.is-points .ws-home-stat-ico { background: #FDE68A; }
+.ws-home-stat-pill.is-quota { background: rgba(236, 253, 245, 0.94); border-color: rgba(52, 211, 153, 0.55); }
 .ws-home-stat-pill.is-quota .ws-home-stat-ico { background: #D1FAE5; }
 
 .ws-home-stat-meta {
@@ -2606,6 +2608,18 @@ html[data-ws-page="home"] #wsPolicyReviewWorkspace.ws-poi-workspace {
   font-size: 13.5px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
+}
+
+.ws-home-stat-pill.is-points .ws-home-stat-v {
+  font-size: 16px;
+  font-weight: 900;
+  color: #B45309;
+}
+
+.ws-home-stat-pill.is-quota .ws-home-stat-v {
+  font-size: 16px;
+  font-weight: 900;
+  color: #047857;
 }
 
 .ws-home-stat-sub {

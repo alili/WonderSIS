@@ -107,10 +107,19 @@
       '.ws-ac-page{min-height:100vh;background:#f8fafc;color:#1e293b;display:flex;flex-direction:column;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;}',
       '.ws-ac-page-header-wrap{background:linear-gradient(135deg,#8A0A2E 0%,#D31145 100%);color:#fff;box-shadow:0 4px 20px rgba(138,10,46,.16);}',
       '.ws-ac-page-inner{width:min(1040px,100%);margin:0 auto;box-sizing:border-box;}',
-      '.ws-ac-header{display:flex;align-items:center;justify-content:space-between;padding:16px 24px;color:#fff;gap:12px;}',
+      '.ws-ac-header{display:flex;align-items:center;justify-content:space-between;padding:14px 24px;color:#fff;gap:14px;flex-wrap:wrap;}',
       '.ws-ac-title-wrap{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}',
       '.ws-ac-title{font-size:18px;font-weight:800;letter-spacing:.3px;}',
       '.ws-ac-badge{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.32);padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;}',
+      '.ws-ac-header-stats{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}',
+      '.ws-ac-header-stat{display:inline-flex;align-items:center;gap:9px;padding:6px 14px;border-radius:12px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.32);backdrop-filter:blur(6px);}',
+      '.ws-ac-header-stat.is-points{background:rgba(255,251,235,.18);border-color:rgba(253,230,138,.52);}',
+      '.ws-ac-header-stat.is-poi{background:rgba(236,253,245,.18);border-color:rgba(167,243,208,.52);}',
+      '.ws-ac-header-stat-ico{width:28px;height:28px;border-radius:8px;background:rgba(255,255,255,.22);display:inline-flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0;}',
+      '.ws-ac-header-stat-meta{display:flex;flex-direction:column;line-height:1.15;gap:1px;}',
+      '.ws-ac-header-stat-k{font-size:11px;font-weight:700;color:rgba(255,255,255,.86);}',
+      '.ws-ac-header-stat-v{font-size:18px;font-weight:900;color:#fff;font-variant-numeric:tabular-nums;letter-spacing:.2px;}',
+      '.ws-ac-header-stat-unit{font-size:12px;font-weight:700;color:rgba(255,255,255,.88);margin-left:2px;}',
       '.ws-ac-privacy-wrap{background:#ecfdf5;border-bottom:1px solid #a7f3d0;}',
       '.ws-ac-privacy{display:flex;align-items:center;gap:8px;padding:9px 24px;color:#065f46;font-size:12.5px;font-weight:700;}',
       '.ws-ac-tabs-wrap{background:#fff;border-bottom:1px solid #e2e8f0;position:sticky;top:0;z-index:10;}',
@@ -1113,13 +1122,13 @@
     rootEl.innerHTML = [
       '<div class="ws-ac-page" role="main" aria-label="WonderSIS 用户权益与信息中心">',
       '<div class="ws-ac-page-header-wrap"><div class="ws-ac-page-inner"><div class="ws-ac-header">',
-      '<div class="ws-ac-title-wrap"><span class="ws-ac-title">WonderSIS 用户权益与信息中心</span>' +
+      '<div class="ws-ac-title-wrap"><span class="ws-ac-title">WonderSIS 用户权益与信息中心</span></div>',
       (snap && snap.user
-        ? '<span class="ws-ac-badge">工号 ' + esc(snap.user.agentCode) + '</span>' +
-          '<span class="ws-ac-badge" id="wsAcHeaderPointsBadge">积分：' + Number(snap.user.pointsBalance || 0).toLocaleString() + '</span>' +
-          '<span class="ws-ac-badge" id="wsAcHeaderPoiBadge">保单检视：' + Number((snap.poiQuota && snap.poiQuota.total) || 0) + ' 次</span>'
-        : '') +
-      '</div>',
+        ? '<div class="ws-ac-header-stats">' +
+          '<div class="ws-ac-header-stat is-points" id="wsAcHeaderPointsBadge"><span class="ws-ac-header-stat-ico" aria-hidden="true">💎</span><div class="ws-ac-header-stat-meta"><span class="ws-ac-header-stat-k">可用积分</span><strong class="ws-ac-header-stat-v">' + Number(snap.user.pointsBalance || 0).toLocaleString() + '</strong></div></div>' +
+          '<div class="ws-ac-header-stat is-poi" id="wsAcHeaderPoiBadge"><span class="ws-ac-header-stat-ico" aria-hidden="true">🛡️</span><div class="ws-ac-header-stat-meta"><span class="ws-ac-header-stat-k">保单检视</span><strong class="ws-ac-header-stat-v">' + Number((snap.poiQuota && snap.poiQuota.total) || 0) + '<span class="ws-ac-header-stat-unit">次</span></strong></div></div>' +
+          '</div>'
+        : ''),
       '</div></div></div>',
       '<div class="ws-ac-privacy-wrap"><div class="ws-ac-page-inner"><div class="ws-ac-privacy"><span>🔒</span><span>' + esc(privacyText) + '</span></div></div></div>',
       '<div class="ws-ac-tabs-wrap"><div class="ws-ac-page-inner"><div class="ws-ac-tabs">' + tabs.map(function (t) {
@@ -1797,7 +1806,6 @@
       '<div class="ws-home-account-left">',
       '<div class="ws-home-identity">',
       '<span class="ws-home-plan-badge ' + summary.planClass + '">' + esc(summary.planLabel) + '</span>',
-      (summary.agentCode ? '<span class="ws-home-agent-code">工号 ' + esc(summary.agentCode) + '</span>' : ''),
       '</div>',
       '<div class="ws-home-account-stats">',
       '<div class="ws-home-stat-pill is-time">',
