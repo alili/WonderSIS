@@ -5944,6 +5944,196 @@
     }
 
     var lastToolAnchor = null;
+    var lastCalcCard = null;
+    var lastEditedCoverageInput = null;
+    if (!rootEl._wsMinCoverageAppliedMap) rootEl._wsMinCoverageAppliedMap = {};
+
+    function parseMinCoverageFromMessage(msg) {
+      var text = String(msg || '').replace(/\s+/g, ' ').trim();
+      if (!text) return null;
+      if (/(?:最高|上限|超出|超过|不能高于|不得高于|不能超过|不得超过|过多|过高)/.test(text) &&
+          !/(?:过低|最低|不能低于|不得低于|不能小于|不得小于|不低于|不少于|下限)/.test(text)) {
+        return null;
+      }
+      var isLowTrigger = /(?:保额|保险金额|基本保额).*(?:过低|不能低于|不得低于|不能小于|不得小于|不低于|不少于|大于等于|最低(?:为|是|应为|限额)?)|(?:最低(?:基本)?保额|最小保额|保额下限)/.test(text);
+      if (!isLowTrigger) return null;
+
+      var m = text.match(/(?:不能低于|不得低于|不能小于|不得小于|不低于|不少于|大于等于|最低(?:基本)?(?:保额|保险金额)?(?:为|是|应为|限额)?|下限(?:为|是)?)\s*[：:为]?\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s*(万(?:元)?|元)?/i);
+      if (!m) {
+        m = text.match(/([0-9][0-9,]*(?:\.[0-9]+)?)\s*(万(?:元)?|元)/i);
+      }
+      if (!m) return null;
+
+      var rawNum = Number(String(m[1]).replace(/,/g, ''));
+      if (!Number.isFinite(rawNum) || rawNum <= 0) return null;
+      var unit = String(m[2] || '');
+      var isWan = unit.indexOf('万') !== -1;
+      var amountInYuan = isWan ? Math.round(rawNum * 10000 * 100) / 100 : rawNum;
+      return {
+        rawNum: rawNum,
+        isWan: isWan,
+        amountInYuan: amountInYuan
+      };
+    }
+
+    function isCoverageInputInWan(inp) {
+      if (!inp) return false;
+      var cell = inp.closest ? inp.closest('td, div, li') : inp.parentElement;
+      var txt = cell ? String(cell.textContent || '') : '';
+      return /万元/.test(txt);
+    }
+
+    function findCardCoverageInputs(card) {
+      if (!card) return [];
+      var found = [];
+      var seen = new Set();
+      function addIfValid(inp) {
+        if (!inp || seen.has(inp)) return;
+        if (inp.disabled || inp.readOnly) return;
+        if (inp.type === 'hidden' || inp.type === 'radio' || inp.type === 'checkbox') return;
+        seen.add(inp);
+        var tr = inp.closest ? inp.closest('tr') : null;
+        var rowText = tr ? String(tr.textContent || '') : String(card.textContent || '');
+        found.push({
+          input: inp,
+          card: card,
+          rowText: rowText,
+          isWanUnit: isCoverageInputInWan(inp)
+        });
+      }
+
+      card.querySelectorAll('td[rel="mainRiskscoverageEnable"] input, input[id^="baoe"], input[id*="coverage" i], input[id*="Coverage"]').forEach(addIfValid);
+      card.querySelectorAll('table').forEach(function (tbl) {
+        var ths = tbl.querySelectorAll('thead th, tr:first-child th');
+        var covIdxs = [];
+        for (var hi = 0; hi < ths.length; hi++) {
+          if (/保额|保险金额/.test(String(ths[hi].textContent || ''))) covIdxs.push(hi);
+        }
+        if (covIdxs.length === 0) return;
+        tbl.querySelectorAll('tbody tr, tr').forEach(function (tr) {
+          var cells = tr.cells || tr.querySelectorAll('td');
+          covIdxs.forEach(function (ci) {
+            if (cells && cells[ci]) {
+              cells[ci].querySelectorAll('input').forEach(addIfValid);
+            }
+          });
+        });
+      });
+      return found;
+    }
+
+    function formatCoverageNumericValue(num) {
+      if (!Number.isFinite(num) || num <= 0) return '';
+      if (Math.abs(num - Math.round(num)) < 1e-6) return String(Math.round(num));
+      return String(Math.round(num * 100) / 100);
+    }
+
+    function applyMinCoverageFromMessage(msg, sourceModalEl) {
+      var parsed = parseMinCoverageFromMessage(msg);
+      if (!parsed) return false;
+
+      var allCards = Array.prototype.slice.call(
+        document.querySelectorAll('#multipleJsbf .panel.product_table, .contain2 > .panel.product_table')
+      );
+      var orderedCards = [];
+      if (lastEditedCoverageInput && lastEditedCoverageInput.closest) {
+        var editedCard = lastEditedCoverageInput.closest('.panel.product_table');
+        if (editedCard) orderedCards.push(editedCard);
+      }
+      if (lastCalcCard && orderedCards.indexOf(lastCalcCard) === -1) {
+        orderedCards.push(lastCalcCard);
+      }
+      allCards.forEach(function (c) {
+        if (orderedCards.indexOf(c) === -1) orderedCards.push(c);
+      });
+
+      var entries = [];
+      orderedCards.forEach(function (c) {
+        findCardCoverageInputs(c).forEach(function (e) { entries.push(e); });
+      });
+      if (entries.length === 0) return false;
+
+      var normMsg = String(msg || '').replace(/\s+/g, '');
+      var chosen = null;
+
+      // 1. Prefer entry whose row risk name appears in the error message and current value < target
+      for (var i = 0; i < entries.length; i++) {
+        var ent = entries[i];
+        var targetNum = ent.isWanUnit ? (parsed.amountInYuan / 10000) : parsed.amountInYuan;
+        var curRaw = String(ent.input.value || '').replace(/[,，\s]/g, '').trim();
+        var curNum = curRaw ? Number(curRaw) : 0;
+        var needsRaise = !curRaw || !Number.isFinite(curNum) || curNum < targetNum;
+        if (!needsRaise) continue;
+
+        var nameTd = ent.input.closest && ent.input.closest('tr')
+          ? ent.input.closest('tr').querySelector('td[rel="mainRisksName"], td:nth-child(2)')
+          : null;
+        var riskName = nameTd ? String(nameTd.textContent || '').replace(/^主险[:：]\s*/, '').replace(/\s+/g, '') : '';
+        if (riskName && normMsg.indexOf(riskName) !== -1) {
+          chosen = ent;
+          break;
+        }
+      }
+
+      // 2. Prefer lastEditedCoverageInput if it needs raising
+      if (!chosen && lastEditedCoverageInput) {
+        for (var j = 0; j < entries.length; j++) {
+          if (entries[j].input === lastEditedCoverageInput) {
+            var tNum = entries[j].isWanUnit ? (parsed.amountInYuan / 10000) : parsed.amountInYuan;
+            var cRaw = String(entries[j].input.value || '').replace(/[,，\s]/g, '').trim();
+            var cNum = cRaw ? Number(cRaw) : 0;
+            if (!cRaw || !Number.isFinite(cNum) || cNum < tNum) {
+              chosen = entries[j];
+            }
+            break;
+          }
+        }
+      }
+
+      // 3. Fallback: first entry in priority card order whose current value is below target
+      if (!chosen) {
+        for (var k = 0; k < entries.length; k++) {
+          var e2 = entries[k];
+          var target2 = e2.isWanUnit ? (parsed.amountInYuan / 10000) : parsed.amountInYuan;
+          var raw2 = String(e2.input.value || '').replace(/[,，\s]/g, '').trim();
+          var num2 = raw2 ? Number(raw2) : 0;
+          if (!raw2 || !Number.isFinite(num2) || num2 < target2) {
+            chosen = e2;
+            break;
+          }
+        }
+      }
+      if (!chosen) return false;
+
+      var finalNum = chosen.isWanUnit ? (parsed.amountInYuan / 10000) : parsed.amountInYuan;
+      var finalStr = formatCoverageNumericValue(finalNum);
+      if (!finalStr) return false;
+
+      var inputKey = (chosen.input.id || chosen.card.id || 'cov') + ':' + finalStr;
+      if (rootEl._wsMinCoverageAppliedMap[inputKey]) return false;
+      rootEl._wsMinCoverageAppliedMap[inputKey] = true;
+
+      setInputValue(chosen.input, finalStr);
+
+      if (sourceModalEl) {
+        var dismissBtn = sourceModalEl.querySelector('.layui-layer-btn0') ||
+          sourceModalEl.querySelector('.layui-layer-close');
+        if (dismissBtn && typeof dismissBtn.click === 'function') {
+          try { dismissBtn.click(); } catch (e) {}
+        }
+      }
+
+      var cardCalcBtn = chosen.card.querySelector('a[onclick*="stepOneEventMoney"]');
+      if (cardCalcBtn && typeof cardCalcBtn.click === 'function') {
+        var tCalc = setTimeout(function () {
+          try { cardCalcBtn.click(); } catch (e) {}
+        }, 60);
+        if (tCalc && typeof tCalc.unref === 'function') tCalc.unref();
+      }
+
+      toast('检测到保额过低，已自动填写最低保额 ' + finalStr + (chosen.isWanUnit ? ' 万元' : ' 元'), 'info');
+      return true;
+    }
 
     function tagPremiumToolButtons(scope) {
       var container = scope || rootEl;
@@ -6094,11 +6284,68 @@
       }
     }
 
+    function findCardAllPremiumInputs(card) {
+      if (!card) return [];
+      var found = [];
+      var seen = new Set();
+      function addIfValid(inp) {
+        if (!inp || seen.has(inp)) return;
+        if (inp.disabled || inp.readOnly) return;
+        if (inp.type === 'hidden' || inp.type === 'radio' || inp.type === 'checkbox') return;
+        seen.add(inp);
+        found.push(inp);
+      }
+
+      card.querySelectorAll('td[rel="mainRiskspreniumEnable"] input, input[id^="baofei"]').forEach(addIfValid);
+      card.querySelectorAll('table').forEach(function (tbl) {
+        var ths = tbl.querySelectorAll('thead th, tr:first-child th');
+        var premIdxs = [];
+        for (var hi = 0; hi < ths.length; hi++) {
+          if (/保费/.test(String(ths[hi].textContent || ''))) premIdxs.push(hi);
+        }
+        if (premIdxs.length === 0) return;
+        tbl.querySelectorAll('tbody tr, tr').forEach(function (tr) {
+          var cells = tr.cells || tr.querySelectorAll('td');
+          premIdxs.forEach(function (pi) {
+            if (cells && cells[pi]) {
+              cells[pi].querySelectorAll('input').forEach(addIfValid);
+            }
+          });
+        });
+      });
+      return found;
+    }
+
+    function maybeAutoCalculatePremium(card, cardIdx, calcBtn, dirtyBadge) {
+      if (!card || !calcBtn || typeof calcBtn.click !== 'function') return;
+      if (!rootEl._wsAutoCalcDoneMap) rootEl._wsAutoCalcDoneMap = {};
+      var cardKey = card.id || ('card_' + cardIdx);
+      if (rootEl._wsAutoCalcDoneMap[cardKey]) return;
+
+      var premInputs = findCardAllPremiumInputs(card);
+      if (premInputs.length === 0) return;
+
+      var allFilled = premInputs.every(function (inp) {
+        var raw = String(inp.value || '').replace(/[,，\s]/g, '').trim();
+        if (!raw) return false;
+        var num = Number(raw);
+        return Number.isFinite(num) && num > 0;
+      });
+      if (!allFilled) return;
+
+      rootEl._wsAutoCalcDoneMap[cardKey] = true;
+      var t = setTimeout(function () {
+        if (dirtyBadge && dirtyBadge.classList) dirtyBadge.classList.add('ws-hidden');
+        calcBtn.click();
+      }, 60);
+      if (t && typeof t.unref === 'function') t.unref();
+    }
+
     function bindPlanCards() {
       tagPremiumToolButtons(rootEl);
       var cards = document.querySelectorAll('#multipleJsbf .panel.product_table, .contain2 > .panel.product_table');
       var badgeIdx = 0;
-      cards.forEach(function (card) {
+      cards.forEach(function (card, cardIdx) {
         maybeAutoFillPersonalPensionPremium(card);
         var calcBtn = card.querySelector('a[onclick*="stepOneEventMoney"]');
         if (!calcBtn) return;
@@ -6120,11 +6367,14 @@
           if (inp.dataset.wsPremBound) return;
           inp.dataset.wsPremBound = '1';
           inp.addEventListener('input', function () {
+            lastEditedCoverageInput = inp;
+            rootEl._wsMinCoverageAppliedMap = {};
             dirtyBadge.classList.remove('ws-hidden');
           });
           inp.addEventListener('keydown', function (e) {
             if (e.key === 'Enter') {
               e.preventDefault();
+              lastCalcCard = card;
               dirtyBadge.classList.add('ws-hidden');
               calcBtn.click();
             }
@@ -6134,9 +6384,12 @@
         if (!calcBtn.dataset.wsCleanBound) {
           calcBtn.dataset.wsCleanBound = '1';
           calcBtn.addEventListener('click', function () {
+            lastCalcCard = card;
             dirtyBadge.classList.add('ws-hidden');
           });
         }
+
+        maybeAutoCalculatePremium(card, cardIdx, calcBtn, dirtyBadge);
       });
     }
 
@@ -6144,6 +6397,9 @@
       if (!modalEl || modalEl.dataset.wsPopupEnhanced) return;
       if (modalEl.classList.contains('layui-layer-loading')) return;
       modalEl.dataset.wsPopupEnhanced = '1';
+      if (applyMinCoverageFromMessage(modalEl.textContent || '', modalEl)) {
+        return;
+      }
       modalEl.classList.add('ws-premium-popup');
 
       var useAnchored = lastToolAnchor && (Date.now() - lastToolAnchor.ts < 2000) && document.body.contains(lastToolAnchor.el);
@@ -6208,6 +6464,17 @@
         bindPlanCards();
       });
       obs.observe(multiContainer, { childList: true, subtree: true });
+    }
+
+    if (!window.__wsPremAlertBound && typeof window.alert === 'function') {
+      window.__wsPremAlertBound = true;
+      var origPremAlert = window.alert;
+      window.alert = function (msg) {
+        if (Settings.detectPage() === 'step-premium' && applyMinCoverageFromMessage(msg, null)) {
+          return undefined;
+        }
+        return origPremAlert.apply(this, arguments);
+      };
     }
 
     if (!document.body.dataset.wsPremPopupObserver) {

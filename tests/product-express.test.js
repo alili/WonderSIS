@@ -638,7 +638,7 @@ test('CreationEnhancer._enhanceProductExpress expands multi-tab sections, toggle
   }
 });
 
-test('CreationEnhancer._enhancePremiumStep auto-fills 12000 premium for personal pension products when empty or zero', () => {
+test('CreationEnhancer._enhancePremiumStep auto-fills 12000 premium for personal pension products when empty or zero', async () => {
   const doc = {
     body: null,
     createElement: (tag) => {
@@ -693,13 +693,16 @@ test('CreationEnhancer._enhancePremiumStep auto-fills 12000 premium for personal
     tdPrem.appendChild(inp);
     card.appendChild(tdPrem);
 
+    let calcClicks = 0;
     const calcBtn = doc.createElement('a');
     calcBtn.setAttribute('onclick', 'stepOneEventMoney(0)');
     calcBtn.textContent = '计算保费';
     calcBtn.insertAdjacentElement = (pos, el) => card.insertBefore(el, calcBtn);
+    calcBtn.addEventListener('click', () => { calcClicks += 1; });
+    calcBtn.click = () => calcBtn.dispatchEvent({ type: 'click' });
     card.appendChild(calcBtn);
     multi.appendChild(card);
-    return { card, inp };
+    return { card, inp, calcBtn, getCalcClicks: () => calcClicks };
   }
 
   const pensionEmpty = buildCard('c0', '>利享年年2026年金保险（分红型）', '主险:>利享年年2026年金保险（分红型）', '');
@@ -727,11 +730,159 @@ test('CreationEnhancer._enhancePremiumStep auto-fills 12000 premium for personal
     assert.equal(pensionExisting.inp.value, '20000', 'existing non-zero premium must not be overwritten');
     assert.equal(normalCard.inp.value, '', 'non-pension product must remain empty');
 
+    // Partial fill (e.g. a rider premium input is empty) must NOT auto-calculate
+    const partialCard = buildCard('c4', '>传世盈佳终身寿险', '主险:>传世盈佳终身寿险', '10000');
+    const riderInp = doc.createElement('input');
+    riderInp.type = 'text';
+    riderInp.id = 'baofeiId_rider_c4';
+    riderInp.value = '';
+    partialCard.card.appendChild(riderInp);
+    CreationEnhancer._enhancePremiumStep();
+
+    await new Promise((r) => setTimeout(r, 90));
+    assert.equal(pensionEmpty.getCalcClicks(), 1, 'pension card auto-filled to 12000 must auto-calculate once');
+    assert.equal(pensionExisting.getCalcClicks(), 1, 'already-filled card must auto-calculate once');
+    assert.equal(normalCard.getCalcClicks(), 0, 'empty non-pension card must not auto-calculate');
+    assert.equal(partialCard.getCalcClicks(), 0, 'partially-filled card must not auto-calculate');
+
+    // Re-running bind/enhance must not re-trigger auto-calculate
+    CreationEnhancer._enhancePremiumStep();
+    await new Promise((r) => setTimeout(r, 90));
+    assert.equal(pensionEmpty.getCalcClicks(), 1, 'auto-calculate must not fire repeatedly');
+
     // Also test directData optionalCode === G_PPB matching
     lsMap.set('directData', JSON.stringify({ optionalCode: 'G_PPB' }));
     const expressGppb = buildCard('c3', '>其他养老产品', '主险:>其他养老产品', '0');
     CreationEnhancer._enhancePremiumStep();
     assert.equal(expressGppb.inp.value, '12000', 'G_PPB directData product must auto-fill 12000 when zero');
+  } finally {
+    global.document = prevDoc;
+    global.window = prevWin;
+    global.localStorage = prevLS;
+    global.MutationObserver = prevMO;
+  }
+});
+
+test('CreationEnhancer._enhancePremiumStep auto-fills minimum coverage when low-coverage popup or alert appears', async () => {
+  const doc = {
+    body: null,
+    createElement: (tag) => {
+      const el = createFakeElement(tag, doc);
+      el.removeAttribute = (k) => { delete el[k]; el.attributes?.delete?.(k); };
+      el.insertAdjacentElement = (pos, newEl) => {
+        if (el.parentNode) el.parentNode.insertBefore(newEl, el);
+      };
+      return el;
+    },
+    createTextNode: (txt) => ({ nodeType: 3, textContent: String(txt), parentNode: null, children: [] }),
+    getElementById: (id) => doc.body.querySelector('#' + id),
+    querySelector: (sel) => doc.body.querySelector(sel),
+    querySelectorAll: (sel) => doc.body.querySelectorAll(sel)
+  };
+  doc.body = createFakeElement('body', doc);
+
+  const contain = doc.createElement('div');
+  contain.className = 'contain2';
+  doc.body.appendChild(contain);
+
+  const multi = doc.createElement('div');
+  multi.id = 'multipleJsbf';
+  contain.appendChild(multi);
+
+  const card = doc.createElement('div');
+  card.className = 'panel product_table';
+  card.id = 'card_cov';
+  const tdCov = doc.createElement('td');
+  tdCov.setAttribute('rel', 'mainRiskscoverageEnable');
+  const covInp = doc.createElement('input');
+  covInp.type = 'text';
+  covInp.id = 'baoe_0';
+  covInp.value = '10000';
+  let covChanges = 0;
+  covInp.addEventListener('change', () => { covChanges += 1; });
+  const unitFont = doc.createElement('font');
+  unitFont.textContent = '元';
+  tdCov.appendChild(covInp);
+  tdCov.appendChild(unitFont);
+  card.appendChild(tdCov);
+
+  let calcClicks = 0;
+  const calcBtn = doc.createElement('a');
+  calcBtn.setAttribute('onclick', 'stepOneEventMoney(0)');
+  calcBtn.textContent = '计算保费';
+  calcBtn.insertAdjacentElement = (pos, el) => card.insertBefore(el, calcBtn);
+  calcBtn.addEventListener('click', () => { calcClicks += 1; });
+  card.appendChild(calcBtn);
+  multi.appendChild(card);
+
+  const prevDoc = global.document;
+  const prevWin = global.window;
+  const prevLS = global.localStorage;
+  const prevMO = global.MutationObserver;
+
+  let popupObserverCb = null;
+  let origAlertCalls = 0;
+  global.document = doc;
+  global.window = {
+    location: { pathname: '/NewSIS/SIS/web/calculaedPremium/calculaedPremium_1_multiple_all.html' },
+    alert: () => { origAlertCalls += 1; }
+  };
+  global.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+  global.MutationObserver = function (cb) {
+    const obs = {
+      observe: (target) => {
+        if (target === doc.body) popupObserverCb = cb;
+      },
+      disconnect() {}
+    };
+    return obs;
+  };
+
+  try {
+    CreationEnhancer._enhancePremiumStep();
+    assert.ok(popupObserverCb, 'body MutationObserver must be registered');
+
+    // 1. Layer popup: "基本保额不能低于50,000元"
+    const layer = doc.createElement('div');
+    layer.className = 'layui-layer layui-layer-dialog';
+    const content = doc.createElement('div');
+    content.className = 'layui-layer-content';
+    content.textContent = '基本保额不能低于50,000元';
+    let dismissed = false;
+    const okBtn = doc.createElement('a');
+    okBtn.className = 'layui-layer-btn0';
+    okBtn.addEventListener('click', () => { dismissed = true; });
+    layer.appendChild(content);
+    layer.appendChild(okBtn);
+    doc.body.appendChild(layer);
+    popupObserverCb([{ addedNodes: [layer] }]);
+
+    assert.equal(covInp.value, '50000');
+    assert.equal(covChanges, 1);
+    assert.equal(dismissed, true, 'low-coverage popup must be auto-dismissed');
+    await new Promise((r) => setTimeout(r, 80));
+    assert.equal(calcClicks, 1, 'should auto-recalculate after filling min coverage');
+
+    // 2. Layer popup with 万元 unit ("最低基本保额为10万元") converts to 100000 for 元 input
+    const layerWan = doc.createElement('div');
+    layerWan.className = 'layui-layer layui-layer-dialog';
+    layerWan.textContent = '最低基本保额为10万元';
+    doc.body.appendChild(layerWan);
+    popupObserverCb([{ addedNodes: [layerWan] }]);
+    assert.equal(covInp.value, '100000');
+
+    // 3. Upper-bound popup ("保额不能高于500000元") must NOT overwrite input
+    const layerHigh = doc.createElement('div');
+    layerHigh.className = 'layui-layer layui-layer-dialog';
+    layerHigh.textContent = '保额不能高于500000元';
+    doc.body.appendChild(layerHigh);
+    popupObserverCb([{ addedNodes: [layerHigh] }]);
+    assert.equal(covInp.value, '100000');
+
+    // 4. Native window.alert low-coverage message ("保额过低，最低保额为120000元")
+    global.window.alert('保额过低，最低保额为120000元');
+    assert.equal(covInp.value, '120000');
+    assert.equal(origAlertCalls, 0, 'intercepted low-coverage alert must not block user');
   } finally {
     global.document = prevDoc;
     global.window = prevWin;
