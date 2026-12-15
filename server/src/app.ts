@@ -213,6 +213,17 @@ export function createApp() {
 
     const rawToken = randomHex(32);
     const tokenHash = await sha256Hex(rawToken);
+    // 清理该工号下已过期会话；同设备重新登录时替换该设备的旧会话，不同设备保留各自独立会话
+    await db
+      .prepare('DELETE FROM sessions WHERE user_id = ? AND expires_at <= ?')
+      .bind(agentCode, now)
+      .run();
+    if (deviceId) {
+      await db
+        .prepare('DELETE FROM sessions WHERE user_id = ? AND device_id = ?')
+        .bind(agentCode, deviceId)
+        .run();
+    }
     await db
       .prepare(
         `INSERT INTO sessions (token_hash, user_id, device_id, client_type, last_seen_at, expires_at, created_at)

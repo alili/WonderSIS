@@ -905,3 +905,45 @@ test('11. 积分活动中心（新手任务 200+300+500=1000 分 & 邀请 3 人�
   assert.equal(claimInv3.status, 200);
   assert.equal(claimInv3.data.pointsAdded, 1000);
 });
+
+test('12. 同工号不同设备识别为同一人：共享积分、名片资料与活跃设备统计', async () => {
+  const { req } = createTestHarness();
+  const dev1 = await req('POST', '/api/v1/auth/session', {
+    body: { agentCode: 'multi001', companyCode: '01', deviceId: 'mac-chrome-1', clientType: 'chrome-ext' },
+  });
+  assert.equal(dev1.status, 200);
+  assert.equal(dev1.data.isNewUser, true);
+  assert.equal(dev1.data.snapshot.user.agentCode, 'MULTI001');
+  assert.equal(dev1.data.snapshot.user.activeDeviceCount, 1);
+
+  await req('PUT', '/api/v1/profile', {
+    token: dev1.data.token,
+    body: { displayName: '跨设备顾问', title: '资深总监', contact: '13900001111' },
+  });
+  await req('POST', '/api/v1/points/checkin', {
+    token: dev1.data.token,
+    body: { source: 'proposal_generated' },
+  });
+
+  // 另一台设备以小写+空格同工号登录
+  const dev2 = await req('POST', '/api/v1/auth/session', {
+    body: { agentCode: ' multi001 ', companyCode: '01', deviceId: 'ipad-app-2', clientType: 'ipad-app' },
+  });
+  assert.equal(dev2.status, 200);
+  assert.equal(dev2.data.isNewUser, false);
+  assert.equal(dev2.data.snapshot.user.agentCode, 'MULTI001');
+  assert.equal(dev2.data.snapshot.user.activeDeviceCount, 2);
+  assert.equal(dev2.data.snapshot.profile.displayName, '跨设备顾问');
+  assert.equal(dev2.data.snapshot.user.pointsBalance, 50);
+
+  // 同设备1再次登录应替换旧会话，活跃设备数仍为 2 且设备2会话依然有效
+  const dev1Relogin = await req('POST', '/api/v1/auth/session', {
+    body: { agentCode: 'MULTI001', companyCode: '01', deviceId: 'mac-chrome-1', clientType: 'chrome-ext' },
+  });
+  assert.equal(dev1Relogin.status, 200);
+  assert.equal(dev1Relogin.data.snapshot.user.activeDeviceCount, 2);
+
+  const dev2Me = await req('GET', '/api/v1/me', { token: dev2.data.token });
+  assert.equal(dev2Me.status, 200);
+  assert.equal(dev2Me.data.snapshot.user.agentCode, 'MULTI001');
+});

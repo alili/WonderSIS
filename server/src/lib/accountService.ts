@@ -1146,6 +1146,15 @@ export async function buildUserSnapshot(
 
   const checkin = await getCheckinStatus(db, userId, now);
 
+  const devRow = await db
+    .prepare(
+      `SELECT COUNT(DISTINCT CASE WHEN device_id != '' THEN device_id ELSE token_hash END) AS cnt
+       FROM sessions
+       WHERE user_id = ? AND expires_at > ?`
+    )
+    .bind(userId, now)
+    .first<{ cnt: number }>();
+
   const avatarKey = String(user.avatar_key || '');
   const qrcodeKey = String(user.qrcode_key || '');
 
@@ -1155,6 +1164,7 @@ export async function buildUserSnapshot(
       companyCode: String(user.company_code || ''),
       pointsBalance: Number(user.points_balance || 0),
       createdAt: Number(user.created_at || 0),
+      activeDeviceCount: Math.max(1, Number(devRow?.cnt || 0)),
     },
     checkin,
     profile: {

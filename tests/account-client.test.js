@@ -305,3 +305,39 @@ test('AccountClient migrates legacy workers.dev and http wonder-sis.defu.wang UR
     global.localStorage = prevLS;
   }
 });
+
+test('AccountClient.saveSession clears stale profile cache when switching agentCode and syncs cloud profile', async () => {
+  const prevLS = global.localStorage;
+  const store = new Map();
+  global.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k)
+  };
+  try {
+    await AccountClient.saveSession({
+      agentCode: 'CN10001',
+      token: 'tok1',
+      snapshot: {
+        user: { agentCode: 'CN10001' },
+        profile: { displayName: '旧顾问', contact: '13800001111', avatarUrl: 'https://a.test/1.png', qrcodeUrl: 'https://a.test/q1.png' }
+      }
+    });
+    assert.equal(store.get('poi_agent_name'), '旧顾问');
+    assert.equal(store.get('poi_agent_qrcode'), 'https://a.test/q1.png');
+
+    await AccountClient.saveSession({
+      agentCode: 'CN20002',
+      token: 'tok2',
+      snapshot: {
+        user: { agentCode: 'CN20002' },
+        profile: { displayName: '新顾问', contact: '', avatarUrl: '', qrcodeUrl: '' }
+      }
+    });
+    assert.equal(store.get('poi_agent_name'), '新顾问');
+    assert.equal(store.has('poi_agent_avatar'), false, 'switching agentCode must clear previous agent avatar');
+    assert.equal(store.has('poi_agent_qrcode'), false, 'switching agentCode must clear previous agent qrcode');
+  } finally {
+    global.localStorage = prevLS;
+  }
+});

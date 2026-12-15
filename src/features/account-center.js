@@ -380,11 +380,20 @@
             if (stored && typeof stored === 'object' && typeof localStorage !== 'undefined') {
               try {
                 var cur = readLocalProfile();
-                var merged = Object.assign({}, stored, cur);
+                var merged = Object.assign({}, stored, {
+                  displayName: (cur.displayName && cur.displayName !== '专属保险规划顾问') ? cur.displayName : (stored.displayName || cur.displayName || ''),
+                  title: cur.title || stored.title || '',
+                  contact: (cur.contact && cur.contact !== '138-0000-0000') ? cur.contact : (stored.contact || cur.contact || ''),
+                  bio: cur.bio || stored.bio || '',
+                  avatarUrl: cur.avatarUrl || stored.avatarUrl || '',
+                  qrcodeUrl: cur.qrcodeUrl || stored.qrcodeUrl || ''
+                });
                 localStorage.setItem('ws_account_profile_cache', JSON.stringify(merged));
-                if (!localStorage.getItem('poi_agent_name') && stored.displayName) localStorage.setItem('poi_agent_name', String(stored.displayName));
+                var curName = localStorage.getItem('poi_agent_name');
+                if ((!curName || curName === '专属保险规划顾问') && stored.displayName) localStorage.setItem('poi_agent_name', String(stored.displayName));
                 if (!localStorage.getItem('poi_agent_title') && stored.title !== undefined) localStorage.setItem('poi_agent_title', String(stored.title));
-                if (!localStorage.getItem('poi_agent_contact') && stored.contact) localStorage.setItem('poi_agent_contact', String(stored.contact));
+                var curContact = localStorage.getItem('poi_agent_contact');
+                if ((!curContact || curContact === '138-0000-0000') && stored.contact) localStorage.setItem('poi_agent_contact', String(stored.contact));
                 if (!localStorage.getItem('poi_agent_desc') && stored.bio) localStorage.setItem('poi_agent_desc', String(stored.bio));
                 if (!localStorage.getItem('poi_agent_avatar') && stored.avatarUrl) localStorage.setItem('poi_agent_avatar', String(stored.avatarUrl));
                 if (!localStorage.getItem('poi_agent_qrcode') && stored.qrcodeUrl) localStorage.setItem('poi_agent_qrcode', String(stored.qrcodeUrl));
@@ -678,10 +687,11 @@
     var p = getMergedProfile(snap);
     var isConnected = !!(snap && snap.user);
     var avatarSrc = p.avatarUrl || 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="32" fill="#fce7f3"/><circle cx="32" cy="25" r="11" fill="#d31145"/><path d="M12 56c3-11 11-16 20-16s17 5 20 16" fill="#d31145"/></svg>');
+    var devCount = isConnected && snap.user.activeDeviceCount > 1 ? (' · ' + snap.user.activeDeviceCount + ' 台设备同工号已同步') : '';
     return [
       (isConnected ? renderQuotaSummaryKpis(snap, { compact: true }) : ''),
       '<div class="ws-ac-card">',
-      '<div class="ws-ac-card-title"><span>用户信息配置（展示于保单检视报告底部与体检卡）</span><span class="ws-ac-muted">' + (isConnected ? ('工号：' + esc(snap.user.agentCode)) : '本地持久化模式（登录后可同步云端）') + '</span></div>',
+      '<div class="ws-ac-card-title"><span>用户信息配置（展示于保单检视报告底部与体检卡）</span><span class="ws-ac-muted">' + (isConnected ? ('工号：' + esc(snap.user.agentCode) + esc(devCount)) : '本地持久化模式（登录后可同步云端）') + '</span></div>',
       '<div class="ws-ac-profile-fields">',
       '<div class="ws-ac-field"><label class="ws-ac-label">顾问姓名</label><input id="wsAcProfName" class="ws-ac-input" placeholder="如 王顾问" value="' + esc(p.displayName || '') + '"></div>',
       '<div class="ws-ac-field"><label class="ws-ac-label">Title / 职级头衔</label><input id="wsAcProfTitle" class="ws-ac-input" placeholder="如 资深保险规划顾问 · MDRT" value="' + esc(p.title || '') + '"></div>',

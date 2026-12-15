@@ -279,9 +279,33 @@
     }
   }
 
+  function clearLocalAgentProfileCache() {
+    if (typeof localStorage === 'undefined') return;
+    try {
+      localStorage.removeItem(PROFILE_CACHE_KEY);
+      localStorage.removeItem('poi_agent_name');
+      localStorage.removeItem('poi_agent_title');
+      localStorage.removeItem('poi_agent_contact');
+      localStorage.removeItem('poi_agent_desc');
+      localStorage.removeItem('poi_agent_avatar');
+      localStorage.removeItem('poi_agent_qrcode');
+    } catch (e) {
+      // ignore
+    }
+  }
+
   function saveSession(session) {
     if (!session || typeof session !== 'object') return Promise.resolve(null);
-    var next = Object.assign({}, session, { syncedAt: Date.now() });
+    var prevCached = getCachedSessionSync();
+    var nextAgent = normalizeAgentCode(session.agentCode || (session.snapshot && session.snapshot.user && session.snapshot.user.agentCode) || '');
+    var prevAgent = prevCached ? normalizeAgentCode(prevCached.agentCode || '') : '';
+    if (prevAgent && nextAgent && prevAgent !== nextAgent) {
+      clearLocalAgentProfileCache();
+    }
+    var next = Object.assign({}, session, {
+      agentCode: nextAgent || session.agentCode,
+      syncedAt: Date.now()
+    });
 
     // 同步原生 iPadOS App UserDefaults
     try {
@@ -315,7 +339,9 @@
       if (profile.contact) localStorage.setItem('poi_agent_contact', profile.contact);
       if (profile.bio) localStorage.setItem('poi_agent_desc', profile.bio);
       if (profile.avatarUrl) localStorage.setItem('poi_agent_avatar', profile.avatarUrl);
+      else if (profile.avatarUrl === '') localStorage.removeItem('poi_agent_avatar');
       if (profile.qrcodeUrl) localStorage.setItem('poi_agent_qrcode', profile.qrcodeUrl);
+      else if (profile.qrcodeUrl === '') localStorage.removeItem('poi_agent_qrcode');
     } catch (e) {
       // ignore
     }
