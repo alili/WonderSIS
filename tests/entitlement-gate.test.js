@@ -212,7 +212,8 @@ test('Left rail places 用户权益 and 开门红 toggle switch at bottom, and �
     assert.equal(preOpenLi.querySelector('.ws-rail-switch-ui'), null, 'preOpen must not render toggle switch UI');
     assert.equal(preOpenLi.classList.contains('ws-rail-bottom-first'), false, 'preOpen must not carry ws-rail-bottom-first');
 
-    assert.equal(goodStartLi.classList.contains('ws-rail-bottom-first'), true, 'first bottom item must carry ws-rail-bottom-first');
+    assert.equal(acTab.classList.contains('ws-rail-bottom-first'), true, 'account center tab must be first bottom item');
+    assert.equal(goodStartLi.classList.contains('ws-rail-bottom-first'), false, 'goodStart must sit below account center tab');
 
     // 当 #cancelAction 挂在 body 下（非 ul.left-header 同级兄弟）时，自动标记 ws-has-fixed-logout 预留底部空间
     const fixedCancel = makeEl('a', { id: 'cancelAction', textContent: '注销' });
@@ -432,7 +433,10 @@ test('Left rail MutationObserver converges cleanly without infinite loop when ws
     CreationEnhancer.enhanceLeftRail();
     await new Promise((r) => setTimeout(r, 80));
 
-    assert.equal(goodStartLi.classList.contains('ws-rail-bottom-first'), true);
+    const acTab = ul.querySelector('.ws-account-rail-tab');
+    assert.ok(acTab, 'account center tab should be injected');
+    assert.equal(acTab.classList.contains('ws-rail-bottom-first'), true);
+    assert.equal(goodStartLi.classList.contains('ws-rail-bottom-first'), false);
     assert.equal(bottomFirstRemoveCount, 0, 'ws-rail-bottom-first must not be removed and re-added');
     assert.ok(callbackInvocations <= 3, `expected <= 3 observer callbacks, got ${callbackInvocations}`);
   } finally {

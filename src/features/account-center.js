@@ -2038,7 +2038,7 @@
       var styleDisp = item.style && item.style.display;
       var attrStyle = item.getAttribute ? String(item.getAttribute('style') || '') : '';
       if (styleDisp === 'none' || /display\s*:\s*none/i.test(attrStyle)) continue;
-      var ord = item.classList.contains(RAIL_ITEM_CLASS) ? 95 : 90;
+      var ord = item.classList.contains(RAIL_ITEM_CLASS) ? 90 : 95;
       if (ord < bestOrder) {
         bestOrder = ord;
         firstBottom = item;
