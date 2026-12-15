@@ -2235,7 +2235,7 @@
         return;
       }
       iconEl.innerHTML = '';
-      if (iconEl.children) iconEl.children.length = 0;
+      if (Array.isArray(iconEl.children)) iconEl.children.length = 0;
       var img = document.createElement('img');
       img.className = 'ws-rail-avatar';
       img.setAttribute('src', avatarUrl);
@@ -2243,7 +2243,7 @@
       iconEl.appendChild(img);
       return;
     }
-    if (iconEl.children && iconEl.children.length > 0) {
+    if (Array.isArray(iconEl.children) && iconEl.children.length > 0) {
       iconEl.children.length = 0;
     }
     iconEl.innerHTML = makeUserRightsSvg();

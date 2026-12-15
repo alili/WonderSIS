@@ -169,10 +169,35 @@ test('Left rail places 用户权益 and 开门红 toggle switch at bottom, and �
     assert.ok(acIcon && acIcon.innerHTML.includes('<svg'), 'left rail should render default svg icon when no avatar is set');
 
     // When user has avatarUrl, left rail must show avatar image and CreationEnhancer must not hide it
+    // Simulate real browser HTMLCollection whose .length is getter-only
+    const origChildren = acIcon.children;
+    Object.defineProperty(acIcon, 'children', {
+      configurable: true,
+      get() {
+        return {
+          push: (...args) => origChildren.push(...args),
+          [Symbol.iterator]() { return origChildren[Symbol.iterator](); },
+          get length() { return origChildren.length; },
+          set length(_) {
+            throw new TypeError('Cannot set property length of #<HTMLCollection> which has only a getter');
+          }
+        };
+      }
+    });
     AccountCenter._refreshLeftRailAccountTab({
       user: { agentCode: 'CN12345' },
       profile: { avatarUrl: 'https://example.com/avatar.png' }
     });
+    AccountCenter._refreshLeftRailAccountTab({
+      user: { agentCode: 'CN12345' },
+      profile: {}
+    });
+    AccountCenter._refreshLeftRailAccountTab({
+      user: { agentCode: 'CN12345' },
+      profile: { avatarUrl: 'https://example.com/avatar.png' }
+    });
+    delete acIcon.children;
+    acIcon.children = origChildren;
     CreationEnhancer.enhanceLeftRail();
     const avatarImg = acTab.querySelector('.ws-rail-avatar');
     assert.ok(avatarImg && avatarImg.getAttribute('src') === 'https://example.com/avatar.png', 'left rail must render avatar img when avatarUrl exists');
