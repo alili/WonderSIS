@@ -503,9 +503,13 @@
             if (typeof client.getActivities === 'function') {
               tasks.push(client.getActivities().then(function (r) { uiState.activities = r; }).catch(function () {}));
             }
-          } else if (uiState.activeTab === 'team' || uiState.activeTab === 'packs' || uiState.activeTab === 'referral') {
-            tasks.push(client.getMyPacks().then(function (r) { uiState.packs = r; }).catch(function () {}));
-            tasks.push(client.getReferralSummary().then(function (r) { uiState.referrals = r; }).catch(function () {}));
+          } else if (uiState.activeTab === 'profile' || uiState.activeTab === 'team' || uiState.activeTab === 'packs' || uiState.activeTab === 'referral') {
+            if (typeof client.getMyPacks === 'function') {
+              tasks.push(client.getMyPacks().then(function (r) { uiState.packs = r; }).catch(function () {}));
+            }
+            if (typeof client.getReferralSummary === 'function') {
+              tasks.push(client.getReferralSummary().then(function (r) { uiState.referrals = r; }).catch(function () {}));
+            }
             if (typeof client.getActivities === 'function') {
               tasks.push(client.getActivities().then(function (r) { uiState.activities = r; }).catch(function () {}));
             }
@@ -787,7 +791,6 @@
     var avatarSrc = p.avatarUrl || 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="32" fill="#fce7f3"/><circle cx="32" cy="25" r="11" fill="#d31145"/><path d="M12 56c3-11 11-16 20-16s17 5 20 16" fill="#d31145"/></svg>');
     var devCount = isConnected && snap.user.activeDeviceCount > 1 ? (' · ' + snap.user.activeDeviceCount + ' 台设备同工号已同步') : '';
     return [
-      (isConnected ? renderQuotaSummaryKpis(snap) : ''),
       '<div class="ws-ac-card">',
       '<div class="ws-ac-card-title"><span>用户信息配置（展示于保单检视报告底部与体检卡）</span><span class="ws-ac-muted">' + (isConnected ? ('工号：' + esc(snap.user.agentCode) + esc(devCount)) : '本地持久化模式（登录后可同步云端）') + '</span></div>',
       '<div class="ws-ac-profile-fields">',
@@ -832,7 +835,12 @@
       '</div></div>',
       '</div>',
       '</div>',
-      (!isConnected ? renderLoginRequiredHtml() : '')
+      (isConnected ? [
+        renderMyInviteCodeCard(snap),
+        renderMyReferralsCard(snap),
+        renderMyUsingPacksCard(),
+        renderClaimShareCodeCard()
+      ].join('') : renderLoginRequiredHtml())
     ].join('');
   }
 
@@ -854,12 +862,12 @@
 
     var msgs = [];
     if (quotaZero) {
-      msgs.push('当前保单检视可用次数为 0，可购买/兑换检视补充包或充值积分');
+      msgs.push('当前保单检视可用次数为 0，可购买/兑换检视补充包或参与积分活动');
     }
     if (subExpiringSoon) {
       msgs.push('您的会员剩余 ' + daysLeft + ' 天即将到期，请及时续费或使用积分兑换');
     } else if (trialExpiringSoon) {
-      msgs.push('您的 7 天免费体验仅剩 ' + Number(ent.trialDaysLeft || 0) + ' 天，开通会员或充值积分可继续使用全部进阶权益');
+      msgs.push('您的 7 天免费体验仅剩 ' + Number(ent.trialDaysLeft || 0) + ' 天，开通会员或参与积分活动可继续使用全部进阶权益');
     } else if (subExpired) {
       msgs.push('您的会员或免费试用已到期，开通精英/销冠会员可立即恢复「仅看收藏」与建议书进阶分析能力');
     }
@@ -871,7 +879,6 @@
       '<div class="ws-ac-alert-actions">',
       (quotaZero ? '<button type="button" class="ws-ac-btn ws-ac-btn-primary ws-ac-btn-xs ws-ac-switch-tab" data-target-tab="team">兑换/购买补充包</button>' : ''),
       ((subExpiringSoon || trialExpiringSoon || subExpired) ? '<button type="button" class="ws-ac-btn ws-ac-btn-gold ws-ac-btn-xs ws-ac-switch-tab" data-target-tab="subscription">去续费/兑换会员</button>' : ''),
-      '<button type="button" class="ws-ac-btn ws-ac-btn-ghost ws-ac-btn-xs ws-ac-switch-tab" data-target-tab="activities">去充值积分</button>',
       '</div>',
       '</div>'
     ].join('');
@@ -1255,24 +1262,6 @@
   }
 
   function renderActivitiesTab(snap) {
-    var catItems = (uiState.catalog && uiState.catalog.items) || [];
-    var recharges = catItems.filter(function (i) { return i.category === 'recharge'; });
-
-    var rechargeHtml = recharges.map(function (pkg, idx) {
-      var promoClass = getPromoThemeClass(pkg, idx, 'recharge');
-      return [
-        '<div class="ws-ac-sku ' + promoClass + '">',
-        '<div>',
-        '<div class="ws-ac-sku-head"><span class="ws-ac-sku-name" title="' + esc(pkg.name) + '">' + esc(pkg.name) + '</span>' + (pkg.badge ? '<span class="ws-ac-promo-badge">' + esc(pkg.badge) + '</span>' : '') + '</div>',
-        '<p class="ws-ac-sku-desc" title="' + esc(pkg.description) + '">' + esc(pkg.description) + '</p>',
-        '</div>',
-        '<div class="ws-ac-sku-foot">',
-        '<strong class="ws-ac-sku-price">¥' + (pkg.amountFen / 100).toFixed(0) + '</strong>',
-        '<button type="button" class="ws-ac-btn ws-ac-btn-primary ws-ac-btn-xs ws-ac-wechat-buy" data-pkg="' + esc(pkg.code) + '">微信充积分</button>',
-        '</div></div>'
-      ].join('');
-    }).join('');
-
     var ledgerRows = (uiState.ledger || []).map(function (row) {
       var deltaStr = row.delta > 0 ? ('<span style="color:#059669;font-weight:700;">+' + row.delta + '</span>') : ('<span style="color:#dc2626;font-weight:700;">' + row.delta + '</span>');
       return '<tr><td>' + esc(fmtDateTime(row.createdAt)) + '</td><td>' + esc(row.remark || row.bizType) + '</td><td>' + deltaStr + '</td><td>' + row.balanceAfter.toLocaleString() + '</td></tr>';
@@ -1281,16 +1270,6 @@
     return [
       renderActivitiesCard(null, snap),
       renderQuotaOrExpiryBanner(snap),
-      renderWechatOrderQrBox(),
-      '<div id="wsAcRechargeBlock" class="ws-ac-card">',
-      '<div class="ws-ac-card-title"><span>积分充值（当前余额：' + Number(snap.user.pointsBalance || 0).toLocaleString() + ' 积分 · ¥10 = 1,000 积分）</span><span class="ws-ac-muted">大额阶梯加赠，全部 500 整倍数无零头</span></div>',
-      (rechargeHtml ? '<div class="ws-ac-grid-4" style="margin-bottom:8px;">' + rechargeHtml + '</div>' : ''),
-      '<div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:6px;border-top:1px solid #f1f5f9;">',
-      '<input id="wsAcCardCodeInput" class="ws-ac-input" style="flex:1;min-width:200px;" placeholder="输入充值卡密，如 WS-XXXX-XXXX-XXXX">',
-      '<button type="button" id="wsAcRedeemCardBtn" class="ws-ac-btn ws-ac-btn-ghost">卡密兑换</button>',
-      '</div>',
-      '<div class="ws-ac-muted" style="margin-top:6px;font-size:11px;">注：积分可通过日常生成建议书、积分活动、邀请好友或充值获取，可用于兑换会员时长、保单检视次数或团队内积分赠与，不可提现。</div>',
-      '</div>',
       '<div class="ws-ac-card">',
       '<div class="ws-ac-card-title">最近积分流水</div>',
       (ledgerRows
@@ -1348,14 +1327,22 @@
       noticeHtml,
       renderQuotaOrExpiryBanner(snap),
       renderWechatOrderQrBox(),
-      renderTeamPacksCatalogBlock(snap),
-      renderPacksTab(),
-      renderReferralTab(snap),
-      renderActivitiesCard('referral', snap)
+      renderTeamPacksCatalogBlock(snap)
     ].join('');
   }
 
-  function renderPacksTab() {
+  function renderClaimShareCodeCard() {
+    return [
+      '<div id="wsAcClaimShareBlock" class="ws-ac-card">',
+      '<div class="ws-ac-card-title">领取团队共享券</div>',
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;">',
+      '<input id="wsAcShareCodeInput" class="ws-ac-input" style="flex:1;min-width:200px;" placeholder="输入主管或同事分享的券码，如 WSPK-XXXX-XXXX">',
+      '<button type="button" id="wsAcRedeemShareBtn" class="ws-ac-btn ws-ac-btn-primary">立即领取</button>',
+      '</div></div>'
+    ].join('');
+  }
+
+  function renderMyUsingPacksCard() {
     var packsData = uiState.packs || { owned: [], joined: [] };
 
     var ownedRows = (packsData.owned || []).map(function (p) {
@@ -1403,25 +1390,18 @@
     }
 
     return [
-      '<div class="ws-ac-card">',
-      '<div class="ws-ac-card-title">登记团队共享券码</div>',
-      '<div style="display:flex;gap:8px;flex-wrap:wrap;">',
-      '<input id="wsAcShareCodeInput" class="ws-ac-input" style="flex:1;min-width:200px;" placeholder="输入主管或同事分享的券码，如 WSPK-XXXX-XXXX">',
-      '<button type="button" id="wsAcRedeemShareBtn" class="ws-ac-btn ws-ac-btn-primary">登记加入</button>',
-      '</div></div>',
-      '<div class="ws-ac-card">',
-      '<div class="ws-ac-card-title"><span>我购买的补充包（主管管理）</span><span class="ws-ac-muted">如需增购请在「订阅与购买」页面下单</span></div>',
-      (ownedRows ? '<table class="ws-ac-table"><thead><tr><th>名称</th><th>共享券码</th><th>剩余/总量</th><th>状态</th><th>管理</th></tr></thead><tbody>' + ownedRows + '</tbody></table>' : '<div class="ws-ac-muted">尚未购买过补充包</div>'),
-      '</div>',
+      '<div id="wsAcUsingPacksBlock" class="ws-ac-card">',
+      '<div class="ws-ac-card-title"><span>我在用的补充包</span><span class="ws-ac-muted">如需增购请在「团队方案」页面下单</span></div>',
+      (ownedRows ? '<div class="ws-ac-muted" style="font-weight:700;margin-bottom:4px;">我购买的补充包（主管管理）</div><table class="ws-ac-table" style="margin-bottom:10px;"><thead><tr><th>名称</th><th>共享券码</th><th>剩余/总量</th><th>状态</th><th>管理</th></tr></thead><tbody>' + ownedRows + '</tbody></table>' : ''),
       usageHtml,
-      '<div class="ws-ac-card">',
-      '<div class="ws-ac-card-title">我已登记的团队共享补充包</div>',
-      (joinedRows ? '<table class="ws-ac-table"><thead><tr><th>名称/来源</th><th>包余量</th><th>我的用量</th><th>状态</th></tr></thead><tbody>' + joinedRows + '</tbody></table>' : '<div class="ws-ac-muted">暂未登记团队共享券码</div>'),
+      (joinedRows
+        ? '<div class="ws-ac-muted" style="font-weight:700;margin-bottom:4px;">我已领取的团队共享补充包</div><table class="ws-ac-table"><thead><tr><th>名称/来源</th><th>包余量</th><th>我的用量</th><th>状态</th></tr></thead><tbody>' + joinedRows + '</tbody></table>'
+        : (!ownedRows ? '<div class="ws-ac-muted">暂未购买或领取任何补充包</div>' : '')),
       '</div>'
     ].join('');
   }
 
-  function renderReferralTab(snap) {
+  function renderMyInviteCodeCard(snap) {
     var ref = snap.referral || {};
     var myInviteCode = (snap.user && snap.user.agentCode) || ref.inviteCode || '—';
     var detail = uiState.referrals || { records: [], rewardConfig: { inviter: 1000, invitee: 1000, bindInviter: 500, activateInviter: 500 } };
@@ -1429,6 +1409,32 @@
     var bindPts = Number(rcfg.bindInviter || 500);
     var activatePts = Number(rcfg.activateInviter || 500);
     var totalPts = Number(rcfg.inviter || (bindPts + activatePts) || 1000);
+
+    return [
+      '<div id="wsAcInviteCodeBlock" class="ws-ac-card">',
+      '<div class="ws-ac-card-title">我的邀请码（即登录工号）</div>',
+      '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">',
+      '<div style="font-size:22px;font-weight:900;letter-spacing:1.5px;color:#D31145;background:#fff1f2;padding:8px 16px;border-radius:10px;border:1px solid #fecdd3;">' + esc(myInviteCode) + '</div>',
+      '<button type="button" class="ws-ac-btn ws-ac-btn-primary ws-ac-copy-text" data-copy="' + esc(myInviteCode) + '">复制工号邀请码</button>',
+      '<span class="ws-ac-muted">好友首次用工号登录并绑定您的工号，<b>双方先各得 ' + bindPts.toLocaleString() + ' 积分</b>，完成首份建议书或保单检视后再各解锁 <b>' + activatePts.toLocaleString() + ' 积分</b>（合计各得 ' + totalPts.toLocaleString() + ' 积分）！</span>',
+      '</div>',
+      (!ref.invitedBy ? [
+        '<div style="margin-top:10px;padding-top:10px;border-top:1px solid #f1f5f9;">',
+        '<div class="ws-ac-muted" style="font-weight:700;margin-bottom:6px;">补填邀请人工号（新工号建档 7 天内可领）</div>',
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;">',
+        '<input id="wsAcBindInviteInput" class="ws-ac-input" style="flex:1;min-width:200px;" placeholder="输入好友工号（如 CN123456）">',
+        '<button type="button" id="wsAcBindInviteBtn" class="ws-ac-btn ws-ac-btn-primary">绑定并领积分</button>',
+        '</div></div>'
+      ].join('') : '<div class="ws-ac-muted" style="margin-top:8px;">已受邀绑定工号：<b>' + esc(ref.invitedBy) + '</b></div>'),
+      '</div>'
+    ].join('');
+  }
+
+  function renderMyReferralsCard(snap) {
+    var ref = snap.referral || {};
+    var detail = uiState.referrals || { records: [], rewardConfig: { inviter: 1000, invitee: 1000, bindInviter: 500, activateInviter: 500 } };
+    var rcfg = detail.rewardConfig || {};
+    var activatePts = Number(rcfg.activateInviter || 500);
     var rows = (detail.records || []).map(function (r) {
       var statusBadge = r.activated === false
         ? '<span style="color:#d97706;font-size:11px;font-weight:700;">待首用（再得 +' + Number(r.pendingActivationPoints || activatePts) + '）</span>'
@@ -1437,23 +1443,8 @@
     }).join('');
 
     return [
-      '<div class="ws-ac-card">',
-      '<div class="ws-ac-card-title">我的邀请码（即登录工号）</div>',
-      '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">',
-      '<div style="font-size:22px;font-weight:900;letter-spacing:1.5px;color:#D31145;background:#fff1f2;padding:8px 16px;border-radius:10px;border:1px solid #fecdd3;">' + esc(myInviteCode) + '</div>',
-      '<button type="button" class="ws-ac-btn ws-ac-btn-primary ws-ac-copy-text" data-copy="' + esc(myInviteCode) + '">复制工号邀请码</button>',
-      '<span class="ws-ac-muted">好友首次用工号登录并绑定您的工号，<b>双方先各得 ' + bindPts.toLocaleString() + ' 积分</b>，完成首份建议书或保单检视后再各解锁 <b>' + activatePts.toLocaleString() + ' 积分</b>（合计各得 ' + totalPts.toLocaleString() + ' 积分）！</span>',
-      '</div></div>',
-      (!ref.invitedBy ? [
-        '<div class="ws-ac-card">',
-        '<div class="ws-ac-card-title">补填邀请人工号（新工号建档 7 天内可领）</div>',
-        '<div style="display:flex;gap:8px;flex-wrap:wrap;">',
-        '<input id="wsAcBindInviteInput" class="ws-ac-input" style="flex:1;min-width:200px;" placeholder="输入好友工号（如 CN123456）">',
-        '<button type="button" id="wsAcBindInviteBtn" class="ws-ac-btn ws-ac-btn-primary">绑定并领积分</button>',
-        '</div></div>'
-      ].join('') : '<div class="ws-ac-card"><div class="ws-ac-muted">已受邀绑定工号：<b>' + esc(ref.invitedBy) + '</b></div></div>'),
-      '<div class="ws-ac-card">',
-      '<div class="ws-ac-card-title">累计邀请战绩（' + Number(ref.invitedCount || 0) + ' 人 · 累计获赠 ' + Number(ref.totalEarnedPoints || 0).toLocaleString() + ' 积分）</div>',
+      '<div id="wsAcMyReferralsBlock" class="ws-ac-card">',
+      '<div class="ws-ac-card-title"><span>我的邀请</span><span class="ws-ac-muted">' + Number(ref.invitedCount || 0) + ' 人 · 累计获赠 ' + Number(ref.totalEarnedPoints || 0).toLocaleString() + ' 积分</span></div>',
       (rows ? '<table class="ws-ac-table"><thead><tr><th>受邀同事</th><th>奖励积分</th><th>状态</th><th>时间</th></tr></thead><tbody>' + rows + '</tbody></table>' : '<div class="ws-ac-muted">暂无邀请记录，快分享您的工号给团队伙伴吧</div>'),
       '</div>'
     ].join('');

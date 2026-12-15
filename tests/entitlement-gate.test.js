@@ -613,8 +613,11 @@ test('AccountCenter switches all tabs immediately even if getCatalog hangs, and 
     autoSyncShouldFail = false;
     modal.querySelector('#wsAcRetrySyncBtn').click();
     await new Promise(r => setTimeout(r, 30));
-    assert.equal(modal.querySelector('#wsAcRetrySyncBtn'), null, 'sync prompt must be replaced by authenticated referral content');
-    assert.ok(modal.innerHTML.includes('CN888888'), 'referral invite code (agentCode) must render after sync');
+    assert.equal(modal.querySelector('#wsAcRetrySyncBtn'), null, 'sync prompt must be replaced by authenticated team packs content');
+    assert.ok(modal.innerHTML.includes('wsAcPacksBlock'), 'team packs catalog must render after sync');
+    modal.querySelectorAll('.ws-ac-tab').find(b => b.getAttribute('data-tab') === 'profile').click();
+    await new Promise(r => setTimeout(r, 20));
+    assert.ok(modal.innerHTML.includes('CN888888'), 'referral invite code (agentCode) must render in profile tab after sync');
 
     AccountCenter.close();
   } finally {
@@ -1073,9 +1076,12 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
     assert.ok(headerHtml.includes('ws-ac-header-stats') && headerHtml.includes('wsAcHeaderPointsBadge') && headerHtml.includes('8,000'), 'header must clearly display points balance');
     assert.ok(headerHtml.includes('wsAcHeaderPoiBadge') && headerHtml.includes('保单检视') && headerHtml.includes('3<span class="ws-ac-header-stat-unit">次</span>'), 'header must clearly display POI review credits');
     assert.ok(modal.innerHTML.includes('ws-ac-profile-fields') && modal.innerHTML.includes('ws-ac-profile-bottom'), 'profile form must use compact structured layout');
-    assert.ok(modal.innerHTML.includes('ws-ac-kpi-row'), 'profile tab must render KPI summary cards');
-    assert.ok(modal.innerHTML.includes('wsAcGoProposalBtn') && modal.innerHTML.includes('未打卡'), 'points card must render clickable un-checked-in button in corner');
-    assert.ok(modal.innerHTML.includes('wsAcDedupInfoBtn') && modal.innerHTML.includes('基于文件指纹校对验证，不收集保单隐私信息'), 'POI quota card must render clickable dedup privacy explanation');
+    assert.equal(modal.innerHTML.includes('ws-ac-kpi-row'), false, 'profile tab must NOT render top 4 KPI cards');
+    assert.ok(modal.innerHTML.includes('wsAcInviteCodeBlock') && modal.innerHTML.includes('我的邀请码（即登录工号）') && modal.innerHTML.includes('CN99001'), 'profile tab must show invite code block');
+    assert.ok(modal.innerHTML.includes('双方先各得 500 积分') && modal.innerHTML.includes('500 积分'), 'profile tab invite block must explain 500+500 2-stage reward');
+    assert.ok(modal.innerHTML.includes('wsAcMyReferralsBlock') && modal.innerHTML.includes('我的邀请'), 'profile tab must show my referrals block');
+    assert.ok(modal.innerHTML.includes('wsAcUsingPacksBlock') && modal.innerHTML.includes('我在用的补充包'), 'profile tab must show packs in use block');
+    assert.ok(modal.innerHTML.includes('wsAcClaimShareBlock') && modal.innerHTML.includes('领取团队共享券'), 'profile tab must show claim share code block');
     const toastEl = doc.getElementById('wsAcToast');
     assert.ok(toastEl && toastEl.textContent.includes('用户信息配置已保存并同步云端'), 'must display visible floating toast');
 
@@ -1114,15 +1120,14 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
     assert.ok(modal.innerHTML.includes('微信直付 ¥249') && modal.innerHTML.includes('微信直付 ¥588'), 'yearly direct pay buttons must display CNY prices');
     assert.equal(modal.innerHTML.includes('basic_monthly'), false, 'monthly plans hidden when yearly is selected');
 
-    // 3. 积分与活动页（open("wallet") 兼容进入）：活动中心放在最上面，去掉括号说明，今日建议书任务在活动中心，已领取排在后面
+    // 3. 积分与活动页（open("wallet") 兼容进入）：活动中心放在最上面，去掉积分购买模块，保留积分流水
     AccountCenter.open('wallet');
     await new Promise(r => setTimeout(r, 20));
-    assert.ok(modal.innerHTML.includes('wsAcActivitiesBlock') && modal.innerHTML.includes('wsAcRechargeBlock'), 'activities tab must render activities and recharge');
-    assert.ok(modal.innerHTML.indexOf('wsAcActivitiesBlock') < modal.innerHTML.indexOf('wsAcRechargeBlock'), 'activities block must be placed at the very top');
+    assert.ok(modal.innerHTML.includes('wsAcActivitiesBlock'), 'activities tab must render activities block');
+    assert.equal(modal.innerHTML.includes('wsAcRechargeBlock'), false, 'activities tab must NOT render points recharge/purchase block');
+    assert.equal(modal.innerHTML.includes('ws-ac-wechat-buy'), false, 'activities tab must NOT render points recharge buttons');
     assert.ok(modal.innerHTML.includes('🎯 积分活动中心<') && !modal.innerHTML.includes('零零头凑整奖励'), 'activities title must omit parenthetical note');
     assert.ok(modal.innerHTML.includes('wsAcDailyProposalTask') && modal.innerHTML.includes('今日生成建议书任务') && modal.innerHTML.includes('已连签 2 天 · 满 7 天额外 +150 积分'), 'daily proposal task must render inside activities block');
-    assert.ok(modal.innerHTML.includes('ws-ac-wechat-buy') && modal.innerHTML.includes('wsAcRedeemCardBtn'), 'tiered recharge block and card redeem must render');
-    assert.ok(modal.innerHTML.includes('1,000 积分补差包') && modal.innerHTML.includes('5,500 积分进阶包') && modal.innerHTML.includes('11,500 积分超值包') && modal.innerHTML.includes('35,000 积分团队包'), 'all 4 game-tiered recharge packages must render');
 
     // 校验已领取活动排在未领取/今日任务后面
     snap.checkin.checkedInToday = true;
@@ -1181,18 +1186,19 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
     assert.equal(purchasePackCalls[0].packCode, 'pack_1');
     assert.equal(modal.innerHTML.includes('wsAcConfirmDialog'), false, 'confirm dialog must close after purchase');
 
-    assert.ok(modal.innerHTML.includes('我的邀请码（即登录工号）') && modal.innerHTML.includes('CN99001'));
-    assert.ok(modal.innerHTML.includes('双方先各得 500 积分') && modal.innerHTML.includes('500 积分'), 'referral tab must explain 500+500 2-stage reward');
-    assert.ok(modal.innerHTML.includes('邀请里程碑奖励'), 'team tab must render referral milestone activities');
-    assert.ok(modal.innerHTML.includes('登记团队共享券码'), 'merged team tab must also render shared packs');
+    assert.equal(modal.innerHTML.includes('wsAcInviteCodeBlock'), false, 'team tab must not duplicate invite code block');
+    assert.equal(modal.innerHTML.includes('wsAcMyReferralsBlock'), false, 'team tab must not duplicate my referrals block');
+    assert.equal(modal.innerHTML.includes('wsAcUsingPacksBlock'), false, 'team tab must not duplicate using packs block');
+    assert.equal(modal.innerHTML.includes('wsAcClaimShareBlock'), false, 'team tab must not duplicate claim share code block');
 
-    // 5. 检视次数为 0 或会员即将到期时展示充值或兑换提示
+    // 5. 检视次数为 0 或会员即将到期时展示兑换或购买提示（不再展示去充值积分）
     snap.poiQuota.total = 0;
     snap.entitlements.trialActive = false;
     snap.entitlements.proposalProActive = false;
     AccountCenter.open('profile');
     await new Promise(r => setTimeout(r, 20));
-    assert.ok(modal.innerHTML.includes('wsAcQuotaExpiryBanner') && modal.innerHTML.includes('可用次数为 0') && modal.innerHTML.includes('去充值积分'), 'must show recharge/redeem prompt when quota is 0 or membership expired');
+    assert.ok(modal.innerHTML.includes('wsAcQuotaExpiryBanner') && modal.innerHTML.includes('可用次数为 0'), 'must show quota/expiry banner when quota is 0 or membership expired');
+    assert.equal(modal.innerHTML.includes('去充值积分'), false, 'must not show go-to-recharge button');
 
     AccountCenter.close();
 
