@@ -1018,6 +1018,13 @@
         return res.data;
       });
     },
+    getActivities: function () {
+      return apiRequest('GET', '/api/v1/activities').then(function (res) {
+        if (!res.ok || !res.data || !res.data.ok) throw new Error((res.data && res.data.error) || '获取积分活动失败');
+        return res.data;
+      });
+    },
+    claimActivity: function (taskCode) { return postAndSync('POST', '/api/v1/activities/claim', { taskCode: taskCode }); },
     purchaseSubscription: function (planCode) { return postAndSync('POST', '/api/v1/subscriptions/purchase', { planCode: planCode }); },
     purchasePack: function (packCode, label, perMemberLimit) {
       return postAndSync('POST', '/api/v1/packs/purchase', {

@@ -3,9 +3,9 @@ import { isWechatPayConfigured, type WechatPayEnv } from './wechatPay.ts';
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
 export const CYCLE_DAYS_MS = 30 * DAY_MS;
-export const DAILY_CHECKIN_BASE_POINTS = 30;
+export const DAILY_CHECKIN_BASE_POINTS = 50;
 export const DAILY_CHECKIN_STREAK_CYCLE = 7;
-export const DAILY_CHECKIN_STREAK_BONUS = 90;
+export const DAILY_CHECKIN_STREAK_BONUS = 150;
 export const DAILY_CHECKIN_POINTS = DAILY_CHECKIN_BASE_POINTS;
 
 export function getShanghaiDateStr(now = Date.now()): string {
@@ -131,8 +131,8 @@ export function getReferralRewardSplit(env: Partial<AppEnv>): {
   activateInvitee: number;
 } {
   const total = getReferralPoints(env);
-  const bindInviter = Math.round(total.inviter * 0.3);
-  const bindInvitee = Math.round(total.invitee * 0.3);
+  const bindInviter = Math.round(total.inviter * 0.5);
+  const bindInvitee = Math.round(total.invitee * 0.5);
   return {
     inviter: total.inviter,
     invitee: total.invitee,
@@ -820,6 +820,201 @@ export async function bindReferralInternal(
     pendingActivationPoints: activated ? 0 : split.activateInvitee,
     activated,
   };
+}
+
+export interface ActivityTaskDef {
+  code: string;
+  group: 'onboarding' | 'referral';
+  title: string;
+  description: string;
+  points: number;
+  target: number;
+}
+
+export const ACTIVITY_TASKS: ActivityTaskDef[] = [
+  {
+    code: 'profile_complete',
+    group: 'onboarding',
+    title: '完善顾问名片',
+    description: '填写姓名、职级头衔与联系方式并保存名片',
+    points: 200,
+    target: 1,
+  },
+  {
+    code: 'checkin_3d',
+    group: 'onboarding',
+    title: '累计 3 天生成建议书',
+    description: '在 NewSIS 累计完成 3 天生成建议书打卡',
+    points: 300,
+    target: 3,
+  },
+  {
+    code: 'first_poi',
+    group: 'onboarding',
+    title: '完成首次保单检视',
+    description: '使用保单检视功能生成 1 份家庭保单体检报告',
+    points: 500,
+    target: 1,
+  },
+  {
+    code: 'invite_3',
+    group: 'referral',
+    title: '团队裂变 · 邀请 3 位同事',
+    description: '累计 3 位受邀同事完成首用激活（刚好换 7 天精英体验）',
+    points: 1000,
+    target: 3,
+  },
+  {
+    code: 'invite_10',
+    group: 'referral',
+    title: '团队之星 · 邀请 10 位同事',
+    description: '累计 10 位受邀同事完成首用激活（刚好换 1 个月精英会员）',
+    points: 3500,
+    target: 10,
+  },
+  {
+    code: 'invite_30',
+    group: 'referral',
+    title: '营业区领袖 · 邀请 30 位同事',
+    description: '累计 30 位受邀同事完成首用激活（刚好换 30 次检视补充包）',
+    points: 12000,
+    target: 30,
+  },
+];
+
+export async function getUserActivities(db: D1Database, userId: string) {
+  const user = await db
+    .prepare('SELECT display_name, title, contact FROM users WHERE id = ?')
+    .bind(userId)
+    .first<{ display_name: string; title: string; contact: string }>();
+
+  const profileComplete =
+    Boolean(String(user?.display_name || '').trim()) &&
+    Boolean(String(user?.title || '').trim()) &&
+    Boolean(String(user?.contact || '').trim())
+      ? 1
+      : 0;
+
+  const checkinRow = await db
+    .prepare('SELECT COUNT(*) AS cnt FROM daily_checkins WHERE user_id = ?')
+    .bind(userId)
+    .first<{ cnt: number }>();
+  const checkinDays = Math.max(0, Number(checkinRow?.cnt || 0));
+
+  const poiRow = await db
+    .prepare('SELECT COUNT(*) AS cnt FROM poi_usage_logs WHERE user_id = ?')
+    .bind(userId)
+    .first<{ cnt: number }>();
+  const poiCount = Math.max(0, Number(poiRow?.cnt || 0));
+
+  const refRow = await db
+    .prepare(
+      `SELECT COUNT(*) AS cnt
+       FROM referral_rewards
+       WHERE inviter_user_id = ?
+         AND (activated_at IS NOT NULL OR activation_inviter_points = 0)`
+    )
+    .bind(userId)
+    .first<{ cnt: number }>();
+  const activatedInvites = Math.max(0, Number(refRow?.cnt || 0));
+
+  const { results: claimRows } = await db
+    .prepare('SELECT task_code, points_earned, claimed_at FROM user_activity_claims WHERE user_id = ?')
+    .bind(userId)
+    .all<{ task_code: string; points_earned: number; claimed_at: number }>();
+
+  const claimMap = new Map<string, number>();
+  for (const r of claimRows || []) {
+    claimMap.set(String(r.task_code), Number(r.claimed_at || 0));
+  }
+
+  let claimableCount = 0;
+  let totalClaimablePoints = 0;
+
+  const tasks = ACTIVITY_TASKS.map((def) => {
+    let rawProgress = 0;
+    if (def.code === 'profile_complete') rawProgress = profileComplete;
+    else if (def.code === 'checkin_3d') rawProgress = checkinDays;
+    else if (def.code === 'first_poi') rawProgress = poiCount;
+    else rawProgress = activatedInvites;
+
+    const progress = Math.min(def.target, rawProgress);
+    const completed = rawProgress >= def.target;
+    const claimedAt = claimMap.get(def.code) || 0;
+    const claimed = claimedAt > 0;
+    const claimable = completed && !claimed;
+    if (claimable) {
+      claimableCount += 1;
+      totalClaimablePoints += def.points;
+    }
+
+    return {
+      code: def.code,
+      group: def.group,
+      title: def.title,
+      description: def.description,
+      points: def.points,
+      progress,
+      target: def.target,
+      completed,
+      claimed,
+      claimable,
+      claimedAt,
+    };
+  });
+
+  return { tasks, claimableCount, totalClaimablePoints };
+}
+
+export async function claimUserActivity(
+  db: D1Database,
+  userId: string,
+  taskCode: string,
+  now = Date.now()
+): Promise<{
+  ok: boolean;
+  code?: string;
+  error?: string;
+  taskCode?: string;
+  pointsAdded?: number;
+}> {
+  const cleanCode = String(taskCode || '').trim();
+  const def = ACTIVITY_TASKS.find((t) => t.code === cleanCode);
+  if (!def) {
+    return { ok: false, code: 'INVALID_TASK', error: '无效的活动任务' };
+  }
+
+  const summary = await getUserActivities(db, userId);
+  const task = summary.tasks.find((t) => t.code === cleanCode);
+  if (!task || !task.completed) {
+    return { ok: false, code: 'TASK_NOT_COMPLETED', error: '尚未达到该活动的领取条件' };
+  }
+  if (task.claimed) {
+    return { ok: false, code: 'ALREADY_CLAIMED', error: '该活动积分已领取，不可重复领取' };
+  }
+
+  const ins = await db
+    .prepare(
+      `INSERT OR IGNORE INTO user_activity_claims (user_id, task_code, points_earned, claimed_at)
+       VALUES (?, ?, ?, ?)`
+    )
+    .bind(userId, def.code, def.points, now)
+    .run();
+
+  if (!ins.meta || ins.meta.changes !== 1) {
+    return { ok: false, code: 'ALREADY_CLAIMED', error: '该活动积分已领取，不可重复领取' };
+  }
+
+  await grantPointsAtomic(db, {
+    userId,
+    delta: def.points,
+    bizType: 'activity_reward',
+    refId: def.code,
+    remark: `活动奖励：${def.title}`,
+    now,
+  });
+
+  return { ok: true, taskCode: def.code, pointsAdded: def.points };
 }
 
 export async function buildUserSnapshot(

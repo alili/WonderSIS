@@ -9,6 +9,7 @@ import {
   bindReferralInternal,
   buildMediaUrl,
   buildUserSnapshot,
+  claimUserActivity,
   createReviewPackRecord,
   creditPaymentOrderAtomic,
   deductPointsAtomic,
@@ -17,6 +18,7 @@ import {
   getReferralRewardSplit,
   getShanghaiDateStr,
   getTrialDays,
+  getUserActivities,
   grantPointsAtomic,
   isValidAgentCode,
   normalizeAgentCode,
@@ -791,6 +793,37 @@ export function createApp() {
         remark: String(r.remark || ''),
         createdAt: Number(r.created_at || 0),
       })),
+    });
+  });
+
+  app.get('/api/v1/activities', async (c) => {
+    const userId = await requireAuth(c);
+    if (!userId) return c.json({ ok: false, error: '未登录或会话已过期' }, 401);
+
+    const summary = await getUserActivities(c.env.DB, userId);
+    return c.json({ ok: true, ...summary });
+  });
+
+  app.post('/api/v1/activities/claim', async (c) => {
+    const userId = await requireAuth(c);
+    if (!userId) return c.json({ ok: false, error: '未登录或会话已过期' }, 401);
+
+    const body = (await c.req.json().catch(() => ({}))) as { taskCode?: string };
+    const now = Date.now();
+    const res = await claimUserActivity(c.env.DB, userId, String(body.taskCode || ''), now);
+    if (!res.ok) {
+      const status = res.code === 'ALREADY_CLAIMED' ? 409 : 400;
+      return c.json({ ok: false, code: res.code, error: res.error }, status);
+    }
+
+    const activities = await getUserActivities(c.env.DB, userId);
+    const snapshot = await buildUserSnapshot(c.env.DB, userId, getOrigin(c.req.raw), c.env, now);
+    return c.json({
+      ok: true,
+      taskCode: res.taskCode,
+      pointsAdded: res.pointsAdded,
+      activities,
+      snapshot,
     });
   });
 

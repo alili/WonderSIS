@@ -15,6 +15,7 @@
     catalog: null,
     packs: null,
     ledger: [],
+    activities: null,
     referrals: null,
     selectedPackUsage: null,
     activeWechatOrder: null,
@@ -289,10 +290,15 @@
           );
           if (uiState.activeTab === 'subscription') {
             tasks.push(client.getPointsLedger(20).then(function (r) { uiState.ledger = r.items || []; }).catch(function () {}));
-          } else if (uiState.activeTab === 'packs') {
+            if (typeof client.getActivities === 'function') {
+              tasks.push(client.getActivities().then(function (r) { uiState.activities = r; }).catch(function () {}));
+            }
+          } else if (uiState.activeTab === 'team' || uiState.activeTab === 'packs' || uiState.activeTab === 'referral') {
             tasks.push(client.getMyPacks().then(function (r) { uiState.packs = r; }).catch(function () {}));
-          } else if (uiState.activeTab === 'referral') {
             tasks.push(client.getReferralSummary().then(function (r) { uiState.referrals = r; }).catch(function () {}));
+            if (typeof client.getActivities === 'function') {
+              tasks.push(client.getActivities().then(function (r) { uiState.activities = r; }).catch(function () {}));
+            }
           }
         }
         return Promise.all(tasks);
@@ -437,9 +443,9 @@
     var quota = snap.poiQuota || {};
     var checkin = snap.checkin || {};
     var checkedToday = Boolean(checkin.checkedInToday);
-    var checkinReward = Number(checkin.rewardPoints || 30);
+    var checkinReward = Number(checkin.rewardPoints || 50);
     var streakDays = Number(checkin.streakDays || 0);
-    var streakBonus = Number(checkin.streakBonusPoints || 90);
+    var streakBonus = Number(checkin.streakBonusPoints || 150);
     var streakCycle = Number(checkin.streakCycleDays || 7);
     var streakPct = Math.min(100, Math.round(((streakDays % streakCycle) || (checkedToday && streakDays > 0 ? streakCycle : 0)) / streakCycle * 100));
     if (checkedToday && streakDays > 0 && streakDays % streakCycle === 0) streakPct = 100;
@@ -478,7 +484,7 @@
 
     var checkinPillText = checkedToday
       ? ('✓ 今日已生成建议书（+' + checkinReward + ' 积分）')
-      : ((checkin.isStreakBonusToday || checkinReward >= 120)
+      : ((checkin.isStreakBonusToday || checkinReward >= 200)
           ? ('🎁 今日生成建议书 +' + checkinReward + ' 积分')
           : ('📄 今日生成建议书 +' + checkinReward + ' 积分'));
     return [
@@ -567,6 +573,46 @@
     ].join('');
   }
 
+  function renderActivitiesCard(groupFilter) {
+    var data = uiState.activities;
+    var tasks = (data && Array.isArray(data.tasks) ? data.tasks : []).filter(function (t) {
+      return !groupFilter || t.group === groupFilter;
+    });
+    if (!tasks.length) return '';
+
+    var rowsHtml = tasks.map(function (t) {
+      var btnHtml = '';
+      if (t.claimed) {
+        btnHtml = '<button type="button" class="ws-ac-btn ws-ac-btn-ghost ws-ac-btn-xs" disabled>已领取</button>';
+      } else if (t.claimable) {
+        btnHtml = '<button type="button" class="ws-ac-btn ws-ac-btn-green ws-ac-btn-xs ws-ac-claim-activity" data-task="' + esc(t.code) + '">领取 +' + Number(t.points || 0).toLocaleString() + '</button>';
+      } else {
+        btnHtml = '<button type="button" class="ws-ac-btn ws-ac-btn-ghost ws-ac-btn-xs" disabled>进行中 ' + Number(t.progress || 0) + '/' + Number(t.target || 1) + '</button>';
+      }
+      return [
+        '<div class="ws-ac-sku ' + (t.claimable ? 'is-promo-emerald' : 'is-promo-slate') + '" style="flex-direction:row;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;">',
+        '<div style="min-width:0;flex:1;">',
+        '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><strong style="font-size:13px;">' + esc(t.title) + '</strong><span class="ws-ac-promo-badge">+' + Number(t.points || 0).toLocaleString() + ' 积分</span></div>',
+        '<div class="ws-ac-muted" style="font-size:11.5px;margin-top:2px;">' + esc(t.description) + '</div>',
+        '</div>',
+        '<div style="flex-shrink:0;">' + btnHtml + '</div>',
+        '</div>'
+      ].join('');
+    }).join('');
+
+    var titleText = groupFilter === 'referral' ? '邀请里程碑奖励' : '积分活动中心（零零头凑整奖励）';
+    var subText = data && Number(data.claimableCount || 0) > 0
+      ? ('有 ' + data.claimableCount + ' 项奖励可领取（+' + Number(data.totalClaimablePoints || 0).toLocaleString() + ' 积分）')
+      : '完成日常任务或邀请同事即可免费领积分';
+
+    return [
+      '<div id="wsAcActivitiesBlock" class="ws-ac-card">',
+      '<div class="ws-ac-card-title"><span>🎯 ' + titleText + '</span><span class="ws-ac-muted">' + subText + '</span></div>',
+      '<div class="ws-ac-grid-2">' + rowsHtml + '</div>',
+      '</div>'
+    ].join('');
+  }
+
   function renderSubscriptionTab(snap) {
     var client = getClient();
     var catItems = (uiState.catalog && uiState.catalog.items) || [];
@@ -585,7 +631,6 @@
     var packDefs = catItems.filter(function (i) { return i.category === 'pack'; });
     var directPacks = packDefs.filter(function (pk) { return Number(pk.amountFen || 0) > 0; });
     var pointsOnlyPacks = packDefs.filter(function (pk) { return Number(pk.amountFen || 0) <= 0; });
-    var pointsOnlyItems = pointsOnlyPacks.concat(pointsOnlySubs);
     var recharges = catItems.filter(function (i) { return i.category === 'recharge'; });
 
     var plansHtml = subs.map(function (plan) {
@@ -626,15 +671,40 @@
     function getPromoThemeClass(item, idx, kind) {
       var code = String(item && item.code || '').toLowerCase();
       var badge = String(item && item.badge || '');
-      if (badge.indexOf('团队') !== -1 || code === 'pack_100' || code === 'recharge_300') return 'is-promo-violet';
-      if (badge.indexOf('10%') !== -1 || badge.indexOf('热') !== -1 || code === 'recharge_100') return 'is-promo-rose';
-      if (badge.indexOf('超值') !== -1 || code === 'pack_30') return 'is-promo-amber';
-      if (badge.indexOf('多赠') !== -1 || code === 'recharge_30') return 'is-promo-emerald';
+      if (code === 'pack_100' || code === 'recharge_300' || badge.indexOf('5,000') !== -1 || badge.indexOf('团队') !== -1) return 'is-promo-violet';
+      if (code === 'recharge_100' || badge.indexOf('1,500') !== -1 || badge.indexOf('热') !== -1) return 'is-promo-rose';
+      if (code === 'pack_30' || badge.indexOf('¥20') !== -1 || badge.indexOf('超值') !== -1) return 'is-promo-amber';
+      if (code === 'recharge_50' || badge.indexOf('多赠 500') !== -1 || badge.indexOf('多赠') !== -1) return 'is-promo-emerald';
       if (!badge && idx === 0) return 'is-promo-slate';
       var palette = kind === 'pack'
         ? ['is-promo-slate', 'is-promo-amber', 'is-promo-violet']
         : ['is-promo-slate', 'is-promo-emerald', 'is-promo-rose', 'is-promo-violet'];
       return palette[idx % palette.length];
+    }
+
+    function renderPointsOnlyStrip(items) {
+      if (!items || !items.length) return '';
+      return [
+        '<div style="display:flex;flex-direction:column;gap:6px;margin-top:8px;">',
+        items.map(function (item) {
+          var isSubItem = item.category === 'subscription';
+          var btnCls = isSubItem ? 'ws-ac-btn ws-ac-btn-primary ws-ac-btn-xs ws-ac-buy-sub' : 'ws-ac-btn ws-ac-btn-primary ws-ac-btn-xs ws-ac-buy-pack';
+          var btnAttr = isSubItem ? ('data-plan="' + esc(item.code) + '"') : ('data-pack="' + esc(item.code) + '"');
+          return [
+            '<div class="ws-ac-sku is-promo-emerald" style="flex-direction:row;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;">',
+            '<div style="min-width:0;">',
+            '<div class="ws-ac-sku-head"><span class="ws-ac-sku-name">💎 ' + esc(item.name) + '</span>' + (item.badge ? '<span class="ws-ac-promo-badge">' + esc(item.badge) + '</span>' : '') + '</div>',
+            '<div class="ws-ac-muted" style="font-size:11.5px;">' + esc(item.description) + '</div>',
+            '</div>',
+            '<div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">',
+            '<strong style="font-size:13px;color:#047857;">' + Number(item.pointsPrice || 0).toLocaleString() + ' 积分</strong>',
+            '<button type="button" class="' + btnCls + '" ' + btnAttr + '>积分兑换</button>',
+            '</div>',
+            '</div>'
+          ].join('');
+        }).join(''),
+        '</div>'
+      ].join('');
     }
 
     var order = uiState.activeWechatOrder;
@@ -657,44 +727,6 @@
       ].join('');
     }
 
-    var hasRecharges = recharges.length > 0;
-    var payMode = hasRecharges && uiState.wechatPayMode === 'recharge' ? 'recharge' : 'pack';
-    var rechargeHtml = recharges.map(function (pkg, idx) {
-      var promoClass = getPromoThemeClass(pkg, idx, 'recharge');
-      return [
-        '<div class="ws-ac-sku ' + promoClass + '">',
-        '<div>',
-        '<div class="ws-ac-sku-head"><span class="ws-ac-sku-name" title="' + esc(pkg.name) + '">' + esc(pkg.name) + '</span>' + (pkg.badge ? '<span class="ws-ac-promo-badge">' + esc(pkg.badge) + '</span>' : '') + '</div>',
-        '<p class="ws-ac-sku-desc" title="' + esc(pkg.description) + '">' + esc(pkg.description) + '</p>',
-        '</div>',
-        '<div class="ws-ac-sku-foot">',
-        '<strong class="ws-ac-sku-price">¥' + (pkg.amountFen / 100).toFixed(0) + '</strong>',
-        '<button type="button" class="ws-ac-btn ws-ac-btn-primary ws-ac-btn-xs ws-ac-wechat-buy" data-pkg="' + esc(pkg.code) + '">微信充积分</button>',
-        '</div></div>'
-      ].join('');
-    }).join('');
-
-    var pointsOnlyHtml = pointsOnlyItems.length ? [
-      '<div id="wsAcPointsOnlySection" class="ws-ac-grid-2" style="margin-bottom:10px;">',
-      pointsOnlyItems.map(function (item) {
-        var isSubItem = item.category === 'subscription';
-        var btnCls = isSubItem ? 'ws-ac-btn ws-ac-btn-primary ws-ac-btn-xs ws-ac-buy-sub' : 'ws-ac-btn ws-ac-btn-primary ws-ac-btn-xs ws-ac-buy-pack';
-        var btnAttr = isSubItem ? ('data-plan="' + esc(item.code) + '"') : ('data-pack="' + esc(item.code) + '"');
-        return [
-          '<div class="ws-ac-sku is-promo-emerald">',
-          '<div>',
-          '<div class="ws-ac-sku-head"><span class="ws-ac-sku-name" title="' + esc(item.name) + '">💎 ' + esc(item.name) + '</span>' + (item.badge ? '<span class="ws-ac-promo-badge">' + esc(item.badge) + '</span>' : '') + '</div>',
-          '<p class="ws-ac-sku-desc" title="' + esc(item.description) + '">' + esc(item.description) + '</p>',
-          '</div>',
-          '<div class="ws-ac-sku-foot">',
-          '<strong class="ws-ac-sku-price">' + Number(item.pointsPrice || 0).toLocaleString() + ' 积分</strong>',
-          '<button type="button" class="' + btnCls + '" ' + btnAttr + '>积分兑换</button>',
-          '</div></div>'
-        ].join('');
-      }).join(''),
-      '</div>'
-    ].join('') : '';
-
     var packDirectHtml = directPacks.map(function (pk, idx) {
       var promoClass = getPromoThemeClass(pk, idx, 'pack');
       var directFen = Number(pk.amountFen || 0);
@@ -715,6 +747,21 @@
       ].join('');
     }).join('');
 
+    var rechargeHtml = recharges.map(function (pkg, idx) {
+      var promoClass = getPromoThemeClass(pkg, idx, 'recharge');
+      return [
+        '<div class="ws-ac-sku ' + promoClass + '">',
+        '<div>',
+        '<div class="ws-ac-sku-head"><span class="ws-ac-sku-name" title="' + esc(pkg.name) + '">' + esc(pkg.name) + '</span>' + (pkg.badge ? '<span class="ws-ac-promo-badge">' + esc(pkg.badge) + '</span>' : '') + '</div>',
+        '<p class="ws-ac-sku-desc" title="' + esc(pkg.description) + '">' + esc(pkg.description) + '</p>',
+        '</div>',
+        '<div class="ws-ac-sku-foot">',
+        '<strong class="ws-ac-sku-price">¥' + (pkg.amountFen / 100).toFixed(0) + '</strong>',
+        '<button type="button" class="ws-ac-btn ws-ac-btn-primary ws-ac-btn-xs ws-ac-wechat-buy" data-pkg="' + esc(pkg.code) + '">微信充积分</button>',
+        '</div></div>'
+      ].join('');
+    }).join('');
+
     var ledgerRows = (uiState.ledger || []).map(function (row) {
       var deltaStr = row.delta > 0 ? ('<span style="color:#059669;font-weight:700;">+' + row.delta + '</span>') : ('<span style="color:#dc2626;font-weight:700;">' + row.delta + '</span>');
       return '<tr><td>' + esc(fmtDateTime(row.createdAt)) + '</td><td>' + esc(row.remark || row.bizType) + '</td><td>' + deltaStr + '</td><td>' + row.balanceAfter.toLocaleString() + '</td></tr>';
@@ -723,7 +770,7 @@
     return [
       renderQuotaSummaryKpis(snap, { compact: true }),
       qrHtml,
-      '<div class="ws-ac-card">',
+      '<div id="wsAcSubscriptionBlock" class="ws-ac-card">',
       '<div class="ws-ac-card-title">',
       '<span>订阅方案</span>',
       '<div class="ws-ac-cycle-switch" role="group" aria-label="订阅计费周期">',
@@ -732,26 +779,23 @@
       '</div>',
       '</div>',
       '<div class="ws-ac-grid-2">' + plansHtml + '</div>',
+      renderPointsOnlyStrip(pointsOnlySubs),
       '</div>',
-      '<div id="wsAcRechargeSection" class="ws-ac-card">',
-      '<div class="ws-ac-card-title">',
-      '<span>' + (hasRecharges ? '微信扫码充值与购买' : '保单检视补充包与积分兑换') + '（当前余额：' + Number(snap.user.pointsBalance || 0).toLocaleString() + ' 积分 · 1,000积分=¥10）</span>',
-      (hasRecharges ? [
-        '<div class="ws-ac-cycle-switch" role="group" aria-label="扫码充值类型">',
-        '<button type="button" class="ws-ac-paymode-btn' + (payMode === 'recharge' ? ' active' : '') + '" data-pay-mode="recharge">充积分</button>',
-        '<button type="button" class="ws-ac-paymode-btn' + (payMode === 'pack' ? ' active' : '') + '" data-pay-mode="pack">购买补充包</button>',
-        '</div>'
-      ].join('') : ''),
+      '<div id="wsAcPacksBlock" class="ws-ac-card">',
+      '<div class="ws-ac-card-title"><span>保单检视补充包（永久有效 · 可团队共享）</span><span class="ws-ac-muted">直接付款更优惠，也可用积分兑换</span></div>',
+      '<div class="ws-ac-grid-3">' + packDirectHtml + '</div>',
+      renderPointsOnlyStrip(pointsOnlyPacks),
       '</div>',
-      (payMode === 'pack'
-        ? (pointsOnlyHtml + '<div class="ws-ac-grid-3" style="margin-bottom:8px;">' + packDirectHtml + '</div>')
-        : '<div class="ws-ac-grid-4" style="margin-bottom:8px;">' + rechargeHtml + '</div>'),
+      '<div id="wsAcRechargeBlock" class="ws-ac-card">',
+      '<div class="ws-ac-card-title"><span>积分充值（当前余额：' + Number(snap.user.pointsBalance || 0).toLocaleString() + ' 积分 · ¥10 = 1,000 积分）</span><span class="ws-ac-muted">大额阶梯加赠，全部 500 整倍数无零头</span></div>',
+      (rechargeHtml ? '<div class="ws-ac-grid-4" style="margin-bottom:8px;">' + rechargeHtml + '</div>' : ''),
       '<div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:6px;border-top:1px solid #f1f5f9;">',
       '<input id="wsAcCardCodeInput" class="ws-ac-input" style="flex:1;min-width:200px;" placeholder="输入充值卡密，如 WS-XXXX-XXXX-XXXX">',
       '<button type="button" id="wsAcRedeemCardBtn" class="ws-ac-btn ws-ac-btn-ghost">卡密兑换</button>',
       '</div>',
-      '<div class="ws-ac-muted" style="margin-top:6px;font-size:11px;">注：积分可通过日常生成建议书、邀请好友或卡密获取，仅限兑换本工具内会员时长与保单检视次数，不可提现、不可转让。</div>',
+      '<div class="ws-ac-muted" style="margin-top:6px;font-size:11px;">注：积分可通过日常生成建议书、积分活动、邀请好友或充值获取，仅限兑换本工具内会员时长与保单检视次数，不可提现、不可转让。</div>',
       '</div>',
+      renderActivitiesCard(),
       '<div class="ws-ac-card">',
       '<div class="ws-ac-card-title">最近积分流水</div>',
       (ledgerRows
@@ -830,10 +874,10 @@
   function renderReferralTab(snap) {
     var ref = snap.referral || {};
     var myInviteCode = (snap.user && snap.user.agentCode) || ref.inviteCode || '—';
-    var detail = uiState.referrals || { records: [], rewardConfig: { inviter: 1000, invitee: 1000, bindInviter: 300, activateInviter: 700 } };
+    var detail = uiState.referrals || { records: [], rewardConfig: { inviter: 1000, invitee: 1000, bindInviter: 500, activateInviter: 500 } };
     var rcfg = detail.rewardConfig || {};
-    var bindPts = Number(rcfg.bindInviter || 300);
-    var activatePts = Number(rcfg.activateInviter || 700);
+    var bindPts = Number(rcfg.bindInviter || 500);
+    var activatePts = Number(rcfg.activateInviter || 500);
     var totalPts = Number(rcfg.inviter || (bindPts + activatePts) || 1000);
     var rows = (detail.records || []).map(function (r) {
       var statusBadge = r.activated === false
@@ -894,7 +938,7 @@
     } else if (uiState.activeTab === 'subscription') {
       bodyHtml = renderSubscriptionTab(snap);
     } else {
-      bodyHtml = renderReferralTab(snap) + renderPacksTab();
+      bodyHtml = renderReferralTab(snap) + renderActivitiesCard('referral') + renderPacksTab();
     }
 
     overlay.innerHTML = [
@@ -1158,8 +1202,8 @@
         }).catch(function (err) {
           btn.disabled = false;
           if (err && err.code === 'INSUFFICIENT_POINTS') {
-            toast('积分不足，请先在下方充值积分', 'error');
-            var rechargeBox = overlay.querySelector('#wsAcRechargeSection');
+            toast('积分不足，请先在下方充值积分或参与活动领分', 'error');
+            var rechargeBox = overlay.querySelector('#wsAcRechargeBlock');
             if (rechargeBox && typeof rechargeBox.scrollIntoView === 'function') {
               try { rechargeBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
             }
@@ -1245,6 +1289,23 @@
         }).catch(function (err) { toast(err.message || '查单失败', 'error'); });
       });
     }
+
+    overlay.querySelectorAll('.ws-ac-claim-activity').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (!client || typeof client.claimActivity !== 'function') return;
+        var taskCode = btn.getAttribute('data-task');
+        btn.disabled = true;
+        client.claimActivity(taskCode).then(function (res) {
+          if (res.snapshot) uiState.snapshot = res.snapshot;
+          if (res.activities) uiState.activities = res.activities;
+          toast('活动奖励到账 +' + Number(res.pointsAdded || 0).toLocaleString() + ' 积分！', 'success');
+          return ensureLoadedData().then(renderModal);
+        }).catch(function (err) {
+          btn.disabled = false;
+          toast((err && err.message) || '领取失败', 'error');
+        });
+      });
+    });
 
     var redeemCardBtn = overlay.querySelector('#wsAcRedeemCardBtn');
     if (redeemCardBtn && client) {
