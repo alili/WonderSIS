@@ -107,6 +107,9 @@ function readAsn1Length(buf: Uint8Array, offset: number): { length: number; head
 export function mapAppleProductToCatalogCode(productId: string): string {
   const clean = String(productId || '').trim();
   if (!clean) return '';
+  if (clean.startsWith(`${APPLE_PRODUCT_PREFIX}sub.`)) {
+    return clean.slice(`${APPLE_PRODUCT_PREFIX}sub.`.length);
+  }
   if (clean.startsWith(APPLE_PRODUCT_PREFIX)) {
     return clean.slice(APPLE_PRODUCT_PREFIX.length);
   }

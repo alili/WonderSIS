@@ -1500,14 +1500,15 @@ test('AccountClient & AccountCenter use Apple IAP bridge on iPadOS when wsAppleI
     delete require.cache[require.resolve('../src/core/account-client')];
     const AccountClient = require('../src/core/account-client');
     assert.equal(AccountClient.isAppleIAPAvailable(), true);
-    assert.equal(AccountClient.getAppleProductId('basic_monthly'), 'com.alili.WonderSISApp.basic_monthly');
+    assert.equal(AccountClient.getAppleProductId('basic_monthly'), 'com.alili.WonderSISApp.sub.basic_monthly');
+    assert.equal(AccountClient.getAppleProductId('pro_monthly'), 'com.alili.WonderSISApp.pro_monthly');
 
     await AccountClient.saveSession({ token: 'tok_iap', agentCode: 'CN888', snapshot: { user: { agentCode: 'CN888' } } });
 
     const res = await AccountClient.purchaseAppleIAP('basic_monthly');
     assert.equal(res.ok, true);
     assert.equal(postedMessages[0].action, 'purchase');
-    assert.equal(postedMessages[0].productId, 'com.alili.WonderSISApp.basic_monthly');
+    assert.equal(postedMessages[0].productId, 'com.alili.WonderSISApp.sub.basic_monthly');
     assert.equal(postedMessages[1].action, 'finish');
     assert.equal(postedMessages[1].transactionId, 'tx_iap_999');
     assert.ok(fetchCalls[0].url.endsWith('/api/v1/pay/apple/verify'));

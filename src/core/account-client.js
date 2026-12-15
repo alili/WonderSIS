@@ -1083,6 +1083,7 @@
       var clean = String(packageId || '').trim();
       if (!clean) return '';
       if (clean.indexOf('com.alili.WonderSISApp.') === 0) return clean;
+      if (clean === 'basic_monthly') return 'com.alili.WonderSISApp.sub.basic_monthly';
       return 'com.alili.WonderSISApp.' + clean;
     },
     verifyAppleIAP: function (payload) {

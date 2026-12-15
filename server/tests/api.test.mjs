@@ -1037,7 +1037,15 @@ test('Apple IAP StoreKit 2 verify & restore settle entitlements idempotently and
   const vCross = await req('POST', '/api/v1/pay/apple/verify', { body: { jwsRepresentation: jwsPro }, token: tok2 });
   assert.equal(vCross.status, 409);
 
-  // 5. restore 接口恢复补充包 pack_10
+  // 5. restore 接口恢复补充包 pack_10 与 sub.basic_monthly
+  const jwsSubBasic = makeXcodeJws({
+    transactionId: 'tx_apple_10003',
+    originalTransactionId: 'tx_apple_10003',
+    bundleId: 'com.alili.WonderSISApp',
+    productId: 'com.alili.WonderSISApp.sub.basic_monthly',
+    environment: 'Xcode',
+    purchaseDate: Date.now()
+  });
   const jwsPack = makeXcodeJws({
     transactionId: 'tx_apple_10002',
     originalTransactionId: 'tx_apple_10002',
@@ -1047,10 +1055,10 @@ test('Apple IAP StoreKit 2 verify & restore settle entitlements idempotently and
     purchaseDate: Date.now()
   });
   const restoreRes = await req('POST', '/api/v1/pay/apple/restore', {
-    body: { transactions: [{ jwsRepresentation: jwsPro }, { jwsRepresentation: jwsPack }] },
+    body: { transactions: [{ jwsRepresentation: jwsPro }, { jwsRepresentation: jwsPack }, { jwsRepresentation: jwsSubBasic }] },
     token: tok1
   });
   assert.equal(restoreRes.status, 200);
-  assert.equal(restoreRes.data.restoredCount, 1);
+  assert.equal(restoreRes.data.restoredCount, 2);
   assert.equal(restoreRes.data.snapshot.poiQuota.total, 25);
 });
