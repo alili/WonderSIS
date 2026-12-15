@@ -2711,6 +2711,109 @@
     });
   }
 
+  function setupInlineCustomerSuggestions() {
+    var configs = [
+      { inputId: 'userNameId', listSelector: '.userCustomerListCss', boxId: 'wsUserCustomerSuggestDiv' },
+      { inputId: 'bbrNameId', listSelector: '.bbrCustomerListCss', boxId: 'wsBbrCustomerSuggestDiv' }
+    ];
+
+    configs.forEach(function (cfg) {
+      var input = document.getElementById(cfg.inputId);
+      var nativeList = document.querySelector(cfg.listSelector);
+      if (!input || !nativeList) return;
+
+      var hostTd = input.closest ? input.closest('td') : input.parentElement;
+      if (!hostTd) return;
+
+      var box = document.getElementById(cfg.boxId);
+      if (!box) {
+        box = createEl('div', { id: cfg.boxId, className: 'ws-customer-suggest-div ws-hidden' });
+        hostTd.appendChild(box);
+      }
+
+      function collectItems() {
+        var styleAttr = nativeList.getAttribute ? (nativeList.getAttribute('style') || '') : '';
+        var inlineDisplay = nativeList.style && nativeList.style.display;
+        if (inlineDisplay === 'none' || /display\s*:\s*none/i.test(styleAttr)) {
+          return [];
+        }
+        var items = [];
+        var seen = new Set();
+        var candidates = nativeList.querySelectorAll
+          ? nativeList.querySelectorAll('li, a, div, p, span')
+          : [];
+        if (candidates && candidates.length > 0) {
+          Array.prototype.forEach.call(candidates, function (el) {
+            if (!el || el.tagName === 'UL' || el.tagName === 'OL') return;
+            if (el.querySelector && el.querySelector('li')) return;
+            var txt = String(el.textContent || '').replace(/\s+/g, ' ').trim();
+            if (!txt || seen.has(txt)) return;
+            seen.add(txt);
+            items.push({ el: el, text: txt });
+          });
+        }
+        if (items.length === 0 && nativeList.children && nativeList.children.length > 0) {
+          Array.prototype.forEach.call(nativeList.children, function (el) {
+            var txt = String((el && el.textContent) || '').replace(/\s+/g, ' ').trim();
+            if (!txt || seen.has(txt)) return;
+            seen.add(txt);
+            items.push({ el: el, text: txt });
+          });
+        }
+        return items;
+      }
+
+      function syncBox() {
+        if (typeof document === 'undefined') return;
+        var items = collectItems();
+        box.innerHTML = '';
+        if (Array.isArray(box.children)) box.children.length = 0;
+        if (items.length === 0) {
+          if (box.classList) box.classList.add('ws-hidden');
+          return;
+        }
+        if (box.classList) box.classList.remove('ws-hidden');
+        box.appendChild(createEl('span', {
+          className: 'ws-customer-suggest-label',
+          textContent: '联想客户'
+        }));
+        items.forEach(function (item) {
+          var btn = createEl('button', {
+            type: 'button',
+            className: 'ws-customer-suggest-chip',
+            textContent: item.text
+          });
+          btn.addEventListener('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            safeClickElement(item.el);
+            setTimeout(syncBox, 30);
+          });
+          box.appendChild(btn);
+        });
+      }
+
+      if (!nativeList.dataset || nativeList.dataset.wsSuggestBound !== '1') {
+        if (nativeList.dataset) nativeList.dataset.wsSuggestBound = '1';
+        if (typeof MutationObserver !== 'undefined') {
+          var obs = new MutationObserver(syncBox);
+          obs.observe(nativeList, {
+            childList: true,
+            subtree: true,
+            characterData: true,
+            attributes: true,
+            attributeFilter: ['style', 'class']
+          });
+        }
+        input.addEventListener('input', function () {
+          setTimeout(syncBox, 30);
+        });
+      }
+
+      syncBox();
+    });
+  }
+
   function enhanceCustomerStep() {
     var container = document.querySelector('.main_contain');
     if (!container) return;
@@ -2728,6 +2831,7 @@
       if (td) td.classList.add('ws-dob-cell');
     });
     initDobCalendarPickers();
+    setupInlineCustomerSuggestions();
 
     container.querySelectorAll('.customer_group_content, .customer_act_content').forEach(function (box) {
       var td = box.closest('td');
@@ -7663,6 +7767,7 @@
     _readPoiQuickProposal: readPoiQuickProposal,
     _parseFlexibleBirthDate: parseFlexibleBirthDate,
     _initDobCalendarPickers: initDobCalendarPickers,
+    _setupInlineCustomerSuggestions: setupInlineCustomerSuggestions,
     _openDobCalendarFor: openDobCalendarFor,
     _closeDobCalendar: closeDobCalendar,
     _safeClickElement: safeClickElement

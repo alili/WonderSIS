@@ -645,9 +645,113 @@ test('CreationEnhancer replaces Mobiscroll with calendar view DOB picker while s
   }
 });
 
-test('wondersis-theme.css renders name suggestions inline below name input row without floating sug dropdown', () => {
+test('wondersis-theme.css hides native customer dropdowns and renders inline suggest div instead', () => {
   const css = fs.readFileSync(path.join(ROOT, 'src/styles/wondersis-theme.css'), 'utf8');
-  assert.ok(css.includes('.userCustomerListCss:not([style*="display: none"])') && css.includes('position: static !important;'));
-  assert.ok(css.includes('.bbrCustomerListCss:not([style*="display: none"])') && css.includes('flex-wrap: wrap !important;'));
-  assert.ok(css.includes('overflow: visible !important;') && css.includes('background: transparent !important;'));
+  assert.ok(css.includes('.userCustomerListCss') && css.includes('.bbrCustomerListCss') && css.includes('display: none !important;'));
+  assert.ok(css.includes('.ws-customer-suggest-div') && css.includes('.ws-customer-suggest-chip'));
+});
+
+test('CreationEnhancer._setupInlineCustomerSuggestions mirrors native suggestions into inline div and forwards clicks', async () => {
+  const origDocument = global.document;
+  const origMutationObserver = global.MutationObserver;
+
+  function makeEl(tag, cls) {
+    const listeners = {};
+    return {
+      tagName: String(tag || 'div').toUpperCase(),
+      id: '',
+      _className: cls || '',
+      get className() { return this._className; },
+      set className(v) {
+        this._className = String(v || '');
+        const set = new Set(this._className.split(/\s+/).filter(Boolean));
+        this.classList = makeMockClassList(set);
+      },
+      classList: makeMockClassList(new Set(String(cls || '').split(/\s+/).filter(Boolean))),
+      children: [],
+      dataset: {},
+      style: {},
+      _attrs: {},
+      _text: '',
+      get textContent() {
+        return this.children.length ? this.children.map(c => c.textContent).join(' ') : this._text;
+      },
+      set textContent(v) { this._text = String(v || ''); },
+      set innerHTML(_) { this.children = []; this._text = ''; },
+      setAttribute(k, v) { this._attrs[k] = v; if (k === 'id') this.id = v; },
+      getAttribute(k) { return this._attrs[k] || ''; },
+      appendChild(c) { c.parentNode = this; this.children.push(c); return c; },
+      addEventListener(ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); },
+      click() { (listeners.click || []).forEach(fn => fn({ preventDefault() {}, stopPropagation() {} })); },
+      closest(sel) { return sel === 'td' ? td : null; },
+      querySelector(sel) { return this.querySelectorAll(sel)[0] || null; },
+      querySelectorAll(sel) {
+        const res = [];
+        const tags = sel.split(',').map(s => s.trim().toUpperCase());
+        const walk = (n) => {
+          for (const ch of n.children || []) {
+            if (tags.includes(ch.tagName)) res.push(ch);
+            walk(ch);
+          }
+        };
+        walk(this);
+        return res;
+      }
+    };
+  }
+
+  function makeMockClassList(set) {
+    return {
+      add: (...a) => a.forEach(x => set.add(x)),
+      remove: (...a) => a.forEach(x => set.delete(x)),
+      contains: x => set.has(x)
+    };
+  }
+
+  const td = makeEl('td', '');
+  const userInput = makeEl('input', '');
+  userInput.id = 'userNameId';
+  td.appendChild(userInput);
+
+  const nativeList = makeEl('div', 'userCustomerListCss');
+  const ul = makeEl('ul', '');
+  let clickedName = '';
+  const li1 = makeEl('li', '');
+  li1.textContent = '张三 1990-01-01';
+  li1.addEventListener('click', () => { clickedName = '张三'; });
+  const li2 = makeEl('li', '');
+  li2.textContent = '李四 1988-05-12';
+  li2.addEventListener('click', () => { clickedName = '李四'; });
+  ul.appendChild(li1);
+  ul.appendChild(li2);
+  nativeList.appendChild(ul);
+  td.appendChild(nativeList);
+
+  let boxEl = null;
+  global.MutationObserver = class { observe() {} disconnect() {} };
+  global.document = {
+    createElement: (tag) => makeEl(tag, ''),
+    getElementById: (id) => {
+      if (id === 'userNameId') return userInput;
+      if (id === 'wsUserCustomerSuggestDiv') return boxEl || td.children.find(c => c.id === 'wsUserCustomerSuggestDiv') || null;
+      return null;
+    },
+    querySelector: (sel) => (sel === '.userCustomerListCss' ? nativeList : null),
+    querySelectorAll: () => []
+  };
+
+  try {
+    CreationEnhancer._setupInlineCustomerSuggestions();
+    boxEl = td.children.find(c => c.id === 'wsUserCustomerSuggestDiv');
+    assert.ok(boxEl, 'must create inline wsUserCustomerSuggestDiv inside host td');
+    assert.equal(boxEl.classList.contains('ws-hidden'), false, 'must be visible when suggestions exist');
+    assert.equal(boxEl.children.length, 3, 'must render label + 2 suggestion chip buttons');
+    assert.equal(boxEl.children[1].textContent, '张三 1990-01-01');
+    boxEl.children[2].click();
+    assert.equal(clickedName, '李四', 'clicking chip button must trigger native list item click');
+    await new Promise(r => setTimeout(r, 45));
+  } finally {
+    global.document = origDocument;
+    global.MutationObserver = origMutationObserver;
+  }
 });
