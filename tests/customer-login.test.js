@@ -749,6 +749,12 @@ test('CreationEnhancer._setupInlineCustomerSuggestions mirrors native suggestion
   li1.textContent = '张三 1990-01-01';
   li1.addEventListener('click', () => { clickedName = '张三'; });
   const li2 = makeEl('li', '');
+  const spName = makeEl('span', '');
+  spName.textContent = '李四';
+  const spDob = makeEl('span', '');
+  spDob.textContent = '1988-05-12';
+  li2.appendChild(spName);
+  li2.appendChild(spDob);
   li2.textContent = '李四 1988-05-12';
   li2.addEventListener('click', () => { clickedName = '李四'; });
   ul.appendChild(li1);
@@ -774,10 +780,15 @@ test('CreationEnhancer._setupInlineCustomerSuggestions mirrors native suggestion
     boxEl = td.children.find(c => c.id === 'wsUserCustomerSuggestDiv');
     assert.ok(boxEl, 'must create inline wsUserCustomerSuggestDiv inside host td');
     assert.equal(boxEl.classList.contains('ws-hidden'), false, 'must be visible when suggestions exist');
-    assert.equal(boxEl.children.length, 3, 'must render label + 2 suggestion chip buttons');
+    assert.equal(boxEl.children.length, 3, 'must render label + 2 suggestion chip buttons without splitting inner spans');
     assert.equal(boxEl.children[1].textContent, '张三 1990-01-01');
+    assert.equal(boxEl.children[2].textContent, '李四 1988-05-12');
     boxEl.children[2].click();
     assert.equal(clickedName, '李四', 'clicking chip button must trigger native list item click');
+
+    const css = fs.readFileSync(path.join(ROOT, 'src/styles/wondersis-theme.css'), 'utf8');
+    assert.ok(css.includes('.ws-customer-suggest-div') && css.includes('flex-wrap: wrap !important;'), 'suggest container must wrap chips cleanly');
+    assert.ok(css.includes('.ws-customer-suggest-chip') && css.includes('white-space: normal !important;'), 'suggest chips must allow wrapping long customer text');
     await new Promise(r => setTimeout(r, 45));
   } finally {
     global.document = origDocument;
