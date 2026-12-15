@@ -527,13 +527,13 @@
     const openAccountBtn = getEl('openAccountCenterBtn');
     if (openAccountBtn) {
       openAccountBtn.addEventListener('click', function () {
-        const poiUrl = (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.getURL === 'function')
-          ? chrome.runtime.getURL('src/poi/index.html?account=1')
-          : '../src/poi/index.html?account=1';
+        const accountUrl = (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.getURL === 'function')
+          ? chrome.runtime.getURL('src/account/index.html')
+          : '../src/account/index.html';
         if (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.create) {
-          chrome.tabs.create({ url: poiUrl });
+          chrome.tabs.create({ url: accountUrl });
         } else {
-          window.open(poiUrl, '_blank');
+          window.open(accountUrl, '_blank');
         }
       });
     }

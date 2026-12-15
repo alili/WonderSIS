@@ -87,7 +87,7 @@ test('Left rail places 用户权益 and 开门红 toggle switch at bottom, and �
       get innerHTML() { return this._html; },
       set innerHTML(v) {
         this._html = String(v || '');
-        if (this.id === 'wsAccountCenterModal' && this._html.includes('wsAcSaveProfileBtn')) {
+        if (this.id === 'wsAccountPageRoot' && this._html.includes('wsAcSaveProfileBtn')) {
           this.children = [
             makeEl('input', { id: 'wsAcProfName' }),
             makeEl('input', { id: 'wsAcProfTitle' }),
@@ -148,6 +148,7 @@ test('Left rail places 用户权益 and 开门红 toggle switch at bottom, and �
   const prevDoc = global.document;
   const prevWin = global.window;
   const prevLS = global.localStorage;
+  const prevOpen = global.open;
   global.document = doc;
   global.window = global;
   global.localStorage = {
@@ -191,17 +192,27 @@ test('Left rail places 用户权益 and 开门红 toggle switch at bottom, and �
     CreationEnhancer.enhanceLeftRail();
     assert.equal(ul.classList.contains('ws-has-fixed-logout'), false, 'in-rail sibling logout must not set ws-has-fixed-logout');
 
+    // 在非独立页面环境下，点击左侧栏或调用 AccountCenter.open('profile') 应打开独立页面而非弹窗
+    const openedUrls = [];
+    global.open = (u) => { openedUrls.push(u); return {}; };
     AccountCenter.open('profile');
-    const modal = doc.getElementById('wsAccountCenterModal');
-    assert.ok(modal, 'AccountCenter modal must open');
-    assert.ok(modal.innerHTML.includes('用户信息配置'));
-    assert.ok(modal.innerHTML.includes('wsAcProfName') && modal.innerHTML.includes('wsAcProfContact'));
+    assert.equal(doc.getElementById('wsAccountCenterModal'), null, 'must NOT open modal dialog');
+    assert.equal(openedUrls.length, 1, 'open() on non-account page must open standalone account page');
+    assert.ok(openedUrls[0].includes('src/account/index.html?tab=profile'), 'must navigate to standalone account page');
 
-    modal.querySelector('#wsAcProfName').value = '张资深';
-    modal.querySelector('#wsAcProfTitle').value = 'MDRT 顾问';
-    modal.querySelector('#wsAcProfContact').value = '139-8888-6666';
-    modal.querySelector('#wsAcProfBio').value = '专注家庭风险管理与养老规划';
-    modal.querySelector('#wsAcSaveProfileBtn').click();
+    // 在独立页面容器中挂载用户权益中心整页视图
+    const pageRoot = makeEl('div', { id: 'wsAccountPageRoot' });
+    doc.body.appendChild(pageRoot);
+    AccountCenter.mountPage(pageRoot, 'profile');
+    assert.equal(pageRoot.querySelector('#wsAcCloseBtn'), null, 'standalone page must not render modal close button');
+    assert.ok(pageRoot.innerHTML.includes('用户信息配置'));
+    assert.ok(pageRoot.innerHTML.includes('wsAcProfName') && pageRoot.innerHTML.includes('wsAcProfContact'));
+
+    pageRoot.querySelector('#wsAcProfName').value = '张资深';
+    pageRoot.querySelector('#wsAcProfTitle').value = 'MDRT 顾问';
+    pageRoot.querySelector('#wsAcProfContact').value = '139-8888-6666';
+    pageRoot.querySelector('#wsAcProfBio').value = '专注家庭风险管理与养老规划';
+    pageRoot.querySelector('#wsAcSaveProfileBtn').click();
 
     assert.equal(store.get('poi_agent_name'), '张资深');
     assert.equal(store.get('poi_agent_title'), 'MDRT 顾问');
@@ -212,6 +223,7 @@ test('Left rail places 用户权益 and 开门红 toggle switch at bottom, and �
     global.document = prevDoc;
     global.window = prevWin;
     global.localStorage = prevLS;
+    global.open = prevOpen;
   }
 });
 
@@ -427,7 +439,7 @@ test('AccountCenter switches all tabs immediately even if getCatalog hangs, and 
       get innerHTML() { return this._html; },
       set innerHTML(v) {
         this._html = String(v || '');
-        if (this.id === 'wsAccountCenterModal') {
+        if (this.id === 'wsAccountPageRoot') {
           this.children = [];
           const tabRe = /data-tab="([^"]+)"/g;
           let m;
@@ -534,9 +546,10 @@ test('AccountCenter switches all tabs immediately even if getCatalog hangs, and 
   global.WonderSIS = { AccountClient: mockClient };
 
   try {
-    AccountCenter.open('profile');
-    const modal = doc.getElementById('wsAccountCenterModal');
-    assert.ok(modal, 'modal must render');
+    const modal = makeEl('div', { id: 'wsAccountPageRoot' });
+    doc.body.appendChild(modal);
+    AccountCenter.mountPage(modal, 'profile');
+    assert.ok(modal.innerHTML.includes('ws-ac-page'), 'standalone page container must render');
 
     // Profile tab renders readonly/disabled agentCode & companyCode populated from login identity
     assert.ok(modal.innerHTML.includes('id="wsAcLoginAgentCode"') && modal.innerHTML.includes('readonly disabled'), 'agentCode input must be readonly and disabled');
@@ -801,7 +814,7 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
       get innerHTML() { return this._html; },
       set innerHTML(v) {
         this._html = String(v || '');
-        if (this.id === 'wsAccountCenterModal') {
+        if (this.id === 'wsAccountPageRoot') {
           this.children = [];
           const tabRe = /data-tab="([^"]+)"/g;
           let m;
@@ -1006,9 +1019,10 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
 
   try {
     // 1. 保存用户信息配置显示内联成功提示与顶部 Toast
-    AccountCenter.open('profile');
+    const modal = makeEl('div', { id: 'wsAccountPageRoot' });
+    doc.body.appendChild(modal);
+    AccountCenter.mountPage(modal, 'profile');
     await new Promise(r => setTimeout(r, 20));
-    const modal = doc.getElementById('wsAccountCenterModal');
     modal.querySelector('#wsAcSaveProfileBtn').click();
     await new Promise(r => setTimeout(r, 20));
     assert.ok(modal.innerHTML.includes('用户信息配置已保存并同步云端'), 'must render persistent inline save success status');

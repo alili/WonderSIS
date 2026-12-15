@@ -8963,7 +8963,9 @@ window.addEventListener('DOMContentLoaded', () => {
   hydrateExpressProductsCacheAsync();
 
   if (typeof window.location !== 'undefined' && window.location.search.includes('account=1')) {
-    setTimeout(() => { window.WonderSIS?.AccountCenter?.open?.('profile'); }, 150);
+    const accountPageUrl = window.WonderSIS?.AccountCenter?.buildAccountPageUrl?.('profile') || '../account/index.html';
+    window.location.replace(accountPageUrl);
+    return;
   }
 
   loadData();

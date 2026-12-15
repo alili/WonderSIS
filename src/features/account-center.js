@@ -1,13 +1,15 @@
 (function (root) {
   'use strict';
 
-  var MODAL_ID = 'wsAccountCenterModal';
+  var PAGE_ROOT_ID = 'wsAccountPageRoot';
   var STYLE_ID = 'wsAccountCenterStyles';
   var RAIL_ITEM_CLASS = 'ws-account-rail-tab';
   var HOME_BANNER_ID = 'wsHomeAccountBanner';
 
   var uiState = {
     open: false,
+    pageMode: false,
+    containerEl: null,
     activeTab: 'profile',
     billingCycle: 'monthly',
     wechatPayMode: 'pack',
@@ -102,19 +104,20 @@
     var style = document.createElement('style');
     style.id = STYLE_ID;
     style.textContent = [
-      '.ws-ac-overlay{position:fixed;inset:0;z-index:2147483000;background:rgba(15,23,42,.58);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:18px;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;}',
-      '.ws-ac-dialog{position:relative;width:min(940px,96vw);max-height:90vh;background:#fff;border-radius:16px;box-shadow:0 24px 64px rgba(15,23,42,.28);display:flex;flex-direction:column;overflow:hidden;color:#1e293b;}',
-      '.ws-ac-header{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;background:linear-gradient(135deg,#8A0A2E 0%,#D31145 100%);color:#fff;gap:12px;}',
+      '.ws-ac-page{min-height:100vh;background:#f8fafc;color:#1e293b;display:flex;flex-direction:column;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;}',
+      '.ws-ac-page-header-wrap{background:linear-gradient(135deg,#8A0A2E 0%,#D31145 100%);color:#fff;box-shadow:0 4px 20px rgba(138,10,46,.16);}',
+      '.ws-ac-page-inner{width:min(1040px,100%);margin:0 auto;box-sizing:border-box;}',
+      '.ws-ac-header{display:flex;align-items:center;justify-content:space-between;padding:16px 24px;color:#fff;gap:12px;}',
       '.ws-ac-title-wrap{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}',
-      '.ws-ac-title{font-size:17px;font-weight:800;letter-spacing:.3px;}',
+      '.ws-ac-title{font-size:18px;font-weight:800;letter-spacing:.3px;}',
       '.ws-ac-badge{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.32);padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;}',
-      '.ws-ac-close{background:rgba(255,255,255,.16);border:none;color:#fff;width:30px;height:30px;border-radius:8px;font-size:18px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;}',
-      '.ws-ac-close:hover{background:rgba(255,255,255,.28);}',
-      '.ws-ac-privacy{display:flex;align-items:center;gap:8px;padding:9px 20px;background:#ecfdf5;border-bottom:1px solid #a7f3d0;color:#065f46;font-size:12.5px;font-weight:700;}',
-      '.ws-ac-tabs{display:flex;align-items:center;gap:6px;padding:10px 20px;background:#f8fafc;border-bottom:1px solid #e2e8f0;overflow-x:auto;}',
+      '.ws-ac-privacy-wrap{background:#ecfdf5;border-bottom:1px solid #a7f3d0;}',
+      '.ws-ac-privacy{display:flex;align-items:center;gap:8px;padding:9px 24px;color:#065f46;font-size:12.5px;font-weight:700;}',
+      '.ws-ac-tabs-wrap{background:#fff;border-bottom:1px solid #e2e8f0;position:sticky;top:0;z-index:10;}',
+      '.ws-ac-tabs{display:flex;align-items:center;gap:6px;padding:10px 24px;overflow-x:auto;}',
       '.ws-ac-tab{display:inline-flex;align-items:center;justify-content:center;line-height:1.2;box-sizing:border-box;margin:0;border:1px solid #e2e8f0;background:#fff;color:#475569;padding:7px 14px;border-radius:9px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;}',
       '.ws-ac-tab.active{background:#D31145;border-color:#D31145;color:#fff;}',
-      '.ws-ac-body{padding:18px 20px;overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:14px;}',
+      '.ws-ac-body{padding:20px 24px 36px;flex:1;display:flex;flex-direction:column;gap:14px;}',
       '.ws-ac-card{border:1px solid #e2e8f0;border-radius:12px;padding:14px 16px;background:#fff;}',
       '.ws-ac-card-title{font-size:14px;font-weight:800;color:#0f172a;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;}',
       '.ws-ac-grid-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;}',
@@ -138,7 +141,7 @@
       '.ws-ac-btn-ghost{background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;}',
       '.ws-ac-btn-green{background:#059669;color:#fff;}',
       '.ws-ac-btn-disabled,.ws-ac-btn:disabled{background:#e2e8f0 !important;color:#94a3b8 !important;border:1px solid #cbd5e1 !important;cursor:not-allowed;box-shadow:none !important;filter:none !important;}',
-      '.ws-ac-confirm-backdrop{position:absolute;inset:0;z-index:20;background:rgba(15,23,42,.48);backdrop-filter:blur(2px);display:flex;align-items:center;justify-content:center;padding:16px;}',
+      '.ws-ac-confirm-backdrop{position:fixed;inset:0;z-index:2147483050;background:rgba(15,23,42,.48);backdrop-filter:blur(2px);display:flex;align-items:center;justify-content:center;padding:16px;}',
       '.ws-ac-confirm-box{width:min(390px,92%);background:#fff;border-radius:14px;padding:18px 20px;box-shadow:0 20px 48px rgba(15,23,42,.28);border:1px solid #e2e8f0;display:flex;flex-direction:column;gap:12px;}',
       '.ws-ac-confirm-title{font-size:15px;font-weight:800;color:#0f172a;}',
       '.ws-ac-confirm-summary{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:5px;font-size:12.5px;color:#334155;}',
@@ -238,17 +241,96 @@
     }
   }
 
+  function normalizeTab(tabId) {
+    if (tabId === 'wallet') return 'subscription';
+    if (tabId === 'packs' || tabId === 'referral') return 'team';
+    if (tabId === 'subscription' || tabId === 'team' || tabId === 'profile') return tabId;
+    return 'profile';
+  }
+
+  function isStandaloneAccountPage() {
+    if (uiState.pageMode) return true;
+    if (typeof document === 'undefined') return false;
+    var html = document.documentElement;
+    if (html && html.getAttribute && html.getAttribute('data-ws-account-page') === '1') return true;
+    return Boolean(document.getElementById(PAGE_ROOT_ID));
+  }
+
+  function getViewRoot() {
+    if (uiState.containerEl) return uiState.containerEl;
+    if (typeof document === 'undefined') return null;
+    return document.getElementById(PAGE_ROOT_ID);
+  }
+
+  function buildAccountPageUrl(defaultTab) {
+    var tab = normalizeTab(defaultTab);
+    var suffix = 'src/account/index.html?tab=' + encodeURIComponent(tab);
+    var runtimeApi = (typeof browser !== 'undefined' && browser.runtime && typeof browser.runtime.getURL === 'function')
+      ? browser.runtime
+      : ((typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.getURL === 'function') ? chrome.runtime : null);
+    if (runtimeApi) {
+      try {
+        return runtimeApi.getURL(suffix);
+      } catch (e) {
+        // Fallback below
+      }
+    }
+    if (typeof window !== 'undefined' && window.location && window.location.pathname) {
+      var p = String(window.location.pathname).toLowerCase();
+      if (p.indexOf('/src/poi/') !== -1 || p.indexOf('/popup/') !== -1) {
+        return '../account/index.html?tab=' + encodeURIComponent(tab);
+      }
+    }
+    return suffix;
+  }
+
+  function openAccountPage(defaultTab) {
+    var tab = normalizeTab(defaultTab);
+    var url = buildAccountPageUrl(tab);
+    var runtimeApi = (typeof browser !== 'undefined' && browser.runtime && typeof browser.runtime.sendMessage === 'function')
+      ? browser.runtime
+      : ((typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') ? chrome.runtime : null);
+    if (runtimeApi) {
+      try {
+        runtimeApi.sendMessage({ type: 'WS_OPEN_ACCOUNT_PAGE', tab: tab, url: url }, function (resp) {
+          try {
+            if (typeof chrome !== 'undefined' && chrome.runtime) void chrome.runtime.lastError;
+          } catch (e) {}
+          if (resp && resp.ok) return;
+          if (typeof window !== 'undefined' && typeof window.open === 'function') {
+            window.open(url, '_blank');
+          } else if (typeof window !== 'undefined' && window.location) {
+            window.location.href = url;
+          }
+        });
+        return url;
+      } catch (e) {
+        // Fallback below
+      }
+    }
+    if (typeof chrome !== 'undefined' && chrome.tabs && typeof chrome.tabs.create === 'function') {
+      chrome.tabs.create({ url: url });
+      return url;
+    }
+    if (typeof window !== 'undefined' && typeof window.open === 'function') {
+      window.open(url, '_blank');
+    } else if (typeof window !== 'undefined' && window.location) {
+      window.location.href = url;
+    }
+    return url;
+  }
+
   function close() {
     stopOrderPolling();
     uiState.open = false;
+    uiState.pageMode = false;
+    uiState.containerEl = null;
     uiState.profileStatus = null;
     uiState.pendingConfirm = null;
     if (uiState.toastTimer) {
       clearTimeout(uiState.toastTimer);
       uiState.toastTimer = null;
     }
-    var el = typeof document !== 'undefined' ? document.getElementById(MODAL_ID) : null;
-    if (el && el.parentNode) el.parentNode.removeChild(el);
     var toastEl = typeof document !== 'undefined' ? document.getElementById('wsAcToast') : null;
     if (toastEl && toastEl.parentNode) toastEl.parentNode.removeChild(toastEl);
   }
@@ -263,10 +345,41 @@
     return typeof overlay.contains === 'function' ? overlay.contains(active) : false;
   }
 
+  function syncProfileCacheFromChromeStorage() {
+    try {
+      if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local && typeof chrome.storage.local.get === 'function') {
+        return new Promise(function (resolve) {
+          chrome.storage.local.get('ws_account_profile_cache', function (res) {
+            try {
+              if (chrome.runtime) void chrome.runtime.lastError;
+            } catch (e) {}
+            var stored = res && res.ws_account_profile_cache;
+            if (stored && typeof stored === 'object' && typeof localStorage !== 'undefined') {
+              try {
+                var cur = readLocalProfile();
+                var merged = Object.assign({}, stored, cur);
+                localStorage.setItem('ws_account_profile_cache', JSON.stringify(merged));
+                if (!localStorage.getItem('poi_agent_name') && stored.displayName) localStorage.setItem('poi_agent_name', String(stored.displayName));
+                if (!localStorage.getItem('poi_agent_title') && stored.title !== undefined) localStorage.setItem('poi_agent_title', String(stored.title));
+                if (!localStorage.getItem('poi_agent_contact') && stored.contact) localStorage.setItem('poi_agent_contact', String(stored.contact));
+                if (!localStorage.getItem('poi_agent_desc') && stored.bio) localStorage.setItem('poi_agent_desc', String(stored.bio));
+                if (!localStorage.getItem('poi_agent_avatar') && stored.avatarUrl) localStorage.setItem('poi_agent_avatar', String(stored.avatarUrl));
+                if (!localStorage.getItem('poi_agent_qrcode') && stored.qrcodeUrl) localStorage.setItem('poi_agent_qrcode', String(stored.qrcodeUrl));
+              } catch (e2) {}
+            }
+            resolve();
+          });
+        });
+      }
+    } catch (e) {}
+    return Promise.resolve();
+  }
+
   function ensureLoadedData() {
     var client = getClient();
-    if (!client) return Promise.resolve();
+    if (!client) return syncProfileCacheFromChromeStorage();
     uiState.snapshot = client.getCachedSnapshot();
+    var profilePrep = syncProfileCacheFromChromeStorage();
     var sessionPrep = typeof client.loadSession === 'function'
       ? client.loadSession().then(function (loaded) {
           if (loaded && loaded.snapshot) uiState.snapshot = loaded.snapshot;
@@ -274,7 +387,8 @@
         }).catch(function () { return client.getCachedSessionSync(); })
       : Promise.resolve(client.getCachedSessionSync());
 
-    return sessionPrep.then(function (sess) {
+    return Promise.all([profilePrep, sessionPrep]).then(function (results) {
+      var sess = results[1];
       var autoConnect = Promise.resolve(sess);
       if ((!sess || !sess.token || !sess.snapshot || !sess.snapshot.user) && typeof client.ensureSession === 'function') {
         var detected = typeof client.detectAiaAgentIdentity === 'function'
@@ -420,6 +534,11 @@
       if (next.bio !== undefined) localStorage.setItem('poi_agent_desc', String(next.bio || '').trim() || DEFAULT_LOCAL_BIO);
       if (next.avatarUrl !== undefined && next.avatarUrl) localStorage.setItem('poi_agent_avatar', String(next.avatarUrl));
       if (next.qrcodeUrl !== undefined && next.qrcodeUrl) localStorage.setItem('poi_agent_qrcode', String(next.qrcodeUrl));
+      if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local && typeof chrome.storage.local.set === 'function') {
+        chrome.storage.local.set({ ws_account_profile_cache: merged }, function () {
+          try { if (chrome.runtime) void chrome.runtime.lastError; } catch (e2) {}
+        });
+      }
     } catch (e) {}
   }
 
@@ -956,19 +1075,13 @@
     ].join('');
   }
 
-  function renderModal() {
+  function renderView() {
     if (typeof document === 'undefined' || !uiState.open) return;
+    var rootEl = getViewRoot();
+    if (!rootEl) return;
     ensureStyles();
     var client = getClient();
     var snap = uiState.snapshot || (client ? client.getCachedSnapshot() : null);
-
-    var overlay = document.getElementById(MODAL_ID);
-    if (!overlay) {
-      overlay = document.createElement('div');
-      overlay.id = MODAL_ID;
-      overlay.className = 'ws-ac-overlay';
-      document.body.appendChild(overlay);
-    }
 
     var privacyText = (client && client.PRIVACY_NOTICE_TEXT) || '本系统不上传任何客户隐私信息到服务器，所有计算均在本地 iPad 完成';
     var tabs = [
@@ -988,9 +1101,9 @@
       bodyHtml = renderReferralTab(snap) + renderActivitiesCard('referral') + renderPacksTab();
     }
 
-    overlay.innerHTML = [
-      '<div class="ws-ac-dialog" role="dialog" aria-modal="true" aria-label="WonderSIS 用户权益与信息中心">',
-      '<div class="ws-ac-header">',
+    rootEl.innerHTML = [
+      '<div class="ws-ac-page" role="main" aria-label="WonderSIS 用户权益与信息中心">',
+      '<div class="ws-ac-page-header-wrap"><div class="ws-ac-page-inner"><div class="ws-ac-header">',
       '<div class="ws-ac-title-wrap"><span class="ws-ac-title">WonderSIS 用户权益与信息中心</span>' +
       (snap && snap.user
         ? '<span class="ws-ac-badge">工号 ' + esc(snap.user.agentCode) + '</span>' +
@@ -998,46 +1111,38 @@
           '<span class="ws-ac-badge" id="wsAcHeaderPoiBadge">保单检视：' + Number((snap.poiQuota && snap.poiQuota.total) || 0) + ' 次</span>'
         : '') +
       '</div>',
-      '<button type="button" class="ws-ac-close" id="wsAcCloseBtn" aria-label="关闭">×</button>',
-      '</div>',
-      '<div class="ws-ac-privacy"><span>🔒</span><span>' + esc(privacyText) + '</span></div>',
-      '<div class="ws-ac-tabs">' + tabs.map(function (t) {
+      '</div></div></div>',
+      '<div class="ws-ac-privacy-wrap"><div class="ws-ac-page-inner"><div class="ws-ac-privacy"><span>🔒</span><span>' + esc(privacyText) + '</span></div></div></div>',
+      '<div class="ws-ac-tabs-wrap"><div class="ws-ac-page-inner"><div class="ws-ac-tabs">' + tabs.map(function (t) {
         return '<button type="button" class="ws-ac-tab' + (t.id === uiState.activeTab ? ' active' : '') + '" data-tab="' + t.id + '">' + t.label + '</button>';
-      }).join('') + '</div>',
-      '<div class="ws-ac-body">' + bodyHtml + '</div>',
+      }).join('') + '</div></div></div>',
+      '<div class="ws-ac-page-inner"><div class="ws-ac-body">' + bodyHtml + '</div></div>',
       renderPendingConfirmHtml(snap),
       '</div>'
     ].join('');
 
-    bindModalEvents(overlay);
+    bindViewEvents(rootEl);
   }
 
-  function bindModalEvents(overlay) {
+  function bindViewEvents(overlay) {
     var client = getClient();
-    var closeBtn = overlay.querySelector('#wsAcCloseBtn');
-    if (closeBtn) closeBtn.addEventListener('click', close);
-    if (!overlay.dataset || !overlay.dataset.wsBackdropBound) {
-      if (overlay.dataset) overlay.dataset.wsBackdropBound = '1';
-      overlay.addEventListener('click', function (e) {
-        if (e.target === overlay) close();
-      });
-    }
 
     overlay.querySelectorAll('.ws-ac-tab').forEach(function (btn) {
       btn.addEventListener('click', function () {
         stopOrderPolling();
-        var nextTab = btn.getAttribute('data-tab') || 'profile';
+        var nextTab = normalizeTab(btn.getAttribute('data-tab') || 'profile');
         if (nextTab === uiState.activeTab) return;
         uiState.activeTab = nextTab;
         uiState.loginStatus = null;
         uiState.profileStatus = null;
         uiState.pendingConfirm = null;
-        renderModal();
+        syncUrlTabParam(nextTab);
+        renderView();
         var seq = ++uiState.loadSeq;
         ensureLoadedData().then(function () {
           if (!uiState.open || seq !== uiState.loadSeq) return;
-          if (shouldDeferBackgroundRerender(document.getElementById(MODAL_ID))) return;
-          renderModal();
+          if (shouldDeferBackgroundRerender(getViewRoot())) return;
+          renderView();
         });
       });
     });
@@ -1070,18 +1175,18 @@
         uiState.loginStatus = null;
         uiState.loggingIn = false;
         toast('工号同步成功', 'success');
-        if (uiState.open) renderModal();
+        if (uiState.open) renderView();
         var seq = ++uiState.loadSeq;
         ensureLoadedData().then(function () {
           if (!uiState.open || seq !== uiState.loadSeq) return;
-          if (shouldDeferBackgroundRerender(document.getElementById(MODAL_ID))) return;
-          renderModal();
+          if (shouldDeferBackgroundRerender(getViewRoot())) return;
+          renderView();
         });
       }).catch(function (err) {
         uiState.loggingIn = false;
         var msg = (err && err.message) ? err.message : '连接失败';
         uiState.loginStatus = { type: 'error', message: msg };
-        var modalEl = document.getElementById(MODAL_ID);
+        var modalEl = getViewRoot();
         var btnId = triggerBtn && triggerBtn.id ? ('#' + triggerBtn.id) : '#wsAcDoLoginBtn';
         var btnNow = modalEl ? modalEl.querySelector(btnId) : triggerBtn;
         if (btnNow) {
@@ -1138,19 +1243,19 @@
             uiState.snapshot = res.snapshot;
             uiState.profileStatus = { type: 'success', message: '✓ 用户信息配置已保存并同步云端' };
             toast('用户信息配置已保存并同步云端', 'success');
-            renderModal();
+            renderView();
           }).catch(function (err) {
             saveProfBtn.disabled = false;
             saveProfBtn.textContent = '保存配置并同步云端';
             var errMsg = (err && err.message) ? err.message : '云端同步失败，已保存在本地';
             uiState.profileStatus = { type: 'error', message: '⚠ ' + errMsg };
             toast(errMsg, 'error');
-            renderModal();
+            renderView();
           });
         } else {
           uiState.profileStatus = { type: 'success', message: '✓ 用户信息配置已保存到本地' };
           toast('用户信息配置已保存到本地', 'success');
-          renderModal();
+          renderView();
         }
       });
     }
@@ -1165,7 +1270,7 @@
         var msg = keyField === 'avatarUrl' ? '头像已保存到本地' : '二维码已保存到本地';
         uiState.profileStatus = { type: 'success', message: '✓ ' + msg };
         toast(msg, 'success');
-        renderModal();
+        renderView();
       };
       reader.readAsDataURL(file);
     }
@@ -1183,12 +1288,12 @@
             uiState.snapshot = res.snapshot;
             uiState.profileStatus = { type: 'success', message: '✓ 头像上传并同步成功' };
             toast('头像上传并同步成功', 'success');
-            renderModal();
+            renderView();
           }).catch(function (err) {
             var errMsg = (err && err.message) || '上传失败';
             uiState.profileStatus = { type: 'error', message: '⚠ ' + errMsg };
             toast(errMsg, 'error');
-            renderModal();
+            renderView();
           });
         } else {
           readMediaAsLocalDataUrl(file, 'avatarUrl');
@@ -1209,12 +1314,12 @@
             uiState.snapshot = res.snapshot;
             uiState.profileStatus = { type: 'success', message: '✓ 二维码上传并同步成功' };
             toast('二维码上传并同步成功', 'success');
-            renderModal();
+            renderView();
           }).catch(function (err) {
             var errMsg = (err && err.message) || '上传失败';
             uiState.profileStatus = { type: 'error', message: '⚠ ' + errMsg };
             toast(errMsg, 'error');
-            renderModal();
+            renderView();
           });
         } else {
           readMediaAsLocalDataUrl(file, 'qrcodeUrl');
@@ -1227,7 +1332,7 @@
         var nextCycle = btn.getAttribute('data-cycle') === 'yearly' ? 'yearly' : 'monthly';
         if (nextCycle === uiState.billingCycle) return;
         uiState.billingCycle = nextCycle;
-        renderModal();
+        renderView();
       });
     });
 
@@ -1236,7 +1341,7 @@
         var nextMode = btn.getAttribute('data-pay-mode') === 'pack' ? 'pack' : 'recharge';
         if (nextMode === uiState.wechatPayMode) return;
         uiState.wechatPayMode = nextMode;
-        renderModal();
+        renderView();
       });
     });
 
@@ -1247,7 +1352,7 @@
         var name = btn.getAttribute('data-name') || plan;
         var points = Number(btn.getAttribute('data-points') || 0);
         uiState.pendingConfirm = { kind: 'subscription', code: plan, name: name, points: points };
-        renderModal();
+        renderView();
       });
     });
 
@@ -1255,7 +1360,7 @@
     if (confirmCancelBtn) {
       confirmCancelBtn.addEventListener('click', function () {
         uiState.pendingConfirm = null;
-        renderModal();
+        renderView();
       });
     }
 
@@ -1276,12 +1381,12 @@
             toast('补充包购买成功！共享券码：' + (res.pack ? res.pack.shareCode : ''), 'success');
           }
           return ensureLoadedData();
-        }).then(renderModal).catch(function (err) {
+        }).then(renderView).catch(function (err) {
           confirmOkBtn.disabled = false;
           if (err && err.code === 'INSUFFICIENT_POINTS') {
             uiState.pendingConfirm = null;
             toast('积分不足，请先在下方充值积分或参与活动领分', 'error');
-            renderModal();
+            renderView();
             var rechargeBox = overlay.querySelector('#wsAcRechargeBlock');
             if (rechargeBox && typeof rechargeBox.scrollIntoView === 'function') {
               try { rechargeBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
@@ -1297,8 +1402,8 @@
       btn.disabled = true;
       client.createWechatOrder(pkg, opts).then(function (res) {
         uiState.activeWechatOrder = res;
-        renderModal();
-        var modalEl = document.getElementById(MODAL_ID);
+        renderView();
+        var modalEl = getViewRoot();
         var qrBox = modalEl ? modalEl.querySelector('#wsAcWechatQrBox') : null;
         if (qrBox && typeof qrBox.scrollIntoView === 'function') {
           try { qrBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
@@ -1312,7 +1417,7 @@
                 uiState.activeWechatOrder = null;
                 uiState.snapshot = q.snapshot;
                 toast('支付成功，权益已到账！', 'success');
-                ensureLoadedData().then(renderModal);
+                ensureLoadedData().then(renderView);
               }
             }).catch(function () {});
           }, 2500);
@@ -1345,7 +1450,7 @@
           uiState.snapshot = res.snapshot;
           toast('沙箱充值到账！', 'success');
           return ensureLoadedData();
-        }).then(renderModal).catch(function (err) {
+        }).then(renderView).catch(function (err) {
           sandboxBtn.disabled = false;
           toast(err.message || '模拟失败', 'error');
         });
@@ -1361,7 +1466,7 @@
             uiState.activeWechatOrder = null;
             uiState.snapshot = q.snapshot;
             toast('支付成功，积分已到账！', 'success');
-            ensureLoadedData().then(renderModal);
+            ensureLoadedData().then(renderView);
           } else {
             toast('订单尚未支付，请扫码后重试', 'info');
           }
@@ -1378,7 +1483,7 @@
           if (res.snapshot) uiState.snapshot = res.snapshot;
           if (res.activities) uiState.activities = res.activities;
           toast('活动奖励到账 +' + Number(res.pointsAdded || 0).toLocaleString() + ' 积分！', 'success');
-          return ensureLoadedData().then(renderModal);
+          return ensureLoadedData().then(renderView);
         }).catch(function (err) {
           btn.disabled = false;
           toast((err && err.message) || '领取失败', 'error');
@@ -1395,7 +1500,7 @@
           uiState.snapshot = res.snapshot;
           toast('兑换成功，入账 +' + res.pointsAdded + ' 积分', 'success');
           return ensureLoadedData();
-        }).then(renderModal).catch(function (err) {
+        }).then(renderView).catch(function (err) {
           redeemCardBtn.disabled = false;
           toast(err.message || '兑换失败', 'error');
         });
@@ -1409,7 +1514,7 @@
         var name = btn.getAttribute('data-name') || packCode;
         var points = Number(btn.getAttribute('data-points') || 0);
         uiState.pendingConfirm = { kind: 'pack', code: packCode, name: name, points: points };
-        renderModal();
+        renderView();
       });
     });
 
@@ -1422,7 +1527,7 @@
           uiState.snapshot = res.snapshot;
           toast('团队共享券码登记成功！', 'success');
           return ensureLoadedData();
-        }).then(renderModal).catch(function (err) {
+        }).then(renderView).catch(function (err) {
           redeemShareBtn.disabled = false;
           toast(err.message || '登记失败', 'error');
         });
@@ -1436,7 +1541,7 @@
         client.updatePack(id, { shareEnabled: next }).then(function () {
           toast(next ? '已开启共享' : '已暂停共享', 'success');
           return ensureLoadedData();
-        }).then(renderModal).catch(function (err) { toast(err.message || '操作失败', 'error'); });
+        }).then(renderView).catch(function (err) { toast(err.message || '操作失败', 'error'); });
       });
     });
 
@@ -1445,7 +1550,7 @@
         var id = btn.getAttribute('data-id');
         client.getPackUsage(id).then(function (res) {
           uiState.selectedPackUsage = res;
-          renderModal();
+          renderView();
         }).catch(function (err) { toast(err.message || '读取失败', 'error'); });
       });
     });
@@ -1460,7 +1565,7 @@
         }).then(function (res) {
           uiState.selectedPackUsage = res;
           toast('成员状态已更新', 'success');
-          renderModal();
+          renderView();
         }).catch(function (err) { toast(err.message || '操作失败', 'error'); });
       });
     });
@@ -1478,7 +1583,7 @@
             toast('绑定成功，双方各获得 +' + res.inviteePoints + ' 积分！', 'success');
           }
           return ensureLoadedData();
-        }).then(renderModal).catch(function (err) {
+        }).then(renderView).catch(function (err) {
           bindInviteBtn.disabled = false;
           toast(err.message || '绑定失败', 'error');
         });
@@ -1497,20 +1602,50 @@
     });
   }
 
+  function syncUrlTabParam(tabId) {
+    if (!isStandaloneAccountPage()) return;
+    if (typeof window === 'undefined' || !window.history || typeof window.history.replaceState !== 'function' || !window.location) return;
+    try {
+      var u = new URL(window.location.href);
+      u.searchParams.set('tab', normalizeTab(tabId));
+      window.history.replaceState(null, '', u.pathname + u.search + u.hash);
+    } catch (e) {}
+  }
+
+  function mountPage(container, defaultTab) {
+    uiState.pageMode = true;
+    uiState.containerEl = container || getViewRoot();
+    uiState.activeTab = normalizeTab(defaultTab);
+    uiState.open = true;
+    uiState.loginStatus = null;
+    uiState.profileStatus = null;
+    uiState.pendingConfirm = null;
+    renderView();
+    var seq = ++uiState.loadSeq;
+    ensureLoadedData().then(function () {
+      if (!uiState.open || seq !== uiState.loadSeq) return;
+      if (shouldDeferBackgroundRerender(getViewRoot())) return;
+      renderView();
+    });
+  }
+
   function open(defaultTab) {
-    var normalized = defaultTab === 'wallet'
-      ? 'subscription'
-      : ((defaultTab === 'packs' || defaultTab === 'referral') ? 'team' : (defaultTab || 'profile'));
+    var normalized = normalizeTab(defaultTab);
+    if (!isStandaloneAccountPage()) {
+      return openAccountPage(normalized);
+    }
+    uiState.pageMode = true;
     uiState.activeTab = normalized;
     uiState.open = true;
     uiState.loginStatus = null;
     uiState.profileStatus = null;
-    renderModal();
+    syncUrlTabParam(normalized);
+    renderView();
     var seq = ++uiState.loadSeq;
     ensureLoadedData().then(function () {
       if (!uiState.open || seq !== uiState.loadSeq) return;
-      if (shouldDeferBackgroundRerender(document.getElementById(MODAL_ID))) return;
-      renderModal();
+      if (shouldDeferBackgroundRerender(getViewRoot())) return;
+      renderView();
     });
   }
 
@@ -1794,8 +1929,10 @@
 
   var api = {
     init: init,
+    mountPage: mountPage,
     open: open,
     close: close,
+    buildAccountPageUrl: buildAccountPageUrl,
     _renderHomeMembershipBanner: renderHomeMembershipBanner
   };
 

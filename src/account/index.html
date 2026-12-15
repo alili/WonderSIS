@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-ws-account-page="1">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WonderSIS 用户权益与信息中心</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: #f8fafc;
+      color: #1e293b;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    #wsAccountPageRoot {
+      min-height: 100vh;
+    }
+    .ws-ac-page-loading {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 60vh;
+      font-size: 14px;
+      color: #64748b;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div id="wsAccountPageRoot">
+    <div class="ws-ac-page-loading">正在加载用户权益中心...</div>
+  </div>
+  <script src="../core/account-client.js"></script>
+  <script src="../features/account-center.js"></script>
+  <script src="./account.js"></script>
+</body>
+</html>

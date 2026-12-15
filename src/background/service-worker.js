@@ -579,6 +579,44 @@
         return true;
       }
 
+      if (message.type === 'WS_OPEN_ACCOUNT_PAGE') {
+        var targetUrl = String(message.url || '');
+        if (!targetUrl && typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.getURL === 'function') {
+          var tabParam = message.tab ? ('?tab=' + encodeURIComponent(String(message.tab))) : '';
+          targetUrl = chrome.runtime.getURL('src/account/index.html' + tabParam);
+        }
+        if (!targetUrl || typeof chrome === 'undefined' || !chrome.tabs || typeof chrome.tabs.create !== 'function') {
+          sendResponse({ ok: false });
+          return false;
+        }
+        var baseUrl = targetUrl.split('?')[0];
+        if (typeof chrome.tabs.query === 'function') {
+          chrome.tabs.query({ url: baseUrl + '*' }, function (tabs) {
+            try {
+              if (chrome.runtime) void chrome.runtime.lastError;
+            } catch (e) {}
+            if (Array.isArray(tabs) && tabs.length > 0 && tabs[0] && tabs[0].id) {
+              var existingTab = tabs[0];
+              chrome.tabs.update(existingTab.id, { active: true, url: targetUrl }, function () {
+                if (chrome.windows && typeof chrome.windows.update === 'function' && existingTab.windowId) {
+                  chrome.windows.update(existingTab.windowId, { focused: true }, function () {});
+                }
+                sendResponse({ ok: true, reused: true, tabId: existingTab.id });
+              });
+            } else {
+              chrome.tabs.create({ url: targetUrl }, function (created) {
+                sendResponse({ ok: true, tabId: created && created.id });
+              });
+            }
+          });
+        } else {
+          chrome.tabs.create({ url: targetUrl }, function (created) {
+            sendResponse({ ok: true, tabId: created && created.id });
+          });
+        }
+        return true;
+      }
+
       if (message.type === 'WS_API_REQUEST') {
         var reqUrl = String(message.url || '');
         var allowedUrl = /^https:\/\/[a-z0-9.-]+(?::\d+)?\//i.test(reqUrl) ||
