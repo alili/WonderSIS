@@ -959,7 +959,7 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
       { code: 'basic_trial_7d', category: 'subscription', name: '精英会员（7天体验）', description: '7 天体验', amountFen: 0, pointsPrice: 1000, durationDays: 7, tier: 'basic', badge: '积分专享' },
       { code: 'basic_monthly', category: 'subscription', name: '精英会员（月付）', description: '月付精英', amountFen: 2900, pointsPrice: 3500, durationDays: 30, tier: 'basic', badge: '直付省¥6' },
       { code: 'basic_yearly', category: 'subscription', name: '精英会员（年付）', description: '年付精英', amountFen: 24900, pointsPrice: 30000, durationDays: 365, tier: 'basic', badge: '直付省¥51' },
-      { code: 'pro_monthly', category: 'subscription', name: '销冠会员（月付）', description: '月付销冠', amountFen: 6500, pointsPrice: 8000, durationDays: 30, poiCredits: 12, tier: 'pro', badge: '热门 · 省¥15' },
+      { code: 'pro_monthly', category: 'subscription', name: '销冠会员（月付）', description: '月付销冠', amountFen: 5900, pointsPrice: 8000, durationDays: 30, poiCredits: 12, tier: 'pro', badge: '热门 · 省¥21' },
       { code: 'pro_yearly', category: 'subscription', name: '销冠会员（年付）', description: '年付销冠', amountFen: 58800, pointsPrice: 72000, durationDays: 365, poiCredits: 20, tier: 'pro', badge: '20次/月 · 省¥132' },
       { code: 'pack_1', category: 'pack', name: '单次检视券 · 1 次', description: '仅积分兑换', amountFen: 0, pointsPrice: 500, poiCredits: 1, badge: '积分专享' },
       { code: 'pack_10', category: 'pack', name: '检视补充包 · 10 次', description: '10 次共享包', amountFen: 4000, pointsPrice: 5000, poiCredits: 10, badge: '直付省¥10' },
@@ -1099,8 +1099,8 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
     assert.ok(modal.innerHTML.includes('is-elite') && modal.innerHTML.includes('is-champion'), 'subscription plans must apply green elite and gold champion themes');
     assert.equal(modal.innerHTML.includes('basic_trial_7d'), true, 'points-only 7d trial should appear in points-only strip');
     assert.ok(modal.innerHTML.includes('<span>订阅方案</span>'), 'subscription title must omit parenthetical note');
-    assert.ok(modal.innerHTML.includes('微信直付 ¥29') && modal.innerHTML.includes('微信直付 ¥65'), 'monthly direct pay buttons must display CNY prices');
-    assert.ok(modal.innerHTML.includes('直付省 ¥6') && modal.innerHTML.includes('直付省 ¥15'), 'monthly direct pay savings anchor must display');
+    assert.ok(modal.innerHTML.includes('微信直付 ¥29') && modal.innerHTML.includes('微信直付 ¥59'), 'monthly direct pay buttons must display CNY prices');
+    assert.ok(modal.innerHTML.includes('直付省 ¥6') && modal.innerHTML.includes('直付省 ¥21'), 'monthly direct pay savings anchor must display');
     const styleEl = doc.getElementById('wsAccountCenterStyles');
     assert.ok(styleEl && styleEl.textContent.includes('.ws-ac-tab{display:inline-flex;align-items:center;justify-content:center;'), 'tab text must be vertically centered');
     assert.ok(styleEl && styleEl.textContent.includes('.ws-ac-sku-actions.is-grid-2'), 'pack action grid style must exist to prevent button overflow');
@@ -1321,6 +1321,114 @@ test('AccountCenter renders home membership banner with plan, points, and subscr
       poiQuota: { total: 2 }
     });
     assert.ok(banner.innerHTML.includes('体验试用') && banner.innerHTML.includes('剩余 5 天') && banner.innerHTML.includes('500'));
+  } finally {
+    global.document = prevDoc;
+    global.window = prevWin;
+    global.WonderSIS = prevWS;
+  }
+});
+
+test('AccountCenter header top-right displays current membership plan and remaining duration', async () => {
+  const prevDoc = global.document;
+  const prevWin = global.window;
+  const prevWS = global.WonderSIS;
+
+  const makeNode = (tag, id = '') => ({
+    tagName: String(tag || 'div').toUpperCase(),
+    id,
+    className: '',
+    innerHTML: '',
+    textContent: '',
+    style: {},
+    children: [],
+    parentNode: null,
+    classList: { add() {}, remove() {}, contains: () => false },
+    contains: () => true,
+    setAttribute() {},
+    getAttribute() { return ''; },
+    addEventListener() {},
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    appendChild(c) { c.parentNode = this; this.children.push(c); return c; },
+    insertBefore(c) { c.parentNode = this; this.children.unshift(c); return c; },
+    removeChild(c) { this.children = this.children.filter(x => x !== c); return c; }
+  });
+
+  const body = makeNode('body');
+  const htmlEl = makeNode('html');
+  const pageRoot = makeNode('div', 'wsAccountCenterPage');
+  body.appendChild(pageRoot);
+  const doc = {
+    head: makeNode('head'),
+    body,
+    documentElement: htmlEl,
+    createElement: (tag) => makeNode(tag),
+    getElementById: (id) => (id === 'wsAccountCenterPage' ? pageRoot : null),
+    querySelector: () => null,
+    querySelectorAll: () => [],
+  };
+
+  const expiresAt = Date.now() + 18 * 86400000 - 1000;
+  let currentSnap = {
+    user: { agentCode: 'CN88001', pointsBalance: 1680 },
+    entitlements: { subscriptionTier: 'pro', subscriptionExpiresAt: expiresAt, trialActive: false, trialDaysLeft: 0 },
+    poiQuota: { total: 10 },
+    checkin: { checkedInToday: true, rewardPoints: 50, streakDays: 2, streakBonusPoints: 150, streakCycleDays: 7 },
+    catalog: { plans: [], poiPacks: [] }
+  };
+
+  global.document = doc;
+  global.WonderSIS = {
+    Settings: {
+      loadSettings: async () => ({ enabled: true, modernTheme: true }),
+      detectPage: () => 'home'
+    },
+    AccountClient: {
+      PRIVACY_NOTICE_TEXT: PRIVACY_TEXT,
+      detectAgentCode: () => 'CN88001',
+      getCachedSnapshot: () => currentSnap,
+      loadSession: async () => ({ token: 'tok', snapshot: currentSnap }),
+      refreshMe: async () => ({ token: 'tok', snapshot: currentSnap }),
+      getSnapshot: async () => currentSnap,
+      syncFromLocalStorage: async () => currentSnap,
+      getCatalog: async () => currentSnap.catalog,
+      getOrders: async () => [],
+      getMyPacks: async () => ({ owned: [], joined: [] }),
+      getActivitySummary: async () => ({})
+    }
+  };
+  global.window = {
+    location: { search: '?wsAccountCenter=1', pathname: '/NewSIS/SIS/web/home/home.html', href: 'https://m.aia.com.cn/NewSIS/SIS/web/home/home.html?wsAccountCenter=1' },
+    history: { replaceState() {} },
+    addEventListener() {},
+    WonderSIS: global.WonderSIS
+  };
+
+  try {
+    delete require.cache[require.resolve('../src/features/account-center')];
+    const AccountCenter = require('../src/features/account-center');
+    AccountCenter.mountPage(pageRoot, 'profile');
+    await new Promise(r => setTimeout(r, 40));
+
+    assert.ok(pageRoot.innerHTML.includes('id="wsAcHeaderPlanBadge"'), 'header must render wsAcHeaderPlanBadge');
+    assert.ok(pageRoot.innerHTML.includes('销冠会员'), 'header must display 销冠会员');
+    assert.ok(pageRoot.innerHTML.includes('剩余 18 天'), 'header must display remaining days');
+
+    currentSnap = {
+      ...currentSnap,
+      entitlements: { subscriptionTier: 'basic', subscriptionExpiresAt: expiresAt, trialActive: false, trialDaysLeft: 0 }
+    };
+    AccountCenter.mountPage(pageRoot, 'profile');
+    await new Promise(r => setTimeout(r, 40));
+    assert.ok(pageRoot.innerHTML.includes('精英会员') && pageRoot.innerHTML.includes('is-basic'), 'header must update to 精英会员');
+
+    currentSnap = {
+      ...currentSnap,
+      entitlements: { subscriptionTier: null, subscriptionExpiresAt: null, trialActive: true, trialDaysLeft: 4 }
+    };
+    AccountCenter.mountPage(pageRoot, 'profile');
+    await new Promise(r => setTimeout(r, 40));
+    assert.ok(pageRoot.innerHTML.includes('体验试用') && pageRoot.innerHTML.includes('剩余 4 天'), 'header must display trial plan and remaining days');
   } finally {
     global.document = prevDoc;
     global.window = prevWin;

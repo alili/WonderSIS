@@ -113,13 +113,18 @@
       '.ws-ac-badge{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.32);padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;}',
       '.ws-ac-header-stats{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}',
       '.ws-ac-header-stat{display:inline-flex;align-items:center;gap:9px;padding:6px 14px;border-radius:12px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.32);backdrop-filter:blur(6px);}',
+      '.ws-ac-header-stat.is-plan.is-pro{background:rgba(254,243,199,.22);border-color:rgba(252,211,77,.62);}',
+      '.ws-ac-header-stat.is-plan.is-basic{background:rgba(209,250,229,.20);border-color:rgba(110,231,183,.58);}',
+      '.ws-ac-header-stat.is-plan.is-trial{background:rgba(224,242,254,.18);border-color:rgba(125,211,252,.52);}',
+      '.ws-ac-header-stat.is-plan.is-expired{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.28);}',
       '.ws-ac-header-stat.is-points{background:rgba(255,251,235,.18);border-color:rgba(253,230,138,.52);}',
       '.ws-ac-header-stat.is-poi{background:rgba(236,253,245,.18);border-color:rgba(167,243,208,.52);}',
       '.ws-ac-header-stat-ico{width:28px;height:28px;border-radius:8px;background:rgba(255,255,255,.22);display:inline-flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0;}',
       '.ws-ac-header-stat-meta{display:flex;flex-direction:column;line-height:1.15;gap:1px;}',
       '.ws-ac-header-stat-k{font-size:11px;font-weight:700;color:rgba(255,255,255,.86);}',
       '.ws-ac-header-stat-v{font-size:18px;font-weight:900;color:#fff;font-variant-numeric:tabular-nums;letter-spacing:.2px;}',
-      '.ws-ac-header-stat-unit{font-size:12px;font-weight:700;color:rgba(255,255,255,.88);margin-left:2px;}',
+      '.ws-ac-header-stat.is-plan .ws-ac-header-stat-v{font-size:15px;line-height:1.25;}',
+      '.ws-ac-header-stat-unit{font-size:12px;font-weight:700;color:rgba(255,255,255,.88);margin-left:3px;}',
       '.ws-ac-privacy-wrap{background:#ecfdf5;border-bottom:1px solid #a7f3d0;}',
       '.ws-ac-privacy{display:flex;align-items:center;gap:8px;padding:9px 24px;color:#065f46;font-size:12.5px;font-weight:700;}',
       '.ws-ac-tabs-wrap{background:#fff;border-bottom:1px solid #e2e8f0;position:sticky;top:0;z-index:10;}',
@@ -650,10 +655,74 @@
     return '试用已到期（未订阅）';
   }
 
+  function resolveMembershipSummary(snap) {
+    var ent = (snap && snap.entitlements) || {};
+    var now = Date.now();
+    var expiresAt = ent.subscriptionExpiresAt ? Number(ent.subscriptionExpiresAt) : 0;
+    var tier = ent.subscriptionTier;
+    var subValid = (tier === 'pro' || tier === 'basic') && (!expiresAt || expiresAt > now);
+
+    if (subValid && tier === 'pro') {
+      var proDays = expiresAt ? Math.max(0, Math.ceil((expiresAt - now) / 86400000)) : 0;
+      return {
+        tier: 'pro',
+        icon: '👑',
+        badgeText: '👑 销冠会员',
+        planTitle: '销冠会员',
+        planClass: 'is-pro',
+        tierCardClass: 'is-gold',
+        tierPillClass: 'is-champion',
+        remainingMain: expiresAt ? ('剩余 ' + proDays + ' 天') : '有效期内',
+        remainingSub: expiresAt ? ('有效期至 ' + fmtDate(expiresAt)) : '尊享全量功能与周期检视',
+        shortDateSub: expiresAt ? ('至 ' + fmtDate(expiresAt)) : ''
+      };
+    }
+    if (subValid && tier === 'basic') {
+      var basicDays = expiresAt ? Math.max(0, Math.ceil((expiresAt - now) / 86400000)) : 0;
+      return {
+        tier: 'basic',
+        icon: '✦',
+        badgeText: '✦ 精英会员',
+        planTitle: '精英会员',
+        planClass: 'is-basic',
+        tierCardClass: 'is-emerald',
+        tierPillClass: 'is-elite',
+        remainingMain: expiresAt ? ('剩余 ' + basicDays + ' 天') : '有效期内',
+        remainingSub: expiresAt ? ('有效期至 ' + fmtDate(expiresAt)) : '建议书进阶测算已激活',
+        shortDateSub: expiresAt ? ('至 ' + fmtDate(expiresAt)) : ''
+      };
+    }
+    if (ent.trialActive) {
+      return {
+        tier: 'trial',
+        icon: '⏳',
+        badgeText: '体验期',
+        planTitle: '体验试用',
+        planClass: 'is-trial',
+        tierCardClass: 'is-slate',
+        tierPillClass: 'is-trial',
+        remainingMain: '剩余 ' + Number(ent.trialDaysLeft || 0) + ' 天',
+        remainingSub: '7 天免费试用中',
+        shortDateSub: '7 天体验期'
+      };
+    }
+    return {
+      tier: 'expired',
+      icon: '🔒',
+      badgeText: '未订阅',
+      planTitle: '未订阅',
+      planClass: 'is-expired',
+      tierCardClass: 'is-slate',
+      tierPillClass: 'is-expired',
+      remainingMain: '试用已到期',
+      remainingSub: '开通精英/销冠会员解锁全部权益',
+      shortDateSub: ''
+    };
+  }
+
   function renderQuotaSummaryKpis(snap, opts) {
     if (!snap || !snap.user) return '';
     var compact = Boolean(opts && opts.compact);
-    var ent = snap.entitlements || {};
     var quota = snap.poiQuota || {};
     var checkin = snap.checkin || {};
     var checkedToday = Boolean(checkin.checkedInToday);
@@ -664,37 +733,12 @@
     var streakPct = Math.min(100, Math.round(((streakDays % streakCycle) || (checkedToday && streakDays > 0 ? streakCycle : 0)) / streakCycle * 100));
     if (checkedToday && streakDays > 0 && streakDays % streakCycle === 0) streakPct = 100;
 
-    var now = Date.now();
-    var expiresAt = ent.subscriptionExpiresAt ? Number(ent.subscriptionExpiresAt) : 0;
-    var tier = ent.subscriptionTier;
-    var subValid = (tier === 'pro' || tier === 'basic') && (!expiresAt || expiresAt > now);
-    var tierCardClass = 'is-slate';
-    var tierPillClass = 'is-expired';
-    var tierBadgeText = '未订阅';
-    var remainingMain = '试用已到期';
-    var remainingSub = '开通精英/销冠会员解锁全部权益';
-
-    if (subValid && tier === 'pro') {
-      tierCardClass = 'is-gold';
-      tierPillClass = 'is-champion';
-      tierBadgeText = '👑 销冠会员';
-      var proDays = expiresAt ? Math.max(0, Math.ceil((expiresAt - now) / 86400000)) : 0;
-      remainingMain = expiresAt ? ('剩余 ' + proDays + ' 天') : '有效期内';
-      remainingSub = expiresAt ? ('有效期至 ' + fmtDate(expiresAt)) : '尊享全量功能与周期检视';
-    } else if (subValid && tier === 'basic') {
-      tierCardClass = 'is-emerald';
-      tierPillClass = 'is-elite';
-      tierBadgeText = '✦ 精英会员';
-      var basicDays = expiresAt ? Math.max(0, Math.ceil((expiresAt - now) / 86400000)) : 0;
-      remainingMain = expiresAt ? ('剩余 ' + basicDays + ' 天') : '有效期内';
-      remainingSub = expiresAt ? ('有效期至 ' + fmtDate(expiresAt)) : '建议书进阶测算已激活';
-    } else if (ent.trialActive) {
-      tierCardClass = 'is-slate';
-      tierPillClass = 'is-trial';
-      tierBadgeText = '体验期';
-      remainingMain = '剩余 ' + Number(ent.trialDaysLeft || 0) + ' 天';
-      remainingSub = '7 天免费试用中';
-    }
+    var mem = resolveMembershipSummary(snap);
+    var tierCardClass = mem.tierCardClass;
+    var tierPillClass = mem.tierPillClass;
+    var tierBadgeText = mem.badgeText;
+    var remainingMain = mem.remainingMain;
+    var remainingSub = mem.remainingSub;
 
     var checkinCornerHtml = checkedToday
       ? '<span id="wsAcCheckinCorner" class="ws-ac-checkin-corner is-done">✓ 已打卡</span>'
@@ -1134,7 +1178,7 @@
       '<thead><tr><th>核心功能与权益</th>' +
       '<th' + (thFreeCls ? ' class="' + thFreeCls + '"' : '') + '><div class="ws-ac-compare-tier-title">普通用户' + buildHeadTag('free') + '</div><div class="ws-ac-compare-tier-price">免费 / 试用到期</div></th>' +
       '<th class="' + thEliteCls + '"><div class="ws-ac-compare-tier-title">✦ 精英会员' + buildHeadTag('elite') + '</div><div class="ws-ac-compare-tier-price">¥29/月 · ¥249/年</div></th>' +
-      '<th class="' + thChampCls + '"><div class="ws-ac-compare-tier-title">👑 销冠会员' + buildHeadTag('champion') + '</div><div class="ws-ac-compare-tier-price">¥65/月 · ¥588/年</div></th>' +
+      '<th class="' + thChampCls + '"><div class="ws-ac-compare-tier-title">👑 销冠会员' + buildHeadTag('champion') + '</div><div class="ws-ac-compare-tier-price">¥59/月 · ¥588/年</div></th>' +
       '</tr></thead>',
       '<tbody>' + rowsHtml + '</tbody>',
       '</table>',
@@ -1474,10 +1518,19 @@
       '<div class="ws-ac-page-header-wrap"><div class="ws-ac-page-inner"><div class="ws-ac-header">',
       '<div class="ws-ac-title-wrap"><span class="ws-ac-title">WonderSIS 用户中心</span></div>',
       (snap && snap.user
-        ? '<div class="ws-ac-header-stats">' +
-          '<div class="ws-ac-header-stat is-points" id="wsAcHeaderPointsBadge"><span class="ws-ac-header-stat-ico" aria-hidden="true">💎</span><div class="ws-ac-header-stat-meta"><span class="ws-ac-header-stat-k">可用积分</span><strong class="ws-ac-header-stat-v">' + Number(snap.user.pointsBalance || 0).toLocaleString() + '</strong></div></div>' +
-          '<div class="ws-ac-header-stat is-poi" id="wsAcHeaderPoiBadge"><span class="ws-ac-header-stat-ico" aria-hidden="true">🛡️</span><div class="ws-ac-header-stat-meta"><span class="ws-ac-header-stat-k">保单检视</span><strong class="ws-ac-header-stat-v">' + Number((snap.poiQuota && snap.poiQuota.total) || 0) + '<span class="ws-ac-header-stat-unit">次</span></strong></div></div>' +
-          '</div>'
+        ? (function () {
+          var mem = resolveMembershipSummary(snap);
+          return '<div class="ws-ac-header-stats">' +
+            '<div class="ws-ac-header-stat is-plan ' + mem.planClass + '" id="wsAcHeaderPlanBadge">' +
+            '<span class="ws-ac-header-stat-ico" aria-hidden="true">' + mem.icon + '</span>' +
+            '<div class="ws-ac-header-stat-meta">' +
+            '<span class="ws-ac-header-stat-k">' + esc(mem.planTitle) + '</span>' +
+            '<strong class="ws-ac-header-stat-v">' + esc(mem.remainingMain) + (mem.shortDateSub ? '<span class="ws-ac-header-stat-unit">' + esc(mem.shortDateSub) + '</span>' : '') + '</strong>' +
+            '</div></div>' +
+            '<div class="ws-ac-header-stat is-points" id="wsAcHeaderPointsBadge"><span class="ws-ac-header-stat-ico" aria-hidden="true">💎</span><div class="ws-ac-header-stat-meta"><span class="ws-ac-header-stat-k">可用积分</span><strong class="ws-ac-header-stat-v">' + Number(snap.user.pointsBalance || 0).toLocaleString() + '</strong></div></div>' +
+            '<div class="ws-ac-header-stat is-poi" id="wsAcHeaderPoiBadge"><span class="ws-ac-header-stat-ico" aria-hidden="true">🛡️</span><div class="ws-ac-header-stat-meta"><span class="ws-ac-header-stat-k">保单检视</span><strong class="ws-ac-header-stat-v">' + Number((snap.poiQuota && snap.poiQuota.total) || 0) + '<span class="ws-ac-header-stat-unit">次</span></strong></div></div>' +
+            '</div>';
+        })()
         : ''),
       '</div></div></div>',
       '<div class="ws-ac-privacy-wrap"><div class="ws-ac-page-inner"><div class="ws-ac-privacy"><span>🔒</span><span>' + esc(privacyText) + '</span></div></div></div>',
@@ -2109,51 +2162,18 @@
 
   function buildHomeBannerSummary(snap) {
     var hasUser = !!(snap && snap.user);
-    var ent = (snap && snap.entitlements) || {};
     var quota = (snap && snap.poiQuota) || {};
-    var now = Date.now();
     var planLabel = '未同步账号';
     var planClass = 'is-guest';
     var durationText = '点击右侧同步云端权益';
     var durationSub = '';
 
     if (hasUser) {
-      var tier = ent.subscriptionTier;
-      var expiresAt = ent.subscriptionExpiresAt ? Number(ent.subscriptionExpiresAt) : 0;
-      var subValid = (tier === 'pro' || tier === 'basic') && (!expiresAt || expiresAt > now);
-      if (subValid && tier === 'pro') {
-        planLabel = '👑 销冠会员';
-        planClass = 'is-pro';
-        if (expiresAt) {
-          var proDays = Math.max(0, Math.ceil((expiresAt - now) / 86400000));
-          durationText = '剩余 ' + proDays + ' 天';
-          durationSub = '至 ' + fmtDate(expiresAt);
-        } else {
-          durationText = '有效期内';
-          durationSub = '';
-        }
-      } else if (subValid && tier === 'basic') {
-        planLabel = '✦ 精英会员';
-        planClass = 'is-basic';
-        if (expiresAt) {
-          var basicDays = Math.max(0, Math.ceil((expiresAt - now) / 86400000));
-          durationText = '剩余 ' + basicDays + ' 天';
-          durationSub = '至 ' + fmtDate(expiresAt);
-        } else {
-          durationText = '有效期内';
-          durationSub = '';
-        }
-      } else if (ent.trialActive) {
-        planLabel = '体验试用';
-        planClass = 'is-trial';
-        durationText = '剩余 ' + Number(ent.trialDaysLeft || 0) + ' 天';
-        durationSub = '7 天体验期';
-      } else {
-        planLabel = '未订阅';
-        planClass = 'is-expired';
-        durationText = '试用已到期';
-        durationSub = '';
-      }
+      var mem = resolveMembershipSummary(snap);
+      planLabel = mem.tier === 'trial' ? mem.planTitle : mem.badgeText;
+      planClass = mem.planClass;
+      durationText = mem.remainingMain;
+      durationSub = mem.shortDateSub;
     }
 
     return {
