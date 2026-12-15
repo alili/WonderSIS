@@ -559,3 +559,62 @@ test('CreationEnhancer preserves Product Express directData auto-selection on st
     global.localStorage = prevLS;
   }
 });
+
+test('CreationEnhancer prunes empty trailing placeholder divs from .product_sub_list_tab and CSS hides :empty', async () => {
+  const dom = createProductDom();
+  const prevDoc = global.document;
+  const prevMO = global.MutationObserver;
+  const prevLS = global.localStorage;
+  global.document = dom.doc;
+  global.MutationObserver = dom.MockMutationObserver;
+  global.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+
+  // Inject a header div + trailing whitespace/clear-float div into native sub-list when G_CSXX is clicked
+  const origAppendChild = dom.listsEl.appendChild.bind(dom.listsEl);
+  dom.listsEl.appendChild = (child) => {
+    if (child && child.classList && child.classList.contains('product_sub_list_tab')) {
+      const headerDiv = dom.doc.createElement('div');
+      headerDiv.textContent = '主险产品';
+      if (child.children && child.children[0]) {
+        child.insertBefore(headerDiv, child.children[0]);
+      } else {
+        child.appendChild(headerDiv);
+      }
+      const emptyPlaceholder = dom.doc.createElement('div');
+      emptyPlaceholder.textContent = '   ';
+      child.appendChild(emptyPlaceholder);
+    }
+    return origAppendChild(child);
+  };
+
+  try {
+    CreationEnhancer.init('step-product');
+    for (let i = 0; i < 6; i++) {
+      await Promise.resolve();
+    }
+
+    const wealthCard = dom.doc.getElementById('wsProductSections').querySelector('li[data-code="G_CSXX"]');
+    assert.ok(wealthCard, 'section card G_CSXX should be mounted');
+    wealthCard.click();
+
+    for (let i = 0; i < 10; i++) {
+      await Promise.resolve();
+    }
+
+    const mountedSubList = dom.doc.getElementById('wsProductSections').querySelector('.product_sub_list_tab');
+    assert.ok(mountedSubList, 'subList should be mounted in section');
+    const nonCardDivs = Array.from(mountedSubList.children).filter(
+      (c) => c.tagName === 'DIV' && !c.classList.contains('product-item-info') && !c.classList.contains('info')
+    );
+    assert.equal(nonCardDivs.length, 1, 'only the header div should remain; trailing empty placeholder div must be pruned');
+    assert.equal(nonCardDivs[0].textContent, '主险产品');
+
+    const css = fs.readFileSync(path.join(ROOT, 'src/styles/wondersis-theme.css'), 'utf8');
+    assert.ok(css.includes('> .product_sub_list > div:not(.product-item-info):not(.info):empty'), 'CSS must hide empty non-card divs');
+    assert.ok(css.includes('> .product_sub_list > div:not(.product-item-info):not(.info):not(:empty)'), 'CSS must only style non-empty header divs');
+  } finally {
+    global.document = prevDoc;
+    global.MutationObserver = prevMO;
+    global.localStorage = prevLS;
+  }
+});

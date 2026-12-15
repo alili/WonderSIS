@@ -4901,8 +4901,13 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.ws-category-grid > .
   clear: both !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.product_lists > .product_sub_list > div:not(.product-item-info):not(.info),
-html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.ws-category-grid > .product_sub_list > div:not(.product-item-info):not(.info) {
+html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.product_lists > .product_sub_list > div:not(.product-item-info):not(.info):empty,
+html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.ws-category-grid > .product_sub_list > div:not(.product-item-info):not(.info):empty {
+  display: none !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.product_lists > .product_sub_list > div:not(.product-item-info):not(.info):not(:empty),
+html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.ws-category-grid > .product_sub_list > div:not(.product-item-info):not(.info):not(:empty) {
   grid-column: 1 / -1 !important;
   padding: 0 0 2px 9px !important;
   margin: 0 !important;

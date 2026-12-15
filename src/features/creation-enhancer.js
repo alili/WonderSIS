@@ -2467,8 +2467,24 @@
     return { items: items, emptyMessage: emptyMessage };
   }
 
+  function pruneEmptySubListPlaceholders(subListEl) {
+    if (!subListEl || !subListEl.children) return;
+    Array.prototype.slice.call(subListEl.children).forEach(function (child) {
+      if (!child || child.tagName !== 'DIV') return;
+      if (child.classList && (child.classList.contains('product-item-info') || child.classList.contains('info'))) return;
+      var hasText = Boolean((child.textContent || '').trim());
+      var hasChildren = typeof child.querySelector === 'function'
+        ? Boolean(child.querySelector('*'))
+        : Boolean(child.children && child.children.length > 0);
+      if (!hasText && !hasChildren && child.parentNode) {
+        child.parentNode.removeChild(child);
+      }
+    });
+  }
+
   function mountSubListIntoSection(sectionsRoot, subListEl, cardLi) {
     if (!sectionsRoot || !subListEl || !cardLi) return;
+    pruneEmptySubListPlaceholders(subListEl);
     sectionsRoot.querySelectorAll('.product_sub_list_tab').forEach(function (el) {
       if (el !== subListEl && el.parentNode) el.parentNode.removeChild(el);
     });
@@ -3713,8 +3729,11 @@
         if (state.directExpressMode) {
           applyProductCards();
           var directSubTab = listsEl.querySelector('.product_sub_list_tab');
-          if (directSubTab && typeof directSubTab.scrollIntoView === 'function') {
-            try { directSubTab.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
+          if (directSubTab) {
+            pruneEmptySubListPlaceholders(directSubTab);
+            if (typeof directSubTab.scrollIntoView === 'function') {
+              try { directSubTab.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
+            }
           }
           return;
         }
