@@ -618,3 +618,52 @@ test('CreationEnhancer prunes empty trailing placeholder divs from .product_sub_
     global.localStorage = prevLS;
   }
 });
+
+test('CreationEnhancer step-product defaults 仅看收藏 to active when member has favorites', async () => {
+  const dom = createProductDom();
+  const prevDoc = global.document;
+  const prevMO = global.MutationObserver;
+  const prevLS = global.localStorage;
+  const prevWS = global.WonderSIS;
+
+  const lsStore = new Map([['ws_favorite_products', JSON.stringify(['G_CSXX'])]]);
+  global.localStorage = {
+    getItem: (k) => (lsStore.has(k) ? lsStore.get(k) : null),
+    setItem: (k, v) => lsStore.set(k, String(v)),
+    removeItem: (k) => lsStore.delete(k)
+  };
+  global.document = dom.doc;
+  global.MutationObserver = dom.MockMutationObserver;
+
+  const AccountClient = require('../src/core/account-client');
+  global.WonderSIS = {
+    AccountClient: Object.assign({}, AccountClient, {
+      getCachedSnapshot: () => ({
+        entitlements: {
+          proposalProActive: true,
+          subscriptionTier: 'pro',
+          subscriptionExpiresAt: Date.now() + 86400000 * 30
+        }
+      })
+    })
+  };
+
+  try {
+    CreationEnhancer.init('step-product');
+    for (let i = 0; i < 8; i++) {
+      await Promise.resolve();
+    }
+
+    const favBtn = dom.doc.querySelector('#wsProductToolbar .ws-fav-filter-btn');
+    assert.ok(favBtn, 'member must see 仅看收藏 button on step-product');
+    assert.equal(favBtn.classList.contains('ws-chip-active'), true, '仅看收藏 must default to active when member has favorites');
+
+    const totalBadge = dom.doc.querySelector('#wsProductToolbar .ws-kpi-sub');
+    assert.equal(totalBadge.textContent, '显示 1 / 8 款产品', 'only favorited product should be visible by default');
+  } finally {
+    global.document = prevDoc;
+    global.MutationObserver = prevMO;
+    global.localStorage = prevLS;
+    global.WonderSIS = prevWS;
+  }
+});

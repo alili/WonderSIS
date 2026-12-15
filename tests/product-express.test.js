@@ -1227,3 +1227,43 @@ test('CreationEnhancer._safeClickElement dispatches MouseEvent instead of naviga
     global.MouseEvent = prevMouseEvent;
   }
 });
+
+test('CreationEnhancer._enhanceProductExpress defaults 仅看收藏 to active when member has favorites', () => {
+  const { doc, li1, li2 } = setupProductExpressDom();
+  const prevWS = global.WonderSIS;
+  const prevLS = global.localStorage;
+  const lsStore = new Map([['ws_favorite_products', JSON.stringify(['G_PPB'])]]);
+
+  global.localStorage = {
+    getItem: (k) => (lsStore.has(k) ? lsStore.get(k) : null),
+    setItem: (k, v) => lsStore.set(k, String(v)),
+    removeItem: (k) => lsStore.delete(k)
+  };
+
+  try {
+    const AccountClient = require('../src/core/account-client');
+    global.WonderSIS = {
+      AccountClient: Object.assign({}, AccountClient, {
+        getCachedSnapshot: () => ({
+          entitlements: {
+            proposalProActive: true,
+            subscriptionTier: 'basic',
+            subscriptionExpiresAt: Date.now() + 86400000 * 30
+          }
+        })
+      })
+    };
+
+    CreationEnhancer._enhanceProductExpress();
+    const favBtn = doc.getElementById('wsProductExpressFavBtn');
+    assert.ok(favBtn, 'member must see 仅看收藏 button');
+    assert.equal(favBtn.classList.contains('ws-chip-active'), true, '仅看收藏 must default to active when member has favorites');
+
+    assert.equal(li1.classList.contains('ws-card-hidden'), false, 'favorited card must remain visible');
+    assert.equal(li2.classList.contains('ws-card-hidden'), true, 'non-favorited card must be hidden by default');
+    assert.equal(doc.getElementById('wsProductExpressCountBadge').textContent, '筛选 1 / 2 项');
+  } finally {
+    global.WonderSIS = prevWS;
+    global.localStorage = prevLS;
+  }
+});
