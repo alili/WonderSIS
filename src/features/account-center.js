@@ -275,6 +275,9 @@
         // Fallback below
       }
     }
+    if (typeof window !== 'undefined' && window.location && window.location.protocol === 'wondersis-app:') {
+      return 'wondersis-app://bundle/src/account/index.html?tab=' + encodeURIComponent(tab);
+    }
     if (typeof window !== 'undefined' && window.location && window.location.pathname) {
       var p = String(window.location.pathname).toLowerCase();
       if (p.indexOf('/src/poi/') !== -1 || p.indexOf('/popup/') !== -1) {
@@ -286,6 +289,12 @@
 
   function openAccountPage(defaultTab) {
     var tab = normalizeTab(defaultTab);
+    if (typeof window !== 'undefined' && window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.wsAccountCenter) {
+      try {
+        window.webkit.messageHandlers.wsAccountCenter.postMessage({ action: 'open', tab: tab });
+        return 'wondersis-app://bundle/src/account/index.html?tab=' + encodeURIComponent(tab);
+      } catch (e) {}
+    }
     var url = buildAccountPageUrl(tab);
     var runtimeApi = (typeof browser !== 'undefined' && browser.runtime && typeof browser.runtime.sendMessage === 'function')
       ? browser.runtime

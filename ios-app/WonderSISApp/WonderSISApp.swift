@@ -64,6 +64,8 @@ final class AppNavigationModel: ObservableObject {
     @Published var showSettings: Bool = false
     @Published var showPolicyReview: Bool = false
     @Published var policyReviewHasLeftRail: Bool = true
+    @Published var showAccountCenter: Bool = false
+    @Published var accountCenterTab: String = "profile"
     @Published var popupWebView: WebPopupItem? = nil
 
     var goBackAction: (() -> Void)?
@@ -128,6 +130,32 @@ struct ContentView: View {
                         .ignoresSafeArea(edges: .bottom)
                 }
                 .padding(.leading, navModel.policyReviewHasLeftRail ? 96 : 0)
+            }
+
+            if navModel.showAccountCenter {
+                VStack(spacing: 0) {
+                    HStack(spacing: 12) {
+                        Button(action: { navModel.showAccountCenter = false }) {
+                            Text("← 返回")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundColor(.white)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 6)
+                                .background(Color.white.opacity(0.16))
+                                .cornerRadius(8)
+                        }
+                        Text("用户权益与信息中心")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundColor(.white)
+                        Spacer()
+                    }
+                    .padding(.horizontal, 16)
+                    .frame(height: 46)
+                    .background(Color(red: 138/255, green: 10/255, blue: 46/255))
+
+                    AccountCenterWebView(navModel: navModel)
+                        .ignoresSafeArea(edges: .bottom)
+                }
             }
 
             if navModel.isLoading && navModel.progress > 0 && navModel.progress < 1.0 {

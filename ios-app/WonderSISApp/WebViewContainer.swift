@@ -28,6 +28,7 @@ struct WebViewContainer: UIViewRepresentable {
         let contentController = WKUserContentController()
         contentController.add(context.coordinator, name: "wsDownload")
         contentController.add(context.coordinator, name: "wsPolicyReview")
+        contentController.add(context.coordinator, name: "wsAccountCenter")
         contentController.add(context.coordinator, name: "wsAccountSync")
         contentController.add(context.coordinator, name: "wsExpressProducts")
         injectWonderSISScripts(into: contentController, settings: settings)
@@ -310,6 +311,17 @@ struct WebViewContainer: UIViewRepresentable {
                 return
             }
 
+            if message.name == "wsAccountCenter",
+               let body = message.body as? [String: Any],
+               let action = body["action"] as? String {
+                let tab = (body["tab"] as? String) ?? "profile"
+                DispatchQueue.main.async {
+                    self.navModel.accountCenterTab = tab
+                    self.navModel.showAccountCenter = (action == "open")
+                }
+                return
+            }
+
             guard message.name == "wsDownload",
                   let body = message.body as? [String: Any],
                   let filename = body["filename"] as? String,
@@ -486,6 +498,7 @@ struct PolicyReviewWebView: UIViewRepresentable {
         let controller = WKUserContentController()
         controller.add(context.coordinator, name: "wsDownload")
         controller.add(context.coordinator, name: "wsAccountSync")
+        controller.add(context.coordinator, name: "wsAccountCenter")
         controller.add(context.coordinator, name: "wsQuickProposal")
         if let savedSessionData = UserDefaults.standard.data(forKey: "ws_native_account_session"),
            let savedSessionJson = String(data: savedSessionData, encoding: .utf8) {
@@ -545,6 +558,41 @@ struct PolicyReviewWebView: UIViewRepresentable {
         webView.uiDelegate = context.coordinator
         webView.backgroundColor = UIColor(red: 238/255, green: 242/255, blue: 246/255, alpha: 1)
         if let url = URL(string: "wondersis-app://bundle/src/poi/index.html?embed=1") {
+            webView.load(URLRequest(url: url))
+        }
+        return webView
+    }
+
+    func updateUIView(_ uiView: WKWebView, context: Context) {}
+}
+
+struct AccountCenterWebView: UIViewRepresentable {
+    @ObservedObject var navModel: AppNavigationModel
+
+    func makeCoordinator() -> WebViewContainer.Coordinator {
+        WebViewContainer.Coordinator(navModel: navModel, settings: WonderSISSettings.load())
+    }
+
+    func makeUIView(context: Context) -> WKWebView {
+        let config = WKWebViewConfiguration()
+        config.setURLSchemeHandler(BundleAssetSchemeHandler(), forURLScheme: "wondersis-app")
+
+        let controller = WKUserContentController()
+        controller.add(context.coordinator, name: "wsAccountSync")
+        controller.add(context.coordinator, name: "wsAccountCenter")
+        if let savedSessionData = UserDefaults.standard.data(forKey: "ws_native_account_session"),
+           let savedSessionJson = String(data: savedSessionData, encoding: .utf8) {
+            let sessionInject = "window.__wsNativeAccountSession = \(savedSessionJson);"
+            controller.addUserScript(WKUserScript(source: sessionInject, injectionTime: .atDocumentStart, forMainFrameOnly: false))
+        }
+        config.userContentController = controller
+
+        let webView = WKWebView(frame: .zero, configuration: config)
+        webView.uiDelegate = context.coordinator
+        webView.backgroundColor = UIColor(red: 248/255, green: 250/255, blue: 252/255, alpha: 1)
+        let allowed = CharacterSet.urlQueryAllowed
+        let tab = navModel.accountCenterTab.addingPercentEncoding(withAllowedCharacters: allowed) ?? "profile"
+        if let url = URL(string: "wondersis-app://bundle/src/account/index.html?tab=\(tab)") {
             webView.load(URLRequest(url: url))
         }
         return webView
