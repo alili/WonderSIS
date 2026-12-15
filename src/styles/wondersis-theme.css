@@ -3755,6 +3755,7 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .main_contain.main_con
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news {
+  position: relative !important;
   background: var(--ws-surface) !important;
   border: 1px solid var(--ws-border) !important;
   border-radius: 12px !important;
@@ -3763,6 +3764,23 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news {
   padding: 0 !important;
   overflow: visible !important;
   box-sizing: border-box !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news.ws-card-applicant {
+  z-index: 30 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news.ws-card-insured {
+  z-index: 20 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news.ws-card-remark {
+  z-index: 10 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news:hover,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news:focus-within {
+  z-index: 45 !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news > h4 {
@@ -4206,6 +4224,8 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news td:has(.cust
   display: flex !important;
   align-items: center !important;
   gap: 8px !important;
+  position: relative !important;
+  overflow: visible !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news .customer_group_content:not([style*="display: none"]):not([style*="display:none"]),
@@ -4225,7 +4245,22 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news .customer_ac
   font-size: 13px !important;
   cursor: pointer !important;
   position: relative !important;
+  overflow: visible !important;
+  z-index: 35 !important;
   box-sizing: border-box !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news .customer_group_content ul,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news .customer_act_content ul,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news .customer_group_list,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news .customer_act_list,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news [class*="customer_act"] ul,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news [class*="customer_group"] ul {
+  z-index: 120 !important;
+  background: var(--ws-surface) !important;
+  border: 1px solid var(--ws-border) !important;
+  border-radius: 8px !important;
+  box-shadow: var(--ws-shadow-md) !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news .customer_group_content_text,

@@ -152,11 +152,20 @@ test('CreationEnhancer.BUILTIN_PRESETS include valid official AIA occupation nam
   assert.ok(presets.length >= 4);
 
   const adultOffice = presets.filter((p) => p.relation === 0);
-  assert.ok(adultOffice.length >= 3);
+  assert.equal(adultOffice.length, 2);
   for (const p of adultOffice) {
     assert.equal(p.tJobName, '企业内勤人员(不从事危险工作)');
     assert.equal(p.tJobCode, 'AA1');
   }
+
+  assert.equal(presets.some((p) => p.id === 'builtin_m45' || p.label.includes('45岁男')), false, '45岁男 preset must be removed');
+  const childFemale = presets.find((p) => p.id === 'builtin_child0_f');
+  assert.ok(childFemale, 'must include 0岁女宝 preset');
+  assert.equal(childFemale.label, '0岁女宝・给子女');
+  assert.equal(childFemale.bAge, 0);
+  assert.equal(childFemale.bGender, 'F');
+  assert.equal(childFemale.bJobName, '儿童');
+  assert.equal(childFemale.bJobCode, 'RE3');
 
   const secondPreset = presets[1];
   assert.equal(secondPreset.id, 'builtin_f30');
@@ -271,10 +280,17 @@ test('CreationEnhancer._applyCustomerPreset fills occupation fields cleanly with
     assert.equal(jobId.classList.contains('borr_red'), false);
     assert.equal(byClass['.careerName'][0].style.display, 'none');
 
-    // 2. Apply child preset (关系 = 子女) -> policyholder AA1, insured RE3
+    // 2. Apply child preset (关系 = 子女) -> policyholder AA1, insured RE3, 0-year-old birthday is 1 month ago
     const child0 = CreationEnhancer.BUILTIN_PRESETS.find((p) => p.id === 'builtin_child0');
     CreationEnhancer._applyCustomerPreset(child0);
     await new Promise((r) => setTimeout(r, 120));
+
+    const now = new Date();
+    const expectedPrev = new Date(now.getFullYear(), now.getMonth() - 1, Math.min(now.getDate(), 28));
+    const expectedDob0 = expectedPrev.getFullYear() + '-' +
+      String(expectedPrev.getMonth() + 1).padStart(2, '0') + '-' +
+      String(expectedPrev.getDate()).padStart(2, '0');
+    assert.equal(byId.get('test2').value, expectedDob0, '0岁生日必须填写到 1 个月前');
 
     assert.equal(jobId1.value, '企业内勤人员(不从事危险工作)');
     assert.equal(jobId.value, 'AA1');
@@ -516,4 +532,11 @@ test('CreationEnhancer auto-fills adult/child quick proposal client info on step
     global.Event = origEvent;
     global.localStorage = origLS;
   }
+});
+
+test('wondersis-theme.css elevates applicant card and activity dropdown above insured card to prevent clipping', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'src/styles/wondersis-theme.css'), 'utf8');
+  assert.ok(css.includes('.man_news.ws-card-applicant') && css.includes('z-index: 30 !important;'));
+  assert.ok(css.includes('.man_news.ws-card-insured') && css.includes('z-index: 20 !important;'));
+  assert.ok(css.includes('.customer_act_content') && css.includes('overflow: visible !important;') && css.includes('z-index: 120 !important;'));
 });

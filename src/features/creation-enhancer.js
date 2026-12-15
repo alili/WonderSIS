@@ -50,15 +50,20 @@
       bJobCode: 'RE3'
     },
     {
-      id: 'builtin_m45',
-      label: '45岁男・本人',
+      id: 'builtin_child0_f',
+      label: '0岁女宝・给子女',
       builtin: true,
-      relation: 0,
-      tName: '陈先生',
-      tAge: 45,
-      tGender: 'M',
+      relation: 3, // 子女
+      tName: '林女士',
+      tAge: 32,
+      tGender: 'F',
       tJobName: '企业内勤人员(不从事危险工作)',
-      tJobCode: 'AA1'
+      tJobCode: 'AA1',
+      bName: '林宝宝',
+      bAge: 0,
+      bGender: 'F',
+      bJobName: '儿童',
+      bJobCode: 'RE3'
     }
   ];
 
@@ -101,7 +106,15 @@
 
   function computeBirthDate(age) {
     var d = new Date();
-    var year = d.getFullYear() - Number(age || 0);
+    var numAge = Number(age || 0);
+    if (numAge === 0) {
+      var prev = new Date(d.getFullYear(), d.getMonth() - 1, Math.min(d.getDate(), 28));
+      var py = prev.getFullYear();
+      var pm = String(prev.getMonth() + 1).padStart(2, '0');
+      var pd = String(prev.getDate()).padStart(2, '0');
+      return py + '-' + pm + '-' + pd;
+    }
+    var year = d.getFullYear() - numAge;
     var m = String(d.getMonth() + 1).padStart(2, '0');
     var day = String(Math.min(d.getDate(), 28)).padStart(2, '0');
     return year + '-' + m + '-' + day;
