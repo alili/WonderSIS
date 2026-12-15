@@ -597,8 +597,8 @@ test('AccountCenter switches all tabs immediately even if getCatalog hangs, and 
     assert.ok(modal.innerHTML.includes('id="wsAcLoginAgentCode"') && modal.innerHTML.includes('readonly disabled'), 'agentCode input must be readonly and disabled');
     assert.ok(modal.innerHTML.includes('value="CN888888"'), 'agentCode must default to detected login identity');
 
-    // When cloud sync fails/is pending, the 3 subsequent tabs must switch immediately AND must NOT show the login form
-    for (const tabId of ['subscription', 'team']) {
+    // When cloud sync fails/is pending, the 2 subsequent tabs must switch immediately AND must NOT show the login form
+    for (const tabId of ['activities', 'subscription']) {
       const tabBtn = modal.querySelectorAll('.ws-ac-tab').find(b => b.getAttribute('data-tab') === tabId);
       assert.ok(tabBtn, `tab ${tabId} must exist`);
       tabBtn.click();
@@ -1085,10 +1085,11 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
     const toastEl = doc.getElementById('wsAcToast');
     assert.ok(toastEl && toastEl.textContent.includes('用户信息配置已保存并同步云端'), 'must display visible floating toast');
 
-    // 2. 订阅方案独立页面：展示普通/精英/销冠三级权益对比表及月付/年付切换
+    // 2. 订阅&付费方案独立页面：展示普通/精英/销冠三级权益对比表、月付/年付切换及合并后的团队补充包购买
     AccountCenter.open('subscription');
     await new Promise(r => setTimeout(r, 20));
-    assert.equal(modal.querySelectorAll('.ws-ac-tab').length, 4, 'tabs must be 4 standalone sections');
+    assert.equal(modal.querySelectorAll('.ws-ac-tab').length, 3, 'tabs must be 3 standalone sections');
+    assert.ok(modal.innerHTML.includes('订阅&付费方案'), 'subscription tab label must be 订阅&付费方案');
     assert.ok(modal.innerHTML.includes('wsAcTierComparisonBlock') && modal.innerHTML.includes('普通 / 精英 / 销冠 三级权益对比'), 'subscription tab must render 3-tier comparison table');
     assert.ok(modal.innerHTML.includes('仅看收藏') && modal.innerHTML.includes('wsAcSubscriptionBlock'), 'comparison must include favorites gate and subscription block');
     assert.ok(
@@ -1099,7 +1100,7 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
     assert.ok(modal.innerHTML.includes('is-upgrade-cell'), 'next tier upgrade benefits must be highlighted with is-upgrade-cell');
     assert.ok(modal.innerHTML.includes('ws-ac-compare-icon-badge is-yes') && modal.innerHTML.includes('ws-ac-compare-icon-badge is-no'), 'comparison table must render SVG badge icons');
     assert.equal(modal.innerHTML.includes('✅') || modal.innerHTML.includes('❌'), false, 'comparison table must not render raw check/cross emojis');
-    assert.equal(modal.innerHTML.includes('wsAcPacksBlock'), false, 'packs block must move to team tab');
+    assert.ok(modal.innerHTML.includes('wsAcPacksBlock') && modal.innerHTML.includes('wsAcTeamNotice'), 'packs and team notice must be merged into subscription tab');
     assert.equal(modal.innerHTML.includes('wsAcActivitiesBlock'), false, 'activities block must move to activities tab');
     assert.ok(modal.innerHTML.includes('精英会员') && modal.innerHTML.includes('销冠会员'), 'subscription tab must display 精英会员 and 销冠会员');
     assert.ok(modal.innerHTML.includes('is-elite') && modal.innerHTML.includes('is-champion'), 'subscription plans must apply green elite and gold champion themes');
@@ -1148,8 +1149,8 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
     await new Promise(r => setTimeout(r, 20));
     assert.equal(claimedTask, 'profile_complete', 'clicking claim button must invoke claimActivity');
 
-    // 4. 团队方案页：明确提示积分可赠与与补充包可团队共享 + 补充包购买/兑换 + 邀请好友
-    modal.querySelectorAll('.ws-ac-tab').find(b => b.getAttribute('data-tab') === 'team').click();
+    // 4. 团队方案已合并入「订阅&付费方案」（open('team') 也兼容跳转至此）：展示团队协作说明 + 补充包购买/兑换
+    AccountCenter.open('team');
     await new Promise(r => setTimeout(r, 20));
     assert.ok(modal.innerHTML.includes('wsAcTeamNotice') && modal.innerHTML.includes('积分支持团队赠与') && modal.innerHTML.includes('补充包支持团队共享'), 'team tab must clearly state points gifting and pack sharing');
     assert.ok(modal.innerHTML.includes('wsAcPacksBlock'), 'packs block must render inside team tab');

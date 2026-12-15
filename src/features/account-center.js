@@ -307,8 +307,9 @@
 
   function normalizeTab(tabId) {
     if (tabId === 'wallet' || tabId === 'points') return 'activities';
-    if (tabId === 'packs' || tabId === 'referral') return 'team';
-    if (tabId === 'subscription' || tabId === 'activities' || tabId === 'team' || tabId === 'profile') return tabId;
+    if (tabId === 'team' || tabId === 'packs') return 'subscription';
+    if (tabId === 'referral') return 'profile';
+    if (tabId === 'subscription' || tabId === 'activities' || tabId === 'profile') return tabId;
     return 'profile';
   }
 
@@ -553,16 +554,16 @@
     var detected = client ? client.detectAiaAgentIdentity() : { agentCode: '', companyCode: '' };
     var hasAgent = Boolean(detected && detected.agentCode);
     var tabTitles = {
-      subscription: '订阅方案',
+      subscription: '订阅&付费方案',
       activities: '积分与活动',
-      team: '团队方案',
-      packs: '团队方案',
-      referral: '团队方案'
+      team: '订阅&付费方案',
+      packs: '订阅&付费方案',
+      referral: '用户信息'
     };
     var tabDescs = {
-      subscription: '同步云端工号后，可查看三级权益对比、切换月付/年付订阅及积分兑换会员。',
-      activities: '同步云端工号后，可查看积分活动任务、微信充值积分及最近积分流水。',
-      team: '同步云端工号后，可购买保单检视补充包、登记团队共享券码及查看团队邀请奖励。',
+      subscription: '同步云端工号后，可查看三级权益对比、切换月付/年付订阅、积分兑换会员及购买保单检视补充包。',
+      activities: '同步云端工号后，可查看积分活动任务及最近积分流水。',
+      team: '同步云端工号后，可查看三级权益对比、切换月付/年付订阅、积分兑换会员及购买保单检视补充包。',
       packs: '同步云端工号后，可购买保单检视补充包与管理团队共享券码。',
       referral: '同步云端工号后，可使用工号作为邀请码并查看累计邀请奖励。'
     };
@@ -877,7 +878,7 @@
       '<div id="wsAcQuotaExpiryBanner" class="ws-ac-alert-banner' + (isDanger ? ' is-danger' : '') + '">',
       '<span>⚠️ ' + esc(msgs.join('；')) + '</span>',
       '<div class="ws-ac-alert-actions">',
-      (quotaZero ? '<button type="button" class="ws-ac-btn ws-ac-btn-primary ws-ac-btn-xs ws-ac-switch-tab" data-target-tab="team">兑换/购买补充包</button>' : ''),
+      (quotaZero ? '<button type="button" class="ws-ac-btn ws-ac-btn-primary ws-ac-btn-xs ws-ac-switch-tab" data-target-tab="subscription">兑换/购买补充包</button>' : ''),
       ((subExpiringSoon || trialExpiringSoon || subExpired) ? '<button type="button" class="ws-ac-btn ws-ac-btn-gold ws-ac-btn-xs ws-ac-switch-tab" data-target-tab="subscription">去续费/兑换会员</button>' : ''),
       '</div>',
       '</div>'
@@ -1243,6 +1244,13 @@
       ].join('');
     }).join('');
 
+    var teamNoticeHtml = [
+      '<div id="wsAcTeamNotice" class="ws-ac-team-notice">',
+      '<span style="font-size:18px;line-height:1.2;">🤝</span>',
+      '<div><strong>团队协作权益说明：</strong><br>1. <b>积分支持团队赠与：</b>团队伙伴间可通过积分互助，用于兑换会员体验或单次检视券。<br>2. <b>补充包支持团队共享：</b>购买保单检视补充包后可生成共享券码，团队成员登记券码即可共享检视额度，主管可随时查看用量或开关共享。</div>',
+      '</div>'
+    ].join('');
+
     return [
       renderQuotaOrExpiryBanner(snap),
       renderWechatOrderQrBox(),
@@ -1257,7 +1265,9 @@
       '<div class="ws-ac-grid-2">' + plansHtml + '</div>',
       renderPointsOnlyStrip(pointsOnlySubs, userPoints),
       '</div>',
-      renderTierComparisonCard(snap)
+      renderTierComparisonCard(snap),
+      teamNoticeHtml,
+      renderTeamPacksCatalogBlock(snap)
     ].join('');
   }
 
@@ -1391,7 +1401,7 @@
 
     return [
       '<div id="wsAcUsingPacksBlock" class="ws-ac-card">',
-      '<div class="ws-ac-card-title"><span>我在用的补充包</span><span class="ws-ac-muted">如需增购请在「团队方案」页面下单</span></div>',
+      '<div class="ws-ac-card-title"><span>我在用的补充包</span><span class="ws-ac-muted">如需增购请在「订阅&付费方案」页面下单</span></div>',
       (ownedRows ? '<div class="ws-ac-muted" style="font-weight:700;margin-bottom:4px;">我购买的补充包（主管管理）</div><table class="ws-ac-table" style="margin-bottom:10px;"><thead><tr><th>名称</th><th>共享券码</th><th>剩余/总量</th><th>状态</th><th>管理</th></tr></thead><tbody>' + ownedRows + '</tbody></table>' : ''),
       usageHtml,
       (joinedRows
@@ -1486,9 +1496,8 @@
     var privacyText = (client && client.PRIVACY_NOTICE_TEXT) || '本系统不上传任何客户隐私信息到服务器，所有计算均依赖官方接口和互联网公开信息';
     var tabs = [
       { id: 'profile', label: '用户信息' },
-      { id: 'subscription', label: '订阅方案' },
-      { id: 'activities', label: '积分与活动' },
-      { id: 'team', label: '团队方案' }
+      { id: 'subscription', label: '订阅&付费方案' },
+      { id: 'activities', label: '积分与活动' }
     ];
 
     var bodyHtml = '';
