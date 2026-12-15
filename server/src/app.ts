@@ -38,6 +38,7 @@ import {
 } from './lib/appleIap.ts';
 import { renderAdminPageHtml } from './adminHtml.ts';
 import { renderHomePageHtml } from './homeHtml.ts';
+import { renderPrivacyPageHtml } from './privacyHtml.ts';
 
 type Variables = {
   userId: string;
@@ -169,9 +170,21 @@ export function createApp() {
     return timingSafeEqualStr(configured, provided);
   }
 
-  // 健康检查
+  // 首页与隐私政策
   app.get('/', (c) => {
     return c.html(renderHomePageHtml(), 200, {
+      'Cache-Control': 'public, max-age=300',
+    });
+  });
+
+  app.get('/privacy', (c) => {
+    return c.html(renderPrivacyPageHtml(), 200, {
+      'Cache-Control': 'public, max-age=300',
+    });
+  });
+
+  app.get('/privacy.html', (c) => {
+    return c.html(renderPrivacyPageHtml(), 200, {
       'Cache-Control': 'public, max-age=300',
     });
   });

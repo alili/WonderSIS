@@ -2,6 +2,5 @@
 UPDATE pricing_catalog
 SET amount_fen = 5900,
     description = '30 天精英会员全部功能 + 12 次保单检视额度（直付折合检视 2.5 元/次）',
-    badge = '热门 · 省¥21',
-    updated_at = strftime('%s', 'now') * 1000
+    badge = '热门 · 省¥21'
 WHERE code = 'pro_monthly';

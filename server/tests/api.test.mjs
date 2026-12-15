@@ -1062,3 +1062,12 @@ test('Apple IAP StoreKit 2 verify & restore settle entitlements idempotently and
   assert.equal(restoreRes.data.restoredCount, 2);
   assert.equal(restoreRes.data.snapshot.poiQuota.total, 25);
 });
+
+test('GET /privacy renders WonderSIS privacy policy HTML', async () => {
+  const { req } = createTestHarness();
+  const res = await req('GET', '/privacy');
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get('content-type') || '', /text\/html/);
+  assert.equal(res.data.includes('WonderSIS 隐私政策'), true);
+  assert.equal(res.data.includes('本系统不上传任何客户隐私信息到服务器'), true);
+});
