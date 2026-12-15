@@ -4458,49 +4458,37 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news table tr:has
   padding-top: 7px !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .userCustomerListCss:empty,
-html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .bbrCustomerListCss:empty {
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .userCustomerListCss,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .bbrCustomerListCss {
   display: none !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .userCustomerListCss:not([style*="display: none"]):not([style*="display:none"]),
-html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .bbrCustomerListCss:not([style*="display: none"]):not([style*="display:none"]) {
-  position: static !important;
-  top: auto !important;
-  left: auto !important;
-  right: auto !important;
-  width: 100% !important;
-  max-width: 100% !important;
-  max-height: none !important;
-  overflow: visible !important;
-  margin: 8px 0 0 !important;
-  padding: 0 !important;
-  background: transparent !important;
-  border: none !important;
-  border-radius: 0 !important;
-  box-shadow: none !important;
-  box-sizing: border-box !important;
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .ws-customer-suggest-div {
   display: flex !important;
   flex-wrap: wrap !important;
   align-items: center !important;
   gap: 6px !important;
-  z-index: auto !important;
-}
-
-html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .userCustomerListCss > ul,
-html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .bbrCustomerListCss > ul {
-  display: contents !important;
-  margin: 0 !important;
+  width: 100% !important;
+  margin: 8px 0 0 !important;
   padding: 0 !important;
-  list-style: none !important;
-  border: none !important;
   background: transparent !important;
+  border: none !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .userCustomerListCss > *:not(ul),
-html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .bbrCustomerListCss > *:not(ul),
-html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .userCustomerListCss > ul > li,
-html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .bbrCustomerListCss > ul > li {
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .ws-customer-suggest-div.ws-hidden,
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .ws-customer-suggest-div:empty {
+  display: none !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .ws-customer-suggest-label {
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  color: var(--ws-text-secondary) !important;
+  margin-right: 2px !important;
+  white-space: nowrap !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .ws-customer-suggest-chip {
   display: inline-flex !important;
   align-items: center !important;
   width: auto !important;
@@ -4518,10 +4506,7 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .bbrCustomerListCss > 
   transition: border-color 0.12s ease, background-color 0.12s ease, color 0.12s ease !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .userCustomerListCss > *:not(ul):hover,
-html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .bbrCustomerListCss > *:not(ul):hover,
-html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .userCustomerListCss > ul > li:hover,
-html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .bbrCustomerListCss > ul > li:hover {
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .ws-customer-suggest-chip:hover {
   border-color: var(--ws-crimson-border) !important;
   background: var(--ws-crimson-soft) !important;
   color: var(--ws-crimson) !important;
@@ -8795,6 +8780,9 @@ html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.newPage2 
 
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .ws-native-title-hidden,
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .ws-native-age-search-hidden,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #newContain .ws-native-age-search-hidden,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #bzlybgId .ws-native-age-search-hidden,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId .ws-native-age-search-hidden,
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId .newTitle.title.martop15 {
   display: none !important;
 }

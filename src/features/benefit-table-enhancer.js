@@ -224,6 +224,14 @@
       }
       if (newContain && newContain.classList) newContain.classList.remove('ws-has-sticky-disclaimer');
     }
+    // Remove any duplicate inline disclaimer bar inside analytics suites
+    if (typeof document.querySelectorAll === 'function') {
+      document.querySelectorAll('.ws-analytics-suite .ws-suite-disclaimer-bar').forEach(function (dup) {
+        if (dup && dup.id !== STICKY_DISCLAIMER_ID && dup.parentNode && typeof dup.parentNode.removeChild === 'function') {
+          dup.parentNode.removeChild(dup);
+        }
+      });
+    }
     return bar;
   }
 
@@ -2493,28 +2501,73 @@
   }
 
   function hideNativeRedundantChrome(lyysRoot) {
-    if (!lyysRoot || typeof lyysRoot.querySelectorAll !== 'function') return;
-    lyysRoot.querySelectorAll('.newTitle.title.martop15').forEach(function (el) {
-      if (el && el.classList) el.classList.add('ws-native-title-hidden');
-    });
-    var ageInputs = lyysRoot.querySelectorAll('input[placeholder*="精准利益"], input[placeholder*="连续输入年龄"]');
+    var hasDoc = typeof document !== 'undefined' && typeof document.querySelectorAll === 'function';
+    var hasRoot = Boolean(lyysRoot && typeof lyysRoot.querySelectorAll === 'function');
+    if (!hasDoc && !hasRoot) return;
+    if (hasRoot) {
+      lyysRoot.querySelectorAll('.newTitle.title.martop15').forEach(function (el) {
+        if (el && el.classList) el.classList.add('ws-native-title-hidden');
+      });
+    }
+    var isMajorContainer = function (node) {
+      if (!node) return true;
+      var cls = String(node.className || '');
+      var isDocNode = typeof document !== 'undefined' &&
+        (node === document.body || node === document.documentElement);
+      return isDocNode ||
+        node.id === 'lyysTableId' || node.id === 'bzlybgId' || node.id === 'newContain' ||
+        /\bin-content\b/.test(cls) || /mylycx_/.test(cls) || /\bcontent\b/.test(cls) || /\bpage1\b/.test(cls);
+    };
+    var ageSelector = 'input[placeholder*="精准利益"], input[placeholder*="连续输入年龄"], input[placeholder*="年龄段"]';
+    var ageInputs = [];
+    var seenInputs = typeof Set === 'function' ? new Set() : null;
+    var collectAgeInputs = function (scope) {
+      if (!scope || typeof scope.querySelectorAll !== 'function') return;
+      scope.querySelectorAll(ageSelector).forEach(function (input) {
+        if (!input) return;
+        if (seenInputs) {
+          if (seenInputs.has(input)) return;
+          seenInputs.add(input);
+        } else if (ageInputs.indexOf(input) !== -1) {
+          return;
+        }
+        ageInputs.push(input);
+      });
+    };
+    collectAgeInputs(lyysRoot);
+    if (hasDoc) collectAgeInputs(document);
     ageInputs.forEach(function (inp) {
       if (!inp || (inp.closest && inp.closest('.ws-analytics-suite, .ws-table-toolbar'))) return;
       var cur = inp.parentElement;
-      var targetRow = cur;
-      while (cur && cur !== lyysRoot) {
-        var cls = String(cur.className || '');
-        if (cur.id === 'lyysTableId' || cur.id === 'bzlybgId' || cur.id === 'newContain' ||
-            /\bin-content\b/.test(cls) || /mylycx_/.test(cls)) {
-          break;
-        }
+      var targetRow = null;
+      while (cur && !isMajorContainer(cur)) {
         targetRow = cur;
         var hasBtn = Boolean(cur.querySelector && cur.querySelector('button, a, input[type="button"]'));
         if (hasBtn) break;
         cur = cur.parentElement;
       }
-      if (targetRow && targetRow.classList) {
-        targetRow.classList.add('ws-native-age-search-hidden');
+      if (targetRow && !isMajorContainer(targetRow)) {
+        if (targetRow.classList) targetRow.classList.add('ws-native-age-search-hidden');
+        if (targetRow.style && typeof targetRow.style.setProperty === 'function') {
+          targetRow.style.setProperty('display', 'none', 'important');
+        }
+      } else {
+        if (inp.classList) inp.classList.add('ws-native-age-search-hidden');
+        if (inp.style && typeof inp.style.setProperty === 'function') {
+          inp.style.setProperty('display', 'none', 'important');
+        }
+        var sib = inp.nextElementSibling;
+        while (sib) {
+          var sibText = String(sib.textContent || sib.value || '').replace(/\s+/g, '');
+          if (sibText === '查询' || sib.tagName === 'BUTTON' || sib.tagName === 'A' || sib.tagName === 'INPUT') {
+            if (sib.classList) sib.classList.add('ws-native-age-search-hidden');
+            if (sib.style && typeof sib.style.setProperty === 'function') {
+              sib.style.setProperty('display', 'none', 'important');
+            }
+            if (sibText === '查询') break;
+          }
+          sib = sib.nextElementSibling;
+        }
       }
     });
   }

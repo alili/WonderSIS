@@ -1426,3 +1426,11 @@ test('BenefitTableEnhancer strips leading > from .multipleTab and separates 与�
     global.document.getElementById = origGetById;
   }
 });
+
+test('BenefitTableEnhancer hides native age query bar across entire document including outside #lyysTableId', function () {
+  var enhancerSrc = fs.readFileSync(path.join(ROOT, 'src/features/benefit-table-enhancer.js'), 'utf8');
+  var css = fs.readFileSync(path.join(ROOT, 'src/styles/wondersis-theme.css'), 'utf8');
+  assert.ok(enhancerSrc.includes('input[placeholder*="精准利益"]'), 'must match native age query input');
+  assert.ok(enhancerSrc.includes("setProperty('display', 'none', 'important')"), 'must force display:none on native age query bar');
+  assert.ok(css.includes('#lyysTableId .ws-native-age-search-hidden'), 'CSS must override ID-scoped display rules');
+});
