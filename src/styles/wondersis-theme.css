@@ -9057,7 +9057,8 @@ html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId.ws-multi-
   display: none !important;
 }
 
-html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId .in-content.ws-table-section-hidden {
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #lyysTableId .in-content.ws-table-section-hidden,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .ws-table-section-hidden {
   display: none !important;
 }
 

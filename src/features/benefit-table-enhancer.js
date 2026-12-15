@@ -1000,11 +1000,26 @@
     }
   }
 
-  function extractBlockTitle(blockEl, fallbackTitle) {
+  function extractBlockTitle(blockEl, fallbackTitle, tableEl) {
+    var titleSelectors = '.inContent-title, .inContent-title0, .newTitle, .title';
+    if (blockEl && blockEl.querySelector) {
+      var localTitle = blockEl.querySelector(titleSelectors);
+      var localRaw = localTitle ? String(localTitle.textContent || '').replace(/\s+/g, ' ').trim() : '';
+      if (localRaw) return localRaw;
+    }
+    var probe = (tableEl && tableEl.closest && tableEl.closest('.mytable')) || blockEl;
+    for (var step = 0; step < 3 && probe && probe.previousElementSibling; step++) {
+      probe = probe.previousElementSibling;
+      var cls = String(probe.className || '');
+      if (/(?:inContent-title|newTitle|title)/.test(cls) || /^H[1-4]$/.test(probe.tagName || '')) {
+        var sibRaw = String(probe.textContent || '').replace(/\s+/g, ' ').trim();
+        if (sibRaw) return sibRaw;
+      }
+    }
     if (blockEl && blockEl.closest) {
       var section = blockEl.closest('.in-content');
       if (section) {
-        var titleEl = section.querySelector('.inContent-title');
+        var titleEl = section.querySelector('.inContent-title, .inContent-title0, .newTitle');
         var raw = titleEl ? String(titleEl.textContent || '').replace(/\s+/g, ' ').trim() : '';
         if (raw) return raw;
       }
@@ -1028,13 +1043,26 @@
 
   function syncMultiTableTabs(lyysRoot, candidates) {
     if (!lyysRoot || typeof document === 'undefined') return;
+
+    // Count how many candidates share each .in-content wrapper
+    var inContentCounts = new Map();
+    (candidates || []).forEach(function (c) {
+      var ic = c.block && c.block.closest ? c.block.closest('.in-content') : null;
+      if (ic) inContentCounts.set(ic, (inContentCounts.get(ic) || 0) + 1);
+    });
+
     var sections = [];
     var seen = [];
     (candidates || []).forEach(function (c) {
-      var sec = c.block && c.block.closest ? c.block.closest('.in-content') : null;
+      var ic = c.block && c.block.closest ? c.block.closest('.in-content') : null;
+      var sec = (ic && inContentCounts.get(ic) === 1) ? ic : (c.block || (c.table && c.table.closest && c.table.closest('.mytable')) || c.table);
       if (sec && seen.indexOf(sec) === -1) {
         seen.push(sec);
-        sections.push({ el: sec, title: extractBlockTitle(c.block, '利益演示表 #' + (sections.length + 1)) });
+        sections.push({
+          el: sec,
+          table: c.table,
+          title: extractBlockTitle(c.block, '利益演示表 #' + (sections.length + 1), c.table)
+        });
       }
     });
 
@@ -1047,6 +1075,10 @@
       sections.forEach(function (s) {
         s.el.classList.remove('ws-table-section-hidden');
         sanitizeContainerInlineDisplays(s.el);
+      });
+      activeSuiteInstances.forEach(function (inst) {
+        if (inst.state && inst.state.suiteEl) inst.state.suiteEl.classList.remove('ws-table-section-hidden');
+        if (inst.state && inst.state.toolbarEl) inst.state.toolbarEl.classList.remove('ws-table-section-hidden');
       });
       return;
     }
@@ -1066,10 +1098,20 @@
       existingSwitcher.innerHTML = '';
 
       function applyVisibility() {
+        var visibleTables = new Set();
         sections.forEach(function (s, idx) {
           var show = activeMultiTableIndex === 'all' || activeMultiTableIndex === idx;
           s.el.classList.toggle('ws-table-section-hidden', !show);
-          if (show) sanitizeContainerInlineDisplays(s.el);
+          if (show) {
+            if (s.table) visibleTables.add(s.table);
+            sanitizeContainerInlineDisplays(s.el);
+          }
+        });
+        activeSuiteInstances.forEach(function (inst) {
+          if (!inst.state || !inst.state.tableEl) return;
+          var showInst = activeMultiTableIndex === 'all' || visibleTables.has(inst.state.tableEl);
+          if (inst.state.suiteEl) inst.state.suiteEl.classList.toggle('ws-table-section-hidden', !showInst);
+          if (inst.state.toolbarEl) inst.state.toolbarEl.classList.toggle('ws-table-section-hidden', !showInst);
         });
         existingSwitcher.querySelectorAll('.ws-multi-tab-btn').forEach(function (btn) {
           var key = btn.dataset.tabKey;
@@ -1080,7 +1122,10 @@
           activeSuiteInstances.forEach(function (inst) {
             if (!inst.state || !inst.state.tableEl) return;
             var sec = inst.state.tableEl.closest ? inst.state.tableEl.closest('.in-content') : null;
-            if (sec && sec.classList.contains('ws-table-section-hidden')) return;
+            if ((sec && sec.classList.contains('ws-table-section-hidden')) ||
+                (inst.state.suiteEl && inst.state.suiteEl.classList.contains('ws-table-section-hidden'))) {
+              return;
+            }
             if (inst.state.chartInstance && typeof inst.state.chartInstance.resize === 'function') {
               inst.state.chartInstance.resize();
             }
@@ -1220,7 +1265,7 @@
 
     var meta = loadCachedMetadata();
     var fallbackTitle = meta.title || (totalTables > 1 ? '计划书利益演示表 #' + (tableIndex + 1) : '友邦保险计划书分析面板');
-    var productTitle = extractBlockTitle(blockEl, fallbackTitle);
+    var productTitle = extractBlockTitle(blockEl, fallbackTitle, tableEl);
     var ngLabel = state.analysis.nonGuaranteedLabel || '红利';
 
     var suite = createEl('section', { className: 'ws-analytics-suite' });
@@ -1433,7 +1478,7 @@
     suite.appendChild(body);
 
     // Mount suite above the block (inside #lyysTableId > .in-content or right before .mytable)
-    var mytableEl = blockEl.querySelector('.mytable');
+    var mytableEl = (tableEl.closest && tableEl.closest('.mytable')) || blockEl.querySelector('.mytable');
     isMutatingDom = true;
     try {
       if (mytableEl) {
@@ -2016,6 +2061,52 @@
     window.addEventListener('resize', onResize, { passive: true });
   }
 
+  function collectBenefitTableCandidates(lyysRoot) {
+    var rootNode = lyysRoot || (typeof document !== 'undefined' ? (document.getElementById('lyysTableId') || document.getElementById('bzlybgId') || document) : null);
+    if (!rootNode || typeof rootNode.querySelectorAll !== 'function') return [];
+    var blocks = rootNode.querySelectorAll('[class*="mylycx_"]');
+    var candidates = [];
+    var seenTables = new Set();
+
+    function pushCandidateTable(blk, tbl, multiInBlock) {
+      if (!tbl || seenTables.has(tbl)) return;
+      if (!computeTableSignature(tbl)) return;
+      seenTables.add(tbl);
+      var mt = tbl.closest ? tbl.closest('.mytable') : null;
+      var blockNode = blk;
+      if (multiInBlock) {
+        blockNode = (mt && mt.parentElement && mt.parentElement !== blk) ? mt.parentElement : (mt || blk);
+      } else if (!blockNode) {
+        blockNode = (mt && mt.parentElement) || mt || tbl.parentElement;
+      }
+      candidates.push({ block: blockNode, table: tbl });
+    }
+
+    if (blocks.length > 0) {
+      blocks.forEach(function (blk) {
+        var mytables = blk.querySelectorAll('.mytable table');
+        if (mytables.length > 0) {
+          mytables.forEach(function (tbl) {
+            pushCandidateTable(blk, tbl, mytables.length > 1);
+          });
+        } else {
+          var directTables = blk.querySelectorAll('table');
+          directTables.forEach(function (tbl) {
+            pushCandidateTable(blk, tbl, directTables.length > 1);
+          });
+        }
+      });
+    }
+
+    // Also collect any .mytable tables inside rootNode that sit outside [class*="mylycx_"]
+    var fallbackTables = rootNode.querySelectorAll('.mytable table');
+    fallbackTables.forEach(function (tbl) {
+      pushCandidateTable(null, tbl, false);
+    });
+
+    return candidates;
+  }
+
   function scanAndEnhance(settings, fromSettingsUpdate) {
     if (isMutatingDom) return;
 
@@ -2044,24 +2135,7 @@
     }
 
     var lyysRoot = document.getElementById('lyysTableId') || document.getElementById('bzlybgId') || document;
-    var blocks = lyysRoot.querySelectorAll('[class*="mylycx_"]');
-    var candidates = [];
-
-    if (blocks.length > 0) {
-      blocks.forEach(function (blk) {
-        var tbl = blk.querySelector('.mytable table') || blk.querySelector('table');
-        if (tbl && computeTableSignature(tbl)) {
-          candidates.push({ block: blk, table: tbl });
-        }
-      });
-    } else {
-      var fallbackTables = lyysRoot.querySelectorAll('.mytable table');
-      fallbackTables.forEach(function (tbl) {
-        if (computeTableSignature(tbl)) {
-          candidates.push({ block: tbl.closest('.mytable').parentElement || tbl.parentElement, table: tbl });
-        }
-      });
-    }
+    var candidates = collectBenefitTableCandidates(lyysRoot);
 
     if (candidates.length === 0) {
       if (activeSuiteInstances.length > 0) destroyAllSuites();
@@ -2192,7 +2266,10 @@
     _syncFloatingDockVisibility: syncFloatingDockVisibility,
     _isNearPageBottom: isNearPageBottom,
     _resetDockControllerForTest: resetDockControllerForTest,
-    _maybeTriggerProposalCheckin: maybeTriggerProposalCheckin
+    _maybeTriggerProposalCheckin: maybeTriggerProposalCheckin,
+    _collectBenefitTableCandidates: collectBenefitTableCandidates,
+    _syncMultiTableTabs: syncMultiTableTabs,
+    _extractBlockTitle: extractBlockTitle
   };
 
   if (typeof root !== 'undefined') {

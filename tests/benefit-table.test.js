@@ -834,3 +834,155 @@ test('ChartEngine cursor syncs bidirectionally with focusRowIndex and breakeven 
     global.document.createElement = origCreateElement;
   }
 });
+
+test('BenefitTableEnhancer discovers multiple products inside shared .in-content / mylycx_ containers and switches tabs cleanly', function () {
+  setupMockDocument();
+  BenefitTableEnhancer._resetDockControllerForTest();
+
+  function makeElem(tag, cls) {
+    var el = {
+      tagName: tag.toUpperCase(),
+      _className: cls || '',
+      classList: makeClassList(cls || ''),
+      get className() { return this._className; },
+      set className(v) { this._className = String(v || ''); this.classList = makeClassList(this._className); },
+      children: [],
+      style: { removeProperty() {} },
+      dataset: {},
+      parentNode: null,
+      parentElement: null,
+      textContent: '',
+      _listeners: {},
+      setAttribute: function (k, v) { this[k] = v; },
+      addEventListener: function (ev, fn) {
+        this._listeners[ev] = this._listeners[ev] || [];
+        this._listeners[ev].push(fn);
+      },
+      click: function () {
+        (this._listeners.click || []).forEach(function (fn) { fn(); });
+      },
+      appendChild: function (child) {
+        child.parentNode = this;
+        child.parentElement = this;
+        this.children.push(child);
+        return child;
+      },
+      insertBefore: function (child, ref) {
+        child.parentNode = this;
+        child.parentElement = this;
+        var idx = this.children.indexOf(ref);
+        if (idx === -1) this.children.push(child);
+        else this.children.splice(idx, 0, child);
+        return child;
+      },
+      closest: function (sel) {
+        var cur = this;
+        while (cur) {
+          if (matchesSelector(cur, sel)) return cur;
+          cur = cur.parentElement;
+        }
+        return null;
+      },
+      querySelector: function (sel) {
+        return this.querySelectorAll(sel)[0] || null;
+      },
+      querySelectorAll: function (sel) {
+        var res = [];
+        var parts = sel.split(',').map(function (s) { return s.trim(); });
+        function walk(node) {
+          for (var i = 0; i < (node.children || []).length; i++) {
+            var ch = node.children[i];
+            if (parts.some(function (p) {
+              if (p === '[class*="mylycx_"]') return (ch.className || '').indexOf('mylycx_') !== -1;
+              if (p.indexOf(' ') !== -1) {
+                var tokens = p.split(/\s+/);
+                var tail = tokens[tokens.length - 1];
+                if (!matchesSelector(ch, tail)) return false;
+                var anc = ch.parentElement;
+                while (anc) {
+                  if (matchesSelector(anc, tokens[0])) return true;
+                  anc = anc.parentElement;
+                }
+                return false;
+              }
+              return matchesSelector(ch, p);
+            })) {
+              res.push(ch);
+            }
+            walk(ch);
+          }
+        }
+        walk(this);
+        return res;
+      }
+    };
+    Object.defineProperty(el, 'previousElementSibling', {
+      get: function () {
+        if (!this.parentElement) return null;
+        var idx = this.parentElement.children.indexOf(this);
+        return idx > 0 ? this.parentElement.children[idx - 1] : null;
+      }
+    });
+    return el;
+  }
+
+  var origCreate = global.document.createElement;
+  global.document.createElement = function (tag) { return makeElem(tag, ''); };
+  try {
+    var lyysRoot = makeElem('div', '');
+    lyysRoot.id = 'lyysTableId';
+    var inContent = makeElem('div', 'in-content');
+    var mylycx = makeElem('div', 'mylycx_0');
+    lyysRoot.appendChild(inContent);
+    inContent.appendChild(mylycx);
+
+    // Product 1 inside shared mylycx_0
+    var title1 = makeElem('div', 'inContent-title0');
+    title1.textContent = '友邦传世盈佳终身寿险利益演示';
+    var mt1 = makeElem('div', 'mytable');
+    var tbl1 = buildDomTable(fixtures.FIXTURE_A_HTML);
+    mt1.appendChild(tbl1);
+    tbl1.closest = function (s) { return s === '.mytable' ? mt1 : mt1.closest(s); };
+    mylycx.appendChild(title1);
+    mylycx.appendChild(mt1);
+
+    // Product 2 inside the SAME mylycx_0
+    var title2 = makeElem('div', 'inContent-title0');
+    title2.textContent = '友邦增利宝万能型利益演示';
+    var mt2 = makeElem('div', 'mytable');
+    var tbl2 = buildDomTable(fixtures.FIXTURE_B_HTML);
+    mt2.appendChild(tbl2);
+    tbl2.closest = function (s) { return s === '.mytable' ? mt2 : mt2.closest(s); };
+    mylycx.appendChild(title2);
+    mylycx.appendChild(mt2);
+
+    var candidates = BenefitTableEnhancer._collectBenefitTableCandidates(lyysRoot);
+    assert.equal(candidates.length, 2, 'must discover all product tables even when sharing one mylycx_/.in-content');
+    assert.equal(BenefitTableEnhancer._extractBlockTitle(candidates[0].block, 'fallback', candidates[0].table), '友邦传世盈佳终身寿险利益演示');
+    assert.equal(BenefitTableEnhancer._extractBlockTitle(candidates[1].block, 'fallback', candidates[1].table), '友邦增利宝万能型利益演示');
+
+    BenefitTableEnhancer._syncMultiTableTabs(lyysRoot, candidates);
+    var switcher = lyysRoot.querySelector('.ws-multi-table-switcher');
+    assert.ok(switcher, 'must render multi-table switcher for 2+ products');
+    var btns = switcher.querySelectorAll('.ws-multi-tab-btn');
+    assert.equal(btns.length, 3, '2 product tabs + 全部展开 button');
+    assert.equal(btns[0].textContent, '友邦传世盈佳终身寿险');
+    assert.equal(btns[1].textContent, '友邦增利宝万能型');
+
+    // Initially tab 0 visible, tab 1 hidden
+    assert.equal(mt1.classList.contains('ws-table-section-hidden'), false);
+    assert.equal(mt2.classList.contains('ws-table-section-hidden'), true);
+
+    // Clicking tab 1 switches visibility
+    btns[1].click();
+    assert.equal(mt1.classList.contains('ws-table-section-hidden'), true);
+    assert.equal(mt2.classList.contains('ws-table-section-hidden'), false);
+
+    // Clicking 全部展开 shows both
+    btns[2].click();
+    assert.equal(mt1.classList.contains('ws-table-section-hidden'), false);
+    assert.equal(mt2.classList.contains('ws-table-section-hidden'), false);
+  } finally {
+    global.document.createElement = origCreate;
+  }
+});
