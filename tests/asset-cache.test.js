@@ -92,10 +92,10 @@ function evaluateDnrRules(rules, url, resourceType = 'script') {
   return { modified: true, headers };
 }
 
-test('manifest.json declares v1.2.83, DNR ruleset, origin-wide host_permissions, and background worker', () => {
+test('manifest.json declares v1.2.84, DNR ruleset, origin-wide host_permissions, and background worker', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
 
-  assert.equal(manifest.version, '1.2.83');
+  assert.equal(manifest.version, '1.2.84');
   assert.ok(manifest.permissions.includes('declarativeNetRequest'));
   assert.ok(manifest.permissions.includes('webRequest'));
   assert.ok(manifest.permissions.includes('browsingData'));

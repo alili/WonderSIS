@@ -963,7 +963,7 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
       { code: 'basic_monthly', category: 'subscription', name: '精英会员（月付）', description: '月付精英', amountFen: 2900, pointsPrice: 3500, durationDays: 30, tier: 'basic', badge: '直付省¥6' },
       { code: 'basic_yearly', category: 'subscription', name: '精英会员（年付）', description: '年付精英', amountFen: 24900, pointsPrice: 30000, durationDays: 365, tier: 'basic', badge: '直付省¥51' },
       { code: 'pro_monthly', category: 'subscription', name: '销冠会员（月付）', description: '月付销冠', amountFen: 5900, pointsPrice: 8000, durationDays: 30, poiCredits: 12, tier: 'pro', badge: '热门 · 省¥21' },
-      { code: 'pro_yearly', category: 'subscription', name: '销冠会员（年付）', description: '年付销冠', amountFen: 58800, pointsPrice: 72000, durationDays: 365, poiCredits: 20, tier: 'pro', badge: '20次/月 · 省¥132' },
+      { code: 'pro_yearly', category: 'subscription', name: '销冠会员（年付）', description: '年付销冠', amountFen: 49800, pointsPrice: 72000, durationDays: 365, poiCredits: 20, tier: 'pro', badge: '20次/月 · 省¥222' },
       { code: 'pack_1', category: 'pack', name: '单次检视券 · 1 次', description: '仅积分兑换', amountFen: 0, pointsPrice: 500, poiCredits: 1, badge: '积分专享' },
       { code: 'pack_10', category: 'pack', name: '检视补充包 · 10 次', description: '10 次共享包', amountFen: 4000, pointsPrice: 5000, poiCredits: 10, badge: '直付省¥10' },
       { code: 'pack_30', category: 'pack', name: '检视补充包 · 30 次', description: '30 次共享包', amountFen: 10000, pointsPrice: 12000, poiCredits: 30, badge: '直付省¥20' },
@@ -1118,7 +1118,7 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
 
     modal.querySelectorAll('.ws-ac-cycle-btn').find(b => b.getAttribute('data-cycle') === 'yearly').click();
     assert.ok(modal.innerHTML.includes('basic_yearly') && modal.innerHTML.includes('pro_yearly'), 'yearly plans must show after toggle');
-    assert.ok(modal.innerHTML.includes('微信直付 ¥249') && modal.innerHTML.includes('微信直付 ¥588'), 'yearly direct pay buttons must display CNY prices');
+    assert.ok(modal.innerHTML.includes('微信直付 ¥249') && modal.innerHTML.includes('微信直付 ¥498'), 'yearly direct pay buttons must display CNY prices');
     assert.equal(modal.innerHTML.includes('basic_monthly'), false, 'monthly plans hidden when yearly is selected');
 
     // 3. 积分与活动页（open("wallet") 兼容进入）：活动中心放在最上面，去掉积分购买模块，保留积分流水

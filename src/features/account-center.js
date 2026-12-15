@@ -1186,7 +1186,7 @@
       '<thead><tr><th>核心功能与权益</th>' +
       '<th' + (thFreeCls ? ' class="' + thFreeCls + '"' : '') + '><div class="ws-ac-compare-tier-title">普通用户' + buildHeadTag('free') + '</div><div class="ws-ac-compare-tier-price">免费 / 试用到期</div></th>' +
       '<th class="' + thEliteCls + '"><div class="ws-ac-compare-tier-title">✦ 精英会员' + buildHeadTag('elite') + '</div><div class="ws-ac-compare-tier-price">¥29/月 · ¥249/年</div></th>' +
-      '<th class="' + thChampCls + '"><div class="ws-ac-compare-tier-title">👑 销冠会员' + buildHeadTag('champion') + '</div><div class="ws-ac-compare-tier-price">¥59/月 · ¥588/年</div></th>' +
+      '<th class="' + thChampCls + '"><div class="ws-ac-compare-tier-title">👑 销冠会员' + buildHeadTag('champion') + '</div><div class="ws-ac-compare-tier-price">¥59/月 · ¥498/年</div></th>' +
       '</tr></thead>',
       '<tbody>' + rowsHtml + '</tbody>',
       '</table>',

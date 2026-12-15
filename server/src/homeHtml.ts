@@ -843,7 +843,7 @@ export function renderHomePageHtml(): string {
             <span class="price-badge">全能旗舰</span>
             <h3>👑 销冠会员</h3>
             <p class="price-desc">建议书高阶分析 + 每月保单检视赠送额度</p>
-            <div class="price-num" data-monthly="¥59" data-yearly="¥588">¥59 <small data-monthly-unit="/ 月" data-yearly-unit="/ 年">/ 月</small></div>
+            <div class="price-num" data-monthly="¥59" data-yearly="¥498">¥59 <small data-monthly-unit="/ 月" data-yearly-unit="/ 年">/ 月</small></div>
             <ul class="price-items">
               <li><span class="ico-yes">✓</span>包含精英会员全部建议书与图表导出权益</li>
               <li><span class="ico-yes">✓</span><strong>每月赠送 12 次</strong>（年付赠 20 次/月）保单检视额度</li>

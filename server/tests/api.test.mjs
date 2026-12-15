@@ -609,13 +609,13 @@ test('8. 生成建议书打卡 +50 积分、年付销冠每月 20 次检视、�
     assert.equal(blocked.data.code, 'POINTS_ONLY_ITEM');
   }
 
-  // 4. 年付销冠订阅微信直接支付（¥588，不扣积分、不加积分，激活每月 20 次检视额度）
+  // 4. 年付销冠订阅微信直接支付（¥498，不扣积分、不加积分，激活每月 20 次检视额度）
   const subOrder = await req('POST', '/api/v1/pay/wechat/create', {
     token: u.data.token,
     body: { packageId: 'pro_yearly' },
   });
   assert.equal(subOrder.status, 201);
-  assert.equal(subOrder.data.amountFen, 58800);
+  assert.equal(subOrder.data.amountFen, 49800);
   assert.equal(subOrder.data.points, 0);
   assert.equal(subOrder.data.packageCategory, 'subscription');
 
