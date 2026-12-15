@@ -547,7 +547,7 @@ test('wondersis-theme.css elevates applicant card and activity dropdown above in
   assert.ok(css.includes('.customer_act_content') && css.includes('overflow: visible !important;') && css.includes('z-index: 120 !important;'));
 });
 
-test('CreationEnhancer replaces Mobiscroll with calendar view DOB picker while supporting manual input', () => {
+test('CreationEnhancer replaces Mobiscroll with calendar view DOB picker while supporting manual input', async () => {
   assert.deepEqual(CreationEnhancer._parseFlexibleBirthDate('19920608'), {
     year: 1992,
     month: 6,
@@ -628,9 +628,16 @@ test('CreationEnhancer replaces Mobiscroll with calendar view DOB picker while s
     const monthBtns = pop.querySelectorAll('.ws-cal-month-btn');
     assert.equal(monthBtns.length, 12, 'month matrix must render 12 month buttons');
     monthBtns[0].click();
-    assert.ok(pop.querySelectorAll('.ws-cal-day').length >= 28, 'selecting month must return to day grid');
+    const dayBtns = pop.querySelectorAll('.ws-cal-day');
+    assert.ok(dayBtns.length >= 28, 'selecting month must return to day grid');
 
-    CreationEnhancer._closeDobCalendar();
+    // Simulate AIA native listener that clears dobInput whenever ageInput changes
+    ageInput.addEventListener('change', () => { dobInput.value = ''; });
+    const clickableDay = dayBtns.find((b) => !b.classList.contains('is-empty') && !b.classList.contains('is-disabled'));
+    assert.ok(clickableDay, 'must have clickable day button');
+    clickableDay.click();
+    await new Promise((r) => setTimeout(r, 10));
+    assert.match(dobInput.value, /^\d{4}-\d{2}-\d{2}$/, 'clicking a calendar day must populate dobInput even if age listener clears it');
     assert.equal(global.document.getElementById('wsDobCalendarPopover'), null);
   } finally {
     global.document = origDocument;

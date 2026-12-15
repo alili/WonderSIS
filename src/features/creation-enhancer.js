@@ -96,12 +96,54 @@
     if (Settings && Settings.showToast) Settings.showToast(msg, type);
   }
 
+  function assignRawInputValue(el, val) {
+    if (!el) return;
+    try {
+      if (typeof HTMLInputElement !== 'undefined' && HTMLInputElement.prototype) {
+        var desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+        if (desc && typeof desc.set === 'function' && el instanceof HTMLInputElement) {
+          desc.set.call(el, val);
+          return;
+        }
+      }
+    } catch (e) {}
+    el.value = val;
+  }
+
   function setInputValue(el, val) {
     if (!el) return;
-    el.value = val;
+    assignRawInputValue(el, val);
     el.dispatchEvent(new Event('input', { bubbles: true }));
     el.dispatchEvent(new Event('change', { bubbles: true }));
     el.dispatchEvent(new Event('blur', { bubbles: true }));
+  }
+
+  function commitDobAndAge(dobInput, ageInput, iso, ageVal) {
+    if (ageInput && ageVal !== undefined && ageVal !== null) {
+      assignRawInputValue(ageInput, String(ageVal));
+      if (typeof ageInput.dispatchEvent === 'function') {
+        ageInput.dispatchEvent(new Event('input', { bubbles: true }));
+        ageInput.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    }
+    if (dobInput && iso !== undefined && iso !== null) {
+      assignRawInputValue(dobInput, iso);
+      if (typeof dobInput.dispatchEvent === 'function') {
+        dobInput.dispatchEvent(new Event('input', { bubbles: true }));
+        dobInput.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      setTimeout(function () {
+        if (dobInput && dobInput.value !== iso) {
+          assignRawInputValue(dobInput, iso);
+          if (typeof dobInput.dispatchEvent === 'function') {
+            dobInput.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+        }
+        if (ageInput && ageVal !== undefined && ageVal !== null && ageInput.value !== String(ageVal)) {
+          assignRawInputValue(ageInput, String(ageVal));
+        }
+      }, 0);
+    }
   }
 
   function computeBirthDate(age) {
@@ -1972,8 +2014,12 @@
   function applyCustomerPreset(preset) {
     // Policyholder
     setInputValue(document.getElementById('userNameId'), preset.tName || '');
-    setInputValue(document.getElementById('test1'), preset.tBirthDate || computeBirthDate(preset.tAge));
-    setInputValue(document.getElementById('userAgeId'), String(preset.tAge));
+    commitDobAndAge(
+      document.getElementById('test1'),
+      document.getElementById('userAgeId'),
+      preset.tBirthDate || computeBirthDate(preset.tAge),
+      preset.tAge
+    );
 
     var tGenderEl = document.getElementById(preset.tGender === 'F' ? 't_f' : 't_m');
     if (tGenderEl) tGenderEl.click();
@@ -2005,8 +2051,12 @@
       setTimeout(function () {
         setInputValue(document.getElementById('bbrNameId'), preset.bName || '');
         if (preset.bAge !== undefined) {
-          setInputValue(document.getElementById('test2'), preset.bBirthDate || computeBirthDate(preset.bAge));
-          setInputValue(document.getElementById('bbrAgeId'), String(preset.bAge));
+          commitDobAndAge(
+            document.getElementById('test2'),
+            document.getElementById('bbrAgeId'),
+            preset.bBirthDate || computeBirthDate(preset.bAge),
+            preset.bAge
+          );
         }
         var bGenderEl = document.getElementById(preset.bGender === 'F' ? 'b_f' : 'b_m');
         if (bGenderEl) bGenderEl.click();
@@ -2284,7 +2334,11 @@
   function syncAgeFromDobInput(dobInput, ageInput, parsed) {
     if (!parsed || !ageInput) return;
     var age = computeAgeFromBirthDate(parsed.year, parsed.month, parsed.day);
-    setInputValue(ageInput, String(age));
+    assignRawInputValue(ageInput, String(age));
+    if (typeof ageInput.dispatchEvent === 'function') {
+      ageInput.dispatchEvent(new Event('input', { bubbles: true }));
+      ageInput.dispatchEvent(new Event('change', { bubbles: true }));
+    }
   }
 
   function renderDobCalendarContent() {
@@ -2453,11 +2507,11 @@
           } else {
             btn.addEventListener('click', function () {
               var iso = String(vy) + '-' + String(vm).padStart(2, '0') + '-' + String(dayNum).padStart(2, '0');
+              var ageVal = computeAgeFromBirthDate(vy, vm, dayNum);
               var targetInput = dobCalendarState.activeInput;
               var targetAge = dobCalendarState.activeAgeInput;
               if (targetInput) {
-                setInputValue(targetInput, iso);
-                syncAgeFromDobInput(targetInput, targetAge, { year: vy, month: vm, day: dayNum, iso: iso });
+                commitDobAndAge(targetInput, targetAge, iso, ageVal);
               }
               closeDobCalendar();
             });
@@ -2475,8 +2529,8 @@
       var dob0 = computeBirthDate(0);
       var parsed0 = parseFlexibleBirthDate(dob0);
       if (dobCalendarState.activeInput) {
-        setInputValue(dobCalendarState.activeInput, dob0);
-        if (parsed0) syncAgeFromDobInput(dobCalendarState.activeInput, dobCalendarState.activeAgeInput, parsed0);
+        var age0 = parsed0 ? computeAgeFromBirthDate(parsed0.year, parsed0.month, parsed0.day) : 0;
+        commitDobAndAge(dobCalendarState.activeInput, dobCalendarState.activeAgeInput, dob0, age0);
       }
       closeDobCalendar();
     });
@@ -2517,6 +2571,9 @@
       className: 'ws-cal-popover',
       role: 'dialog',
       'aria-label': '选择出生日期'
+    });
+    pop.addEventListener('mousedown', function (e) {
+      if (e && typeof e.preventDefault === 'function') e.preventDefault();
     });
     document.body.appendChild(pop);
     dobCalendarState.popover = pop;
