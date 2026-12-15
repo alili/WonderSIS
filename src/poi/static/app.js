@@ -1851,22 +1851,26 @@ window.showEmptyUploadHero = function () {
   const heroSection = document.getElementById('hero-upload-section');
   const overviewTab = document.getElementById('t-overview');
   const headSub = document.getElementById('head-sub');
+  const clearBtn = document.getElementById('btn-clear-report');
   if (heroSection) heroSection.style.display = 'block';
   if (overviewTab) {
     overviewTab.style.display = 'none';
     overviewTab.classList.remove('active');
   }
   if (headSub) headSub.textContent = '等待上传保单检视报告 (PDF) · 开启全景智能分析';
+  if (clearBtn) clearBtn.style.display = 'none';
 };
 
 window.showAnalysisOverview = function () {
   const heroSection = document.getElementById('hero-upload-section');
   const overviewTab = document.getElementById('t-overview');
+  const clearBtn = document.getElementById('btn-clear-report');
   if (heroSection) heroSection.style.display = 'none';
   if (overviewTab) {
     overviewTab.style.display = 'block';
     overviewTab.classList.add('active');
   }
+  if (clearBtn) clearBtn.style.display = '';
 };
 
 const poiStore = (function () {
@@ -1949,7 +1953,7 @@ const poiStore = (function () {
 })();
 
 window.clearSavedReport = async function () {
-  closeToolsDropdown();
+  if (typeof closeToolsDropdown === 'function') closeToolsDropdown();
   await poiStore.clear();
   state.config = null;
   state.raw = null;
@@ -1959,6 +1963,14 @@ window.clearSavedReport = async function () {
     jsonState.rawData = null;
     jsonState.analysisData = null;
   }
+  const fileInput = document.getElementById('file');
+  if (fileInput) fileInput.value = '';
+  const nameEl = document.getElementById('head-client-name');
+  if (nameEl) nameEl.textContent = state.maskClientName ? '***' : '客户';
+  const ageInput = document.getElementById('head-age-input');
+  if (ageInput) ageInput.value = '';
+  const ageWrap = document.getElementById('head-age-wrap');
+  if (ageWrap && ageWrap.classList) ageWrap.classList.add('is-empty');
   clearAllExistingContent();
   showEmptyUploadHero();
 };
@@ -2025,13 +2037,28 @@ function switchTab(tabId) {
   }, 60);
 }
 
-state.maskClientName = localStorage.getItem('poi_mask_client_name') === 'true';
+// 默认开启隐私模式（隐藏真实姓名），仅当用户显式切换为关闭时持久化为 'false'
+state.maskClientName = localStorage.getItem('poi_mask_client_name') !== 'false';
+
+function updatePrivacyModeButton() {
+  const privacyBtn = document.getElementById('btn-privacy-mode');
+  if (!privacyBtn) return;
+  if (state.maskClientName) {
+    privacyBtn.textContent = '🙈 隐私模式：已开启';
+    privacyBtn.classList.add('active');
+  } else {
+    privacyBtn.textContent = '👁️ 隐私模式：已关闭';
+    privacyBtn.classList.remove('active');
+  }
+}
+updatePrivacyModeButton();
 
 window.toggleClientNameMask = function () {
   state.maskClientName = !state.maskClientName;
   try {
     localStorage.setItem('poi_mask_client_name', state.maskClientName ? 'true' : 'false');
   } catch { }
+  updatePrivacyModeButton();
   updateHeaderClientName();
   if (state.activeTab === 't-overview') {
     renderOverview();
@@ -2409,6 +2436,7 @@ window.promptEditClientBirthday = function () {
 };
 
 function updateHeaderClientName() {
+  updatePrivacyModeButton();
   const m = state.model;
   if (!m) return;
   const nameEl = document.getElementById('head-client-name');

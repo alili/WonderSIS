@@ -4492,3 +4492,89 @@ test('Policy Review masks all client and family member names inside 保障优化
   const unmaskedHtml = els.get('insights').innerHTML;
   assert.ok(unmaskedHtml.includes('王道含') && unmaskedHtml.includes('张晓丽') && unmaskedHtml.includes('李明'));
 });
+
+test('Policy Review defaults to privacy mode (masking names) and exposes clearSavedReport button', async () => {
+  const vm = require('node:vm');
+  const htmlSrc = fs.readFileSync(path.join(ROOT, 'src/poi/index.html'), 'utf8');
+  const appSrc = fs.readFileSync(path.join(ROOT, 'src/poi/static/app.js'), 'utf8');
+
+  assert.ok(htmlSrc.includes('id="btn-clear-report"') && htmlSrc.includes('data-poi-click="clearSavedReport"'), 'index.html must include clear report button');
+  assert.ok(htmlSrc.includes('id="btn-privacy-mode"') && htmlSrc.includes('data-poi-click="toggleClientNameMask"'), 'index.html must include privacy mode toggle button');
+
+  const lsMap = new Map();
+  const makeNode = (id = '') => {
+    const classSet = new Set();
+    return {
+      id,
+      innerHTML: '',
+      textContent: '',
+      value: 'dummy.pdf',
+      style: {},
+      classList: {
+        add: (...c) => c.forEach(x => classSet.add(x)),
+        remove: (...c) => c.forEach(x => classSet.delete(x)),
+        contains: x => classSet.has(x),
+        toggle() {}
+      },
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      appendChild() {},
+      addEventListener() {},
+    };
+  };
+  const els = new Map([
+    ['btn-privacy-mode', makeNode('btn-privacy-mode')],
+    ['btn-clear-report', makeNode('btn-clear-report')],
+    ['hero-upload-section', makeNode('hero-upload-section')],
+    ['t-overview', makeNode('t-overview')],
+    ['head-sub', makeNode('head-sub')],
+    ['head-client-name', makeNode('head-client-name')],
+    ['file', makeNode('file')],
+  ]);
+
+  const sandbox = {
+    console, Math, Date, Set, Map, Array, Object, String, Number, Boolean, JSON, RegExp,
+    parseInt, parseFloat, isNaN, encodeURIComponent, decodeURIComponent,
+    setTimeout: (fn) => { if (typeof fn === 'function') fn(); return 0; },
+    clearTimeout: () => {},
+    alert: () => {},
+    localStorage: {
+      getItem: (k) => (lsMap.has(k) ? lsMap.get(k) : null),
+      setItem: (k, v) => lsMap.set(k, String(v)),
+      removeItem: (k) => lsMap.delete(k)
+    },
+    indexedDB: undefined,
+    document: {
+      documentElement: { style: { setProperty() {} } },
+      body: makeNode('body'),
+      title: '',
+      getElementById: (id) => els.get(id) || null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      addEventListener() {},
+      createElement: (tag) => makeNode(tag),
+    },
+    navigator: { userAgent: 'node' },
+    location: { search: '', href: 'http://localhost/' },
+    getComputedStyle: () => ({ getPropertyValue: () => '' }),
+    addEventListener() {}, removeEventListener() {},
+    echarts: { init: () => ({ setOption() {}, resize() {}, dispose() {} }), graphic: { LinearGradient: function () {} } },
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(appSrc, sandbox);
+  vm.runInContext('globalThis.state = state; globalThis.renderOverview = () => {}; globalThis.renderAll = () => {}; globalThis.clearAllExistingContent = () => {};', sandbox);
+
+  assert.equal(sandbox.state.maskClientName, true, 'privacy mode must default to true when unset');
+  assert.ok(els.get('btn-privacy-mode').textContent.includes('已开启'), 'privacy button must show enabled by default');
+
+  sandbox.showAnalysisOverview();
+  assert.equal(els.get('btn-clear-report').style.display, '', 'clear button must show when report is open');
+
+  sandbox.state.model = { meta: { 客户姓名: '王道含' } };
+  await sandbox.clearSavedReport();
+  assert.equal(sandbox.state.model, null, 'clearSavedReport must clear state.model');
+  assert.equal(els.get('file').value, '', 'clearSavedReport must reset file input value');
+  assert.equal(els.get('btn-clear-report').style.display, 'none', 'clear button must hide on empty hero');
+});

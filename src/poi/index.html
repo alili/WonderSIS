@@ -6764,12 +6764,14 @@
           <button class="btn btn-account-pill" id="btn-poi-account" data-poi-click="openAccountCenter" title="查看工号权益、顾问名片与检视补充包">👤 <span id="poi-account-badge-text">账户 / 名片</span></button>
 
           <!-- 1. 下载/导出图片 & 生成体检卡按钮 -->
+          <button class="btn" id="btn-privacy-mode" data-poi-click="toggleClientNameMask" title="点击切换隐私模式（隐藏/显示客户及家庭成员真实姓名）">🙈 隐私模式：已开启</button>
           <button class="btn btn-primary" id="btn-export-page" data-poi-click="exportPage">📷 保存图片</button>
           <button class="btn btn-health-card" id="btn-health-card" data-poi-click="openHealthCardModal">🪪 生成体检卡</button>
 
-          <!-- 2. 上传保单报告区域 -->
+          <!-- 2. 上传保单报告与清空区域 -->
           <label class="drop-zone" id="dz">📄 上传保单报告 (支持多选PDF)</label>
           <input type="file" id="file" class="file-input" accept=".pdf,.json" multiple>
+          <button type="button" class="btn" id="btn-clear-report" data-poi-click="clearSavedReport" title="清空当前保单报告与本地缓存" style="display:none;">🗑️ 清空</button>
 
           <!-- 3. 页面宽度切换 (宽屏 vs 紧凑，不写长图) -->
           <div class="width-selector">
