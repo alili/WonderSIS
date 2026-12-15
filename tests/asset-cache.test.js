@@ -92,10 +92,10 @@ function evaluateDnrRules(rules, url, resourceType = 'script') {
   return { modified: true, headers };
 }
 
-test('manifest.json declares v1.2.50, DNR ruleset, origin-wide host_permissions, and background worker', () => {
+test('manifest.json declares v1.2.51, DNR ruleset, origin-wide host_permissions, and background worker', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
 
-  assert.equal(manifest.version, '1.2.50');
+  assert.equal(manifest.version, '1.2.51');
   assert.ok(manifest.permissions.includes('declarativeNetRequest'));
   assert.ok(manifest.permissions.includes('webRequest'));
   assert.ok(manifest.permissions.includes('browsingData'));
@@ -472,4 +472,109 @@ test('ServiceWorker cache telemetry tracks webRequest hits, avoids 10s duplicate
     }, 30000 + i);
   }
   assert.equal(Object.keys(stats.entries).length, ServiceWorker.MAX_ENTRIES);
+});
+
+test('main.js bindNavigationLoader checks for error popups before starting loader and cancels if popup appears', () => {
+  const vm = require('node:vm');
+  const mainSrc = fs.readFileSync(path.join(ROOT, 'src/content/main.js'), 'utf8');
+
+  let startCalls = 0;
+  let doneCalls = 0;
+  let visibleErrorNodes = [];
+  let promptEl = null;
+  const docListeners = {};
+  const timers = [];
+  let nextTimerId = 1;
+  let observerCb = null;
+
+  const nextBtn = {
+    tagName: 'A',
+    textContent: '下一步',
+    closest: (sel) => (sel === 'a, button, .left_bar li, [onclick]' ? nextBtn : null),
+    hasAttribute: () => false,
+    getAttribute: () => null,
+    matches: (sel) => sel.includes('.next_tap')
+  };
+
+  let now = 1000;
+  const sandbox = {
+    Date: { now: () => now },
+    setTimeout: (fn) => {
+      const id = nextTimerId++;
+      timers.push({ id, fn });
+      return id;
+    },
+    clearTimeout: (id) => {
+      const idx = timers.findIndex((t) => t.id === id);
+      if (idx !== -1) timers.splice(idx, 1);
+    },
+    MutationObserver: function (cb) {
+      observerCb = cb;
+      return { observe() {}, disconnect() { observerCb = null; } };
+    },
+    WonderSIS: {
+      Settings: {
+        detectPage: () => 'step-riders',
+        applyHtmlFlags() {},
+        loadSettings: () => Promise.resolve({ enabled: true }),
+        onSettingsChange() {}
+      },
+      AssetCache: { init() {}, bootstrapCache() {} },
+      CreationEnhancer: { init() {} }
+    },
+    document: {
+      documentElement: { classList: { contains: (c) => c === 'ws-enabled' } },
+      body: {},
+      addEventListener: (ev, fn) => { docListeners[ev] = fn; },
+      querySelectorAll: () => visibleErrorNodes,
+      getElementById: (id) => (id === 'e_ui_prompt' ? promptEl : null)
+    }
+  };
+  sandbox.window = {
+    alert: () => {},
+    addEventListener() {},
+    getComputedStyle: () => ({ display: 'block', visibility: 'visible', opacity: '1' }),
+    __wsPageLoader: {
+      start: () => { startCalls += 1; },
+      done: () => { doneCalls += 1; }
+    }
+  };
+  sandbox.window.WonderSIS = sandbox.WonderSIS;
+  sandbox.window.MutationObserver = sandbox.MutationObserver;
+  vm.createContext(sandbox);
+  vm.runInContext(mainSrc, sandbox);
+
+  // 1. Clicking 下一步 when an error popup already exists must not schedule or start loader
+  visibleErrorNodes = [{ hidden: false, classList: { contains: () => false }, style: {} }];
+  docListeners.click({ target: nextBtn });
+  assert.equal(timers.length, 0);
+  assert.equal(startCalls, 0);
+
+  // 2. Clicking 下一步 when a synchronous validation error popup appears right after click must not start loader
+  visibleErrorNodes = [];
+  docListeners.click({ target: nextBtn });
+  assert.equal(timers.length, 1);
+  visibleErrorNodes = [{ hidden: false, classList: { contains: () => false }, style: {} }];
+  timers.shift().fn();
+  assert.equal(startCalls, 0);
+
+  // 3. Clicking 下一步 when window.alert fires synchronously must not start loader
+  visibleErrorNodes = [];
+  now += 100;
+  docListeners.click({ target: nextBtn });
+  now += 10;
+  sandbox.window.alert('请先选择产品');
+  timers.shift().fn();
+  assert.equal(startCalls, 0);
+
+  // 4. Clicking 下一步 with no error popup starts loader; if async error popup appears later, loader.done() cancels it
+  now += 100;
+  docListeners.click({ target: nextBtn });
+  timers.shift().fn();
+  assert.equal(startCalls, 1);
+  assert.ok(observerCb, 'MutationObserver should watch for async error popups while loading');
+
+  visibleErrorNodes = [{ hidden: false, classList: { contains: () => false }, style: {} }];
+  observerCb();
+  assert.equal(doneCalls, 1);
 });

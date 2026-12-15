@@ -129,6 +129,42 @@
     return false;
   }
 
+  function isElementVisible(el) {
+    if (!el) return false;
+    if (el.hidden || (el.classList && el.classList.contains('ws-hidden'))) return false;
+    if (el.style && (el.style.display === 'none' || el.style.visibility === 'hidden')) return false;
+    if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+      try {
+        var cs = window.getComputedStyle(el);
+        if (cs && (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0')) return false;
+      } catch (e) {}
+    }
+    return true;
+  }
+
+  function hasVisibleErrorPopup() {
+    if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return false;
+    var selectors = [
+      '.layui-layer:not(.layui-layer-loading):not(.ws-popup-no-mask)',
+      '.layui-layer-dialog',
+      '.layui-layer-msg',
+      '.cpic_ui_dialog',
+      '.cpic_ui_alert',
+      '[role="alertdialog"]',
+      '.weui-dialog',
+      '.ws-toast-error'
+    ].join(', ');
+    var nodes = document.querySelectorAll(selectors);
+    for (var i = 0; i < nodes.length; i++) {
+      if (isElementVisible(nodes[i])) return true;
+    }
+    var promptEl = typeof document.getElementById === 'function' ? document.getElementById('e_ui_prompt') : null;
+    if (promptEl && isElementVisible(promptEl) && String(promptEl.textContent || '').trim()) {
+      return true;
+    }
+    return false;
+  }
+
   function bindNavigationLoader() {
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
     if (window.__wsNavLoaderBound) return;
@@ -138,19 +174,88 @@
       return window.__wsPageLoader || null;
     }
 
+    var pendingTimer = null;
+    var errorWatchTimer = null;
+    var errorObserver = null;
+    var lastAlertAt = 0;
+
+    if (typeof window.alert === 'function' && !window.__wsAlertHooked) {
+      window.__wsAlertHooked = true;
+      var origAlert = window.alert;
+      window.alert = function () {
+        lastAlertAt = Date.now();
+        return origAlert.apply(this, arguments);
+      };
+    }
+
+    function stopErrorWatch() {
+      if (errorWatchTimer) {
+        clearTimeout(errorWatchTimer);
+        errorWatchTimer = null;
+      }
+      if (errorObserver) {
+        try { errorObserver.disconnect(); } catch (e) {}
+        errorObserver = null;
+      }
+    }
+
+    function cancelPendingAndDone() {
+      if (pendingTimer) {
+        clearTimeout(pendingTimer);
+        pendingTimer = null;
+      }
+      stopErrorWatch();
+      var loader = getLoader();
+      if (loader && typeof loader.done === 'function') {
+        loader.done();
+      }
+    }
+
+    function startErrorWatch(maxWaitMs) {
+      stopErrorWatch();
+      if (typeof MutationObserver === 'function' && document.body) {
+        errorObserver = new MutationObserver(function () {
+          if (hasVisibleErrorPopup()) {
+            cancelPendingAndDone();
+          }
+        });
+        try {
+          errorObserver.observe(document.body, { childList: true, subtree: true, attributes: true });
+        } catch (e) {}
+      }
+      errorWatchTimer = setTimeout(stopErrorWatch, typeof maxWaitMs === 'number' ? maxWaitMs : 5500);
+    }
+
     document.addEventListener('click', function (e) {
       var html = document.documentElement;
       if (html && !html.classList.contains('ws-enabled')) return;
       if (!isNavigationTrigger(e.target)) return;
-      var loader = getLoader();
-      if (loader && typeof loader.start === 'function') {
-        loader.start(28, 5500);
+      if (hasVisibleErrorPopup()) return;
+
+      var clickAt = Date.now();
+      if (pendingTimer) {
+        clearTimeout(pendingTimer);
+        pendingTimer = null;
       }
+      pendingTimer = setTimeout(function () {
+        pendingTimer = null;
+        if (lastAlertAt >= clickAt || hasVisibleErrorPopup()) return;
+        var loader = getLoader();
+        if (loader && typeof loader.start === 'function') {
+          loader.start(28, 5500);
+          startErrorWatch(5500);
+        }
+      }, 80);
     }, true);
 
     window.addEventListener('beforeunload', function () {
       var html = document.documentElement;
       if (html && !html.classList.contains('ws-enabled')) return;
+      if (pendingTimer) {
+        clearTimeout(pendingTimer);
+        pendingTimer = null;
+      }
+      stopErrorWatch();
       var loader = getLoader();
       if (loader && typeof loader.start === 'function') {
         loader.start(45, 10000);
@@ -159,10 +264,7 @@
 
     window.addEventListener('pageshow', function (e) {
       if (e && e.persisted) {
-        var loader = getLoader();
-        if (loader && typeof loader.done === 'function') {
-          loader.done();
-        }
+        cancelPendingAndDone();
       }
     });
   }
