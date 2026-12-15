@@ -4702,6 +4702,9 @@
 
             row.addEventListener('click', function () {
               fujiaBox.dataset.wsActiveRiderKey = rec.key;
+              if (!rec.isChecked && !rec.isBoundMain && !rec.isDisabled) {
+                toggleGzRiderSelection(rec.item);
+              }
               syncGzRidersSplitLayout(fujiaContain, fujiaBox);
             });
 

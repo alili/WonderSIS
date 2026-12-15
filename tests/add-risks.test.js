@@ -800,22 +800,29 @@ test('CreationEnhancer builds two-column layout for additionalRisks_gz.html with
     assert.equal(ulap.item.classList.contains('ws-gz-item-hidden'), true);
     assert.equal(prwp.item.classList.contains('ws-gz-item-hidden'), true);
 
-    // 4. Clicking left row for PRWP activates PRWP in right pane & shows unselected hint
+    // 4. Clicking left row card directly selects unselected PRWP and activates configuration without needing checkbox click
     rows[2].click();
+    assert.equal(prwp.cb.checked, true);
     assert.equal(prwp.item.classList.contains('ws-gz-item-active'), true);
     assert.equal(y23.item.classList.contains('ws-gz-item-hidden'), true);
-    const prwpHint = prwp.item.querySelector('.ws-gz-unselected-hint');
-    assert.ok(prwpHint);
-    assert.equal(prwpHint.classList.contains('ws-hidden'), false);
-
-    // 5. Clicking check button on PRWP toggles native checkbox and activates configuration
-    const prwpCheckBtn = leftPane.querySelectorAll('.ws-gz-rider-row')[2].querySelector('.ws-gz-check-btn');
-    prwpCheckBtn.click();
-    assert.equal(prwp.cb.checked, true);
-    CreationEnhancer._syncGzRidersSplitLayout(m.fujiaContain, m.fujiaBox);
     assert.equal(m.doc.getElementById('wsGzCountChecked').textContent, '3');
     assert.equal(prwp.item.classList.contains('ws-gz-item-checked'), true);
-    assert.equal(prwp.item.querySelector('.ws-gz-unselected-hint').classList.contains('ws-hidden'), true);
+    const prwpHint = prwp.item.querySelector('.ws-gz-unselected-hint');
+    assert.ok(prwpHint);
+    assert.equal(prwpHint.classList.contains('ws-hidden'), true);
+
+    // 5. Clicking an already-checked card (Y23LHR) activates it without unchecking; clicking check button unchecks PRWP
+    leftPane.querySelectorAll('.ws-gz-rider-row')[1].click();
+    assert.equal(y23.cb.checked, true);
+    assert.equal(y23.item.classList.contains('ws-gz-item-active'), true);
+
+    const prwpCheckBtn = leftPane.querySelectorAll('.ws-gz-rider-row')[2].querySelector('.ws-gz-check-btn');
+    prwpCheckBtn.click();
+    assert.equal(prwp.cb.checked, false);
+    CreationEnhancer._syncGzRidersSplitLayout(m.fujiaContain, m.fujiaBox);
+    assert.equal(m.doc.getElementById('wsGzCountChecked').textContent, '2');
+    assert.equal(prwp.item.classList.contains('ws-gz-item-checked'), false);
+    assert.equal(prwp.item.querySelector('.ws-gz-unselected-hint').classList.contains('ws-hidden'), false);
 
     // 6. Search filters left list
     const searchInp = m.doc.getElementById('wsGzRiderSearch');
