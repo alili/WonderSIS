@@ -951,6 +951,16 @@ html.ws-enabled.ws-theme-on ul.left-header > li:not(.logoArea):not(.goodStart) i
   transition: opacity 0.16s ease;
 }
 
+html.ws-enabled.ws-theme-on ul.left-header > li.ws-account-rail-tab img.ws-rail-avatar {
+  width: 24px !important;
+  height: 24px !important;
+  border-radius: 50% !important;
+  object-fit: cover !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.72) !important;
+  opacity: 1 !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28) !important;
+}
+
 html.ws-enabled.ws-theme-on ul.left-header > li:not(.logoArea):not(.goodStart):hover img:not(.ws-rail-native-icon-hidden):not([hidden]),
 html.ws-enabled.ws-theme-on ul.left-header > li.bg_orange:not(.goodStart) img:not(.ws-rail-native-icon-hidden):not([hidden]),
 html.ws-enabled.ws-theme-on ul.left-header > li.bg_low_blue:not(.goodStart) img:not(.ws-rail-native-icon-hidden):not([hidden]),
@@ -8708,7 +8718,9 @@ html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .page1:has(#nojtxId),
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] body:has(.multipleTab) .page1 {
   margin-left: 96px !important;
   width: calc(100% - 96px) !important;
-  padding: 68px 24px 92px !important;
+  min-height: 100vh !important;
+  padding: 68px 24px 96px !important;
+  background: var(--ws-bg) !important;
   box-sizing: border-box !important;
 }
 
@@ -8716,17 +8728,164 @@ html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId {
   width: 100% !important;
   max-width: 1460px !important;
   margin: 0 auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 16px !important;
+  box-sizing: border-box !important;
+  background: transparent !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId .title.titleTips {
+  margin: 0 !important;
+  padding: 14px 18px !important;
+  background: var(--ws-surface) !important;
+  border: 1px solid var(--ws-border) !important;
+  border-left: 4px solid var(--ws-crimson) !important;
+  border-radius: 12px !important;
+  box-shadow: var(--ws-shadow-sm) !important;
+  font-size: 17px !important;
+  font-weight: 800 !important;
+  color: var(--ws-text) !important;
+  text-align: left !important;
+  line-height: 1.4 !important;
+  height: auto !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId #multipleCustomerDetailId {
+  margin: 0 !important;
+  padding: 16px 20px !important;
+  background: var(--ws-surface) !important;
+  border: 1px solid var(--ws-border) !important;
+  border-radius: 12px !important;
+  box-shadow: var(--ws-shadow-sm) !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId #multipleCustomerDetailId ul,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId #multipleCustomerDetailId dl {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 12px 24px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  list-style: none !important;
+  width: 100% !important;
+  border: none !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId #multipleCustomerDetailId li,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId #multipleCustomerDetailId dd,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId #multipleCustomerDetailId dt {
+  width: auto !important;
+  min-width: 130px !important;
+  flex: 1 1 160px !important;
+  float: none !important;
+  height: auto !important;
+  line-height: 1.5 !important;
+  margin: 0 !important;
+  padding: 8px 12px !important;
+  background: var(--ws-surface-subtle) !important;
+  border: 1px solid var(--ws-border-subtle) !important;
+  border-radius: 8px !important;
+  font-size: 13px !important;
+  color: var(--ws-text) !important;
+  text-align: left !important;
+  box-sizing: border-box !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId .lit-title {
+  margin: 4px 0 0 !important;
+  padding: 4px 0 4px 10px !important;
+  border-left: 3px solid var(--ws-crimson) !important;
+  background: transparent !important;
+  font-size: 14.5px !important;
+  font-weight: 700 !important;
+  color: var(--ws-text) !important;
+  text-align: left !important;
+  height: auto !important;
+  line-height: 1.35 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId .mutipleContent {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 14px !important;
+  width: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow-x: auto !important;
   box-sizing: border-box !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table[id^="contractPlan_"] {
   width: 100% !important;
-  border-collapse: collapse !important;
+  border-collapse: separate !important;
+  border-spacing: 0 !important;
   background: var(--ws-surface) !important;
   border: 1px solid var(--ws-border) !important;
-  border-radius: 10px !important;
+  border-radius: 12px !important;
+  box-shadow: var(--ws-shadow-sm) !important;
   overflow: hidden !important;
-  margin-bottom: 14px !important;
+  margin: 0 !important;
+  table-layout: auto !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table[id^="contractPlan_"] tr:first-child th,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table[id^="contractPlan_"] thead th,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table[id^="contractPlan_"] thead td {
+  background: #F8FAFC !important;
+  color: var(--ws-text) !important;
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  padding: 11px 14px !important;
+  border-bottom: 2px solid var(--ws-crimson) !important;
+  border-right: 1px solid var(--ws-border-subtle) !important;
+  text-align: center !important;
+  white-space: nowrap !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table[id^="contractPlan_"] tr:first-child th:first-child,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table[id^="contractPlan_"] thead th:first-child,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table[id^="contractPlan_"] thead td:first-child {
+  text-align: left !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table[id^="contractPlan_"] td {
+  padding: 11px 14px !important;
+  font-size: 13px !important;
+  line-height: 1.5 !important;
+  color: var(--ws-text) !important;
+  border-bottom: 1px solid var(--ws-border-subtle) !important;
+  border-right: 1px solid var(--ws-border-subtle) !important;
+  text-align: center !important;
+  font-variant-numeric: tabular-nums !important;
+  background: var(--ws-surface) !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table[id^="contractPlan_"] td:first-child {
+  text-align: left !important;
+  font-weight: 600 !important;
+  color: var(--ws-text) !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table[id^="contractPlan_"] tr:nth-child(even) td {
+  background: #F9FAFB !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table[id^="contractPlan_"] tbody tr:hover td {
+  background: #FFF1F2 !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table[id^="contractPlan_"] tr:last-child td {
+  border-bottom: none !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table[id^="contractPlan_"] th:last-child,
+html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] #nojtxId table[id^="contractPlan_"] td:last-child {
+  border-right: none !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="proposal-view"] .tableSwitch_big.allContain {

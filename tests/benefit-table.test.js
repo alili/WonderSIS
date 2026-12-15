@@ -1073,3 +1073,11 @@ test('BenefitTableEnhancer hides native redundant title and age search bar witho
   assert.equal(searchRow.classList.contains('ws-native-age-search-hidden'), true);
   assert.equal(inContent.classList.contains('ws-native-age-search-hidden'), false);
 });
+
+test('wondersis-theme.css styles multi-product overview (#nojtxId, #multipleCustomerDetailId, contractPlan tables)', function () {
+  var css = fs.readFileSync(path.join(ROOT, 'src/styles/wondersis-theme.css'), 'utf8');
+  assert.match(css, /#nojtxId\s+\.title\.titleTips/);
+  assert.match(css, /#nojtxId\s+#multipleCustomerDetailId/);
+  assert.match(css, /#nojtxId\s+\.mutipleContent/);
+  assert.match(css, /#nojtxId\s+table\[id\^="contractPlan_"\]/);
+});
