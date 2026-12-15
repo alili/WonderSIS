@@ -1035,50 +1035,52 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
     const toastEl = doc.getElementById('wsAcToast');
     assert.ok(toastEl && toastEl.textContent.includes('用户信息配置已保存并同步云端'), 'must display visible floating toast');
 
-    // 2. 订阅与购买合并到同一页，并支持月付 / 年付切换；open("wallet") 自动兼容到 subscription
-    // 2. 订阅、补充包、游戏阶梯充值与活动中心各自独立成 Block
-    AccountCenter.open('wallet');
+    // 2. 订阅方案独立页面：展示普通/精英/销冠三级权益对比表及月付/年付切换
+    AccountCenter.open('subscription');
     await new Promise(r => setTimeout(r, 20));
-    assert.equal(modal.querySelectorAll('.ws-ac-tab').length, 3, 'tabs must be consolidated to 3');
-    assert.ok(modal.innerHTML.includes('wsAcSubscriptionBlock') && modal.innerHTML.includes('wsAcPacksBlock') && modal.innerHTML.includes('wsAcRechargeBlock') && modal.innerHTML.includes('wsAcActivitiesBlock'), 'subscription tab must render 4 distinct blocks');
+    assert.equal(modal.querySelectorAll('.ws-ac-tab').length, 4, 'tabs must be 4 standalone sections');
+    assert.ok(modal.innerHTML.includes('wsAcTierComparisonBlock') && modal.innerHTML.includes('普通 / 精英 / 销冠 三级权益对比'), 'subscription tab must render 3-tier comparison table');
+    assert.ok(modal.innerHTML.includes('仅看收藏') && modal.innerHTML.includes('wsAcSubscriptionBlock'), 'comparison must include favorites gate and subscription block');
+    assert.equal(modal.innerHTML.includes('wsAcPacksBlock'), false, 'packs block must move to team tab');
+    assert.equal(modal.innerHTML.includes('wsAcActivitiesBlock'), false, 'activities block must move to activities tab');
     assert.ok(modal.innerHTML.includes('精英会员') && modal.innerHTML.includes('销冠会员'), 'subscription tab must display 精英会员 and 销冠会员');
     assert.ok(modal.innerHTML.includes('is-elite') && modal.innerHTML.includes('is-champion'), 'subscription plans must apply green elite and gold champion themes');
     assert.equal(modal.innerHTML.includes('basic_trial_7d'), true, 'points-only 7d trial should appear in points-only strip');
-    assert.ok(modal.innerHTML.includes('ws-ac-wechat-buy') && modal.innerHTML.includes('wsAcRedeemCardBtn'), 'tiered recharge block and card redeem must render');
-    assert.ok(modal.innerHTML.includes('1,000 积分补差包') && modal.innerHTML.includes('5,500 积分进阶包') && modal.innerHTML.includes('11,500 积分超值包') && modal.innerHTML.includes('35,000 积分团队包'), 'all 4 game-tiered recharge packages must render');
-    assert.ok(modal.innerHTML.includes('单次检视券') && modal.innerHTML.includes('500 积分'), 'points-only micro pack_1 must render');
-    assert.ok(modal.innerHTML.includes('ws-ac-direct-pay'), 'subscription and packs must support direct payment');
     assert.ok(modal.innerHTML.includes('<span>订阅方案</span>'), 'subscription title must omit parenthetical note');
     assert.ok(modal.innerHTML.includes('微信直付 ¥29') && modal.innerHTML.includes('微信直付 ¥65'), 'monthly direct pay buttons must display CNY prices');
     assert.ok(modal.innerHTML.includes('直付省 ¥6') && modal.innerHTML.includes('直付省 ¥15'), 'monthly direct pay savings anchor must display');
     const styleEl = doc.getElementById('wsAccountCenterStyles');
     assert.ok(styleEl && styleEl.textContent.includes('.ws-ac-tab{display:inline-flex;align-items:center;justify-content:center;'), 'tab text must be vertically centered');
     assert.ok(styleEl && styleEl.textContent.includes('.ws-ac-sku-actions.is-grid-2'), 'pack action grid style must exist to prevent button overflow');
-    assert.ok(modal.innerHTML.includes('ws-ac-sku-foot is-stacked') && modal.innerHTML.includes('ws-ac-sku-actions is-grid-2'), 'pack cards must stack price and 2-col actions');
     assert.equal(modal.querySelector('#wsAcCheckinBtn'), null, 'manual checkin button must be removed');
     assert.ok(modal.innerHTML.includes('ws-ac-kpi-row is-compact'), 'subscription tab must render compact KPI summary row');
-    assert.ok(
-      modal.innerHTML.includes('ws-ac-inline-status is-pending') &&
-      modal.innerHTML.includes('ws-ac-checkin-tag is-pending') &&
-      modal.innerHTML.includes('待完成') &&
-      modal.innerHTML.includes('今日生成建议书 +50 积分'),
-      'pending proposal checkin status pill must clearly show 待完成'
-    );
-    assert.ok(modal.innerHTML.includes('已连签 2 天 · 满 7 天额外 +150 积分'), 'streak progress text must render');
+    assert.equal(modal.innerHTML.includes('ws-ac-btn-gold ws-ac-btn-sm ws-ac-direct-pay'), true, 'subscription direct pay must use gold button');
 
-    // 切换为已完成态校验 ✓ 已完成 展示
-    snap.checkin.checkedInToday = true;
+    modal.querySelectorAll('.ws-ac-cycle-btn').find(b => b.getAttribute('data-cycle') === 'yearly').click();
+    assert.ok(modal.innerHTML.includes('basic_yearly') && modal.innerHTML.includes('pro_yearly'), 'yearly plans must show after toggle');
+    assert.ok(modal.innerHTML.includes('微信直付 ¥249') && modal.innerHTML.includes('微信直付 ¥588'), 'yearly direct pay buttons must display CNY prices');
+    assert.equal(modal.innerHTML.includes('basic_monthly'), false, 'monthly plans hidden when yearly is selected');
+
+    // 3. 积分与活动页（open("wallet") 兼容进入）：活动中心放在最上面，去掉括号说明，今日建议书任务在活动中心，已领取排在后面
     AccountCenter.open('wallet');
     await new Promise(r => setTimeout(r, 20));
-    assert.ok(
-      modal.innerHTML.includes('ws-ac-inline-status is-done') &&
-      modal.innerHTML.includes('ws-ac-checkin-tag is-done') &&
-      modal.innerHTML.includes('✓ 已完成') &&
-      modal.innerHTML.includes('今日生成建议书 +50 积分已入账'),
-      'completed proposal checkin status pill must clearly show ✓ 已完成'
-    );
+    assert.ok(modal.innerHTML.includes('wsAcActivitiesBlock') && modal.innerHTML.includes('wsAcRechargeBlock'), 'activities tab must render activities and recharge');
+    assert.ok(modal.innerHTML.indexOf('wsAcActivitiesBlock') < modal.innerHTML.indexOf('wsAcRechargeBlock'), 'activities block must be placed at the very top');
+    assert.ok(modal.innerHTML.includes('🎯 积分活动中心<') && !modal.innerHTML.includes('零零头凑整奖励'), 'activities title must omit parenthetical note');
+    assert.ok(modal.innerHTML.includes('wsAcDailyProposalTask') && modal.innerHTML.includes('今日生成建议书任务') && modal.innerHTML.includes('已连签 2 天 · 满 7 天额外 +150 积分'), 'daily proposal task must render inside activities block');
+    assert.ok(modal.innerHTML.includes('ws-ac-wechat-buy') && modal.innerHTML.includes('wsAcRedeemCardBtn'), 'tiered recharge block and card redeem must render');
+    assert.ok(modal.innerHTML.includes('1,000 积分补差包') && modal.innerHTML.includes('5,500 积分进阶包') && modal.innerHTML.includes('11,500 积分超值包') && modal.innerHTML.includes('35,000 积分团队包'), 'all 4 game-tiered recharge packages must render');
+
+    // 校验已领取活动排在未领取/今日任务后面
+    snap.checkin.checkedInToday = true;
+    AccountCenter.open('activities');
+    await new Promise(r => setTimeout(r, 20));
+    assert.ok(modal.innerHTML.includes('✓ 今日已完成'), 'completed daily proposal task must show ✓ 今日已完成 inside activities');
+    const actIdxClaimable = modal.innerHTML.indexOf('完善顾问名片');
+    const actIdxDoneDaily = modal.innerHTML.indexOf('今日生成建议书任务');
+    assert.ok(actIdxClaimable !== -1 && actIdxDoneDaily !== -1 && actIdxClaimable < actIdxDoneDaily, 'completed tasks must be sorted after claimable tasks');
     snap.checkin.checkedInToday = false;
-    AccountCenter.open('wallet');
+    AccountCenter.open('activities');
     await new Promise(r => setTimeout(r, 20));
 
     // 点击领取活动奖励
@@ -1088,10 +1090,21 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
     await new Promise(r => setTimeout(r, 20));
     assert.equal(claimedTask, 'profile_complete', 'clicking claim button must invoke claimActivity');
 
-    // 验证微信直付全部为金色按钮，积分兑换足额绿色可用 / 不足灰色不可点 + 二次确认
+    // 4. 团队方案页：明确提示积分可赠与与补充包可团队共享 + 补充包购买/兑换 + 邀请好友
+    modal.querySelectorAll('.ws-ac-tab').find(b => b.getAttribute('data-tab') === 'team').click();
+    await new Promise(r => setTimeout(r, 20));
+    assert.ok(modal.innerHTML.includes('wsAcTeamNotice') && modal.innerHTML.includes('积分支持团队赠与') && modal.innerHTML.includes('补充包支持团队共享'), 'team tab must clearly state points gifting and pack sharing');
+    assert.ok(modal.innerHTML.includes('wsAcPacksBlock'), 'packs block must render inside team tab');
+    assert.ok(modal.innerHTML.includes('ws-ac-sku-foot is-stacked') && modal.innerHTML.includes('ws-ac-sku-actions is-grid-2'), 'pack cards must stack price and 2-col actions');
+    assert.ok(modal.innerHTML.includes('单次检视券') && modal.innerHTML.includes('500 积分'), 'points-only micro pack_1 must render in team tab');
+    assert.ok(modal.innerHTML.includes('ws-ac-direct-pay') && modal.innerHTML.includes('微信直付 ¥40'), 'pack_10 direct pay must show ¥40');
+    assert.ok(modal.innerHTML.includes('微信直付 ¥100') && modal.innerHTML.includes('微信直付 ¥300'), 'pack_30 and pack_100 direct pay must show ¥100 and ¥300');
+    assert.equal(modal.innerHTML.includes('wsAcPackLabelInput'), false, 'pack label input must be removed');
+    assert.equal(modal.innerHTML.includes('wsAcPackLimitInput'), false, 'pack limit input must be removed');
+    assert.ok(modal.innerHTML.includes('12,000 积分') && modal.innerHTML.includes('36,000 积分'), 'pack block must show aligned points prices');
     assert.ok(styleEl && styleEl.textContent.includes('.ws-ac-btn-disabled'), 'disabled gray button style must exist');
-    assert.equal(modal.innerHTML.includes('ws-ac-btn-gold ws-ac-btn-sm ws-ac-direct-pay'), true, 'subscription direct pay must use gold button');
     assert.equal(modal.innerHTML.includes('ws-ac-btn-gold ws-ac-btn-xs ws-ac-direct-pay'), true, 'pack direct pay must use gold button');
+
     const pack1Btn = modal.querySelectorAll('.ws-ac-buy-pack').find(b => b.getAttribute('data-pack') === 'pack_1');
     const pack10Btn = modal.querySelectorAll('.ws-ac-buy-pack').find(b => b.getAttribute('data-pack') === 'pack_10');
     const pack30Btn = modal.querySelectorAll('.ws-ac-buy-pack').find(b => b.getAttribute('data-pack') === 'pack_30');
@@ -1115,25 +1128,18 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
     assert.equal(purchasePackCalls[0].packCode, 'pack_1');
     assert.equal(modal.innerHTML.includes('wsAcConfirmDialog'), false, 'confirm dialog must close after purchase');
 
-    modal.querySelectorAll('.ws-ac-cycle-btn').find(b => b.getAttribute('data-cycle') === 'yearly').click();
-    assert.ok(modal.innerHTML.includes('basic_yearly') && modal.innerHTML.includes('pro_yearly'), 'yearly plans must show after toggle');
-    assert.ok(modal.innerHTML.includes('微信直付 ¥249') && modal.innerHTML.includes('微信直付 ¥588'), 'yearly direct pay buttons must display CNY prices');
-    assert.equal(modal.innerHTML.includes('basic_monthly'), false, 'monthly plans hidden when yearly is selected');
-
-    // 验证补充包阶梯（pack_10 ¥40/5000分、pack_30 ¥100/12000分、pack_100 ¥300/36000分）
-    assert.equal(modal.innerHTML.includes('wsAcPackLabelInput'), false, 'pack label input must be removed');
-    assert.equal(modal.innerHTML.includes('wsAcPackLimitInput'), false, 'pack limit input must be removed');
-    assert.ok(modal.innerHTML.includes('12,000 积分') && modal.innerHTML.includes('36,000 积分'), 'pack block must show aligned points prices');
-    assert.ok(modal.innerHTML.includes('ws-ac-buy-pack') && modal.innerHTML.includes('微信直付 ¥40'), 'pack_10 direct pay must show ¥40');
-    assert.ok(modal.innerHTML.includes('微信直付 ¥100') && modal.innerHTML.includes('微信直付 ¥300'), 'pack_30 and pack_100 direct pay must show ¥100 and ¥300');
-
-    // 3. 团队与邀请合并展示 500+500 两段式说明、邀请里程碑与共享补充包
-    modal.querySelectorAll('.ws-ac-tab').find(b => b.getAttribute('data-tab') === 'team').click();
-    await new Promise(r => setTimeout(r, 20));
     assert.ok(modal.innerHTML.includes('我的邀请码（即登录工号）') && modal.innerHTML.includes('CN99001'));
     assert.ok(modal.innerHTML.includes('双方先各得 500 积分') && modal.innerHTML.includes('500 积分'), 'referral tab must explain 500+500 2-stage reward');
     assert.ok(modal.innerHTML.includes('邀请里程碑奖励'), 'team tab must render referral milestone activities');
     assert.ok(modal.innerHTML.includes('登记团队共享券码'), 'merged team tab must also render shared packs');
+
+    // 5. 检视次数为 0 或会员即将到期时展示充值或兑换提示
+    snap.poiQuota.total = 0;
+    snap.entitlements.trialActive = false;
+    snap.entitlements.proposalProActive = false;
+    AccountCenter.open('profile');
+    await new Promise(r => setTimeout(r, 20));
+    assert.ok(modal.innerHTML.includes('wsAcQuotaExpiryBanner') && modal.innerHTML.includes('可用次数为 0') && modal.innerHTML.includes('去充值积分'), 'must show recharge/redeem prompt when quota is 0 or membership expired');
 
     AccountCenter.close();
 

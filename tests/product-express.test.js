@@ -988,3 +988,45 @@ test('CreationEnhancer._enhancePremiumStep auto-fills minimum coverage when low-
     global.MutationObserver = prevMO;
   }
 });
+
+test('CreationEnhancer._enhanceProductExpress hides favorites and 仅看收藏 for non-member expired users', () => {
+  const { doc } = setupProductExpressDom();
+  const prevWS = global.WonderSIS;
+
+  let currentSnap = {
+    entitlements: {
+      proposalProActive: false,
+      subscriptionTier: null,
+      trialActive: false,
+      trialDaysLeft: 0
+    }
+  };
+
+  try {
+    const AccountClient = require('../src/core/account-client');
+    global.WonderSIS = {
+      AccountClient: Object.assign({}, AccountClient, {
+        getCachedSnapshot: () => currentSnap
+      })
+    };
+
+    CreationEnhancer._enhanceProductExpress();
+    assert.equal(doc.getElementById('wsProductExpressFavBtn'), null, 'non-member must not see 仅看收藏 button');
+    assert.equal(doc.querySelector('.ws-fav-btn'), null, 'non-member must not see favorite star button');
+
+    currentSnap = {
+      entitlements: {
+        proposalProActive: true,
+        subscriptionTier: 'basic',
+        subscriptionExpiresAt: Date.now() + 86400000 * 30
+      }
+    };
+    const oldToolbar = doc.getElementById('wsProductExpressToolbar');
+    if (oldToolbar && oldToolbar.parentNode) oldToolbar.parentNode.removeChild(oldToolbar);
+    CreationEnhancer._enhanceProductExpress();
+    assert.ok(doc.getElementById('wsProductExpressFavBtn'), 'member must see 仅看收藏 button');
+    assert.ok(doc.querySelector('.ws-fav-btn'), 'member must see favorite star button');
+  } finally {
+    global.WonderSIS = prevWS;
+  }
+});

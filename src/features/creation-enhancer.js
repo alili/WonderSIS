@@ -3072,9 +3072,23 @@
     return rsjd._wsExpressState;
   }
 
+  function isProFavoritesAllowed() {
+    var ac = root && root.WonderSIS && root.WonderSIS.AccountClient;
+    if (!ac || typeof ac.getCachedSnapshot !== 'function' || typeof ac.isProposalProAllowed !== 'function') {
+      return true;
+    }
+    var snap = ac.getCachedSnapshot();
+    if (!snap || !snap.entitlements) return true;
+    return Boolean(ac.isProposalProAllowed(snap));
+  }
+
   function wireExpressFavButton(li, favKey, expressState, onToggle) {
     if (!li || !favKey) return;
     var existingFav = li.querySelector('.ws-fav-btn');
+    if (!isProFavoritesAllowed()) {
+      if (existingFav && existingFav.parentNode) existingFav.parentNode.removeChild(existingFav);
+      return;
+    }
     var isFav = Boolean(expressState.favoritesSet[favKey]);
     if (!existingFav) {
       var favBtn = createEl('button', {
@@ -3669,19 +3683,23 @@
       });
       toolbar.appendChild(resetBtn);
 
-      var favFilterBtn = createEl('button', {
-        type: 'button',
-        id: 'wsProductExpressFavBtn',
-        className: 'ws-chip-btn',
-        textContent: '★ 仅看收藏'
-      });
-      favFilterBtn.addEventListener('click', function () {
-        var expState = getExpressProductState(rsjd || document.getElementById('rsjdId') || document.querySelector('.contentChild') || document.body);
-        expState.onlyFavorites = !expState.onlyFavorites;
-        favFilterBtn.classList.toggle('ws-chip-active', expState.onlyFavorites);
-        syncProductExpressState();
-      });
-      toolbar.appendChild(favFilterBtn);
+      if (isProFavoritesAllowed()) {
+        var favFilterBtn = createEl('button', {
+          type: 'button',
+          id: 'wsProductExpressFavBtn',
+          className: 'ws-chip-btn',
+          textContent: '★ 仅看收藏'
+        });
+        favFilterBtn.addEventListener('click', function () {
+          var expState = getExpressProductState(rsjd || document.getElementById('rsjdId') || document.querySelector('.contentChild') || document.body);
+          expState.onlyFavorites = !expState.onlyFavorites;
+          favFilterBtn.classList.toggle('ws-chip-active', expState.onlyFavorites);
+          syncProductExpressState();
+        });
+        toolbar.appendChild(favFilterBtn);
+      } else {
+        getExpressProductState(rsjd || document.getElementById('rsjdId') || document.querySelector('.contentChild') || document.body).onlyFavorites = false;
+      }
 
       toolbar.appendChild(createEl('span', {
         className: 'ws-kpi-sub',
@@ -3871,17 +3889,21 @@
       });
       toolbar.appendChild(searchInp);
 
-      favFilterBtn = createEl('button', {
-        type: 'button',
-        className: 'ws-chip-btn',
-        textContent: '★ 仅看收藏'
-      });
-      favFilterBtn.addEventListener('click', function () {
-        state.onlyFavorites = !state.onlyFavorites;
-        favFilterBtn.classList.toggle('ws-chip-active', state.onlyFavorites);
-        applyProductCards();
-      });
-      toolbar.appendChild(favFilterBtn);
+      if (isProFavoritesAllowed()) {
+        favFilterBtn = createEl('button', {
+          type: 'button',
+          className: 'ws-chip-btn',
+          textContent: '★ 仅看收藏'
+        });
+        favFilterBtn.addEventListener('click', function () {
+          state.onlyFavorites = !state.onlyFavorites;
+          favFilterBtn.classList.toggle('ws-chip-active', state.onlyFavorites);
+          applyProductCards();
+        });
+        toolbar.appendChild(favFilterBtn);
+      } else {
+        state.onlyFavorites = false;
+      }
 
       if (state.directExpressMode) {
         var expandAllBtn = createEl('button', {
@@ -3925,6 +3947,10 @@
 
     function wireFavButton(li, code) {
       var existingFav = li.querySelector('.ws-fav-btn');
+      if (!isProFavoritesAllowed()) {
+        if (existingFav && existingFav.parentNode) existingFav.parentNode.removeChild(existingFav);
+        return;
+      }
       if (!existingFav) {
         var favBtn = createEl('button', {
           type: 'button',
