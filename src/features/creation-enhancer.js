@@ -5,6 +5,24 @@
     ? root.WonderSIS.Settings
     : null;
 
+  function safeClickElement(el) {
+    if (!el) return;
+    var tag = String(el.tagName || '').toUpperCase();
+    var href = (typeof el.getAttribute === 'function' ? el.getAttribute('href') : '') || '';
+    var isJsPlaceholder = tag === 'A' && /^\s*javascript:\s*(?:void\s*\(\s*0\s*\)\s*;?|;)?\s*$/i.test(href);
+    if (isJsPlaceholder && typeof el.dispatchEvent === 'function' && typeof MouseEvent === 'function') {
+      el.dispatchEvent(new MouseEvent('click', {
+        bubbles: true,
+        cancelable: true,
+        view: typeof window !== 'undefined' ? window : undefined
+      }));
+      return;
+    }
+    if (typeof el.click === 'function') {
+      el.click();
+    }
+  }
+
   var PRESETS_KEY = 'ws_customer_presets';
   var FAVORITES_KEY = 'ws_favorite_products';
   var QUICK_PROPOSAL_KEY = 'ws_poi_quick_proposal';
@@ -2275,7 +2293,7 @@
         var nextBtn = document.querySelector('.next_tap');
         if (nextBtn) {
           toast('已自动填充客户信息，正在前往产品配置测算…', 'info');
-          nextBtn.click();
+          safeClickElement(nextBtn);
         }
       }
     }, 220);
@@ -5773,7 +5791,7 @@
         window.__wsPageLoader.set(90);
       }
       var t = setTimeout(function () {
-        nextBtn.click();
+        safeClickElement(nextBtn);
       }, 60);
       if (t && typeof t.unref === 'function') t.unref();
       return true;
@@ -6801,14 +6819,14 @@
         var dismissBtn = sourceModalEl.querySelector('.layui-layer-btn0') ||
           sourceModalEl.querySelector('.layui-layer-close');
         if (dismissBtn && typeof dismissBtn.click === 'function') {
-          try { dismissBtn.click(); } catch (e) {}
+          try { safeClickElement(dismissBtn); } catch (e) {}
         }
       }
 
       var cardCalcBtn = chosen.card.querySelector('a[onclick*="stepOneEventMoney"]');
       if (cardCalcBtn && typeof cardCalcBtn.click === 'function') {
         var tCalc = setTimeout(function () {
-          try { cardCalcBtn.click(); } catch (e) {}
+          try { safeClickElement(cardCalcBtn); } catch (e) {}
         }, 60);
         if (tCalc && typeof tCalc.unref === 'function') tCalc.unref();
       }
@@ -7056,7 +7074,7 @@
         card._wsLastAutoCalcSig = latestSig;
         lastCalcCard = card;
         if (dirtyBadge && dirtyBadge.classList) dirtyBadge.classList.add('ws-hidden');
-        calcBtn.click();
+        safeClickElement(calcBtn);
       }, wait);
       if (t && typeof t.unref === 'function') t.unref();
       card._wsAutoCalcTimer = t;
@@ -7077,7 +7095,7 @@
       var t = setTimeout(function () {
         lastCalcCard = card;
         if (dirtyBadge && dirtyBadge.classList) dirtyBadge.classList.add('ws-hidden');
-        calcBtn.click();
+        safeClickElement(calcBtn);
       }, 60);
       if (t && typeof t.unref === 'function') t.unref();
     }
@@ -7128,7 +7146,7 @@
               card._wsLastAutoCalcSig = computeAmountInputsSignature(latestInputs);
               lastCalcCard = card;
               dirtyBadge.classList.add('ws-hidden');
-              calcBtn.click();
+              safeClickElement(calcBtn);
             }
           });
         });
@@ -7174,7 +7192,7 @@
           }
           if (modalEl.contains(ev.target) || anchorEl.contains(ev.target)) return;
           var closeBtn = modalEl.querySelector('.layui-layer-close, .layui-layer-btn1');
-          if (closeBtn) closeBtn.click();
+          if (closeBtn) safeClickElement(closeBtn);
           document.removeEventListener('mousedown', onDocClick, true);
         };
         document.addEventListener('mousedown', onDocClick, true);
@@ -7196,13 +7214,13 @@
             });
           if (primaryBtn) {
             e.preventDefault();
-            primaryBtn.click();
+            safeClickElement(primaryBtn);
           }
         } else if (e.key === 'Escape') {
           var closeBtn = modalEl.querySelector('.layui-layer-close, .layui-layer-btn1');
           if (closeBtn) {
             e.preventDefault();
-            closeBtn.click();
+            safeClickElement(closeBtn);
           }
         }
       });
@@ -7620,7 +7638,8 @@
     _parseFlexibleBirthDate: parseFlexibleBirthDate,
     _initDobCalendarPickers: initDobCalendarPickers,
     _openDobCalendarFor: openDobCalendarFor,
-    _closeDobCalendar: closeDobCalendar
+    _closeDobCalendar: closeDobCalendar,
+    _safeClickElement: safeClickElement
   };
 
   if (typeof root !== 'undefined') {

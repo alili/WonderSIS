@@ -1190,3 +1190,40 @@ test('CreationEnhancer._enhanceOverviewStep waits for calculateBenefitA before c
     global.localStorage = prevLS;
   }
 });
+
+test('CreationEnhancer._safeClickElement dispatches MouseEvent instead of navigating javascript: URLs under MV3 CSP', () => {
+  const prevMouseEvent = global.MouseEvent;
+  function FakeMouseEvent(type, init) {
+    this.type = type;
+    this.bubbles = Boolean(init && init.bubbles);
+    this.cancelable = Boolean(init && init.cancelable);
+  }
+  global.MouseEvent = FakeMouseEvent;
+
+  try {
+    let nativeNavClicks = 0;
+    let dispatchedEvents = [];
+    const jsAnchor = {
+      tagName: 'A',
+      getAttribute: (k) => (k === 'href' ? 'javascript:;' : null),
+      click: () => { nativeNavClicks += 1; },
+      dispatchEvent: (ev) => { dispatchedEvents.push(ev); return true; }
+    };
+    CreationEnhancer._safeClickElement(jsAnchor);
+    assert.equal(nativeNavClicks, 0, 'must NOT call native .click() on javascript:; anchor');
+    assert.equal(dispatchedEvents.length, 1, 'must dispatch MouseEvent click');
+    assert.equal(dispatchedEvents[0].type, 'click');
+
+    let normalClicks = 0;
+    const normalBtn = {
+      tagName: 'BUTTON',
+      getAttribute: () => null,
+      click: () => { normalClicks += 1; },
+      dispatchEvent: () => true
+    };
+    CreationEnhancer._safeClickElement(normalBtn);
+    assert.equal(normalClicks, 1, 'non-javascript button still uses normal .click()');
+  } finally {
+    global.MouseEvent = prevMouseEvent;
+  }
+});
