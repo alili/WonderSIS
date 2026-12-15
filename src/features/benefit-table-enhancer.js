@@ -2061,6 +2061,32 @@
     window.addEventListener('resize', onResize, { passive: true });
   }
 
+  function findOverviewPremiumColIdx(headerCells) {
+    if (!Array.isArray(headerCells) || headerCells.length === 0) return -1;
+    for (var i = 0; i < headerCells.length; i++) {
+      if (/首年.*保.*费|首期.*保.*费/.test(headerCells[i])) return i;
+    }
+    for (var j = 1; j < headerCells.length; j++) {
+      if (/保费|保险费/.test(headerCells[j]) && !/交费期间|交费年期/.test(headerCells[j])) return j;
+    }
+    return headerCells.length >= 3 ? 2 : headerCells.length - 1;
+  }
+
+  function isSummaryOverviewRowText(firstText) {
+    var t = String(firstText || '').trim();
+    return /^(总计|合计|小计)/i.test(t) || /总计\s*[\(（]?年交[\)）]?/i.test(t);
+  }
+
+  function isMeaninglessContractRow(texts) {
+    if (!Array.isArray(texts) || texts.length === 0) return false;
+    var first = String(texts[0] || '').trim();
+    if (first !== '主合同') return false;
+    for (var i = 1; i < texts.length; i++) {
+      if (String(texts[i] || '').trim()) return false;
+    }
+    return true;
+  }
+
   function enhanceMultiPlanOverview() {
     if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
     var containers = document.querySelectorAll('#nojtxId .mutipleContent');
@@ -2084,6 +2110,46 @@
         return;
       }
 
+      // 将紧邻 .mutipleContent 上方的「保险计划」.lit-title 移入卡片顶部，与「客户信息」模块保持一致
+      var prevSib = container.previousElementSibling;
+      if (prevSib && prevSib.classList && prevSib.classList.contains('lit-title') && /保险计划/.test(prevSib.textContent || '')) {
+        container.insertBefore(prevSib, container.firstChild || null);
+      }
+
+      // 识别外部粉色产品标题条（>产品名）以及外部「全面保障首年首期保险费合计」提示
+      var childNodes = Array.prototype.slice.call(container.children || []);
+      var planBanners = [];
+      var grandTotalEl = null;
+      var grandTotalText = '';
+      var grandTotalAmount = '';
+
+      childNodes.forEach(function (ch) {
+        if (!ch || ch.tagName === 'TABLE') return;
+        if (ch.classList && (ch.classList.contains('lit-title') || ch.classList.contains('ws-unified-plan-table'))) return;
+        var txt = String(ch.textContent || '').replace(/\s+/g, ' ').trim();
+        if (!txt) return;
+        if (/全面保障.*保险费合计|首年首期保险费合计/.test(txt)) {
+          grandTotalEl = ch;
+          grandTotalText = txt;
+          var m = txt.match(/([0-9,]+\.?\d*\s*元?)\s*$/);
+          if (m) grandTotalAmount = m[1].trim();
+          return;
+        }
+        if (txt.indexOf('>') === 0) {
+          planBanners.push({ el: ch, title: txt.replace(/^>\s*/, '').trim() });
+        }
+      });
+
+      if (!grandTotalEl && container.nextElementSibling) {
+        var nextTxt = String(container.nextElementSibling.textContent || '').replace(/\s+/g, ' ').trim();
+        if (/全面保障.*保险费合计|首年首期保险费合计/.test(nextTxt)) {
+          grandTotalEl = container.nextElementSibling;
+          grandTotalText = nextTxt;
+          var nextMatch = nextTxt.match(/([0-9,]+\.?\d*\s*元?)\s*$/);
+          if (nextMatch) grandTotalAmount = nextMatch[1].trim();
+        }
+      }
+
       var headerCells = null;
       var planGroups = [];
 
@@ -2095,20 +2161,30 @@
           var cells = Array.prototype.slice.call(tr.children || []);
           if (cells.length === 0) return;
           var texts = cells.map(function (c) { return String(c.textContent || '').replace(/\s+/g, ' ').trim(); });
-          var isHdr = rIdx === 0 && (cells[0].tagName === 'TH' || /险种|产品|保额|保费|交费|保障/.test(texts.join(' ')));
+          var isHdr = rIdx === 0 && (cells[0].tagName === 'TH' || /险种|产品|保额|保费|交费|保障|选择项目/.test(texts.join(' ')));
           if (isHdr) {
             if (!headerCells) headerCells = texts;
             return;
           }
           if (texts.every(function (t) { return !t; })) return;
+          if (isMeaninglessContractRow(texts)) return;
           rows.push({ texts: texts });
         });
         if (rows.length > 0) {
-          planGroups.push({ index: planIdx, rows: rows });
+          var bannerInfo = planBanners[planIdx] || null;
+          planGroups.push({
+            index: planIdx,
+            bannerTitle: bannerInfo ? bannerInfo.title : '',
+            rows: rows
+          });
         }
       });
 
       if (planGroups.length === 0) return;
+
+      var colCount = (headerCells && headerCells.length > 0) ? headerCells.length : (planGroups[0].rows[0].texts.length || 5);
+      var premColIdx = findOverviewPremiumColIdx(headerCells);
+      if (premColIdx < 0 && colCount >= 3) premColIdx = 2;
 
       isMutatingDom = true;
       try {
@@ -2121,6 +2197,12 @@
         rawTables.forEach(function (tbl) {
           if (tbl.classList) tbl.classList.add('ws-plan-source-hidden');
         });
+        planBanners.forEach(function (b) {
+          if (b.el && b.el.classList) b.el.classList.add('ws-plan-source-hidden');
+        });
+        if (grandTotalEl && grandTotalEl.classList) {
+          grandTotalEl.classList.add('ws-plan-source-hidden');
+        }
 
         var unified = createEl('table', { className: 'ws-unified-plan-table' });
         if (headerCells && headerCells.length > 0) {
@@ -2134,42 +2216,115 @@
         }
 
         var tbody = createEl('tbody');
+        var hasAnyBanner = planGroups.some(function (g) { return !!g.bannerTitle; });
+
         planGroups.forEach(function (group, gIdx) {
+          if (group.bannerTitle) {
+            var grpTr = createEl('tr', {
+              className: 'ws-plan-group-banner' + (gIdx > 0 ? ' ws-plan-group-start' : '')
+            });
+            var grpTd = createEl('td');
+            grpTd.setAttribute('colspan', String(colCount));
+            grpTd.appendChild(createEl('span', {
+              className: 'ws-plan-group-tag',
+              textContent: '计划 ' + (gIdx + 1)
+            }));
+            grpTd.appendChild(createEl('span', {
+              className: 'ws-plan-group-title',
+              textContent: group.bannerTitle
+            }));
+            grpTr.appendChild(grpTd);
+            tbody.appendChild(grpTr);
+          }
+
           group.rows.forEach(function (rowObj, rIdx) {
             var firstText = String(rowObj.texts[0] || '').trim();
-            var isMain = rIdx === 0 || firstText.indexOf('>') === 0 || (firstText.indexOf('主险') !== -1 && firstText.indexOf('附加') === -1);
-            var isRider = !isMain || firstText.indexOf('附加') !== -1;
-            if (rIdx === 0 && firstText.indexOf('附加') === -1) {
+            var isSummary = isSummaryOverviewRowText(firstText);
+            var isMain = !isSummary && (rIdx === 0 || firstText.indexOf('>') === 0 || (firstText.indexOf('主险') !== -1 && firstText.indexOf('附加') === -1));
+            var isRider = !isSummary && (!isMain || firstText.indexOf('附加') !== -1);
+            if (!isSummary && rIdx === 0 && firstText.indexOf('附加') === -1) {
               isMain = true;
               isRider = false;
             }
-            var rowCls = isRider ? 'ws-plan-row-rider' : 'ws-plan-row-main';
-            if (gIdx > 0 && rIdx === 0) rowCls += ' ws-plan-group-start';
+            var rowCls = isSummary ? 'ws-plan-row-summary' : (isRider ? 'ws-plan-row-rider' : 'ws-plan-row-main');
+            if (!hasAnyBanner && gIdx > 0 && rIdx === 0) rowCls += ' ws-plan-group-start';
 
             var tr = createEl('tr', { className: rowCls });
-            rowObj.texts.forEach(function (cellTxt, cIdx) {
-              var td = createEl('td');
-              if (cIdx === 0) {
-                var cleanName = cellTxt.replace(/^>\s*/, '');
-                var badgeText = isRider ? '附加险' : (planGroups.length > 1 ? ('计划' + (gIdx + 1) + ' 主险') : '主险');
-                td.appendChild(createEl('span', {
-                  className: isRider ? 'ws-plan-badge ws-plan-badge-rider' : 'ws-plan-badge ws-plan-badge-main',
-                  textContent: badgeText
-                }));
-                td.appendChild(createEl('span', {
-                  className: 'ws-plan-name-text',
-                  textContent: cleanName
-                }));
-              } else {
-                td.textContent = cellTxt;
+            if (isSummary) {
+              var summaryVal = '';
+              for (var sIdx = 1; sIdx < rowObj.texts.length; sIdx++) {
+                if (rowObj.texts[sIdx]) {
+                  summaryVal = rowObj.texts[sIdx];
+                  break;
+                }
               }
-              tr.appendChild(td);
-            });
+              for (var colIdx = 0; colIdx < colCount; colIdx++) {
+                var sumTd = createEl('td');
+                if (colIdx === 0) {
+                  sumTd.appendChild(createEl('span', {
+                    className: 'ws-plan-badge ws-plan-badge-summary',
+                    textContent: '总计'
+                  }));
+                  sumTd.appendChild(createEl('span', {
+                    className: 'ws-plan-name-text',
+                    textContent: firstText
+                  }));
+                } else if (colIdx === premColIdx) {
+                  sumTd.textContent = summaryVal;
+                } else {
+                  sumTd.textContent = '';
+                }
+                tr.appendChild(sumTd);
+              }
+            } else {
+              rowObj.texts.forEach(function (cellTxt, cIdx) {
+                var td = createEl('td');
+                if (cIdx === 0) {
+                  var cleanName = cellTxt.replace(/^>\s*/, '');
+                  var badgeText = isRider ? '附加险' : ((!hasAnyBanner && planGroups.length > 1) ? ('计划' + (gIdx + 1) + ' 主险') : '主险');
+                  td.appendChild(createEl('span', {
+                    className: isRider ? 'ws-plan-badge ws-plan-badge-rider' : 'ws-plan-badge ws-plan-badge-main',
+                    textContent: badgeText
+                  }));
+                  td.appendChild(createEl('span', {
+                    className: 'ws-plan-name-text',
+                    textContent: cleanName
+                  }));
+                } else {
+                  td.textContent = cellTxt;
+                }
+                tr.appendChild(td);
+              });
+            }
             tbody.appendChild(tr);
           });
         });
 
         unified.appendChild(tbody);
+
+        if (grandTotalText && grandTotalAmount) {
+          var tfoot = createEl('tfoot');
+          var gtTr = createEl('tr', { className: 'ws-plan-row-grand-total' });
+          var gtLabel = grandTotalText.split(/[:：]/)[0].trim() || '全面保障首年首期保险费合计';
+          for (var gCol = 0; gCol < colCount; gCol++) {
+            var gtTd = createEl('td');
+            if (gCol === 0) {
+              gtTd.appendChild(createEl('span', {
+                className: 'ws-plan-grand-total-label',
+                textContent: gtLabel
+              }));
+            } else if (gCol === premColIdx) {
+              gtTd.appendChild(createEl('span', {
+                className: 'ws-plan-grand-total-amount',
+                textContent: grandTotalAmount
+              }));
+            }
+            gtTr.appendChild(gtTd);
+          }
+          tfoot.appendChild(gtTr);
+          unified.appendChild(tfoot);
+        }
+
         container.appendChild(unified);
       } finally {
         isMutatingDom = false;

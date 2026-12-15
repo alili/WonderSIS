@@ -1094,6 +1094,7 @@ test('BenefitTableEnhancer._enhanceMultiPlanOverview merges main & rider plans i
       get className() { return this._className; },
       set className(v) { this._className = String(v || ''); this.classList = makeClassList(this._className); },
       children: [],
+      get firstChild() { return this.children[0] || null; },
       dataset: {},
       textContent: '',
       setAttribute: function (k, v) { this[k] = v; },
@@ -1165,6 +1166,149 @@ test('BenefitTableEnhancer._enhanceMultiPlanOverview merges main & rider plans i
     assert.equal(bodyRows[1].classList.contains('ws-plan-row-main'), true);
     assert.equal(bodyRows[1].classList.contains('ws-plan-group-start'), true);
     assert.equal(bodyRows[2].classList.contains('ws-plan-row-rider'), true);
+  } finally {
+    global.document.createElement = origCreate;
+  }
+});
+
+test('BenefitTableEnhancer._enhanceMultiPlanOverview moves title & banners into unified table, drops 主合同, labels 总计, and aligns grand total under premium column', function () {
+  setupMockDocument();
+
+  function makeEl(tag, cls) {
+    var el = {
+      tagName: String(tag || 'div').toUpperCase(),
+      _className: cls || '',
+      classList: makeClassList(cls || ''),
+      get className() { return this._className; },
+      set className(v) { this._className = String(v || ''); this.classList = makeClassList(this._className); },
+      children: [],
+      get firstChild() { return this.children[0] || null; },
+      dataset: {},
+      textContent: '',
+      previousElementSibling: null,
+      nextElementSibling: null,
+      setAttribute: function (k, v) { this[k] = v; },
+      appendChild: function (c) { c.parentNode = this; this.children.push(c); return c; },
+      insertBefore: function (c, ref) {
+        if (c.parentNode && c.parentNode.children) {
+          var idx = c.parentNode.children.indexOf(c);
+          if (idx !== -1) c.parentNode.children.splice(idx, 1);
+        }
+        c.parentNode = this;
+        var refIdx = ref ? this.children.indexOf(ref) : -1;
+        if (refIdx === -1) this.children.push(c);
+        else this.children.splice(refIdx, 0, c);
+        return c;
+      },
+      querySelector: function (sel) { return this.querySelectorAll(sel)[0] || null; },
+      querySelectorAll: function (sel) {
+        var res = [];
+        function walk(node) {
+          for (var i = 0; i < (node.children || []).length; i++) {
+            var ch = node.children[i];
+            if (sel === 'tr' && ch.tagName === 'TR') res.push(ch);
+            else if (sel === 'table[id^="contractPlan_"]' && ch.tagName === 'TABLE' && String(ch.id || '').indexOf('contractPlan_') === 0) res.push(ch);
+            else if (sel === '.ws-unified-plan-table' && ch.classList.contains('ws-unified-plan-table')) res.push(ch);
+            walk(ch);
+          }
+        }
+        walk(this);
+        return res;
+      }
+    };
+    return el;
+  }
+
+  var origCreate = global.document.createElement;
+  global.document.createElement = function (tag) { return makeEl(tag, ''); };
+  try {
+    var root = makeEl('div', '');
+    var planTitle = makeEl('div', 'lit-title');
+    planTitle.textContent = '保险计划';
+    var container = makeEl('div', 'mutipleContent');
+    container.previousElementSibling = planTitle;
+    root.appendChild(planTitle);
+    root.appendChild(container);
+
+    var banner0 = makeEl('div', 'plan-banner');
+    banner0.textContent = '>友邦利享年年2026年金保险（分红型）';
+    var banner1 = makeEl('div', 'plan-banner');
+    banner1.textContent = '>友邦传世未来2026荣耀版年金保险（分红型）';
+
+    function makePlanTable(id, rowsData) {
+      var tbl = makeEl('table', '');
+      tbl.id = id;
+      rowsData.forEach(function (r, idx) {
+        var tr = makeEl('tr', '');
+        r.forEach(function (txt) {
+          var cell = makeEl(idx === 0 ? 'th' : 'td', '');
+          cell.textContent = txt;
+          tr.appendChild(cell);
+        });
+        tbl.appendChild(tr);
+      });
+      return tbl;
+    }
+
+    var t0 = makePlanTable('contractPlan_0', [
+      ['选择项目', '基本保险金额人民币（元）', '首年年保险费 人民币（元）', '交费期间', '保险期间'],
+      ['主合同', '', '', '', ''],
+      ['友邦利享年年2026年金保险（分红型）', '18,207.60', '12,000.00', '20年', '至85周岁'],
+      ['总计(年交)', '12,000.00', '']
+    ]);
+    var t1 = makePlanTable('contractPlan_1', [
+      ['选择项目', '基本保险金额人民币（元）', '首年年保险费 人民币（元）', '交费期间', '保险期间'],
+      ['主合同', '', '', '', ''],
+      ['友邦传世未来2026荣耀版年金保险（分红型）', '3,000.00', '48,768.00', '10年', '至88周岁'],
+      ['友邦增利宝（2025）终身寿险（万能型）', '详见合同', '100.00', '3年', '终身'],
+      ['总计(年交)', '48,868.00', '']
+    ]);
+    var grandTotalDiv = makeEl('div', 'total-tip');
+    grandTotalDiv.textContent = '全面保障首年首期保险费合计: 60,868.00 元';
+
+    container.appendChild(banner0);
+    container.appendChild(banner1);
+    container.appendChild(t0);
+    container.appendChild(t1);
+    container.appendChild(grandTotalDiv);
+
+    global.document.querySelectorAll = function (sel) {
+      if (sel === '#nojtxId .mutipleContent') return [container];
+      return [];
+    };
+
+    BenefitTableEnhancer._enhanceMultiPlanOverview();
+
+    // 保险计划标题应移入 .mutipleContent 顶部
+    assert.equal(container.children[0], planTitle);
+    // 外部横条与总计提示均应隐藏
+    assert.equal(banner0.classList.contains('ws-plan-source-hidden'), true);
+    assert.equal(banner1.classList.contains('ws-plan-source-hidden'), true);
+    assert.equal(grandTotalDiv.classList.contains('ws-plan-source-hidden'), true);
+
+    var unified = container.querySelector('.ws-unified-plan-table');
+    assert.ok(unified);
+    var bodyRows = unified.children[1].children;
+    // 计划1分组行 + 主险 + 总计(年交) + 计划2分组行 + 主险 + 附加险 + 总计(年交) = 7行（已去掉2个“主合同”行）
+    assert.equal(bodyRows.length, 7);
+    assert.equal(bodyRows[0].classList.contains('ws-plan-group-banner'), true);
+    assert.equal(bodyRows[0].children[0].children[1].textContent, '友邦利享年年2026年金保险（分红型）');
+    assert.equal(bodyRows[2].classList.contains('ws-plan-row-summary'), true);
+    assert.equal(bodyRows[2].children[0].children[0].textContent, '总计');
+    assert.equal(bodyRows[2].children[1].textContent, '');
+    assert.equal(bodyRows[2].children[2].textContent, '12,000.00');
+    assert.equal(bodyRows[5].classList.contains('ws-plan-row-rider'), true);
+    assert.equal(bodyRows[6].classList.contains('ws-plan-row-summary'), true);
+    assert.equal(bodyRows[6].children[0].children[0].textContent, '总计');
+    assert.equal(bodyRows[6].children[2].textContent, '48,868.00');
+
+    var tfoot = unified.children[2];
+    assert.equal(tfoot.tagName, 'TFOOT');
+    var gtRow = tfoot.children[0];
+    assert.equal(gtRow.classList.contains('ws-plan-row-grand-total'), true);
+    assert.equal(gtRow.children[0].children[0].textContent, '全面保障首年首期保险费合计');
+    assert.equal(gtRow.children[2].children[0].className, 'ws-plan-grand-total-amount');
+    assert.equal(gtRow.children[2].children[0].textContent, '60,868.00 元');
   } finally {
     global.document.createElement = origCreate;
   }
