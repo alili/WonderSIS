@@ -1091,6 +1091,8 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
     );
     assert.ok(modal.innerHTML.includes('is-current-col'), 'current tier column must be framed with is-current-col');
     assert.ok(modal.innerHTML.includes('is-upgrade-cell'), 'next tier upgrade benefits must be highlighted with is-upgrade-cell');
+    assert.ok(modal.innerHTML.includes('ws-ac-compare-icon-badge is-yes') && modal.innerHTML.includes('ws-ac-compare-icon-badge is-no'), 'comparison table must render SVG badge icons');
+    assert.equal(modal.innerHTML.includes('✅') || modal.innerHTML.includes('❌'), false, 'comparison table must not render raw check/cross emojis');
     assert.equal(modal.innerHTML.includes('wsAcPacksBlock'), false, 'packs block must move to team tab');
     assert.equal(modal.innerHTML.includes('wsAcActivitiesBlock'), false, 'activities block must move to activities tab');
     assert.ok(modal.innerHTML.includes('精英会员') && modal.innerHTML.includes('销冠会员'), 'subscription tab must display 精英会员 and 销冠会员');

@@ -254,24 +254,40 @@
       '.ws-ac-alert-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:11px 14px;border-radius:11px;border:1.5px solid #fcd34d;background:linear-gradient(135deg,#fffbeb 0%,#fff7ed 100%);color:#92400e;font-size:12.5px;font-weight:700;}',
       '.ws-ac-alert-banner.is-danger{border-color:#fda4af;background:linear-gradient(135deg,#fff1f2 0%,#fff5f5 100%);color:#9f1239;}',
       '.ws-ac-alert-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex-shrink:0;}',
-      '.ws-ac-compare-wrap{overflow-x:auto;}',
-      '.ws-ac-compare-table{width:100%;border-collapse:separate;border-spacing:0;font-size:12.5px;min-width:560px;}',
-      '.ws-ac-compare-table th,.ws-ac-compare-table td{padding:9px 10px;border-bottom:1px solid #e2e8f0;text-align:center;vertical-align:middle;}',
-      '.ws-ac-compare-table th:first-child,.ws-ac-compare-table td:first-child{text-align:left;font-weight:700;color:#334155;}',
-      '.ws-ac-compare-table thead th{background:#f8fafc;color:#475569;font-weight:800;}',
-      '.ws-ac-compare-table th.is-col-elite,.ws-ac-compare-table td.is-col-elite{background:#f8fafc;}',
-      '.ws-ac-compare-table th.is-col-champion,.ws-ac-compare-table td.is-col-champion{background:#f8fafc;}',
+      '.ws-ac-compare-wrap{overflow-x:auto;border:1px solid #e2e8f0;border-radius:12px;background:#fff;}',
+      '.ws-ac-compare-table{width:100%;border-collapse:separate;border-spacing:0;font-size:12.5px;min-width:600px;table-layout:fixed;}',
+      '.ws-ac-compare-table th,.ws-ac-compare-table td{padding:11px 10px;border-bottom:1px solid #edf2f7;text-align:center;vertical-align:middle;}',
+      '.ws-ac-compare-table th:first-child,.ws-ac-compare-table td:first-child{width:40%;text-align:left;font-weight:600;color:#1e293b;padding:12px 16px;line-height:1.45;}',
+      '.ws-ac-compare-table th:not(:first-child),.ws-ac-compare-table td:not(:first-child){width:20%;}',
+      '.ws-ac-compare-table thead th{background:#f8fafc;color:#334155;font-weight:800;border-bottom:1px solid #e2e8f0;padding:12px 10px;vertical-align:middle;}',
+      '.ws-ac-compare-tier-title{display:inline-flex;align-items:center;justify-content:center;gap:4px;flex-wrap:wrap;font-size:13.5px;font-weight:800;line-height:1.3;}',
+      '.ws-ac-compare-tier-price{margin-top:4px;font-size:11.5px;font-weight:600;color:#64748b;font-variant-numeric:tabular-nums;}',
+      '.ws-ac-compare-table tbody tr:nth-child(even) td:not(.is-current-col):not(.is-next-tier-col){background:#fafbfc;}',
+      '.ws-ac-compare-table tbody tr:hover td:not(.is-current-col):not(.is-upgrade-cell){background:#f8fafc;}',
+      '.ws-ac-compare-table tbody tr:last-child td{border-bottom:none;}',
+      '.ws-ac-compare-table th.is-col-elite,.ws-ac-compare-table td.is-col-elite{background:#fcfcfd;}',
+      '.ws-ac-compare-table th.is-col-champion,.ws-ac-compare-table td.is-col-champion{background:#fcfcfd;}',
       '.ws-ac-compare-table th.is-current-col,.ws-ac-compare-table td.is-current-col{background:#fff1f2 !important;border-left:2px solid #D31145;border-right:2px solid #D31145;}',
       '.ws-ac-compare-table thead th.is-current-col{border-top:2px solid #D31145;border-top-left-radius:10px;border-top-right-radius:10px;color:#9f1239;}',
       '.ws-ac-compare-table tbody tr:last-child td.is-current-col{border-bottom:2px solid #D31145;border-bottom-left-radius:10px;border-bottom-right-radius:10px;}',
       '.ws-ac-compare-table th.is-next-tier-col{background:#fffbeb !important;color:#92400e;}',
       '.ws-ac-compare-table td.is-next-tier-col{background:#fffdf5;}',
       '.ws-ac-compare-table td.is-upgrade-cell{background:linear-gradient(135deg,#fef3c7 0%,#fffbeb 100%) !important;color:#92400e !important;font-weight:800 !important;box-shadow:inset 0 0 0 1px #fcd34d;}',
-      '.ws-ac-compare-col-tag{display:inline-block;margin-left:4px;padding:1px 6px;border-radius:999px;font-size:10px;font-weight:800;vertical-align:middle;}',
+      '.ws-ac-compare-col-tag{display:inline-block;margin-left:2px;padding:1px 6px;border-radius:999px;font-size:10px;font-weight:800;vertical-align:middle;}',
       '.ws-ac-compare-col-tag.is-current{background:#D31145;color:#fff;}',
       '.ws-ac-compare-col-tag.is-upgrade{background:#d97706;color:#fff;}',
-      '.ws-ac-compare-yes{color:#059669;font-weight:800;}',
-      '.ws-ac-compare-no{color:#94a3b8;font-weight:700;}',
+      '.ws-ac-compare-yes{display:inline-flex;align-items:center;justify-content:center;color:#047857;font-weight:700;}',
+      '.ws-ac-compare-no{display:inline-flex;align-items:center;justify-content:center;color:#64748b;font-weight:600;}',
+      '.ws-ac-compare-icon-badge{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:999px;flex-shrink:0;}',
+      '.ws-ac-compare-icon-badge.is-yes{background:linear-gradient(135deg,#ecfdf5 0%,#d1fae5 100%);color:#059669;border:1px solid #a7f3d0;box-shadow:0 1px 2px rgba(5,150,105,0.12);}',
+      '.ws-ac-compare-icon-badge.is-no{background:linear-gradient(135deg,#fff1f2 0%,#ffe4e6 100%);color:#e11d48;border:1px solid #fecdd3;}',
+      '.ws-ac-compare-pill{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:3px 10px 3px 4px;border-radius:999px;font-size:11.5px;font-weight:700;line-height:1.25;white-space:nowrap;}',
+      '.ws-ac-compare-pill.is-yes{background:#ecfdf5;border:1px solid #a7f3d0;color:#047857;}',
+      '.ws-ac-compare-pill.is-no{background:#f8fafc;border:1px solid #e2e8f0;color:#64748b;}',
+      '.ws-ac-compare-pill.is-muted{padding:3px 10px;background:#f1f5f9;border:1px solid #e2e8f0;color:#475569;font-weight:600;}',
+      '.ws-ac-compare-pill.is-crown{padding:3px 10px;background:linear-gradient(135deg,#fef3c7 0%,#fde68a 100%);border:1px solid #fcd34d;color:#92400e;}',
+      '.ws-ac-compare-crown-wrap{display:inline-flex;flex-direction:column;align-items:center;gap:3px;}',
+      '.ws-ac-compare-subnote{font-size:10.5px;font-weight:600;color:#b45309;line-height:1.2;}',
       '.ws-ac-team-notice{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border-radius:11px;border:1.5px solid #bfdbfe;background:linear-gradient(135deg,#eff6ff 0%,#f8fafc 100%);color:#1e3a8a;font-size:12.5px;line-height:1.5;}'
     ].join('\n');
     document.head.appendChild(style);
@@ -998,61 +1014,81 @@
         ? '当前：精英会员'
         : (ent.trialActive ? '当前：7 天免费体验中' : '当前：普通用户'));
 
+    var CHECK_SVG = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 8.2L6.5 11.2L12.5 4.8" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    var CROSS_SVG = '<svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4.8 4.8L11.2 11.2M11.2 4.8L4.8 11.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+    var CROWN_SVG = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.5 12L1.5 5L5.2 7.6L8 3.5L10.8 7.6L14.5 5L13.5 12H2.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+
+    function makeYes(text) {
+      var badge = '<span class="ws-ac-compare-icon-badge is-yes">' + CHECK_SVG + '</span>';
+      if (!text) return '<span class="ws-ac-compare-yes">' + badge + '</span>';
+      return '<span class="ws-ac-compare-yes ws-ac-compare-pill is-yes">' + badge + '<span>' + esc(text) + '</span></span>';
+    }
+
+    function makeNo(text) {
+      var badge = '<span class="ws-ac-compare-icon-badge is-no">' + CROSS_SVG + '</span>';
+      if (!text) return '<span class="ws-ac-compare-no">' + badge + '</span>';
+      return '<span class="ws-ac-compare-no ws-ac-compare-pill is-no">' + badge + '<span>' + esc(text) + '</span></span>';
+    }
+
+    function makeMuted(text) {
+      return '<span class="ws-ac-compare-no ws-ac-compare-pill is-muted">' + esc(text) + '</span>';
+    }
+
     var rows = [
       {
         label: '自动登录、静态资源加速、现代主题与创建流程优化',
-        free: '<span class="ws-ac-compare-yes">✅ 免费</span>',
-        elite: '<span class="ws-ac-compare-yes">✅</span>',
-        champion: '<span class="ws-ac-compare-yes">✅</span>',
+        free: makeYes('免费'),
+        elite: makeYes(''),
+        champion: makeYes(''),
         upgradeFrom: null
       },
       {
         label: '顾问个人名片配置与每日建议书打卡积分',
-        free: '<span class="ws-ac-compare-yes">✅ 免费</span>',
-        elite: '<span class="ws-ac-compare-yes">✅</span>',
-        champion: '<span class="ws-ac-compare-yes">✅</span>',
+        free: makeYes('免费'),
+        elite: makeYes(''),
+        champion: makeYes(''),
         upgradeFrom: null
       },
       {
         label: '产品直通车 / 选主险「★ 仅看收藏」与常用产品收藏',
-        free: '<span class="ws-ac-compare-no">❌ 仅限会员</span>',
-        elite: '<span class="ws-ac-compare-yes">✅ 解锁</span>',
-        champion: '<span class="ws-ac-compare-yes">✅ 解锁</span>',
+        free: makeNo('仅限会员'),
+        elite: makeYes('解锁'),
+        champion: makeYes('解锁'),
         upgradeFrom: 'free'
       },
       {
         label: '建议书表内注入 IRR（内部收益率）与单利列',
-        free: '<span class="ws-ac-compare-no">❌ 仅限会员</span>',
-        elite: '<span class="ws-ac-compare-yes">✅ 解锁</span>',
-        champion: '<span class="ws-ac-compare-yes">✅ 解锁</span>',
+        free: makeNo('仅限会员'),
+        elite: makeYes('解锁'),
+        champion: makeYes('解锁'),
         upgradeFrom: 'free'
       },
       {
         label: '利益分析套件（KPI 卡片、收益走势图表、红利实现率模拟）',
-        free: '<span class="ws-ac-compare-no">❌ 仅限会员</span>',
-        elite: '<span class="ws-ac-compare-yes">✅ 解锁</span>',
-        champion: '<span class="ws-ac-compare-yes">✅ 解锁</span>',
+        free: makeNo('仅限会员'),
+        elite: makeYes('解锁'),
+        champion: makeYes('解锁'),
         upgradeFrom: 'free'
       },
       {
         label: '利益表行列筛选、增强 Excel / 图表 JPG 导出',
-        free: '<span class="ws-ac-compare-no">❌ 仅限会员</span>',
-        elite: '<span class="ws-ac-compare-yes">✅ 解锁</span>',
-        champion: '<span class="ws-ac-compare-yes">✅ 解锁</span>',
+        free: makeNo('仅限会员'),
+        elite: makeYes('解锁'),
+        champion: makeYes('解锁'),
         upgradeFrom: 'free'
       },
       {
         label: '保单检视与缺口分析月度赠送额度',
-        free: '<span class="ws-ac-compare-no">新用户送 3 次</span>',
-        elite: '<span class="ws-ac-compare-no">按次另购/兑换</span>',
-        champion: '<span class="ws-ac-compare-yes">👑 12次/月（年付20次/月）</span>',
+        free: makeMuted('新用户送 3 次'),
+        elite: makeMuted('按次另购/兑换'),
+        champion: '<span class="ws-ac-compare-crown-wrap"><span class="ws-ac-compare-yes ws-ac-compare-pill is-crown">' + CROWN_SVG + '<span>12次/月</span></span><span class="ws-ac-compare-subnote">年付 20次/月</span></span>',
         upgradeFrom: 'elite'
       },
       {
         label: '团队共享补充包（券码共享）与积分团队赠与',
-        free: '<span class="ws-ac-compare-yes">✅ 支持</span>',
-        elite: '<span class="ws-ac-compare-yes">✅ 支持</span>',
-        champion: '<span class="ws-ac-compare-yes">✅ 支持</span>',
+        free: makeYes('支持'),
+        elite: makeYes('支持'),
+        champion: makeYes('支持'),
         upgradeFrom: null
       }
     ];
@@ -1096,9 +1132,9 @@
       '<div class="ws-ac-compare-wrap">',
       '<table class="ws-ac-compare-table">',
       '<thead><tr><th>核心功能与权益</th>' +
-      '<th' + (thFreeCls ? ' class="' + thFreeCls + '"' : '') + '>普通用户' + buildHeadTag('free') + '<div class="ws-ac-muted" style="font-weight:500;">免费 / 试用到期</div></th>' +
-      '<th class="' + thEliteCls + '">✦ 精英会员' + buildHeadTag('elite') + '<div class="ws-ac-muted" style="font-weight:500;">¥29/月 · ¥249/年</div></th>' +
-      '<th class="' + thChampCls + '">👑 销冠会员' + buildHeadTag('champion') + '<div class="ws-ac-muted" style="font-weight:500;">¥65/月 · ¥588/年</div></th>' +
+      '<th' + (thFreeCls ? ' class="' + thFreeCls + '"' : '') + '><div class="ws-ac-compare-tier-title">普通用户' + buildHeadTag('free') + '</div><div class="ws-ac-compare-tier-price">免费 / 试用到期</div></th>' +
+      '<th class="' + thEliteCls + '"><div class="ws-ac-compare-tier-title">✦ 精英会员' + buildHeadTag('elite') + '</div><div class="ws-ac-compare-tier-price">¥29/月 · ¥249/年</div></th>' +
+      '<th class="' + thChampCls + '"><div class="ws-ac-compare-tier-title">👑 销冠会员' + buildHeadTag('champion') + '</div><div class="ws-ac-compare-tier-price">¥65/月 · ¥588/年</div></th>' +
       '</tr></thead>',
       '<tbody>' + rowsHtml + '</tbody>',
       '</table>',
