@@ -611,12 +611,25 @@ test('CreationEnhancer replaces Mobiscroll with calendar view DOB picker while s
     dobInput.dispatchEvent({ type: 'blur' });
     assert.equal(dobInput.value, '1992-06-08', 'blur must normalize typed birthday to YYYY-MM-DD');
 
-    // Opening calendar mounts #wsDobCalendarPopover with days & year selector
+    // Opening calendar mounts #wsDobCalendarPopover with days & matrix year/month switchers (no <select>)
     CreationEnhancer._openDobCalendarFor(dobInput, ageInput);
     const pop = global.document.getElementById('wsDobCalendarPopover');
     assert.ok(pop, 'calendar popover must mount');
+    assert.equal(pop.querySelectorAll('select').length, 0, 'calendar must not use native <select> dropdowns');
     assert.ok(pop.querySelectorAll('.ws-cal-day').length >= 28, 'calendar must render day grid');
-    assert.ok(pop.querySelector('.ws-cal-select'), 'calendar must render year/month selectors');
+    const headBtns = pop.querySelectorAll('.ws-cal-head-btn');
+    assert.equal(headBtns.length, 2, 'calendar must render year and month matrix toggle buttons');
+
+    // Click year header button -> renders 3x4 year matrix -> click a year -> renders 3x4 month matrix -> click a month -> back to day grid
+    headBtns[0].click();
+    const yearBtns = pop.querySelectorAll('.ws-cal-year-btn');
+    assert.ok(yearBtns.length >= 1 && yearBtns.length <= 12, 'year matrix must render up to 12 year buttons');
+    yearBtns[0].click();
+    const monthBtns = pop.querySelectorAll('.ws-cal-month-btn');
+    assert.equal(monthBtns.length, 12, 'month matrix must render 12 month buttons');
+    monthBtns[0].click();
+    assert.ok(pop.querySelectorAll('.ws-cal-day').length >= 28, 'selecting month must return to day grid');
+
     CreationEnhancer._closeDobCalendar();
     assert.equal(global.document.getElementById('wsDobCalendarPopover'), null);
   } finally {

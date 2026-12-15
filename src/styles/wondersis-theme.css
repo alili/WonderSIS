@@ -4092,33 +4092,31 @@ html.ws-enabled.ws-theme-on .ws-cal-nav:hover {
 html.ws-enabled.ws-theme-on .ws-cal-selects {
   display: flex;
   align-items: center;
-  gap: 4px;
+  justify-content: center;
+  gap: 6px;
   min-width: 0;
+  flex: 1;
 }
 
-html.ws-enabled.ws-theme-on .ws-cal-select {
+html.ws-enabled.ws-theme-on .ws-cal-head-btn {
   height: 28px;
-  padding: 0 4px;
+  padding: 0 10px;
   border: 1px solid var(--ws-border, #E6E4E0);
   border-radius: 7px;
-  background: #FFFFFF;
+  background: var(--ws-surface-subtle, #FAF9F7);
   color: var(--ws-text, #141821);
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-html.ws-enabled.ws-theme-on .ws-cal-mode-btn {
-  height: 28px;
-  padding: 0 7px;
-  border: 1px solid var(--ws-crimson-border, #F3C4CC);
-  border-radius: 7px;
-  background: var(--ws-crimson-soft, #FFF5F6);
-  color: var(--ws-crimson, #C8102E);
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
+  transition: all 0.12s ease;
+}
+
+html.ws-enabled.ws-theme-on .ws-cal-head-btn:hover,
+html.ws-enabled.ws-theme-on .ws-cal-head-btn.is-active {
+  border-color: var(--ws-crimson-border, #F3C4CC);
+  background: var(--ws-crimson-soft, #FFF5F6);
+  color: var(--ws-crimson, #C8102E);
 }
 
 html.ws-enabled.ws-theme-on .ws-cal-weekdays {
@@ -4174,28 +4172,44 @@ html.ws-enabled.ws-theme-on .ws-cal-day.is-disabled {
   cursor: not-allowed;
 }
 
-html.ws-enabled.ws-theme-on .ws-cal-year-grid {
+html.ws-enabled.ws-theme-on .ws-cal-year-grid,
+html.ws-enabled.ws-theme-on .ws-cal-month-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-  padding: 6px 0;
+  gap: 8px;
+  padding: 8px 0;
 }
 
-html.ws-enabled.ws-theme-on .ws-cal-year-btn {
-  height: 36px;
+html.ws-enabled.ws-theme-on .ws-cal-year-btn,
+html.ws-enabled.ws-theme-on .ws-cal-month-btn {
+  height: 40px;
   border: 1px solid var(--ws-border, #E6E4E0);
-  border-radius: 8px;
+  border-radius: 9px;
   background: var(--ws-surface-subtle, #FAF9F7);
   color: var(--ws-text, #141821);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+  transition: all 0.12s ease;
 }
 
-html.ws-enabled.ws-theme-on .ws-cal-year-btn.is-active {
+html.ws-enabled.ws-theme-on .ws-cal-year-btn:hover:not(.is-active):not(.is-disabled),
+html.ws-enabled.ws-theme-on .ws-cal-month-btn:hover:not(.is-active):not(.is-disabled) {
+  background: var(--ws-surface-tray, #F2F1EE);
+  border-color: var(--ws-crimson-border, #F3C4CC);
+}
+
+html.ws-enabled.ws-theme-on .ws-cal-year-btn.is-active,
+html.ws-enabled.ws-theme-on .ws-cal-month-btn.is-active {
   background: var(--ws-crimson, #C8102E);
   border-color: var(--ws-crimson, #C8102E);
   color: #FFFFFF;
+}
+
+html.ws-enabled.ws-theme-on .ws-cal-month-btn.is-disabled {
+  color: #CBD5E1;
+  background: #F8FAFC;
+  cursor: not-allowed;
 }
 
 html.ws-enabled.ws-theme-on .ws-cal-footer {

@@ -2300,43 +2300,44 @@
 
     // Header
     var header = createEl('div', { className: 'ws-cal-header' });
-    var prevBtn = createEl('button', { type: 'button', className: 'ws-cal-nav', textContent: '‹', title: '上一月' });
-    var nextBtn = createEl('button', { type: 'button', className: 'ws-cal-nav', textContent: '›', title: '下一月' });
+    var prevBtn = createEl('button', { type: 'button', className: 'ws-cal-nav', textContent: '‹', title: '上一页' });
+    var nextBtn = createEl('button', { type: 'button', className: 'ws-cal-nav', textContent: '›', title: '下一页' });
 
-    var yearSel = createEl('select', { className: 'ws-cal-select', title: '选择年份' });
-    for (var y = todayY; y >= 1920; y--) {
-      var optY = createEl('option', { value: String(y), textContent: y + '年' });
-      if (y === dobCalendarState.viewYear) optY.selected = true;
-      yearSel.appendChild(optY);
-    }
-
-    var monthSel = createEl('select', { className: 'ws-cal-select', title: '选择月份' });
-    for (var m = 1; m <= 12; m++) {
-      var optM = createEl('option', { value: String(m), textContent: m + '月' });
-      if (m === dobCalendarState.viewMonth) optM.selected = true;
-      monthSel.appendChild(optM);
-    }
-
-    var yearGridToggle = createEl('button', {
+    var yearLabel = dobCalendarState.mode === 'years'
+      ? (dobCalendarState.yearPageStart + ' - ' + Math.min(todayY, dobCalendarState.yearPageStart + 11) + '年')
+      : (dobCalendarState.viewYear + '年 ▾');
+    var yearBtn = createEl('button', {
       type: 'button',
-      className: 'ws-cal-mode-btn',
-      textContent: dobCalendarState.mode === 'years' ? '返回日历' : '选年份',
-      title: '快速切换出生年份'
+      className: 'ws-cal-head-btn' + (dobCalendarState.mode === 'years' ? ' is-active' : ''),
+      textContent: yearLabel,
+      title: '切换年份矩阵'
+    });
+    var monthBtn = createEl('button', {
+      type: 'button',
+      className: 'ws-cal-head-btn' + (dobCalendarState.mode === 'months' ? ' is-active' : ''),
+      textContent: dobCalendarState.viewMonth + '月 ▾',
+      title: '切换月份矩阵'
     });
 
-    yearSel.addEventListener('change', function () {
-      dobCalendarState.viewYear = Number(yearSel.value) || todayY;
-      dobCalendarState.mode = 'days';
+    yearBtn.addEventListener('click', function () {
+      if (dobCalendarState.mode === 'years') {
+        dobCalendarState.mode = 'days';
+      } else {
+        dobCalendarState.mode = 'years';
+        dobCalendarState.yearPageStart = Math.max(1920, Math.min(todayY - 11, Math.floor(dobCalendarState.viewYear / 12) * 12));
+      }
       renderDobCalendarContent();
     });
-    monthSel.addEventListener('change', function () {
-      dobCalendarState.viewMonth = Number(monthSel.value) || 1;
-      dobCalendarState.mode = 'days';
+    monthBtn.addEventListener('click', function () {
+      dobCalendarState.mode = dobCalendarState.mode === 'months' ? 'days' : 'months';
       renderDobCalendarContent();
     });
+
     prevBtn.addEventListener('click', function () {
       if (dobCalendarState.mode === 'years') {
         dobCalendarState.yearPageStart = Math.max(1920, dobCalendarState.yearPageStart - 12);
+      } else if (dobCalendarState.mode === 'months') {
+        dobCalendarState.viewYear = Math.max(1900, dobCalendarState.viewYear - 1);
       } else {
         dobCalendarState.viewMonth -= 1;
         if (dobCalendarState.viewMonth < 1) {
@@ -2349,6 +2350,8 @@
     nextBtn.addEventListener('click', function () {
       if (dobCalendarState.mode === 'years') {
         dobCalendarState.yearPageStart = Math.min(todayY - 11, dobCalendarState.yearPageStart + 12);
+      } else if (dobCalendarState.mode === 'months') {
+        dobCalendarState.viewYear = Math.min(todayY, dobCalendarState.viewYear + 1);
       } else {
         dobCalendarState.viewMonth += 1;
         if (dobCalendarState.viewMonth > 12) {
@@ -2358,18 +2361,9 @@
       }
       renderDobCalendarContent();
     });
-    yearGridToggle.addEventListener('click', function () {
-      if (dobCalendarState.mode === 'years') {
-        dobCalendarState.mode = 'days';
-      } else {
-        dobCalendarState.mode = 'years';
-        dobCalendarState.yearPageStart = Math.max(1920, Math.min(todayY - 11, Math.floor(dobCalendarState.viewYear / 12) * 12));
-      }
-      renderDobCalendarContent();
-    });
 
     header.appendChild(prevBtn);
-    header.appendChild(createEl('div', { className: 'ws-cal-selects' }, [yearSel, monthSel, yearGridToggle]));
+    header.appendChild(createEl('div', { className: 'ws-cal-selects' }, [yearBtn, monthBtn]));
     header.appendChild(nextBtn);
     pop.appendChild(header);
 
@@ -2383,17 +2377,45 @@
           var yBtn = createEl('button', {
             type: 'button',
             className: 'ws-cal-year-btn' + (targetYear === dobCalendarState.viewYear ? ' is-active' : ''),
-            textContent: String(targetYear)
+            textContent: targetYear + '年'
           });
           yBtn.addEventListener('click', function () {
             dobCalendarState.viewYear = targetYear;
-            dobCalendarState.mode = 'days';
+            if (dobCalendarState.viewYear === todayY && dobCalendarState.viewMonth > todayM) {
+              dobCalendarState.viewMonth = todayM;
+            }
+            dobCalendarState.mode = 'months';
             renderDobCalendarContent();
           });
           yearGrid.appendChild(yBtn);
         })(yr);
       }
       pop.appendChild(yearGrid);
+    } else if (dobCalendarState.mode === 'months') {
+      var monthGrid = createEl('div', { className: 'ws-cal-month-grid' });
+      for (var mi = 1; mi <= 12; mi++) {
+        (function (targetMonth) {
+          var isFutureMonth = dobCalendarState.viewYear > todayY || (dobCalendarState.viewYear === todayY && targetMonth > todayM);
+          var mBtn = createEl('button', {
+            type: 'button',
+            className: 'ws-cal-month-btn' +
+              (targetMonth === dobCalendarState.viewMonth ? ' is-active' : '') +
+              (isFutureMonth ? ' is-disabled' : ''),
+            textContent: targetMonth + '月'
+          });
+          if (isFutureMonth) {
+            mBtn.disabled = true;
+          } else {
+            mBtn.addEventListener('click', function () {
+              dobCalendarState.viewMonth = targetMonth;
+              dobCalendarState.mode = 'days';
+              renderDobCalendarContent();
+            });
+          }
+          monthGrid.appendChild(mBtn);
+        })(mi);
+      }
+      pop.appendChild(monthGrid);
     } else {
       var weekdays = createEl('div', { className: 'ws-cal-weekdays' });
       ['一', '二', '三', '四', '五', '六', '日'].forEach(function (wd) {
