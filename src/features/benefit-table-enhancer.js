@@ -389,6 +389,27 @@
         bg.indexOf('178') !== -1;
       li.classList.toggle('ws-tab-active', Boolean(isActive));
     });
+
+    var multiTabs = document.querySelectorAll('.multipleTab > div');
+    multiTabs.forEach(function (tab) {
+      var txt = String(tab.textContent || '');
+      if (/^\s*>/.test(txt)) {
+        var replaced = false;
+        if (tab.childNodes && tab.childNodes.length) {
+          for (var i = 0; i < tab.childNodes.length; i++) {
+            var n = tab.childNodes[i];
+            if (n.nodeType === 3 && /^\s*>/.test(n.nodeValue || '')) {
+              n.nodeValue = n.nodeValue.replace(/^\s*>\s*/, '');
+              replaced = true;
+              break;
+            }
+          }
+        }
+        if (!replaced) {
+          tab.textContent = txt.replace(/^\s*>\s*/, '');
+        }
+      }
+    });
   }
 
   function getRowOriginalText(tr) {
@@ -2087,7 +2108,146 @@
     return true;
   }
 
+  function extractCustomerCardLines(cardEl) {
+    if (!cardEl) return [];
+    var lines = [];
+    var seen = new Set();
+    var leafBlocks = cardEl.querySelectorAll ? cardEl.querySelectorAll('p, dd, dt, h3, h4, .title, li') : [];
+    if (leafBlocks && leafBlocks.length > 0) {
+      Array.prototype.forEach.call(leafBlocks, function (el) {
+        if (!el) return;
+        // 跳过包含子 p/dd 的外层容器，避免重复
+        if (el.querySelector && el.querySelector('p, dd')) return;
+        var t = String(el.textContent || '').replace(/\s+/g, ' ').trim();
+        if (!t || seen.has(t)) return;
+        seen.add(t);
+        lines.push(t);
+      });
+    }
+    if (lines.length === 0) {
+      var rawLines = String(cardEl.textContent || '').split(/\r?\n/);
+      rawLines.forEach(function (raw) {
+        var t = String(raw || '').replace(/\s+/g, ' ').trim();
+        if (!t || seen.has(t)) return;
+        seen.add(t);
+        lines.push(t);
+      });
+    }
+    return lines;
+  }
+
+  function enhanceMultiCustomerDetail() {
+    if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
+    var custBox = document.getElementById('multipleCustomerDetailId');
+    if (!custBox || typeof custBox.querySelectorAll !== 'function') return;
+    if (custBox.dataset && custBox.dataset.wsCustomerEnhanced === '1' && custBox.querySelector('.ws-customer-cards-grid')) {
+      return;
+    }
+
+    var sourceLists = Array.prototype.filter.call(
+      custBox.children || [],
+      function (ch) {
+        return ch && (ch.tagName === 'UL' || ch.tagName === 'DL' || (ch.tagName === 'DIV' && (!ch.classList || (!ch.classList.contains('lit-title') && !ch.classList.contains('ws-customer-cards-grid')))));
+      }
+    );
+    var rawCards = [];
+    sourceLists.forEach(function (listEl) {
+      if (listEl.tagName === 'UL') {
+        Array.prototype.forEach.call(listEl.children || [], function (li) {
+          if (li && li.tagName === 'LI') rawCards.push(li);
+        });
+      } else if (listEl.tagName === 'DL') {
+        rawCards.push(listEl);
+      } else {
+        var subLis = listEl.querySelectorAll ? listEl.querySelectorAll('li, dl') : [];
+        if (subLis && subLis.length > 0) {
+          Array.prototype.forEach.call(subLis, function (item) { rawCards.push(item); });
+        } else if (String(listEl.textContent || '').trim()) {
+          rawCards.push(listEl);
+        }
+      }
+    });
+
+    if (rawCards.length === 0) return;
+
+    var parsedCards = [];
+    var relationValue = '';
+
+    rawCards.forEach(function (cardEl) {
+      var lines = extractCustomerCardLines(cardEl);
+      if (lines.length === 0) return;
+      var title = '';
+      var bodyLines = [];
+      lines.forEach(function (line, idx) {
+        if (idx === 0 && /^(投保人|被保人|被保险人)$/.test(line)) {
+          title = line;
+          return;
+        }
+        var relMatch = line.match(/^与投保人关系\s*[:：]?\s*(.+)$/);
+        if (relMatch) {
+          relationValue = relMatch[1].trim();
+          return;
+        }
+        bodyLines.push(line);
+      });
+      if (!title && bodyLines.length > 0) {
+        title = bodyLines.shift();
+      }
+      if (title || bodyLines.length > 0) {
+        parsedCards.push({ title: title, lines: bodyLines });
+      }
+    });
+
+    if (parsedCards.length === 0) return;
+
+    isMutatingDom = true;
+    try {
+      if (custBox.dataset) custBox.dataset.wsCustomerEnhanced = '1';
+      sourceLists.forEach(function (listEl) {
+        if (listEl && listEl.classList) listEl.classList.add('ws-plan-source-hidden');
+      });
+      var prevGrid = custBox.querySelector('.ws-customer-cards-grid');
+      if (prevGrid && prevGrid.parentNode) prevGrid.parentNode.removeChild(prevGrid);
+
+      var grid = createEl('div', { className: 'ws-customer-cards-grid' });
+      parsedCards.forEach(function (card) {
+        var block = createEl('div', { className: 'ws-customer-block' });
+        if (card.title) {
+          block.appendChild(createEl('div', {
+            className: 'ws-customer-block-title',
+            textContent: card.title
+          }));
+        }
+        card.lines.forEach(function (ln) {
+          block.appendChild(createEl('div', {
+            className: 'ws-customer-block-line',
+            textContent: ln
+          }));
+        });
+        grid.appendChild(block);
+      });
+
+      if (relationValue) {
+        var relBlock = createEl('div', { className: 'ws-customer-block ws-customer-relation-block' });
+        relBlock.appendChild(createEl('div', {
+          className: 'ws-customer-block-title',
+          textContent: '与投保人关系'
+        }));
+        relBlock.appendChild(createEl('div', {
+          className: 'ws-customer-relation-value',
+          textContent: relationValue
+        }));
+        grid.appendChild(relBlock);
+      }
+
+      custBox.appendChild(grid);
+    } finally {
+      isMutatingDom = false;
+    }
+  }
+
   function enhanceMultiPlanOverview() {
+    enhanceMultiCustomerDetail();
     if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
     var containers = document.querySelectorAll('#nojtxId .mutipleContent');
     if (!containers || containers.length === 0) return;
@@ -2609,7 +2769,8 @@
     _collectBenefitTableCandidates: collectBenefitTableCandidates,
     _syncMultiTableTabs: syncMultiTableTabs,
     _extractBlockTitle: extractBlockTitle,
-    _enhanceMultiPlanOverview: enhanceMultiPlanOverview
+    _enhanceMultiPlanOverview: enhanceMultiPlanOverview,
+    _syncTopTabsActiveState: syncTopTabsActiveState
   };
 
   if (typeof root !== 'undefined') {

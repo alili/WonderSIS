@@ -1313,3 +1313,116 @@ test('BenefitTableEnhancer._enhanceMultiPlanOverview moves title & banners into 
     global.document.createElement = origCreate;
   }
 });
+
+test('BenefitTableEnhancer strips leading > from .multipleTab and separates 与投保人关系 into third customer block', function () {
+  setupMockDocument();
+
+  function makeEl(tag, cls) {
+    var el = {
+      tagName: String(tag || 'div').toUpperCase(),
+      _className: cls || '',
+      classList: makeClassList(cls || ''),
+      get className() { return this._className; },
+      set className(v) { this._className = String(v || ''); this.classList = makeClassList(this._className); },
+      children: [],
+      childNodes: [],
+      get firstChild() { return this.children[0] || null; },
+      dataset: {},
+      _textContent: '',
+      get textContent() {
+        if (this.children && this.children.length > 0) {
+          return this.children.map(function (c) { return c.textContent; }).join('\n');
+        }
+        return this._textContent;
+      },
+      set textContent(v) { this._textContent = String(v || ''); },
+      setAttribute: function (k, v) { this[k] = v; },
+      appendChild: function (c) { c.parentNode = this; this.children.push(c); return c; },
+      querySelector: function (sel) { return this.querySelectorAll(sel)[0] || null; },
+      querySelectorAll: function (sel) {
+        var res = [];
+        var selectors = sel.split(',').map(function (s) { return s.trim(); });
+        function match(node, s) {
+          if (s === 'p' || s === 'dd' || s === 'dt' || s === 'li' || s === 'dl') return node.tagName === s.toUpperCase();
+          if (s === '.ws-customer-cards-grid') return node.classList.contains('ws-customer-cards-grid');
+          return false;
+        }
+        function walk(node) {
+          for (var i = 0; i < (node.children || []).length; i++) {
+            var ch = node.children[i];
+            if (selectors.some(function (s) { return match(ch, s); })) res.push(ch);
+            walk(ch);
+          }
+        }
+        walk(this);
+        return res;
+      }
+    };
+    return el;
+  }
+
+  var origCreate = global.document.createElement;
+  var origGetById = global.document.getElementById;
+  global.document.createElement = function (tag) { return makeEl(tag, ''); };
+  try {
+    var tab0 = makeEl('div', 'activeTitle');
+    tab0.textContent = '保险计划总览';
+    var tab1 = makeEl('div', '');
+    tab1.textContent = '>利享年年2026年金保险（分红型）';
+    var tab2 = makeEl('div', '');
+    tab2.textContent = '>传世未来2026荣耀版年金保险（分红型）';
+
+    var custBox = makeEl('div', '');
+    custBox.id = 'multipleCustomerDetailId';
+    var custTitle = makeEl('div', 'lit-title');
+    custTitle.textContent = '客户信息';
+    var ul = makeEl('ul', '');
+
+    var li1 = makeEl('li', '');
+    var p1a = makeEl('p', ''); p1a.textContent = '投保人';
+    var p1b = makeEl('p', ''); p1b.textContent = '姓名 德** 性别 男 年龄 35';
+    var p1c = makeEl('p', ''); p1c.textContent = '职业 企业内勤人员(不从事危险工作)(AA1)';
+    li1.appendChild(p1a); li1.appendChild(p1b); li1.appendChild(p1c);
+
+    var li2 = makeEl('li', '');
+    var p2a = makeEl('p', ''); p2a.textContent = '被保人';
+    var p2b = makeEl('p', ''); p2b.textContent = '姓名 德** 性别 男 年龄 35';
+    var p2c = makeEl('p', ''); p2c.textContent = '职业 企业内勤人员(不从事危险工作)(AA1)';
+    var p2d = makeEl('p', ''); p2d.textContent = '与投保人关系 本人';
+    li2.appendChild(p2a); li2.appendChild(p2b); li2.appendChild(p2c); li2.appendChild(p2d);
+
+    ul.appendChild(li1);
+    ul.appendChild(li2);
+    custBox.appendChild(custTitle);
+    custBox.appendChild(ul);
+
+    global.document.getElementById = function (id) {
+      if (id === 'multipleCustomerDetailId') return custBox;
+      return null;
+    };
+    global.document.querySelectorAll = function (sel) {
+      if (sel === '.multipleTab > div') return [tab0, tab1, tab2];
+      return [];
+    };
+
+    BenefitTableEnhancer._syncTopTabsActiveState();
+    assert.equal(tab0.textContent, '保险计划总览');
+    assert.equal(tab1.textContent, '利享年年2026年金保险（分红型）');
+    assert.equal(tab2.textContent, '传世未来2026荣耀版年金保险（分红型）');
+
+    BenefitTableEnhancer._enhanceMultiPlanOverview();
+    assert.equal(ul.classList.contains('ws-plan-source-hidden'), true);
+    var grid = custBox.querySelector('.ws-customer-cards-grid');
+    assert.ok(grid, 'must create .ws-customer-cards-grid');
+    assert.equal(grid.children.length, 3, 'must render 3 blocks: 投保人, 被保人, 与投保人关系');
+    assert.equal(grid.children[0].children[0].textContent, '投保人');
+    assert.equal(grid.children[1].children[0].textContent, '被保人');
+    assert.equal(grid.children[1].children.length, 3, '被保人 block must not duplicate 与投保人关系');
+    assert.equal(grid.children[2].classList.contains('ws-customer-relation-block'), true);
+    assert.equal(grid.children[2].children[0].textContent, '与投保人关系');
+    assert.equal(grid.children[2].children[1].textContent, '本人');
+  } finally {
+    global.document.createElement = origCreate;
+    global.document.getElementById = origGetById;
+  }
+});
