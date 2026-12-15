@@ -831,6 +831,24 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
           while ((m = claimRe.exec(this._html)) !== null) {
             this.children.push(makeEl('button', { classes: ['ws-ac-claim-activity'], attrs: { 'data-task': m[1] } }));
           }
+          const redeemTagRe = /<button[^>]*class="([^"]*(?:ws-ac-buy-sub|ws-ac-buy-pack)[^"]*)"[^>]*>/g;
+          while ((m = redeemTagRe.exec(this._html)) !== null) {
+            const tagHtml = m[0];
+            const clsList = m[1].split(/\s+/).filter(Boolean);
+            const attrObj = {};
+            const attrRe = /(data-(?:plan|pack|name|points))="([^"]*)"/g;
+            let am;
+            while ((am = attrRe.exec(tagHtml)) !== null) attrObj[am[1]] = am[2];
+            const btnNode = makeEl('button', { classes: clsList, attrs: attrObj });
+            if (/\sdisabled(?:\s|>|=)/.test(tagHtml)) btnNode.disabled = true;
+            this.children.push(btnNode);
+          }
+          if (this._html.includes('id="wsAcConfirmCancelBtn"')) {
+            this.children.push(makeEl('button', { id: 'wsAcConfirmCancelBtn' }));
+          }
+          if (this._html.includes('id="wsAcConfirmOkBtn"')) {
+            this.children.push(makeEl('button', { id: 'wsAcConfirmOkBtn' }));
+          }
           if (this._html.includes('id="wsAcCheckinBtn"')) {
             this.children.push(makeEl('button', { id: 'wsAcCheckinBtn' }));
           }
@@ -915,6 +933,8 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
 
   let checkinCalled = 0;
   let claimedTask = '';
+  let purchaseSubCalls = [];
+  let purchasePackCalls = [];
   const activitiesState = {
     tasks: [
       { code: 'profile_complete', group: 'onboarding', title: '完善顾问名片', description: '填写姓名、头衔与联系方式并保存名片', points: 200, progress: 1, target: 1, completed: true, claimed: false, claimable: true, claimedAt: 0 },
@@ -947,6 +967,17 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
       });
     },
     getMyPacks: () => Promise.resolve({ owned: [], joined: [] }),
+    purchaseSubscription: (planCode) => {
+      purchaseSubCalls.push(planCode);
+      return Promise.resolve({ snapshot: Object.assign({}, snap, { user: { agentCode: 'CN99001', pointsBalance: 4500 } }) });
+    },
+    purchasePack: (packCode, label, perMemberLimit) => {
+      purchasePackCalls.push({ packCode, label, perMemberLimit });
+      return Promise.resolve({
+        pack: { id: 'pk_1', shareCode: 'WSPK-TEST-001' },
+        snapshot: Object.assign({}, snap, { user: { agentCode: 'CN99001', pointsBalance: 7500 } }),
+      });
+    },
     getReferralSummary: () => Promise.resolve({ records: [], rewardConfig: { inviter: 1000, invitee: 1000, bindInviter: 500, activateInviter: 500 } }),
     dailyCheckin: (opts) => {
       checkinCalled += 1;
@@ -1018,6 +1049,33 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
     claimBtn.click();
     await new Promise(r => setTimeout(r, 20));
     assert.equal(claimedTask, 'profile_complete', 'clicking claim button must invoke claimActivity');
+
+    // 验证微信直付全部为金色按钮，积分兑换足额绿色可用 / 不足灰色不可点 + 二次确认
+    assert.ok(styleEl && styleEl.textContent.includes('.ws-ac-btn-disabled'), 'disabled gray button style must exist');
+    assert.equal(modal.innerHTML.includes('ws-ac-btn-gold ws-ac-btn-sm ws-ac-direct-pay'), true, 'subscription direct pay must use gold button');
+    assert.equal(modal.innerHTML.includes('ws-ac-btn-gold ws-ac-btn-xs ws-ac-direct-pay'), true, 'pack direct pay must use gold button');
+    const pack1Btn = modal.querySelectorAll('.ws-ac-buy-pack').find(b => b.getAttribute('data-pack') === 'pack_1');
+    const pack10Btn = modal.querySelectorAll('.ws-ac-buy-pack').find(b => b.getAttribute('data-pack') === 'pack_10');
+    const pack30Btn = modal.querySelectorAll('.ws-ac-buy-pack').find(b => b.getAttribute('data-pack') === 'pack_30');
+    const pack100Btn = modal.querySelectorAll('.ws-ac-buy-pack').find(b => b.getAttribute('data-pack') === 'pack_100');
+    assert.ok(pack1Btn && pack1Btn.classList.contains('ws-ac-btn-green') && !pack1Btn.disabled, 'affordable pack_1 must be green enabled');
+    assert.ok(pack10Btn && pack10Btn.classList.contains('ws-ac-btn-green') && !pack10Btn.disabled, 'affordable pack_10 must be green enabled');
+    assert.ok(pack30Btn && pack30Btn.classList.contains('ws-ac-btn-disabled') && pack30Btn.disabled, 'unaffordable pack_30 must be gray disabled');
+    assert.ok(pack100Btn && pack100Btn.classList.contains('ws-ac-btn-disabled') && pack100Btn.disabled, 'unaffordable pack_100 must be gray disabled');
+
+    // 二次确认：点击 pack_1 弹窗但不立刻下单；取消不下单；确认后才调用 purchasePack
+    pack1Btn.click();
+    assert.ok(modal.innerHTML.includes('wsAcConfirmDialog') && modal.innerHTML.includes('确认使用积分兑换'), 'clicking points redeem must open confirmation dialog');
+    assert.equal(purchasePackCalls.length, 0, 'must not purchase before confirmation');
+    modal.querySelector('#wsAcConfirmCancelBtn').click();
+    assert.equal(modal.innerHTML.includes('wsAcConfirmDialog'), false, 'cancel must dismiss confirm dialog');
+    assert.equal(purchasePackCalls.length, 0, 'cancel must not trigger purchase');
+    modal.querySelectorAll('.ws-ac-buy-pack').find(b => b.getAttribute('data-pack') === 'pack_1').click();
+    modal.querySelector('#wsAcConfirmOkBtn').click();
+    await new Promise(r => setTimeout(r, 20));
+    assert.equal(purchasePackCalls.length, 1, 'confirm must invoke purchasePack once');
+    assert.equal(purchasePackCalls[0].packCode, 'pack_1');
+    assert.equal(modal.innerHTML.includes('wsAcConfirmDialog'), false, 'confirm dialog must close after purchase');
 
     modal.querySelectorAll('.ws-ac-cycle-btn').find(b => b.getAttribute('data-cycle') === 'yearly').click();
     assert.ok(modal.innerHTML.includes('basic_yearly') && modal.innerHTML.includes('pro_yearly'), 'yearly plans must show after toggle');

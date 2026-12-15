@@ -23,6 +23,7 @@
     loggingIn: false,
     loginStatus: null,
     profileStatus: null,
+    pendingConfirm: null,
     toastTimer: null,
     loadSeq: 0
   };
@@ -102,7 +103,7 @@
     style.id = STYLE_ID;
     style.textContent = [
       '.ws-ac-overlay{position:fixed;inset:0;z-index:2147483000;background:rgba(15,23,42,.58);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:18px;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;}',
-      '.ws-ac-dialog{width:min(940px,96vw);max-height:90vh;background:#fff;border-radius:16px;box-shadow:0 24px 64px rgba(15,23,42,.28);display:flex;flex-direction:column;overflow:hidden;color:#1e293b;}',
+      '.ws-ac-dialog{position:relative;width:min(940px,96vw);max-height:90vh;background:#fff;border-radius:16px;box-shadow:0 24px 64px rgba(15,23,42,.28);display:flex;flex-direction:column;overflow:hidden;color:#1e293b;}',
       '.ws-ac-header{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;background:linear-gradient(135deg,#8A0A2E 0%,#D31145 100%);color:#fff;gap:12px;}',
       '.ws-ac-title-wrap{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}',
       '.ws-ac-title{font-size:17px;font-weight:800;letter-spacing:.3px;}',
@@ -136,6 +137,13 @@
       '.ws-ac-btn-primary:hover{background:#b80c38;}',
       '.ws-ac-btn-ghost{background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;}',
       '.ws-ac-btn-green{background:#059669;color:#fff;}',
+      '.ws-ac-btn-disabled,.ws-ac-btn:disabled{background:#e2e8f0 !important;color:#94a3b8 !important;border:1px solid #cbd5e1 !important;cursor:not-allowed;box-shadow:none !important;filter:none !important;}',
+      '.ws-ac-confirm-backdrop{position:absolute;inset:0;z-index:20;background:rgba(15,23,42,.48);backdrop-filter:blur(2px);display:flex;align-items:center;justify-content:center;padding:16px;}',
+      '.ws-ac-confirm-box{width:min(390px,92%);background:#fff;border-radius:14px;padding:18px 20px;box-shadow:0 20px 48px rgba(15,23,42,.28);border:1px solid #e2e8f0;display:flex;flex-direction:column;gap:12px;}',
+      '.ws-ac-confirm-title{font-size:15px;font-weight:800;color:#0f172a;}',
+      '.ws-ac-confirm-summary{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:5px;font-size:12.5px;color:#334155;}',
+      '.ws-ac-confirm-row{display:flex;align-items:center;justify-content:space-between;gap:8px;}',
+      '.ws-ac-confirm-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:2px;}',
       '.ws-ac-btn-sm{padding:5px 10px;font-size:12px;border-radius:6px;}',
       '.ws-ac-btn-xs{padding:4px 8px;font-size:11.5px;border-radius:6px;white-space:nowrap;}',
       '.ws-ac-kpi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px;}',
@@ -234,6 +242,7 @@
     stopOrderPolling();
     uiState.open = false;
     uiState.profileStatus = null;
+    uiState.pendingConfirm = null;
     if (uiState.toastTimer) {
       clearTimeout(uiState.toastTimer);
       uiState.toastTimer = null;
@@ -637,6 +646,15 @@
     var directPacks = packDefs.filter(function (pk) { return Number(pk.amountFen || 0) > 0; });
     var pointsOnlyPacks = packDefs.filter(function (pk) { return Number(pk.amountFen || 0) <= 0; });
     var recharges = catItems.filter(function (i) { return i.category === 'recharge'; });
+    var userPoints = Number((snap && snap.user && snap.user.pointsBalance) || 0);
+
+    function renderPointsRedeemBtn(pointsPrice, sizeCls, roleCls, extraAttr, label, itemName) {
+      var price = Math.max(0, Number(pointsPrice || 0));
+      var affordable = userPoints >= price;
+      var colorCls = affordable ? 'ws-ac-btn-green' : 'ws-ac-btn-disabled';
+      var disabledAttr = affordable ? '' : (' disabled title="积分不足，还差 ' + Math.max(0, price - userPoints).toLocaleString() + ' 积分"');
+      return '<button type="button" class="ws-ac-btn ' + colorCls + ' ' + sizeCls + ' ' + roleCls + '" ' + extraAttr + ' data-name="' + esc(itemName) + '" data-points="' + price + '"' + disabledAttr + '>' + label + '</button>';
+    }
 
     var plansHtml = subs.map(function (plan) {
       var isChampion = plan.tier === 'pro';
@@ -649,7 +667,6 @@
       var planCardCls = 'ws-ac-plan ' + (isChampion ? 'is-champion is-featured' : 'is-elite');
       var tierPillHtml = '<span class="ws-ac-tier-pill ' + (isChampion ? 'is-champion' : 'is-elite') + '">' + (isChampion ? '👑 销冠会员' : '✦ 精英会员') + '</span>';
       var priceColor = isChampion ? '#b45309' : '#047857';
-      var directBtnCls = isChampion ? 'ws-ac-btn ws-ac-btn-gold ws-ac-btn-sm ws-ac-direct-pay' : 'ws-ac-btn ws-ac-btn-green ws-ac-btn-sm ws-ac-direct-pay';
       return [
         '<div class="' + planCardCls + '">',
         '<div>',
@@ -665,8 +682,8 @@
         '<div class="ws-ac-muted" style="font-size:11.5px;">或 ' + pointsPrice.toLocaleString() + ' 积分兑换</div>',
         '</div>',
         '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">',
-        '<button type="button" class="' + directBtnCls + '" data-pkg="' + esc(plan.code) + '">微信直付 ¥' + directYuan + '</button>',
-        '<button type="button" class="ws-ac-btn ws-ac-btn-ghost ws-ac-btn-sm ws-ac-buy-sub" data-plan="' + esc(plan.code) + '">积分开通</button>',
+        '<button type="button" class="ws-ac-btn ws-ac-btn-gold ws-ac-btn-sm ws-ac-direct-pay" data-pkg="' + esc(plan.code) + '">微信直付 ¥' + directYuan + '</button>',
+        renderPointsRedeemBtn(pointsPrice, 'ws-ac-btn-sm', 'ws-ac-buy-sub', 'data-plan="' + esc(plan.code) + '"', '积分开通', plan.name),
         '</div>',
         '</div>',
         '</div>'
@@ -693,7 +710,7 @@
         '<div style="display:flex;flex-direction:column;gap:6px;margin-top:8px;">',
         items.map(function (item) {
           var isSubItem = item.category === 'subscription';
-          var btnCls = isSubItem ? 'ws-ac-btn ws-ac-btn-primary ws-ac-btn-xs ws-ac-buy-sub' : 'ws-ac-btn ws-ac-btn-primary ws-ac-btn-xs ws-ac-buy-pack';
+          var roleCls = isSubItem ? 'ws-ac-buy-sub' : 'ws-ac-buy-pack';
           var btnAttr = isSubItem ? ('data-plan="' + esc(item.code) + '"') : ('data-pack="' + esc(item.code) + '"');
           return [
             '<div class="ws-ac-sku is-promo-emerald" style="flex-direction:row;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;">',
@@ -703,7 +720,7 @@
             '</div>',
             '<div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">',
             '<strong style="font-size:13px;color:#047857;">' + Number(item.pointsPrice || 0).toLocaleString() + ' 积分</strong>',
-            '<button type="button" class="' + btnCls + '" ' + btnAttr + '>积分兑换</button>',
+            renderPointsRedeemBtn(item.pointsPrice, 'ws-ac-btn-xs', roleCls, btnAttr, '积分兑换', item.name),
             '</div>',
             '</div>'
           ].join('');
@@ -745,8 +762,8 @@
         '<div class="ws-ac-sku-foot is-stacked">',
         '<div class="ws-ac-sku-price-row"><strong class="ws-ac-sku-price">¥' + directYuan + '</strong><span class="ws-ac-muted" style="font-size:11.5px;white-space:nowrap;">或 ' + Number(pk.pointsPrice || 0).toLocaleString() + ' 积分</span></div>',
         '<div class="ws-ac-sku-actions is-grid-2">',
-        '<button type="button" class="ws-ac-btn ws-ac-btn-green ws-ac-btn-xs ws-ac-direct-pay" data-pkg="' + esc(pk.code) + '" data-kind="pack">微信直付 ¥' + directYuan + '</button>',
-        '<button type="button" class="ws-ac-btn ws-ac-btn-ghost ws-ac-btn-xs ws-ac-buy-pack" data-pack="' + esc(pk.code) + '">积分兑换</button>',
+        '<button type="button" class="ws-ac-btn ws-ac-btn-gold ws-ac-btn-xs ws-ac-direct-pay" data-pkg="' + esc(pk.code) + '" data-kind="pack">微信直付 ¥' + directYuan + '</button>',
+        renderPointsRedeemBtn(pk.pointsPrice, 'ws-ac-btn-xs', 'ws-ac-buy-pack', 'data-pack="' + esc(pk.code) + '"', '积分兑换', pk.name),
         '</div>',
         '</div></div>'
       ].join('');
@@ -914,6 +931,31 @@
     ].join('');
   }
 
+  function renderPendingConfirmHtml(snap) {
+    var pending = uiState.pendingConfirm;
+    if (!pending) return '';
+    var balance = Number((snap && snap.user && snap.user.pointsBalance) || 0);
+    var cost = Math.max(0, Number(pending.points || 0));
+    var afterBalance = Math.max(0, balance - cost);
+    return [
+      '<div id="wsAcConfirmDialog" class="ws-ac-confirm-backdrop" role="alertdialog" aria-modal="true" aria-label="确认积分兑换">',
+      '<div class="ws-ac-confirm-box">',
+      '<div class="ws-ac-confirm-title">确认使用积分兑换？</div>',
+      '<div class="ws-ac-confirm-summary">',
+      '<div class="ws-ac-confirm-row"><span>兑换项目</span><strong>' + esc(pending.name || pending.code) + '</strong></div>',
+      '<div class="ws-ac-confirm-row"><span>消耗积分</span><strong style="color:#D31145;">-' + cost.toLocaleString() + ' 积分</strong></div>',
+      '<div class="ws-ac-confirm-row"><span>当前余额</span><span>' + balance.toLocaleString() + ' 积分</span></div>',
+      '<div class="ws-ac-confirm-row"><span>兑换后结余</span><strong style="color:#059669;">' + afterBalance.toLocaleString() + ' 积分</strong></div>',
+      '</div>',
+      '<div class="ws-ac-confirm-actions">',
+      '<button type="button" id="wsAcConfirmCancelBtn" class="ws-ac-btn ws-ac-btn-ghost ws-ac-btn-sm">取消</button>',
+      '<button type="button" id="wsAcConfirmOkBtn" class="ws-ac-btn ws-ac-btn-green ws-ac-btn-sm">确认兑换</button>',
+      '</div>',
+      '</div>',
+      '</div>'
+    ].join('');
+  }
+
   function renderModal() {
     if (typeof document === 'undefined' || !uiState.open) return;
     ensureStyles();
@@ -963,6 +1005,7 @@
         return '<button type="button" class="ws-ac-tab' + (t.id === uiState.activeTab ? ' active' : '') + '" data-tab="' + t.id + '">' + t.label + '</button>';
       }).join('') + '</div>',
       '<div class="ws-ac-body">' + bodyHtml + '</div>',
+      renderPendingConfirmHtml(snap),
       '</div>'
     ].join('');
 
@@ -988,6 +1031,7 @@
         uiState.activeTab = nextTab;
         uiState.loginStatus = null;
         uiState.profileStatus = null;
+        uiState.pendingConfirm = null;
         renderModal();
         var seq = ++uiState.loadSeq;
         ensureLoadedData().then(function () {
@@ -1198,26 +1242,56 @@
 
     overlay.querySelectorAll('.ws-ac-buy-sub').forEach(function (btn) {
       btn.addEventListener('click', function () {
+        if (btn.disabled) return;
         var plan = btn.getAttribute('data-plan');
-        btn.disabled = true;
-        client.purchaseSubscription(plan).then(function (res) {
+        var name = btn.getAttribute('data-name') || plan;
+        var points = Number(btn.getAttribute('data-points') || 0);
+        uiState.pendingConfirm = { kind: 'subscription', code: plan, name: name, points: points };
+        renderModal();
+      });
+    });
+
+    var confirmCancelBtn = overlay.querySelector('#wsAcConfirmCancelBtn');
+    if (confirmCancelBtn) {
+      confirmCancelBtn.addEventListener('click', function () {
+        uiState.pendingConfirm = null;
+        renderModal();
+      });
+    }
+
+    var confirmOkBtn = overlay.querySelector('#wsAcConfirmOkBtn');
+    if (confirmOkBtn && client && uiState.pendingConfirm) {
+      confirmOkBtn.addEventListener('click', function () {
+        var pending = uiState.pendingConfirm;
+        confirmOkBtn.disabled = true;
+        var reqPromise = pending.kind === 'subscription'
+          ? client.purchaseSubscription(pending.code)
+          : client.purchasePack(pending.code, '', null);
+        reqPromise.then(function (res) {
+          uiState.pendingConfirm = null;
           uiState.snapshot = res.snapshot;
-          toast('订阅开通成功！', 'success');
-          renderModal();
-        }).catch(function (err) {
-          btn.disabled = false;
+          if (pending.kind === 'subscription') {
+            toast('订阅开通成功！', 'success');
+          } else {
+            toast('补充包购买成功！共享券码：' + (res.pack ? res.pack.shareCode : ''), 'success');
+          }
+          return ensureLoadedData();
+        }).then(renderModal).catch(function (err) {
+          confirmOkBtn.disabled = false;
           if (err && err.code === 'INSUFFICIENT_POINTS') {
+            uiState.pendingConfirm = null;
             toast('积分不足，请先在下方充值积分或参与活动领分', 'error');
+            renderModal();
             var rechargeBox = overlay.querySelector('#wsAcRechargeBlock');
             if (rechargeBox && typeof rechargeBox.scrollIntoView === 'function') {
               try { rechargeBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
             }
           } else {
-            toast((err && err.message) || '开通失败', 'error');
+            toast((err && err.message) || '兑换失败', 'error');
           }
         });
       });
-    });
+    }
 
     function startWechatOrderFlow(btn, pkg, opts) {
       btn.disabled = true;
@@ -1330,16 +1404,12 @@
 
     overlay.querySelectorAll('.ws-ac-buy-pack').forEach(function (btn) {
       btn.addEventListener('click', function () {
+        if (btn.disabled) return;
         var packCode = btn.getAttribute('data-pack');
-        btn.disabled = true;
-        client.purchasePack(packCode, '', null).then(function (res) {
-          uiState.snapshot = res.snapshot;
-          toast('补充包购买成功！共享券码：' + res.pack.shareCode, 'success');
-          return ensureLoadedData();
-        }).then(renderModal).catch(function (err) {
-          btn.disabled = false;
-          toast(err.message || '购买失败', 'error');
-        });
+        var name = btn.getAttribute('data-name') || packCode;
+        var points = Number(btn.getAttribute('data-points') || 0);
+        uiState.pendingConfirm = { kind: 'pack', code: packCode, name: name, points: points };
+        renderModal();
       });
     });
 
