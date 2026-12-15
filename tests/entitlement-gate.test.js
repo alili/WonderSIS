@@ -1005,6 +1005,8 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
     assert.ok(modal.innerHTML.includes('直付省 ¥6') && modal.innerHTML.includes('直付省 ¥15'), 'monthly direct pay savings anchor must display');
     const styleEl = doc.getElementById('wsAccountCenterStyles');
     assert.ok(styleEl && styleEl.textContent.includes('.ws-ac-tab{display:inline-flex;align-items:center;justify-content:center;'), 'tab text must be vertically centered');
+    assert.ok(styleEl && styleEl.textContent.includes('.ws-ac-sku-actions.is-grid-2'), 'pack action grid style must exist to prevent button overflow');
+    assert.ok(modal.innerHTML.includes('ws-ac-sku-foot is-stacked') && modal.innerHTML.includes('ws-ac-sku-actions is-grid-2'), 'pack cards must stack price and 2-col actions');
     assert.equal(modal.querySelector('#wsAcCheckinBtn'), null, 'manual checkin button must be removed');
     assert.ok(modal.innerHTML.includes('ws-ac-kpi-row is-compact'), 'subscription tab must render compact KPI summary row');
     assert.ok(modal.innerHTML.includes('今日生成建议书 +50 积分'), 'proposal checkin status pill must render');
