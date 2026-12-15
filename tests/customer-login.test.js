@@ -454,6 +454,12 @@ test('CreationEnhancer auto-fills adult/child quick proposal client info on step
 
     const mainContain = createMockElement('div', { classes: ['main_contain'] });
     const body = createMockElement('body');
+    body.removeChild = (child) => {
+      const idx = body.children.indexOf(child);
+      if (idx >= 0) body.children.splice(idx, 1);
+      if (child) child.parentNode = null;
+      return child;
+    };
     body.appendChild(mainContain);
 
     global.document = {
@@ -539,4 +545,82 @@ test('wondersis-theme.css elevates applicant card and activity dropdown above in
   assert.ok(css.includes('.man_news.ws-card-applicant') && css.includes('z-index: 30 !important;'));
   assert.ok(css.includes('.man_news.ws-card-insured') && css.includes('z-index: 20 !important;'));
   assert.ok(css.includes('.customer_act_content') && css.includes('overflow: visible !important;') && css.includes('z-index: 120 !important;'));
+});
+
+test('CreationEnhancer replaces Mobiscroll with calendar view DOB picker while supporting manual input', () => {
+  assert.deepEqual(CreationEnhancer._parseFlexibleBirthDate('19920608'), {
+    year: 1992,
+    month: 6,
+    day: 8,
+    iso: '1992-06-08'
+  });
+  assert.deepEqual(CreationEnhancer._parseFlexibleBirthDate('1995/3/9'), {
+    year: 1995,
+    month: 3,
+    day: 9,
+    iso: '1995-03-09'
+  });
+  assert.equal(CreationEnhancer._parseFlexibleBirthDate('2099-01-01'), null, 'future date must be rejected');
+  assert.equal(CreationEnhancer._parseFlexibleBirthDate('1995-02-30'), null, 'invalid calendar day must be rejected');
+
+  const origDocument = global.document;
+  const origEvent = global.Event;
+  try {
+    global.Event = class MockEvent {
+      constructor(type, opts = {}) {
+        this.type = type;
+        this.bubbles = Boolean(opts.bubbles);
+      }
+    };
+    const body = createMockElement('body');
+    body.removeChild = (child) => {
+      const idx = body.children.indexOf(child);
+      if (idx >= 0) body.children.splice(idx, 1);
+      if (child) child.parentNode = null;
+      return child;
+    };
+    const dobInput = createMockElement('input', { id: 'test1', attrs: { readonly: 'readonly' } });
+    dobInput.readOnly = true;
+    const ageInput = createMockElement('input', { id: 'userAgeId' });
+    const td = createMockElement('td');
+    td.appendChild(dobInput);
+    td.appendChild(ageInput);
+    body.appendChild(td);
+
+    global.document = {
+      body,
+      createElement: (tag) => createMockElement(tag),
+      createTextNode: (txt) => ({ nodeType: 3, nodeValue: String(txt || '') }),
+      getElementById: (id) => {
+        if (id === 'test1') return dobInput;
+        if (id === 'userAgeId') return ageInput;
+        if (id === 'wsDobCalendarPopover') return body.children.find((c) => c.id === 'wsDobCalendarPopover') || null;
+        return null;
+      },
+      addEventListener: () => {}
+    };
+
+    CreationEnhancer._initDobCalendarPickers();
+    assert.equal(dobInput.readOnly, false, 'readonly must be removed so user can type directly');
+    assert.equal(dobInput.getAttribute('readonly'), null);
+
+    // Manual input triggers age sync and blur formats YYYY-MM-DD
+    dobInput.value = '19920608';
+    dobInput.dispatchEvent({ type: 'input' });
+    assert.ok(Number(ageInput.value) >= 30, 'age must update from typed birthday');
+    dobInput.dispatchEvent({ type: 'blur' });
+    assert.equal(dobInput.value, '1992-06-08', 'blur must normalize typed birthday to YYYY-MM-DD');
+
+    // Opening calendar mounts #wsDobCalendarPopover with days & year selector
+    CreationEnhancer._openDobCalendarFor(dobInput, ageInput);
+    const pop = global.document.getElementById('wsDobCalendarPopover');
+    assert.ok(pop, 'calendar popover must mount');
+    assert.ok(pop.querySelectorAll('.ws-cal-day').length >= 28, 'calendar must render day grid');
+    assert.ok(pop.querySelector('.ws-cal-select'), 'calendar must render year/month selectors');
+    CreationEnhancer._closeDobCalendar();
+    assert.equal(global.document.getElementById('wsDobCalendarPopover'), null);
+  } finally {
+    global.document = origDocument;
+    global.Event = origEvent;
+  }
 });

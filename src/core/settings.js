@@ -258,7 +258,12 @@
   function showToast(message, type) {
     if (typeof document === 'undefined' || !document.body) return;
     var existing = document.getElementById('ws-global-toast');
-    if (existing) existing.remove();
+    if (existing) {
+      if (typeof existing.remove === 'function') existing.remove();
+      else if (existing.parentNode && typeof existing.parentNode.removeChild === 'function') {
+        existing.parentNode.removeChild(existing);
+      }
+    }
     if (toastTimer) clearTimeout(toastTimer);
 
     var toast = createEl('div', {

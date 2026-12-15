@@ -4015,6 +4015,212 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news #test2 {
   flex: 1 1 0 !important;
   width: auto !important;
   min-width: 112px !important;
+  cursor: text !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news .ws-dob-cal-btn {
+  flex: 0 0 32px !important;
+  width: 32px !important;
+  height: 32px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 1px solid var(--ws-border) !important;
+  border-radius: 7px !important;
+  background: var(--ws-surface-subtle) !important;
+  color: var(--ws-text) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  font-size: 14px !important;
+  line-height: 1 !important;
+  transition: all 0.14s ease;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news .ws-dob-cal-btn:hover {
+  border-color: var(--ws-crimson-border) !important;
+  background: var(--ws-crimson-soft) !important;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .mbsc-mobiscroll {
+  display: none !important;
+}
+
+html.ws-enabled.ws-theme-on .ws-cal-popover {
+  position: fixed;
+  width: 292px;
+  padding: 12px;
+  background: var(--ws-surface, #FFFFFF);
+  border: 1px solid var(--ws-border, #E6E4E0);
+  border-radius: 14px;
+  box-shadow: var(--ws-shadow-md, 0 12px 28px rgba(20, 24, 33, 0.14));
+  z-index: 220;
+  box-sizing: border-box;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  user-select: none;
+}
+
+html.ws-enabled.ws-theme-on .ws-cal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+html.ws-enabled.ws-theme-on .ws-cal-nav {
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--ws-border, #E6E4E0);
+  border-radius: 8px;
+  background: var(--ws-surface-subtle, #FAF9F7);
+  color: var(--ws-text, #141821);
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+html.ws-enabled.ws-theme-on .ws-cal-nav:hover {
+  border-color: var(--ws-crimson-border, #F3C4CC);
+  color: var(--ws-crimson, #C8102E);
+}
+
+html.ws-enabled.ws-theme-on .ws-cal-selects {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+html.ws-enabled.ws-theme-on .ws-cal-select {
+  height: 28px;
+  padding: 0 4px;
+  border: 1px solid var(--ws-border, #E6E4E0);
+  border-radius: 7px;
+  background: #FFFFFF;
+  color: var(--ws-text, #141821);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+html.ws-enabled.ws-theme-on .ws-cal-mode-btn {
+  height: 28px;
+  padding: 0 7px;
+  border: 1px solid var(--ws-crimson-border, #F3C4CC);
+  border-radius: 7px;
+  background: var(--ws-crimson-soft, #FFF5F6);
+  color: var(--ws-crimson, #C8102E);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+html.ws-enabled.ws-theme-on .ws-cal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ws-muted, #6B7280);
+  margin-bottom: 4px;
+}
+
+html.ws-enabled.ws-theme-on .ws-cal-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+}
+
+html.ws-enabled.ws-theme-on .ws-cal-day {
+  height: 32px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ws-text, #141821);
+  font-size: 12.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+html.ws-enabled.ws-theme-on .ws-cal-day:hover:not(.is-disabled):not(.is-selected) {
+  background: var(--ws-surface-tray, #F2F1EE);
+}
+
+html.ws-enabled.ws-theme-on .ws-cal-day.is-today:not(.is-selected) {
+  border-color: var(--ws-crimson-border, #F3C4CC);
+  color: var(--ws-crimson, #C8102E);
+  font-weight: 700;
+}
+
+html.ws-enabled.ws-theme-on .ws-cal-day.is-selected {
+  background: var(--ws-crimson, #C8102E);
+  color: #FFFFFF;
+  font-weight: 700;
+}
+
+html.ws-enabled.ws-theme-on .ws-cal-day.is-disabled {
+  color: #CBD5E1;
+  cursor: not-allowed;
+}
+
+html.ws-enabled.ws-theme-on .ws-cal-year-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 6px 0;
+}
+
+html.ws-enabled.ws-theme-on .ws-cal-year-btn {
+  height: 36px;
+  border: 1px solid var(--ws-border, #E6E4E0);
+  border-radius: 8px;
+  background: var(--ws-surface-subtle, #FAF9F7);
+  color: var(--ws-text, #141821);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+html.ws-enabled.ws-theme-on .ws-cal-year-btn.is-active {
+  background: var(--ws-crimson, #C8102E);
+  border-color: var(--ws-crimson, #C8102E);
+  color: #FFFFFF;
+}
+
+html.ws-enabled.ws-theme-on .ws-cal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--ws-border-subtle, #EEECE8);
+}
+
+html.ws-enabled.ws-theme-on .ws-cal-foot-btn {
+  border: 1px solid var(--ws-border, #E6E4E0);
+  background: var(--ws-surface-subtle, #FAF9F7);
+  color: var(--ws-text-secondary, #525866);
+  border-radius: 7px;
+  padding: 4px 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+html.ws-enabled.ws-theme-on .ws-cal-foot-btn:hover {
+  border-color: var(--ws-crimson-border, #F3C4CC);
+  color: var(--ws-crimson, #C8102E);
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-customer"] .man_news #userAgeId,

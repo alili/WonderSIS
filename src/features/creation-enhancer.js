@@ -120,6 +120,43 @@
     return year + '-' + m + '-' + day;
   }
 
+  function parseFlexibleBirthDate(raw) {
+    var text = String(raw || '').trim();
+    if (!text) return null;
+    var m = text.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
+    if (!m) {
+      m = text.match(/^(\d{4})(\d{2})(\d{2})$/);
+    }
+    if (!m) return null;
+    var year = Number(m[1]);
+    var month = Number(m[2]);
+    var day = Number(m[3]);
+    var now = new Date();
+    var maxYear = now.getFullYear();
+    if (year < 1900 || year > maxYear || month < 1 || month > 12 || day < 1) return null;
+    var daysInMonth = new Date(year, month, 0).getDate();
+    if (day > daysInMonth) return null;
+    var candidate = new Date(year, month - 1, day);
+    var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    if (candidate.getTime() > today.getTime()) return null;
+    return {
+      year: year,
+      month: month,
+      day: day,
+      iso: String(year) + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0')
+    };
+  }
+
+  function computeAgeFromBirthDate(year, month, day) {
+    var now = new Date();
+    var age = now.getFullYear() - year;
+    var mDiff = (now.getMonth() + 1) - month;
+    if (mDiff < 0 || (mDiff === 0 && now.getDate() < day)) {
+      age -= 1;
+    }
+    return Math.max(0, age);
+  }
+
   function syncMyProposalsFilterStates() {
     if (typeof document === 'undefined' || !document) return;
     var filterItems = document.querySelectorAll('ul.my_idea > li');
@@ -2206,6 +2243,377 @@
     return link;
   }
 
+  var dobCalendarState = {
+    popover: null,
+    activeInput: null,
+    activeAgeInput: null,
+    viewYear: new Date().getFullYear() - 30,
+    viewMonth: new Date().getMonth() + 1,
+    mode: 'days', // 'days' | 'years'
+    yearPageStart: Math.floor((new Date().getFullYear() - 30) / 12) * 12,
+    globalBound: false
+  };
+
+  function closeDobCalendar() {
+    if (dobCalendarState.popover && dobCalendarState.popover.parentNode) {
+      dobCalendarState.popover.parentNode.removeChild(dobCalendarState.popover);
+    }
+    dobCalendarState.popover = null;
+    dobCalendarState.activeInput = null;
+    dobCalendarState.activeAgeInput = null;
+  }
+
+  function positionDobCalendar(popover, anchorEl) {
+    if (!popover || !anchorEl || typeof anchorEl.getBoundingClientRect !== 'function') return;
+    var rect = anchorEl.getBoundingClientRect();
+    var vw = (typeof window !== 'undefined' && window.innerWidth) || 1200;
+    var vh = (typeof window !== 'undefined' && window.innerHeight) || 800;
+    var popW = 292;
+    var popH = 326;
+    var margin = 10;
+    var gap = 6;
+    var top = (vh - rect.bottom - margin >= popH + gap || vh - rect.bottom >= rect.top)
+      ? Math.min(rect.bottom + gap, vh - popH - margin)
+      : Math.max(margin, rect.top - popH - gap);
+    top = Math.max(margin, Math.min(top, vh - popH - margin));
+    var left = Math.max(margin, Math.min(rect.left, vw - popW - margin));
+    popover.style.top = Math.round(top) + 'px';
+    popover.style.left = Math.round(left) + 'px';
+  }
+
+  function syncAgeFromDobInput(dobInput, ageInput, parsed) {
+    if (!parsed || !ageInput) return;
+    var age = computeAgeFromBirthDate(parsed.year, parsed.month, parsed.day);
+    setInputValue(ageInput, String(age));
+  }
+
+  function renderDobCalendarContent() {
+    var pop = dobCalendarState.popover;
+    if (!pop || typeof document === 'undefined') return;
+    pop.innerHTML = '';
+
+    var now = new Date();
+    var todayY = now.getFullYear();
+    var todayM = now.getMonth() + 1;
+    var todayD = now.getDate();
+    var selected = parseFlexibleBirthDate(dobCalendarState.activeInput && dobCalendarState.activeInput.value);
+
+    // Header
+    var header = createEl('div', { className: 'ws-cal-header' });
+    var prevBtn = createEl('button', { type: 'button', className: 'ws-cal-nav', textContent: '‹', title: '上一月' });
+    var nextBtn = createEl('button', { type: 'button', className: 'ws-cal-nav', textContent: '›', title: '下一月' });
+
+    var yearSel = createEl('select', { className: 'ws-cal-select', title: '选择年份' });
+    for (var y = todayY; y >= 1920; y--) {
+      var optY = createEl('option', { value: String(y), textContent: y + '年' });
+      if (y === dobCalendarState.viewYear) optY.selected = true;
+      yearSel.appendChild(optY);
+    }
+
+    var monthSel = createEl('select', { className: 'ws-cal-select', title: '选择月份' });
+    for (var m = 1; m <= 12; m++) {
+      var optM = createEl('option', { value: String(m), textContent: m + '月' });
+      if (m === dobCalendarState.viewMonth) optM.selected = true;
+      monthSel.appendChild(optM);
+    }
+
+    var yearGridToggle = createEl('button', {
+      type: 'button',
+      className: 'ws-cal-mode-btn',
+      textContent: dobCalendarState.mode === 'years' ? '返回日历' : '选年份',
+      title: '快速切换出生年份'
+    });
+
+    yearSel.addEventListener('change', function () {
+      dobCalendarState.viewYear = Number(yearSel.value) || todayY;
+      dobCalendarState.mode = 'days';
+      renderDobCalendarContent();
+    });
+    monthSel.addEventListener('change', function () {
+      dobCalendarState.viewMonth = Number(monthSel.value) || 1;
+      dobCalendarState.mode = 'days';
+      renderDobCalendarContent();
+    });
+    prevBtn.addEventListener('click', function () {
+      if (dobCalendarState.mode === 'years') {
+        dobCalendarState.yearPageStart = Math.max(1920, dobCalendarState.yearPageStart - 12);
+      } else {
+        dobCalendarState.viewMonth -= 1;
+        if (dobCalendarState.viewMonth < 1) {
+          dobCalendarState.viewMonth = 12;
+          dobCalendarState.viewYear = Math.max(1900, dobCalendarState.viewYear - 1);
+        }
+      }
+      renderDobCalendarContent();
+    });
+    nextBtn.addEventListener('click', function () {
+      if (dobCalendarState.mode === 'years') {
+        dobCalendarState.yearPageStart = Math.min(todayY - 11, dobCalendarState.yearPageStart + 12);
+      } else {
+        dobCalendarState.viewMonth += 1;
+        if (dobCalendarState.viewMonth > 12) {
+          dobCalendarState.viewMonth = 1;
+          dobCalendarState.viewYear = Math.min(todayY, dobCalendarState.viewYear + 1);
+        }
+      }
+      renderDobCalendarContent();
+    });
+    yearGridToggle.addEventListener('click', function () {
+      if (dobCalendarState.mode === 'years') {
+        dobCalendarState.mode = 'days';
+      } else {
+        dobCalendarState.mode = 'years';
+        dobCalendarState.yearPageStart = Math.max(1920, Math.min(todayY - 11, Math.floor(dobCalendarState.viewYear / 12) * 12));
+      }
+      renderDobCalendarContent();
+    });
+
+    header.appendChild(prevBtn);
+    header.appendChild(createEl('div', { className: 'ws-cal-selects' }, [yearSel, monthSel, yearGridToggle]));
+    header.appendChild(nextBtn);
+    pop.appendChild(header);
+
+    if (dobCalendarState.mode === 'years') {
+      var yearGrid = createEl('div', { className: 'ws-cal-year-grid' });
+      var startY = dobCalendarState.yearPageStart;
+      for (var yi = 0; yi < 12; yi++) {
+        var yr = startY + yi;
+        if (yr < 1900 || yr > todayY) continue;
+        (function (targetYear) {
+          var yBtn = createEl('button', {
+            type: 'button',
+            className: 'ws-cal-year-btn' + (targetYear === dobCalendarState.viewYear ? ' is-active' : ''),
+            textContent: String(targetYear)
+          });
+          yBtn.addEventListener('click', function () {
+            dobCalendarState.viewYear = targetYear;
+            dobCalendarState.mode = 'days';
+            renderDobCalendarContent();
+          });
+          yearGrid.appendChild(yBtn);
+        })(yr);
+      }
+      pop.appendChild(yearGrid);
+    } else {
+      var weekdays = createEl('div', { className: 'ws-cal-weekdays' });
+      ['一', '二', '三', '四', '五', '六', '日'].forEach(function (wd) {
+        weekdays.appendChild(createEl('span', { textContent: wd }));
+      });
+      pop.appendChild(weekdays);
+
+      var daysGrid = createEl('div', { className: 'ws-cal-days' });
+      var vy = dobCalendarState.viewYear;
+      var vm = dobCalendarState.viewMonth;
+      var firstDay = new Date(vy, vm - 1, 1).getDay(); // 0=Sun..6=Sat
+      var leadEmpty = (firstDay + 6) % 7; // Monday-first
+      var totalDays = new Date(vy, vm, 0).getDate();
+
+      for (var eIdx = 0; eIdx < leadEmpty; eIdx++) {
+        daysGrid.appendChild(createEl('span', { className: 'ws-cal-day is-empty' }));
+      }
+
+      for (var d = 1; d <= totalDays; d++) {
+        (function (dayNum) {
+          var isFuture = vy > todayY || (vy === todayY && vm > todayM) || (vy === todayY && vm === todayM && dayNum > todayD);
+          var isSelected = Boolean(selected && selected.year === vy && selected.month === vm && selected.day === dayNum);
+          var isToday = vy === todayY && vm === todayM && dayNum === todayD;
+          var cls = 'ws-cal-day' +
+            (isSelected ? ' is-selected' : '') +
+            (isToday ? ' is-today' : '') +
+            (isFuture ? ' is-disabled' : '');
+          var btn = createEl('button', {
+            type: 'button',
+            className: cls,
+            textContent: String(dayNum)
+          });
+          if (isFuture) {
+            btn.disabled = true;
+          } else {
+            btn.addEventListener('click', function () {
+              var iso = String(vy) + '-' + String(vm).padStart(2, '0') + '-' + String(dayNum).padStart(2, '0');
+              var targetInput = dobCalendarState.activeInput;
+              var targetAge = dobCalendarState.activeAgeInput;
+              if (targetInput) {
+                setInputValue(targetInput, iso);
+                syncAgeFromDobInput(targetInput, targetAge, { year: vy, month: vm, day: dayNum, iso: iso });
+              }
+              closeDobCalendar();
+            });
+          }
+          daysGrid.appendChild(btn);
+        })(d);
+      }
+      pop.appendChild(daysGrid);
+    }
+
+    // Footer shortcuts
+    var footer = createEl('div', { className: 'ws-cal-footer' });
+    var babyBtn = createEl('button', { type: 'button', className: 'ws-cal-foot-btn', textContent: '0岁(1个月前)' });
+    babyBtn.addEventListener('click', function () {
+      var dob0 = computeBirthDate(0);
+      var parsed0 = parseFlexibleBirthDate(dob0);
+      if (dobCalendarState.activeInput) {
+        setInputValue(dobCalendarState.activeInput, dob0);
+        if (parsed0) syncAgeFromDobInput(dobCalendarState.activeInput, dobCalendarState.activeAgeInput, parsed0);
+      }
+      closeDobCalendar();
+    });
+    var closeBtn = createEl('button', { type: 'button', className: 'ws-cal-foot-btn', textContent: '关闭' });
+    closeBtn.addEventListener('click', closeDobCalendar);
+    footer.appendChild(babyBtn);
+    footer.appendChild(closeBtn);
+    pop.appendChild(footer);
+  }
+
+  function openDobCalendarFor(inputEl, ageInputEl) {
+    if (!inputEl || typeof document === 'undefined' || !document.body) return;
+    if (dobCalendarState.popover && dobCalendarState.activeInput === inputEl) {
+      positionDobCalendar(dobCalendarState.popover, inputEl);
+      return;
+    }
+    closeDobCalendar();
+
+    var parsed = parseFlexibleBirthDate(inputEl.value);
+    var now = new Date();
+    if (parsed) {
+      dobCalendarState.viewYear = parsed.year;
+      dobCalendarState.viewMonth = parsed.month;
+    } else {
+      var ageVal = ageInputEl && ageInputEl.value ? Number(ageInputEl.value) : 30;
+      var fallbackYear = Number.isFinite(ageVal) && ageVal >= 0 && ageVal <= 120
+        ? now.getFullYear() - ageVal
+        : now.getFullYear() - 30;
+      dobCalendarState.viewYear = fallbackYear;
+      dobCalendarState.viewMonth = now.getMonth() + 1;
+    }
+    dobCalendarState.mode = 'days';
+    dobCalendarState.activeInput = inputEl;
+    dobCalendarState.activeAgeInput = ageInputEl || null;
+
+    var pop = createEl('div', {
+      id: 'wsDobCalendarPopover',
+      className: 'ws-cal-popover',
+      role: 'dialog',
+      'aria-label': '选择出生日期'
+    });
+    document.body.appendChild(pop);
+    dobCalendarState.popover = pop;
+
+    renderDobCalendarContent();
+    positionDobCalendar(pop, inputEl);
+
+    if (!dobCalendarState.globalBound) {
+      dobCalendarState.globalBound = true;
+      document.addEventListener('mousedown', function (e) {
+        if (!dobCalendarState.popover) return;
+        var t = e && e.target;
+        if (dobCalendarState.popover.contains(t)) return;
+        if (dobCalendarState.activeInput && (t === dobCalendarState.activeInput || (t && t.closest && t.closest('.ws-dob-cal-btn')))) return;
+        closeDobCalendar();
+      }, true);
+      document.addEventListener('keydown', function (e) {
+        if (e && e.key === 'Escape' && dobCalendarState.popover) {
+          closeDobCalendar();
+        }
+      });
+    }
+  }
+
+  function initDobCalendarPickers() {
+    if (typeof document === 'undefined') return;
+    [
+      { dobId: 'test1', ageId: 'userAgeId' },
+      { dobId: 'test2', ageId: 'bbrAgeId' }
+    ].forEach(function (pair) {
+      var dobInput = document.getElementById(pair.dobId);
+      if (!dobInput) return;
+      var ageInput = document.getElementById(pair.ageId);
+
+      // Unlock manual input
+      if (typeof dobInput.removeAttribute === 'function') dobInput.removeAttribute('readonly');
+      dobInput.readOnly = false;
+      if (typeof dobInput.setAttribute === 'function') {
+        dobInput.setAttribute('placeholder', 'yyyy-mm-dd');
+        dobInput.setAttribute('inputmode', 'numeric');
+        dobInput.setAttribute('maxlength', '10');
+        dobInput.setAttribute('autocomplete', 'off');
+      }
+
+      if (dobInput.dataset && dobInput.dataset.wsCalBound === '1') return;
+      if (dobInput.dataset) dobInput.dataset.wsCalBound = '1';
+
+      // Intercept native Mobiscroll wheel triggers on capture phase while keeping input focusable/editable
+      ['click', 'mousedown', 'touchstart'].forEach(function (evName) {
+        dobInput.addEventListener(evName, function (e) {
+          if (e && typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+          openDobCalendarFor(dobInput, ageInput);
+        }, true);
+      });
+      dobInput.addEventListener('focus', function (e) {
+        if (e && typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+      }, true);
+
+      // Manual typing compatibility
+      dobInput.addEventListener('input', function () {
+        var parsed = parseFlexibleBirthDate(dobInput.value);
+        if (!parsed) return;
+        syncAgeFromDobInput(dobInput, ageInput, parsed);
+        if (dobCalendarState.popover && dobCalendarState.activeInput === dobInput) {
+          dobCalendarState.viewYear = parsed.year;
+          dobCalendarState.viewMonth = parsed.month;
+          dobCalendarState.mode = 'days';
+          renderDobCalendarContent();
+        }
+      });
+
+      dobInput.addEventListener('blur', function () {
+        var parsed = parseFlexibleBirthDate(dobInput.value);
+        if (parsed && dobInput.value !== parsed.iso) {
+          setInputValue(dobInput, parsed.iso);
+          syncAgeFromDobInput(dobInput, ageInput, parsed);
+        }
+      });
+
+      dobInput.addEventListener('keydown', function (e) {
+        if (!e) return;
+        if (e.key === 'Enter') {
+          var parsed = parseFlexibleBirthDate(dobInput.value);
+          if (parsed) {
+            setInputValue(dobInput, parsed.iso);
+            syncAgeFromDobInput(dobInput, ageInput, parsed);
+          }
+          closeDobCalendar();
+        } else if (e.key === 'Escape') {
+          closeDobCalendar();
+        }
+      });
+
+      // Add calendar toggle button right after dobInput without changing parentNode
+      var parent = dobInput.parentNode;
+      if (parent && typeof parent.insertBefore === 'function' && (!parent.querySelector || !parent.querySelector('.ws-dob-cal-btn[data-ws-for="' + pair.dobId + '"]'))) {
+        var calBtn = createEl('button', {
+          type: 'button',
+          className: 'ws-dob-cal-btn',
+          'data-ws-for': pair.dobId,
+          title: '打开日历选择生日',
+          'aria-label': '打开日历选择生日'
+        }, [
+          createEl('span', { textContent: '📅', 'aria-hidden': 'true' })
+        ]);
+        calBtn.addEventListener('click', function (e) {
+          if (e && typeof e.preventDefault === 'function') e.preventDefault();
+          if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+          if (dobCalendarState.popover && dobCalendarState.activeInput === dobInput) {
+            closeDobCalendar();
+          } else {
+            openDobCalendarFor(dobInput, ageInput);
+          }
+        });
+        parent.insertBefore(calBtn, dobInput.nextSibling || null);
+      }
+    });
+  }
+
   function enhanceCustomerStep() {
     var container = document.querySelector('.main_contain');
     if (!container) return;
@@ -2222,6 +2630,7 @@
       var td = inp && inp.closest('td');
       if (td) td.classList.add('ws-dob-cell');
     });
+    initDobCalendarPickers();
 
     container.querySelectorAll('.customer_group_content, .customer_act_content').forEach(function (box) {
       var td = box.closest('td');
@@ -6814,7 +7223,11 @@
     _hydrateCustomerProposalCounts: hydrateCustomerProposalCounts,
     _resetMyCustomersCacheForTest: resetMyCustomersCacheForTest,
     _applyQuickProposalOnCustomer: applyQuickProposalOnCustomer,
-    _readPoiQuickProposal: readPoiQuickProposal
+    _readPoiQuickProposal: readPoiQuickProposal,
+    _parseFlexibleBirthDate: parseFlexibleBirthDate,
+    _initDobCalendarPickers: initDobCalendarPickers,
+    _openDobCalendarFor: openDobCalendarFor,
+    _closeDobCalendar: closeDobCalendar
   };
 
   if (typeof root !== 'undefined') {
