@@ -483,7 +483,7 @@ html.ws-enabled.ws-theme-on[data-ws-page="home"] .logo_head {
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="home"] .logo_head::after {
-  content: "友邦中国 · 全面建议书工作台";
+  content: "友邦中国";
   font-size: 12px;
   font-weight: 500;
   color: var(--ws-text-secondary);
@@ -531,17 +531,6 @@ html.ws-enabled.ws-theme-on[data-ws-page="home"] .landing_page .landing_page_con
   margin: 0 auto !important;
   padding: 0 !important;
   box-sizing: border-box !important;
-}
-
-html.ws-enabled.ws-theme-on[data-ws-page="home"] .landing_page .landing_page_cont::before {
-  content: "全面建议书工作台";
-  display: block;
-  font-size: 24px;
-  font-weight: 700;
-  color: var(--ws-text);
-  letter-spacing: -0.3px;
-  margin-bottom: 24px;
-  text-align: center;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="home"] .landing_page .landing_page_cont ul.cle {
