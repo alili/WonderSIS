@@ -371,6 +371,49 @@
     });
   }
 
+  function clearSession() {
+    clearLocalAgentProfileCache();
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.removeItem(SESSION_STORAGE_KEY);
+      }
+    } catch (e) {
+      // ignore
+    }
+
+    try {
+      if (typeof window !== 'undefined' && window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.wsAccountSync) {
+        window.webkit.messageHandlers.wsAccountSync.postMessage({
+          action: 'clear'
+        });
+      }
+    } catch (e) {
+      // ignore
+    }
+
+    var storage = getChromeStorageLocal();
+    if (storage && typeof storage.remove === 'function') {
+      return new Promise(function (resolve) {
+        try {
+          storage.remove(SESSION_STORAGE_KEY, function () {
+            try {
+              if (typeof chrome !== 'undefined' && chrome.runtime) void chrome.runtime.lastError;
+            } catch (e) {}
+            notifySessionListeners(null);
+            resolve();
+          });
+        } catch (err) {
+          notifySessionListeners(null);
+          resolve();
+        }
+      });
+    }
+
+    return Promise.resolve().then(function () {
+      notifySessionListeners(null);
+    });
+  }
+
   function syncProfileToLocalStorage(profile) {
     if (!profile || typeof localStorage === 'undefined') return;
     try {
@@ -1189,6 +1232,16 @@
       return apiRequest('GET', '/api/v1/referrals/summary').then(function (res) {
         if (!res.ok || !res.data || !res.data.ok) throw new Error((res.data && res.data.error) || '获取邀请明细失败');
         return res.data;
+      });
+    },
+    deleteAccount: function () {
+      return apiRequest('DELETE', '/api/v1/account').then(function (res) {
+        if (!res.ok || !res.data || !res.data.ok) {
+          throw new Error((res.data && res.data.error) || '删除账号失败');
+        }
+        return clearSession().then(function () {
+          return res.data;
+        });
       });
     },
     computeFilesFingerprint: computeFilesFingerprint,

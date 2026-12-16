@@ -96,7 +96,6 @@ struct WonderSISApp: App {
 struct ContentView: View {
     @ObservedObject var navModel: AppNavigationModel
     @Binding var settings: WonderSISSettings
-    @StateObject private var updateManager = AppUpdateManager.shared
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -172,67 +171,37 @@ struct ContentView: View {
                 .allowsHitTesting(false)
             }
 
-            if case let .readyToApply(newVersion, _) = updateManager.status,
-               updateManager.bannerDismissedForVersion != newVersion {
-                HStack(spacing: 10) {
-                    Image(systemName: "sparkles")
-                        .foregroundColor(Color(red: 200/255, green: 16/255, blue: 46/255))
-                    Text("WonderSIS 已在线更新至 v\(newVersion)")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(Color(red: 28/255, green: 25/255, blue: 23/255))
-                    Button("立即刷新生效") {
-                        updateManager.bannerDismissedForVersion = newVersion
-                        updateManager.status = .upToDate(version: newVersion)
-                        navModel.reloadAssetsAction?()
-                    }
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundColor(.white)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(Color(red: 200/255, green: 16/255, blue: 46/255))
-                    .cornerRadius(7)
+            if !navModel.showPolicyReview && !navModel.showAccountCenter {
+                HStack(spacing: 6) {
                     Button(action: {
-                        updateManager.bannerDismissedForVersion = newVersion
+                        navModel.policyReviewHasLeftRail = false
+                        navModel.showPolicyReview = true
                     }) {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundColor(.secondary)
+                        Label("保单检视", systemImage: "doc.text.magnifyingglass")
+                    }
+                    Button(action: {
+                        navModel.accountCenterTab = "subscription"
+                        navModel.showAccountCenter = true
+                    }) {
+                        Label("会员中心", systemImage: "crown.fill")
+                    }
+                    Button(action: {
+                        navModel.showSettings = true
+                    }) {
+                        Label("设置", systemImage: "gearshape.fill")
                     }
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundColor(Color(red: 28/255, green: 25/255, blue: 23/255))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
                 .background(.ultraThinMaterial)
-                .cornerRadius(12)
-                .shadow(color: Color.black.opacity(0.12), radius: 8, y: 3)
-                .padding(.top, 12)
-            } else if case let .nativeUpdateRequired(newVersion, installUrl, _) = updateManager.status {
-                HStack(spacing: 10) {
-                    Image(systemName: "arrow.down.app.fill")
-                        .foregroundColor(.orange)
-                    Text("需要安装新版 iPadOS 客户端 v\(newVersion)")
-                        .font(.system(size: 13, weight: .semibold))
-                    if let url = URL(string: installUrl), !installUrl.isEmpty {
-                        Button("前往更新") {
-                            UIApplication.shared.open(url)
-                        }
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundColor(.white)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(Color.orange)
-                        .cornerRadius(7)
-                    }
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                .background(.ultraThinMaterial)
-                .cornerRadius(12)
-                .shadow(color: Color.black.opacity(0.12), radius: 8, y: 3)
-                .padding(.top, 12)
+                .cornerRadius(18)
+                .shadow(color: Color.black.opacity(0.10), radius: 6, y: 2)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                .padding(.top, 10)
+                .padding(.trailing, 14)
             }
-        }
-        .onAppear {
-            updateManager.checkOnLaunchIfEnabled()
         }
         .sheet(isPresented: $navModel.showSettings) {
             SettingsSheet(
@@ -249,6 +218,11 @@ struct ContentView: View {
                     navModel.showSettings = false
                     navModel.policyReviewHasLeftRail = false
                     navModel.showPolicyReview = true
+                },
+                onOpenAccountCenter: {
+                    navModel.showSettings = false
+                    navModel.accountCenterTab = "subscription"
+                    navModel.showAccountCenter = true
                 },
                 onReloadAssets: {
                     navModel.reloadAssetsAction?()

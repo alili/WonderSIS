@@ -1071,3 +1071,33 @@ test('GET /privacy renders WonderSIS privacy policy HTML', async () => {
   assert.equal(res.data.includes('WonderSIS 隐私政策'), true);
   assert.equal(res.data.includes('本系统不上传任何客户隐私信息到服务器'), true);
 });
+
+test('GET /terms renders WonderSIS Terms of Use & subscription rules HTML', async () => {
+  const { req } = createTestHarness();
+  const res = await req('GET', '/terms');
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get('content-type') || '', /text\/html/);
+  assert.equal(res.data.includes('WonderSIS 服务条款与自动续期订阅协议'), true);
+  assert.equal(res.data.includes('¥498 / 年'), true);
+  assert.equal(res.data.includes('/privacy'), true);
+});
+
+test('DELETE /api/v1/account deletes user account and all foreign-key linked data', async () => {
+  const { req } = createTestHarness();
+  const loginRes = await req('POST', '/api/v1/auth/session', {
+    body: { agentCode: 'CNDEL001', companyCode: '020', deviceId: 'dev_del' }
+  });
+  assert.equal(loginRes.status, 200);
+  const tok = loginRes.data.token;
+
+  await req('POST', '/api/v1/points/checkin', { token: tok });
+  await req('POST', '/api/v1/subscriptions/purchase', { body: { planCode: 'basic_monthly' }, token: tok });
+
+  const delRes = await req('DELETE', '/api/v1/account', { token: tok });
+  assert.equal(delRes.status, 200);
+  assert.equal(delRes.data.ok, true);
+  assert.equal(delRes.data.deleted, true);
+
+  const meAfter = await req('GET', '/api/v1/me', { token: tok });
+  assert.equal(meAfter.status, 401);
+});

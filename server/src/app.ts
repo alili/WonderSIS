@@ -39,6 +39,7 @@ import {
 import { renderAdminPageHtml } from './adminHtml.ts';
 import { renderHomePageHtml } from './homeHtml.ts';
 import { renderPrivacyPageHtml } from './privacyHtml.ts';
+import { renderTermsPageHtml } from './termsHtml.ts';
 
 type Variables = {
   userId: string;
@@ -185,6 +186,18 @@ export function createApp() {
 
   app.get('/privacy.html', (c) => {
     return c.html(renderPrivacyPageHtml(), 200, {
+      'Cache-Control': 'public, max-age=300',
+    });
+  });
+
+  app.get('/terms', (c) => {
+    return c.html(renderTermsPageHtml(), 200, {
+      'Cache-Control': 'public, max-age=300',
+    });
+  });
+
+  app.get('/terms.html', (c) => {
+    return c.html(renderTermsPageHtml(), 200, {
       'Cache-Control': 'public, max-age=300',
     });
   });
@@ -1141,6 +1154,53 @@ export function createApp() {
       })),
     });
   });
+
+  // 删除当前账号及所有关联云端数据（符合 App Store 5.1.1(v) 要求）
+  async function handleDeleteAccount(c: Context<{ Bindings: AppEnv; Variables: Variables }>) {
+    const userId = await requireAuth(c);
+    if (!userId) return c.json({ ok: false, error: '未登录或会话已过期' }, 401);
+
+    const userRow = await c.env.DB.prepare(
+      'SELECT id, avatar_key, qrcode_key FROM users WHERE id = ?'
+    )
+      .bind(userId)
+      .first<{ id: string; avatar_key: string; qrcode_key: string }>();
+
+    if (!userRow) {
+      return c.json({ ok: true, deleted: false });
+    }
+
+    if (c.env.ASSETS_BUCKET) {
+      if (userRow.avatar_key) {
+        try { await c.env.ASSETS_BUCKET.delete(userRow.avatar_key); } catch {}
+      }
+      if (userRow.qrcode_key) {
+        try { await c.env.ASSETS_BUCKET.delete(userRow.qrcode_key); } catch {}
+      }
+    }
+
+    await c.env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId).run();
+    await c.env.DB.prepare('DELETE FROM user_activity_claims WHERE user_id = ?').bind(userId).run();
+    await c.env.DB.prepare('DELETE FROM daily_checkins WHERE user_id = ?').bind(userId).run();
+    await c.env.DB.prepare('DELETE FROM poi_usage_logs WHERE user_id = ?').bind(userId).run();
+    await c.env.DB.prepare('DELETE FROM review_pack_members WHERE user_id = ?').bind(userId).run();
+    await c.env.DB.prepare(
+      'DELETE FROM review_pack_members WHERE pack_id IN (SELECT id FROM review_packs WHERE owner_user_id = ?)'
+    ).bind(userId).run();
+    await c.env.DB.prepare('DELETE FROM review_packs WHERE owner_user_id = ?').bind(userId).run();
+    await c.env.DB.prepare('DELETE FROM subscriptions WHERE user_id = ?').bind(userId).run();
+    await c.env.DB.prepare('DELETE FROM points_ledger WHERE user_id = ?').bind(userId).run();
+    await c.env.DB.prepare('DELETE FROM payment_orders WHERE user_id = ?').bind(userId).run();
+    await c.env.DB.prepare('DELETE FROM referral_rewards WHERE inviter_user_id = ? OR invitee_user_id = ?').bind(userId, userId).run();
+    await c.env.DB.prepare('UPDATE recharge_cards SET redeemed_by = NULL WHERE redeemed_by = ?').bind(userId).run();
+    await c.env.DB.prepare('UPDATE users SET invited_by = NULL WHERE invited_by = ?').bind(userId).run();
+    await c.env.DB.prepare('DELETE FROM users WHERE id = ?').bind(userId).run();
+
+    return c.json({ ok: true, deleted: true });
+  }
+
+  app.delete('/api/v1/account', handleDeleteAccount);
+  app.post('/api/v1/account/delete', handleDeleteAccount);
 
   app.get('/api/v1/activities', async (c) => {
     const userId = await requireAuth(c);

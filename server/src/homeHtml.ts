@@ -946,7 +946,7 @@ export function renderHomePageHtml(): string {
   <footer class="footer">
     <div class="container footer-inner">
       <div>
-        <strong style="color:var(--obsidian);">WonderSIS</strong> · 友邦 NewSIS 计划书增强与保单检视工作台 · <a href="/privacy" style="color:var(--crimson);font-weight:700;">隐私政策</a>
+        <strong style="color:var(--obsidian);">WonderSIS</strong> · 友邦 NewSIS 计划书增强与保单检视工作台 · <a href="/privacy" style="color:var(--crimson);font-weight:700;">隐私政策</a> · <a href="/terms" style="color:var(--crimson);font-weight:700;">使用条款</a>
         <div style="margin-top:6px;">所有测算数据与展示内容仅供专业交流学习参考，正式投保与利益演示请以保险公司官方计划书及合同为准。</div>
       </div>
       <div class="footer-privacy">

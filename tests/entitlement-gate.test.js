@@ -1523,3 +1523,60 @@ test('AccountClient & AccountCenter use Apple IAP bridge on iPadOS when wsAppleI
     global.fetch = prevFetch;
   }
 });
+
+test('AccountClient.deleteAccount calls DELETE /api/v1/account and clears session & native cache', async () => {
+  const prevWin = global.window;
+  const prevFetch = global.fetch;
+  const prevLocal = global.localStorage;
+  const storageMap = new Map();
+  global.localStorage = {
+    getItem: (k) => (storageMap.has(k) ? storageMap.get(k) : null),
+    setItem: (k, v) => storageMap.set(k, String(v)),
+    removeItem: (k) => storageMap.delete(k)
+  };
+  const syncCalls = [];
+  global.window = {
+    webkit: {
+      messageHandlers: {
+        wsAccountSync: { postMessage: (msg) => syncCalls.push(msg) }
+      }
+    }
+  };
+  const fetchCalls = [];
+  global.fetch = async (url, init) => {
+    fetchCalls.push({ url, method: init && init.method });
+    return {
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({ ok: true, deleted: true })
+    };
+  };
+
+  try {
+    delete require.cache[require.resolve('../src/core/account-client')];
+    const AccountClient = require('../src/core/account-client');
+    await AccountClient.saveSession({ token: 'tok_del', agentCode: 'CN999', snapshot: { user: { agentCode: 'CN999' } } });
+    assert.ok(storageMap.has(AccountClient.SESSION_STORAGE_KEY));
+
+    const res = await AccountClient.deleteAccount();
+    assert.equal(res.ok, true);
+    assert.equal(fetchCalls[0].method, 'DELETE');
+    assert.ok(fetchCalls[0].url.endsWith('/api/v1/account'));
+    assert.equal(storageMap.has(AccountClient.SESSION_STORAGE_KEY), false);
+    assert.ok(syncCalls.some((m) => m.action === 'clear'));
+  } finally {
+    global.window = prevWin;
+    global.fetch = prevFetch;
+    global.localStorage = prevLocal;
+  }
+});
+
+test('AccountCenter in Apple IAP mode includes legal links and account deletion entry without third-party recharge wording', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const code = fs.readFileSync(path.join(__dirname, '../src/features/account-center.js'), 'utf8');
+  assert.ok(code.includes('https://wonder-sis.defu.wang/privacy'));
+  assert.ok(code.includes('https://wonder-sis.defu.wang/terms'));
+  assert.ok(code.includes('wsAcDeleteAccountBtn'));
+  assert.ok(code.includes("pending.kind === 'delete_account'"));
+});

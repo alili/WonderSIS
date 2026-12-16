@@ -259,11 +259,14 @@ struct WebViewContainer: UIViewRepresentable {
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
             if message.name == "wsAccountSync",
                let body = message.body as? [String: Any],
-               let action = body["action"] as? String,
-               action == "save",
-               let sessionObj = body["session"],
-               let jsonData = try? JSONSerialization.data(withJSONObject: sessionObj) {
-                UserDefaults.standard.set(jsonData, forKey: "ws_native_account_session")
+               let action = body["action"] as? String {
+                if action == "save",
+                   let sessionObj = body["session"],
+                   let jsonData = try? JSONSerialization.data(withJSONObject: sessionObj) {
+                    UserDefaults.standard.set(jsonData, forKey: "ws_native_account_session")
+                } else if action == "clear" {
+                    UserDefaults.standard.removeObject(forKey: "ws_native_account_session")
+                }
                 return
             }
 

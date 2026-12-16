@@ -840,7 +840,12 @@
         renderMyInviteCodeCard(snap),
         renderMyReferralsCard(snap),
         renderMyUsingPacksCard(),
-        renderClaimShareCodeCard()
+        renderClaimShareCodeCard(),
+        '<div id="wsAcDeleteAccountCard" class="ws-ac-card" style="border-color:#fecaca;background:#fffafa;">',
+        '<div class="ws-ac-card-title"><span style="color:#b91c1c;">账号与数据管理</span><span class="ws-ac-muted">永久删除云端记录</span></div>',
+        '<p class="ws-ac-muted" style="margin-bottom:10px;">如需注销账号，可一键永久删除您的云端账号档案、积分流水、订阅记录、共享补充包及关联图片资产，操作不可撤销。</p>',
+        '<button type="button" id="wsAcDeleteAccountBtn" class="ws-ac-btn ws-ac-btn-danger ws-ac-btn-sm">删除云端账号与数据</button>',
+        '</div>'
       ].join('') : renderLoginRequiredHtml())
     ].join('');
   }
@@ -1258,6 +1263,17 @@
       '</div>'
     ].join('');
 
+    var iapComplianceHtml = useIap ? [
+      '<div id="wsAcAppleComplianceCard" class="ws-ac-card" style="background:#f8fafc;">',
+      '<div class="ws-ac-card-title"><span>订阅服务说明与法律条款</span><span class="ws-ac-muted">Apple App Store</span></div>',
+      '<p class="ws-ac-muted" style="line-height:1.6;margin-bottom:8px;">确认购买后，费用将从您的 Apple ID 账户扣除。订阅将按所选周期（月付或年付）自动续订，除非您在当前订阅期结束前至少 24 小时在系统「设置」&gt;「Apple ID」&gt;「订阅」中关闭自动续订。</p>',
+      '<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:12.5px;font-weight:600;">',
+      '<a href="https://wonder-sis.defu.wang/privacy" target="_blank" rel="noopener noreferrer" style="color:#0284c7;text-decoration:underline;">隐私政策（Privacy Policy）</a>',
+      '<a href="https://wonder-sis.defu.wang/terms" target="_blank" rel="noopener noreferrer" style="color:#0284c7;text-decoration:underline;">服务条款与自动续订协议（Terms of Use）</a>',
+      '</div>',
+      '</div>'
+    ].join('') : '';
+
     return [
       renderQuotaOrExpiryBanner(snap),
       renderWechatOrderQrBox(),
@@ -1277,7 +1293,8 @@
       '</div>',
       renderTierComparisonCard(snap),
       teamNoticeHtml,
-      renderTeamPacksCatalogBlock(snap)
+      renderTeamPacksCatalogBlock(snap),
+      iapComplianceHtml
     ].join('');
   }
 
@@ -1475,6 +1492,22 @@
   function renderPendingConfirmHtml(snap) {
     var pending = uiState.pendingConfirm;
     if (!pending) return '';
+    if (pending.kind === 'delete_account') {
+      return [
+        '<div id="wsAcConfirmDialog" class="ws-ac-confirm-backdrop" role="alertdialog" aria-modal="true" aria-label="确认删除云端账号">',
+        '<div class="ws-ac-confirm-box">',
+        '<div class="ws-ac-confirm-title" style="color:#b91c1c;">确认永久删除云端账号与数据？</div>',
+        '<div class="ws-ac-confirm-summary">',
+        '<p style="margin:0;font-size:12.5px;color:#475569;line-height:1.55;">此操作将永久清除您在 WonderSIS 云端的工号档案、积分余额、订阅与充值记录、共享补充包及头像/二维码图片，且不可恢复。若您有仍在生效的 Apple 自动续订，请同时在系统「设置」中取消订阅。</p>',
+        '</div>',
+        '<div class="ws-ac-confirm-actions">',
+        '<button type="button" id="wsAcConfirmCancelBtn" class="ws-ac-btn ws-ac-btn-ghost ws-ac-btn-sm">取消</button>',
+        '<button type="button" id="wsAcConfirmOkBtn" class="ws-ac-btn ws-ac-btn-danger ws-ac-btn-sm">确认永久删除</button>',
+        '</div>',
+        '</div>',
+        '</div>'
+      ].join('');
+    }
     var balance = Number((snap && snap.user && snap.user.pointsBalance) || 0);
     var cost = Math.max(0, Number(pending.points || 0));
     var afterBalance = Math.max(0, balance - cost);
@@ -1825,6 +1858,18 @@
       });
     });
 
+    var deleteAccBtn = overlay.querySelector('#wsAcDeleteAccountBtn');
+    if (deleteAccBtn) {
+      deleteAccBtn.addEventListener('click', function () {
+        uiState.pendingConfirm = {
+          kind: 'delete_account',
+          code: 'delete_account',
+          name: '删除云端账号与数据'
+        };
+        renderView();
+      });
+    }
+
     var confirmCancelBtn = overlay.querySelector('#wsAcConfirmCancelBtn');
     if (confirmCancelBtn) {
       confirmCancelBtn.addEventListener('click', function () {
@@ -1838,6 +1883,28 @@
       confirmOkBtn.addEventListener('click', function () {
         var pending = uiState.pendingConfirm;
         confirmOkBtn.disabled = true;
+        if (pending.kind === 'delete_account') {
+          if (typeof client.deleteAccount !== 'function') {
+            confirmOkBtn.disabled = false;
+            toast('当前版本不支持账号删除', 'error');
+            return;
+          }
+          client.deleteAccount().then(function () {
+            uiState.pendingConfirm = null;
+            uiState.snapshot = null;
+            uiState.activities = null;
+            uiState.ledger = [];
+            uiState.myPacks = [];
+            uiState.referralSummary = null;
+            uiState.loginStatus = null;
+            toast('云端账号与数据已永久删除', 'success');
+            renderView();
+          }).catch(function (err) {
+            confirmOkBtn.disabled = false;
+            toast((err && err.message) || '删除账号失败', 'error');
+          });
+          return;
+        }
         var reqPromise = pending.kind === 'subscription'
           ? client.purchaseSubscription(pending.code)
           : client.purchasePack(pending.code, '', null);
@@ -1854,7 +1921,7 @@
           confirmOkBtn.disabled = false;
           if (err && err.code === 'INSUFFICIENT_POINTS') {
             uiState.pendingConfirm = null;
-            toast('积分不足，请先在下方充值积分或参与活动领分', 'error');
+            toast(isAppleIapMode() ? '积分不足，请先参与活动获取积分' : '积分不足，请先在下方充值积分或参与活动领分', 'error');
             renderView();
             var rechargeBox = overlay.querySelector('#wsAcRechargeBlock');
             if (rechargeBox && typeof rechargeBox.scrollIntoView === 'function') {
