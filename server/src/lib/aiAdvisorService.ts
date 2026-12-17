@@ -102,6 +102,7 @@ export interface ExtractedCustomerProfile {
     hasSocialSecurity: boolean | null;
   };
   annualBudget: number | null;
+  preferredPaymentPeriod?: string;
   goals: string[];
 }
 
@@ -376,12 +377,232 @@ function mapProductRow(row: Record<string, unknown>): AiProductRecord {
   };
 }
 
+const BUILTIN_DEFAULT_PRODUCTS: AiProductRecord[] = [
+  {
+    id: 'prod_med_value',
+    name: '智选康惠/惠享百万医疗',
+    productCode: '',
+    category: 'medical',
+    matchKeywords: ['智选康惠', '惠享', '百万医疗', '智选康逸'],
+    tags: ['百万医疗', '性价比', '中低预算', '有社保优选', '保证续保'],
+    minAge: 0,
+    maxAge: 65,
+    minBudget: 0,
+    maxBudget: 20000,
+    amountMode: 'plan',
+    defaultAmount: 4000000,
+    planTiers: ['普通部标准版', '特需可选版'],
+    paymentPeriods: ['1年'],
+    defaultPaymentPeriod: '1年',
+    defaultRiders: [],
+    featureSummary: '高性价比百万医疗险，适合预算有限或基础医疗兜底需求，支持有社保优选方案。',
+    sortOrder: 10,
+    active: true,
+    createdAt: 1700000000000,
+    updatedAt: 1700000000000,
+  },
+  {
+    id: 'prod_med_highend',
+    name: '传世无忧高端医疗',
+    productCode: '',
+    category: 'medical',
+    matchKeywords: ['传世无忧', '高端医疗', '尊享医疗', '臻享医疗'],
+    tags: ['高端医疗', '特需/国际部', '中高预算', '0免赔', '直付服务'],
+    minAge: 0,
+    maxAge: 70,
+    minBudget: 20000,
+    maxBudget: 0,
+    amountMode: 'plan',
+    defaultAmount: 8000000,
+    planTiers: ['标准计划', '特需计划', '国际尊享计划'],
+    paymentPeriods: ['1年'],
+    defaultPaymentPeriod: '1年',
+    defaultRiders: [],
+    featureSummary: '覆盖公立特需部、国际部及私立医院直付，适合中高预算家庭及高品质就医需求。',
+    sortOrder: 20,
+    active: true,
+    createdAt: 1700000000000,
+    updatedAt: 1700000000000,
+  },
+  {
+    id: 'prod_ci_core',
+    name: '友如意重疾保障计划',
+    productCode: '',
+    category: 'critical_illness',
+    matchKeywords: ['友如意', '重疾', '星享', '顺心'],
+    tags: ['重疾兜底', '轻中重症', '多次赔付', '少儿/成人可选'],
+    minAge: 0,
+    maxAge: 55,
+    minBudget: 3000,
+    maxBudget: 0,
+    amountMode: 'coverage',
+    defaultAmount: 500000,
+    planTiers: ['顺心版', '星享版', '悦享版'],
+    paymentPeriods: ['10年', '20年', '30年'],
+    defaultPaymentPeriod: '20年',
+    defaultRiders: ['恶性肿瘤多次赔'],
+    featureSummary: '覆盖轻症、中症、重疾的核心收入损失补偿方案，建议家庭经济支柱保额30万~50万以上。',
+    sortOrder: 30,
+    active: true,
+    createdAt: 1700000000000,
+    updatedAt: 1700000000000,
+  },
+  {
+    id: 'prod_annuity_retire',
+    name: '友自在/自在未来养老年金',
+    productCode: '',
+    category: 'annuity',
+    matchKeywords: ['友自在', '自在未来', '养老年金', '年金'],
+    tags: ['养老现金流', '终身领取', '退休规划', '稳定给付'],
+    minAge: 0,
+    maxAge: 65,
+    minBudget: 10000,
+    maxBudget: 0,
+    amountMode: 'premium',
+    defaultAmount: 30000,
+    planTiers: ['终身领取版', '定期高领版'],
+    paymentPeriods: ['趸交', '3年', '5年', '10年', '15年', '20年'],
+    defaultPaymentPeriod: '10年',
+    defaultRiders: [],
+    featureSummary: '专为退休养老规划设计的终身现金流年金险，锁定未来稳定养老金领取。',
+    sortOrder: 40,
+    active: true,
+    createdAt: 1700000000000,
+    updatedAt: 1700000000000,
+  },
+  {
+    id: 'prod_pension_tax',
+    name: '友邦优享未来个人养老金',
+    productCode: 'G_PPB',
+    category: 'pension',
+    matchKeywords: ['优享未来', '优享年年', '个人养老金', 'G_PPB'],
+    tags: ['个人养老金', '税优抵扣', '年上限1.2万', '稳健养老'],
+    minAge: 18,
+    maxAge: 60,
+    minBudget: 1000,
+    maxBudget: 0,
+    amountMode: 'premium',
+    defaultAmount: 12000,
+    planTiers: ['个人养老金税优计划'],
+    paymentPeriods: ['5年', '10年', '20年'],
+    defaultPaymentPeriod: '10年',
+    defaultRiders: [],
+    featureSummary: '国家个人养老金税优产品，每年最高抵税额度12,000元，适合有减税及补充养老需求的工薪阶层。',
+    sortOrder: 50,
+    active: true,
+    createdAt: 1700000000000,
+    updatedAt: 1700000000000,
+  },
+  {
+    id: 'prod_wl_legacy',
+    name: '传世盈佳/传世鑫选增额终身寿',
+    productCode: '',
+    category: 'whole_life',
+    matchKeywords: ['传世盈佳', '传世鑫选', '盈佳', '鑫选', '增额终身寿'],
+    tags: ['增额终身寿', '长期储蓄', '灵活减保', '子女教育储备', '财富传承'],
+    minAge: 0,
+    maxAge: 70,
+    minBudget: 20000,
+    maxBudget: 0,
+    amountMode: 'premium',
+    defaultAmount: 50000,
+    planTiers: ['标准版'],
+    paymentPeriods: ['趸交', '3年', '5年', '10年'],
+    defaultPaymentPeriod: '5年',
+    defaultRiders: [],
+    featureSummary: '兼顾长期稳健复利增长、灵活减保规划教育金与定向财富传承的增额终身寿险。',
+    sortOrder: 60,
+    active: true,
+    createdAt: 1700000000000,
+    updatedAt: 1700000000000,
+  },
+];
+
+const BUILTIN_DEFAULT_RULES: AiStrategyRuleRecord[] = [
+  {
+    id: 'rule_med_budget_low',
+    name: '中低预算/年轻基础医疗策略',
+    category: 'medical',
+    priority: 10,
+    conditions: { minAge: 0, maxAge: 65, minBudget: 0, maxBudget: 20000, goals: ['medical'], hasSocialSecurity: 'any' },
+    recommendations: [{ productId: 'prod_med_value', planTier: '普通部标准版', amountMode: 'plan', amountValue: 4000000, paymentPeriod: '1年', coveragePeriod: '1年', riders: [], reasonTemplate: '年预算控制在2万以内，优先配置高性价比百万医疗险兜底大额住院风险' }],
+    guidanceNote: '预算2万元及以下时优先推荐性价比百万医疗。',
+    active: true,
+    createdAt: 1700000000000,
+    updatedAt: 1700000000000,
+  },
+  {
+    id: 'rule_med_budget_high',
+    name: '中高预算高端/特需医疗策略',
+    category: 'medical',
+    priority: 15,
+    conditions: { minAge: 0, maxAge: 70, minBudget: 20001, maxBudget: 0, goals: ['medical', 'high_end_medical'], hasSocialSecurity: 'any' },
+    recommendations: [{ productId: 'prod_med_highend', planTier: '特需计划', amountMode: 'plan', amountValue: 8000000, paymentPeriod: '1年', coveragePeriod: '1年', riders: [], reasonTemplate: '年预算充裕，匹配中高端医疗特需计划，覆盖特需部/国际部优质就医资源' }],
+    guidanceNote: '年预算超过2万或明确提到高端医疗时推荐传世无忧高端医疗。',
+    active: true,
+    createdAt: 1700000000000,
+    updatedAt: 1700000000000,
+  },
+  {
+    id: 'rule_ci_core',
+    name: '重疾收入损失核心兜底策略',
+    category: 'critical_illness',
+    priority: 20,
+    conditions: { minAge: 0, maxAge: 50, minBudget: 0, maxBudget: 0, goals: ['critical_illness'], hasSocialSecurity: 'any' },
+    recommendations: [{ productId: 'prod_ci_core', planTier: '星享版', amountMode: 'coverage', amountValue: 500000, paymentPeriod: '20年', coveragePeriod: '终身', riders: [], reasonTemplate: '配置50万核心重疾保额（20年交），覆盖3-5年收入损失及康复费用' }],
+    guidanceNote: '少儿或预算低于1万时可适当将重疾保额调整为30万。',
+    active: true,
+    createdAt: 1700000000000,
+    updatedAt: 1700000000000,
+  },
+  {
+    id: 'rule_retire_annuity',
+    name: '退休养老终身现金流年金策略',
+    category: 'annuity',
+    priority: 30,
+    conditions: { minAge: 20, maxAge: 60, minBudget: 10000, maxBudget: 0, goals: ['retirement'], hasSocialSecurity: 'any' },
+    recommendations: [{ productId: 'prod_annuity_retire', planTier: '终身领取版', amountMode: 'premium', amountValue: 30000, budgetRatio: 0.5, paymentPeriod: '10年', coveragePeriod: '终身', payoutAge: 60, riders: [], reasonTemplate: '针对退休养老现金流诉求，配置养老年金锁定终身稳定领取现金流' }],
+    guidanceNote: '客户明确强调退休后稳定领钱、养老现金流时推荐养老年金。',
+    active: true,
+    createdAt: 1700000000000,
+    updatedAt: 1700000000000,
+  },
+  {
+    id: 'rule_savings_whole_life',
+    name: '教育金/稳健储蓄/财富传承增额寿策略',
+    category: 'whole_life',
+    priority: 35,
+    conditions: { minAge: 0, maxAge: 70, minBudget: 20000, maxBudget: 0, goals: ['education', 'savings', 'legacy'], hasSocialSecurity: 'any' },
+    recommendations: [{ productId: 'prod_wl_legacy', planTier: '标准版', amountMode: 'premium', amountValue: 50000, budgetRatio: 0.6, paymentPeriod: '5年', coveragePeriod: '终身', riders: [], reasonTemplate: '针对教育储备/稳健增值/财富传承需求，配置增额终身寿兼顾复利增长与灵活减保' }],
+    guidanceNote: '客户目的为教育金、稳健增值或财富传承时推荐增额终身寿。',
+    active: true,
+    createdAt: 1700000000000,
+    updatedAt: 1700000000000,
+  },
+  {
+    id: 'rule_tax_pension',
+    name: '个税抵扣个人养老金策略',
+    category: 'pension',
+    priority: 40,
+    conditions: { minAge: 18, maxAge: 58, minBudget: 0, maxBudget: 0, goals: ['tax_saving'], hasSocialSecurity: 'any' },
+    recommendations: [{ productId: 'prod_pension_tax', planTier: '个人养老金税优计划', amountMode: 'premium', amountValue: 12000, paymentPeriod: '10年', coveragePeriod: '终身', payoutAge: 60, riders: [], reasonTemplate: '利用个人养老金每年12,000元税优上限进行节税与补充养老储备' }],
+    guidanceNote: '提到节税、抵税、个人养老金时推荐优享未来，默认年交12,000元。',
+    active: true,
+    createdAt: 1700000000000,
+    updatedAt: 1700000000000,
+  },
+];
+
 export async function listAiProducts(db: D1Database, onlyActive = false): Promise<AiProductRecord[]> {
   const sql = onlyActive
     ? 'SELECT * FROM ai_products WHERE active = 1 ORDER BY sort_order ASC, created_at ASC'
     : 'SELECT * FROM ai_products ORDER BY sort_order ASC, created_at ASC';
   const { results } = await db.prepare(sql).all<Record<string, unknown>>().catch(() => ({ results: [] }));
-  return (results || []).map(mapProductRow);
+  const rows = (results || []).map(mapProductRow);
+  if (rows.length === 0) {
+    return BUILTIN_DEFAULT_PRODUCTS;
+  }
+  return rows;
 }
 
 export async function upsertAiProduct(
@@ -515,7 +736,11 @@ export async function listAiStrategyRules(db: D1Database, onlyActive = false): P
     ? 'SELECT * FROM ai_strategy_rules WHERE active = 1 ORDER BY priority ASC, created_at ASC'
     : 'SELECT * FROM ai_strategy_rules ORDER BY priority ASC, created_at ASC';
   const { results } = await db.prepare(sql).all<Record<string, unknown>>().catch(() => ({ results: [] }));
-  return (results || []).map(mapRuleRow);
+  const rows = (results || []).map(mapRuleRow);
+  if (rows.length === 0) {
+    return BUILTIN_DEFAULT_RULES;
+  }
+  return rows;
 }
 
 export async function upsertAiStrategyRule(
@@ -734,7 +959,138 @@ function parseChineseBudget(text: string): number | null {
   return null;
 }
 
-export function extractProfileByHeuristics(rawText: string): ExtractedCustomerProfile {
+const CN_DIGIT_MAP: Record<string, string> = {
+  零: '0',
+  〇: '0',
+  一: '1',
+  二: '2',
+  两: '2',
+  三: '3',
+  四: '4',
+  五: '5',
+  六: '6',
+  七: '7',
+  八: '8',
+  九: '9',
+};
+
+function parseCnDigitsToInt(raw: string): number | null {
+  const s = String(raw || '').trim();
+  if (!s) return null;
+  if (/^\d+$/.test(s)) return Number(s);
+  // 2位或4位逐字年份（如 "九四" -> 94, "一九九四" -> 1994）
+  let mapped = '';
+  let allDigits = true;
+  for (const ch of s) {
+    if (CN_DIGIT_MAP[ch] !== undefined) mapped += CN_DIGIT_MAP[ch];
+    else {
+      allDigits = false;
+      break;
+    }
+  }
+  if (allDigits && mapped) return Number(mapped);
+
+  // 中文十进制年龄（如 "三十五" / "二十八" / "十八" / "十"）
+  const tenIdx = s.indexOf('十');
+  if (tenIdx !== -1) {
+    const left = s.slice(0, tenIdx);
+    const right = s.slice(tenIdx + 1);
+    const tens = left ? Number(CN_DIGIT_MAP[left] ?? NaN) : 1;
+    const ones = right ? Number(CN_DIGIT_MAP[right] ?? NaN) : 0;
+    if (Number.isFinite(tens) && Number.isFinite(ones)) {
+      return tens * 10 + ones;
+    }
+  }
+  return null;
+}
+
+function extractPaymentPeriod(text: string): string {
+  if (/趸交|一次交清|一次性交/.test(text)) return '趸交';
+  const m = /(?:买|交|缴|存|分|投)\s*(\d{1,2})\s*年|(\d{1,2})\s*年(?:交|缴|期|的)/.exec(text);
+  const yr = m ? Number(m[1] || m[2]) : NaN;
+  if (Number.isFinite(yr) && yr >= 1 && yr <= 30) {
+    return `${yr}年`;
+  }
+  return '';
+}
+
+function extractAgesFromText(text: string, nowYear = new Date().getFullYear()): number[] {
+  const ages: number[] = [];
+
+  // 1. 显式周岁/岁（阿拉伯数字或中文数字，如 "35岁"、"三十五岁"）
+  const ageRe = /(\d{1,3}|[一二三四五六七八九十两]{1,3})\s*(?:岁|周岁)/g;
+  let am: RegExpExecArray | null;
+  while ((am = ageRe.exec(text)) !== null) {
+    const ageVal = parseCnDigitsToInt(am[1]);
+    if (ageVal !== null && Number.isFinite(ageVal) && ageVal >= 0 && ageVal <= 105) {
+      ages.push(ageVal);
+    }
+  }
+
+  // 2. 四位出生年份（如 "1994年" / "一九九四年"）
+  const fullYearRe = /(?:^|[^\d])(19\d{2}|20[0-2]\d)\s*年/g;
+  let ym4: RegExpExecArray | null;
+  while ((ym4 = fullYearRe.exec(text)) !== null) {
+    const y = Number(ym4[1]);
+    const age = nowYear - y;
+    if (age >= 0 && age <= 105) ages.push(age);
+  }
+  const cnYear4Re = /([一二][零〇九][零〇一二三四五六七八九]{2})\s*年/g;
+  let cym4: RegExpExecArray | null;
+  while ((cym4 = cnYear4Re.exec(text)) !== null) {
+    const y = parseCnDigitsToInt(cym4[1]);
+    if (y !== null) {
+      const age = nowYear - y;
+      if (age >= 0 && age <= 105) ages.push(age);
+    }
+  }
+
+  // 3. 两位中文出生年份（如 "九四年" / "零零年" / "八五年"）
+  const cnYear2Re = /(?:^|[^\d一二])([三四五六七八九零〇][零〇一二三四五六七八九])\s*年/g;
+  let cym2: RegExpExecArray | null;
+  while ((cym2 = cnYear2Re.exec(text)) !== null) {
+    const y2 = parseCnDigitsToInt(cym2[1]);
+    if (y2 !== null && y2 >= 0 && y2 <= 99) {
+      const fullY = y2 >= 30 ? 1900 + y2 : 2000 + y2;
+      const age = nowYear - fullY;
+      if (age >= 0 && age <= 105) ages.push(age);
+    }
+  }
+
+  // 4. 两位阿拉伯出生年份（如 "94年" / "94年的女生" / "00年的"），排除 "买20年/交10年/20年交"
+  const numYear2Re = /(^|[^\d])(\d{2})\s*年/g;
+  let ym2: RegExpExecArray | null;
+  while ((ym2 = numYear2Re.exec(text)) !== null) {
+    const idx = ym2.index + ym2[1].length;
+    const beforeChar = idx > 0 ? text.slice(Math.max(0, idx - 2), idx) : '';
+    const afterText = text.slice(idx + ym2[2].length);
+    if (/[买交缴存分投]$/.test(beforeChar)) continue;
+    if (/^\s*年(?:交|缴|期)/.test(afterText)) continue;
+    const y2 = Number(ym2[2]);
+    // 两位数年份：>=30 基本为 1930~1999 出生年；<30 仅在明确带 "出生/生/的男生/的女生/的男/的女" 时按 20xx 出生年处理
+    const looksLikeBirth = /^\s*年\s*(?:的\s*(?:男|女|宝宝|小孩|孩子|同学|小伙|姑娘)|出生|生)/.test(afterText);
+    if (y2 >= 30 || looksLikeBirth) {
+      const fullY = y2 >= 30 ? 1900 + y2 : 2000 + y2;
+      const age = nowYear - fullY;
+      if (age >= 0 && age <= 105) ages.push(age);
+    }
+  }
+
+  // 5. 年代代称（如 "90后" / "95后" / "00后"）
+  if (ages.length === 0) {
+    const genMatch = /(?:^|[^\d])([789]0|[789]5|00|05)后/.exec(text);
+    if (genMatch) {
+      const g = Number(genMatch[1]);
+      const baseYear = g >= 50 ? 1900 + g + 2 : 2000 + g + 2;
+      const age = nowYear - baseYear;
+      if (age >= 0 && age <= 105) ages.push(age);
+    }
+  }
+
+  return ages;
+}
+
+export function extractProfileByHeuristics(rawText: string, nowYear = new Date().getFullYear()): ExtractedCustomerProfile {
   const text = String(rawText || '').trim();
   const lower = text.toLowerCase();
 
@@ -747,16 +1103,7 @@ export function extractProfileByHeuristics(rawText: string): ExtractedCustomerPr
     relation = 'parent';
   }
 
-  // 提取所有出现的年龄
-  const ages: number[] = [];
-  const ageRe = /(\d{1,3})\s*(?:岁|周岁)/g;
-  let am: RegExpExecArray | null;
-  while ((am = ageRe.exec(text)) !== null) {
-    const ageVal = Number(am[1]);
-    if (Number.isFinite(ageVal) && ageVal >= 0 && ageVal <= 105) {
-      ages.push(ageVal);
-    }
-  }
+  const ages = extractAgesFromText(text, nowYear);
 
   let applicantAge = ages[0] ?? 32;
   let insuredAge = ages[0] ?? 32;
@@ -798,7 +1145,11 @@ export function extractProfileByHeuristics(rawText: string): ExtractedCustomerPr
   }
 
   let applicantGender: 'M' | 'F' = 'M';
-  if (/妈妈|母亲|女宝|女儿|女士|小姐|老婆|妻子|太太|\b女\b/.test(text) || /\d+岁女/.test(text)) {
+  if (
+    /妈妈|母亲|女宝|女儿|女生|女孩|女性|姑娘|宝妈|女士|小姐|老婆|妻子|太太|闺女|女的|(?:^|[\s\d，,。的岁后])女(?=$|[\s，,。生孩士性人])/.test(
+      text
+    )
+  ) {
     applicantGender = 'F';
   }
   let insuredGender: 'M' | 'F' = applicantGender;
@@ -837,7 +1188,7 @@ export function extractProfileByHeuristics(rawText: string): ExtractedCustomerPr
   if (/个人养老金|税优|抵税|节税/.test(text)) {
     goals.push('tax_saving');
   }
-  if (/养老|退休|年金|现金流|终身领|领钱/.test(text)) {
+  if (/养老年金|退休|年金|现金流|终身领|领钱/.test(text) || (/养老/.test(text) && !/个人养老金/.test(text))) {
     goals.push('retirement');
   }
   if (/教育|上学|大学|留学|婚嫁/.test(text)) {
@@ -872,6 +1223,8 @@ export function extractProfileByHeuristics(rawText: string): ExtractedCustomerPr
   else if (relation === 'child' && insuredAge <= 6) occupationKeyword = '学龄前儿童';
   else if (relation === 'child' && insuredAge <= 18) occupationKeyword = '学生';
 
+  const preferredPaymentPeriod = extractPaymentPeriod(text);
+
   return {
     relation,
     applicant: {
@@ -886,6 +1239,7 @@ export function extractProfileByHeuristics(rawText: string): ExtractedCustomerPr
       hasSocialSecurity,
     },
     annualBudget,
+    preferredPaymentPeriod,
     goals: Array.from(new Set(goals)),
   };
 }
@@ -980,7 +1334,12 @@ export function evaluateStrategyRules(
         amountMode,
         amountValue,
         estimatedAnnualPremium,
-        paymentPeriod: spec.paymentPeriod || prod.defaultPaymentPeriod || prod.paymentPeriods[0] || '',
+        paymentPeriod:
+          profile.preferredPaymentPeriod ||
+          spec.paymentPeriod ||
+          prod.defaultPaymentPeriod ||
+          prod.paymentPeriods[0] ||
+          '',
         coveragePeriod: spec.coveragePeriod || (prod.category === 'medical' ? '1年' : '终身'),
         payoutAge: spec.payoutAge ?? null,
         riders: spec.riders && spec.riders.length > 0 ? spec.riders : prod.defaultRiders,
@@ -1030,7 +1389,11 @@ export function evaluateStrategyRules(
         amountMode: candidate.amountMode,
         amountValue: candidate.defaultAmount,
         estimatedAnnualPremium: candidate.amountMode === 'premium' ? candidate.defaultAmount : 3000,
-        paymentPeriod: candidate.defaultPaymentPeriod || candidate.paymentPeriods[0] || '',
+        paymentPeriod:
+          profile.preferredPaymentPeriod ||
+          candidate.defaultPaymentPeriod ||
+          candidate.paymentPeriods[0] ||
+          '',
         coveragePeriod: candidate.category === 'medical' ? '1年' : '终身',
         payoutAge: null,
         riders: candidate.defaultRiders,
@@ -1323,6 +1686,7 @@ export async function analyzeCustomerProfile(
 
   const userPrompt = JSON.stringify(
     {
+      currentYear: new Date().getFullYear(),
       customerInput: inputText,
       heuristicExtracted: heuristicProfile,
       matchedRuleNames: matchedRules.map((r) => r.name),

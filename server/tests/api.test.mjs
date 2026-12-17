@@ -1184,6 +1184,18 @@ test('AI Advisor: admin product/rule CRUD, settings masking, quota, rule stratif
   assert.equal(sbEdu.data.result.customer.relation, 'child');
   assert.ok(sbEdu.data.result.recommendations.some((r) => r.productId === 'prod_wl_legacy'), '教育与储蓄目的应推荐增额终身寿');
 
+  const sbPension94 = await req('POST', '/api/v1/admin/ai/sandbox', {
+    adminKey,
+    body: { text: '九四年的女生买20年的个人养老金', mode: 'rules_only' },
+  });
+  assert.equal(sbPension94.status, 200);
+  assert.equal(sbPension94.data.result.customer.applicant.gender, 'F');
+  assert.equal(sbPension94.data.result.customer.insured.gender, 'F');
+  assert.equal(sbPension94.data.result.customer.insured.age, new Date().getFullYear() - 1994);
+  assert.equal(sbPension94.data.result.recommendations[0].productId, 'prod_pension_tax');
+  assert.equal(sbPension94.data.result.recommendations[0].productCode, 'G_PPB');
+  assert.equal(sbPension94.data.result.recommendations[0].paymentPeriod, '20年');
+
   // 4. 客户端权限、Mock LLM 与每日频控验证
   const loginRes = await req('POST', '/api/v1/auth/session', {
     body: { agentCode: 'CNAI001', companyCode: '020', deviceId: 'dev_ai' },
