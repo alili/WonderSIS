@@ -27,6 +27,7 @@ struct WebViewContainer: UIViewRepresentable {
 
         let contentController = WKUserContentController()
         contentController.add(context.coordinator, name: "wsDownload")
+        contentController.add(context.coordinator, name: "wsPrint")
         contentController.add(context.coordinator, name: "wsPolicyReview")
         contentController.add(context.coordinator, name: "wsAccountCenter")
         contentController.add(context.coordinator, name: "wsAppleIAP")
@@ -79,11 +80,29 @@ struct WebViewContainer: UIViewRepresentable {
         let settingsJSON = settings.toJSONString()
         let bridgeScript = """
         (function() {
+          if (!window.__wsPrintBridgeInstalled) {
+            window.__wsPrintBridgeInstalled = true;
+            window.print = function() {
+              try {
+                if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.wsPrint) {
+                  window.webkit.messageHandlers.wsPrint.postMessage({
+                    title: (typeof document !== 'undefined' && document.title) ? document.title : 'WonderSIS 建议书'
+                  });
+                }
+              } catch (e) {}
+            };
+          }
+
           try {
-            if (!location || location.hostname.indexOf('aia.com.cn') === -1 || location.pathname.indexOf('/NewSIS') === -1) return;
-            var s = \(settingsJSON);
-            localStorage.setItem('ws_settings_cache', JSON.stringify(s));
-            localStorage.setItem('ws_settings', JSON.stringify(s));
+            var proto = (typeof location !== 'undefined' && location.protocol) ? location.protocol : '';
+            var isBlankFrame = (proto === 'about:' || proto === 'blob:' || proto === 'data:');
+            var isNewSIS = (typeof location !== 'undefined' && location.hostname.indexOf('aia.com.cn') !== -1 && location.pathname.indexOf('/NewSIS') !== -1);
+            if (!isNewSIS && !isBlankFrame) return;
+            if (isNewSIS) {
+              var s = \(settingsJSON);
+              localStorage.setItem('ws_settings_cache', JSON.stringify(s));
+              localStorage.setItem('ws_settings', JSON.stringify(s));
+            }
           } catch (e) {}
 
           if (window.__wsIpadBridgeInstalled) return;
@@ -197,11 +216,32 @@ struct WebViewContainer: UIViewRepresentable {
         }
     }
 
-    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
+    static func presentPrint(for webView: WKWebView?, title: String? = nil) {
+        guard UIPrintInteractionController.isPrintingAvailable, let webView = webView else { return }
+        DispatchQueue.main.async {
+            let printController = UIPrintInteractionController.shared
+            let printInfo = UIPrintInfo(dictionary: nil)
+            printInfo.outputType = .general
+            let cleanTitle = (title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            printInfo.jobName = cleanTitle.isEmpty ? "WonderSIS 建议书" : cleanTitle
+            printController.printInfo = printInfo
+            printController.printFormatter = webView.viewPrintFormatter()
+
+            if webView.window != nil {
+                let rect = CGRect(x: webView.bounds.midX, y: max(44, webView.bounds.minY + 44), width: 1, height: 1)
+                printController.present(from: rect, in: webView, animated: true, completionHandler: nil)
+            } else {
+                printController.present(animated: true, completionHandler: nil)
+            }
+        }
+    }
+
+    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, WKDownloadDelegate {
         private let navModel: AppNavigationModel
         var latestSettings: WonderSISSettings
         private weak var webView: WKWebView?
         private var observations: [NSKeyValueObservation] = []
+        private var activeDownloads: [ObjectIdentifier: URL] = [:]
 
         init(navModel: AppNavigationModel, settings: WonderSISSettings) {
             self.navModel = navModel
@@ -255,8 +295,15 @@ struct WebViewContainer: UIViewRepresentable {
             }
         }
 
-        // MARK: - WKScriptMessageHandler (File Export / Share & Policy Review)
+        // MARK: - WKScriptMessageHandler (File Export / Share, Print & Policy Review)
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+            if message.name == "wsPrint" {
+                let body = message.body as? [String: Any]
+                let title = body?["title"] as? String
+                let targetWebView = message.webView ?? self.webView
+                WebViewContainer.presentPrint(for: targetWebView, title: title)
+                return
+            }
             if message.name == "wsAccountSync",
                let body = message.body as? [String: Any],
                let action = body["action"] as? String {
@@ -441,10 +488,63 @@ struct WebViewContainer: UIViewRepresentable {
             presenter.present(alert, animated: true)
         }
 
+        // MARK: - WKNavigationDelegate & WKDownloadDelegate
+        func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+            if navigationAction.shouldPerformDownload {
+                decisionHandler(.download)
+                return
+            }
+            decisionHandler(.allow)
+        }
+
+        func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+            if let httpResponse = navigationResponse.response as? HTTPURLResponse,
+               let contentDisposition = httpResponse.value(forHTTPHeaderField: "Content-Disposition"),
+               contentDisposition.lowercased().contains("attachment") {
+                decisionHandler(.download)
+                return
+            }
+            if !navigationResponse.canShowMIMEType {
+                decisionHandler(.download)
+                return
+            }
+            decisionHandler(.allow)
+        }
+
+        func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
+            download.delegate = self
+        }
+
+        func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
+            download.delegate = self
+        }
+
+        func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String, completionHandler: @escaping (URL?) -> Void) {
+            let safeName = suggestedFilename.isEmpty ? "WonderSIS-export.pdf" : suggestedFilename.replacingOccurrences(of: "/", with: "_")
+            let destURL = FileManager.default.temporaryDirectory.appendingPathComponent(safeName)
+            try? FileManager.default.removeItem(at: destURL)
+            activeDownloads[ObjectIdentifier(download)] = destURL
+            completionHandler(destURL)
+        }
+
+        func downloadDidFinish(_ download: WKDownload) {
+            let key = ObjectIdentifier(download)
+            if let fileURL = activeDownloads.removeValue(forKey: key) {
+                DispatchQueue.main.async {
+                    self.presentShareSheet(for: fileURL)
+                }
+            }
+        }
+
+        func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
+            activeDownloads.removeValue(forKey: ObjectIdentifier(download))
+        }
+
         func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
             if navigationAction.targetFrame == nil {
                 let popup = WKWebView(frame: .zero, configuration: configuration)
                 popup.customUserAgent = WebViewContainer.desktopSafariUA
+                popup.navigationDelegate = self
                 popup.uiDelegate = self
                 DispatchQueue.main.async {
                     self.navModel.popupWebView = WebPopupItem(webView: WKWebViewWrapperTarget(webView: popup))
@@ -452,6 +552,16 @@ struct WebViewContainer: UIViewRepresentable {
                 return popup
             }
             return nil
+        }
+
+        func webViewDidClose(_ webView: WKWebView) {
+            DispatchQueue.main.async {
+                if let item = self.navModel.popupWebView,
+                   let target = item.webView as? WKWebViewWrapperTarget,
+                   target.webView === webView {
+                    self.navModel.popupWebView = nil
+                }
+            }
         }
 
         private func topViewController() -> UIViewController? {
@@ -480,8 +590,15 @@ struct PopupWebSheet: View {
                         Button("关闭") { dismiss() }
                     }
                     ToolbarItem(placement: .navigationBarTrailing) {
-                        Button(action: { webView.reload() }) {
-                            Image(systemName: "arrow.clockwise")
+                        HStack(spacing: 12) {
+                            Button(action: {
+                                WebViewContainer.presentPrint(for: webView, title: webView.title)
+                            }) {
+                                Image(systemName: "printer")
+                            }
+                            Button(action: { webView.reload() }) {
+                                Image(systemName: "arrow.clockwise")
+                            }
                         }
                     }
                 }
