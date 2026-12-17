@@ -1374,21 +1374,35 @@
     if (!li) return;
     var badge = li.querySelector('.ws-cust-prop-badge');
     if (!badge) return;
-    badge.classList.remove('ws-count-zero', 'ws-count-positive', 'ws-count-loading');
     if (isLoading) {
-      badge.textContent = '...';
-      badge.classList.add('ws-count-loading');
+      if (badge.textContent !== '...') badge.textContent = '...';
+      if (!badge.classList.contains('ws-count-loading')) {
+        badge.classList.remove('ws-count-zero', 'ws-count-positive');
+        badge.classList.add('ws-count-loading');
+      }
       return;
     }
     var n = typeof count === 'number' && Number.isFinite(count) ? count : null;
     if (n === null) {
-      badge.textContent = '—';
-      badge.classList.add('ws-count-zero');
+      if (badge.textContent !== '—') badge.textContent = '—';
+      if (!badge.classList.contains('ws-count-zero')) {
+        badge.classList.remove('ws-count-loading', 'ws-count-positive');
+        badge.classList.add('ws-count-zero');
+      }
       return;
     }
-    li.dataset.wsProposalCount = String(n);
-    badge.textContent = n + ' 份';
-    badge.classList.add(n > 0 ? 'ws-count-positive' : 'ws-count-zero');
+    var nextText = n + ' 份';
+    var nextCls = n > 0 ? 'ws-count-positive' : 'ws-count-zero';
+    if (li.dataset.wsProposalCount !== String(n)) {
+      li.dataset.wsProposalCount = String(n);
+    }
+    if (badge.textContent !== nextText) {
+      badge.textContent = nextText;
+    }
+    if (!badge.classList.contains(nextCls) || badge.classList.contains('ws-count-loading')) {
+      badge.classList.remove('ws-count-zero', 'ws-count-positive', 'ws-count-loading');
+      badge.classList.add(nextCls);
+    }
   }
 
   function runWithConcurrency(items, limit, worker) {
@@ -1943,8 +1957,29 @@
       });
 
       if (typeof MutationObserver === 'function') {
-        var custObs = new MutationObserver(function () {
-          syncMyCustomersState();
+        var custObsTimer = null;
+        var custObs = new MutationObserver(function (mutations) {
+          if (tableWrap.dataset.wsCustomersSyncing === '1') return;
+          var hasMeaningfulChange = false;
+          if (Array.isArray(mutations)) {
+            for (var mi = 0; mi < mutations.length; mi++) {
+              var m = mutations[mi];
+              var t = m && m.target;
+              if (t && t.closest && t.closest('.ws-cust-prop-badge, .ws-cust-check-td, .ws-cust-check-th, #wsCustomersEmpty')) {
+                continue;
+              }
+              hasMeaningfulChange = true;
+              break;
+            }
+          } else {
+            hasMeaningfulChange = true;
+          }
+          if (!hasMeaningfulChange) return;
+          if (custObsTimer) clearTimeout(custObsTimer);
+          custObsTimer = setTimeout(function () {
+            custObsTimer = null;
+            syncMyCustomersState();
+          }, 30);
         });
         custObs.observe(tableWrap, {
           childList: true,

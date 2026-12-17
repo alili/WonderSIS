@@ -576,3 +576,11 @@ test('wondersis-theme.css defines Stitch design overrides for my-customers', () 
   assert.match(compCss, /input\.ws-batch-select-all/);
   assert.match(compCss, /label\.ws-batch-select-all[\s\S]*width:\s*auto/);
 });
+
+test('CreationEnhancer my-customers expanding proposal drawer does not trigger MutationObserver self-loop', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'src/features/creation-enhancer.js'), 'utf8');
+  // updateCustomerBadgeEl must guard textContent writes to avoid re-triggering subtree childList MutationObserver
+  assert.match(src, /if\s*\(badge\.textContent\s*!==\s*nextText\)\s*\{\s*badge\.textContent\s*=\s*nextText;/);
+  // custObs must ignore mutations originating from injected badge/checkbox/empty nodes and debounce sync
+  assert.match(src, /t\.closest\(['"]\.ws-cust-prop-badge,\s*\.ws-cust-check-td,\s*\.ws-cust-check-th,\s*#wsCustomersEmpty['"]\)/);
+});
