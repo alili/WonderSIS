@@ -760,6 +760,7 @@ export function renderAdminPageHtml(): string {
             '<option value="accident"' + (ai.productCategory === 'accident' ? ' selected' : '') + '>意外险</option>' +
             '<option value="term_life"' + (ai.productCategory === 'term_life' ? ' selected' : '') + '>定期寿险</option>' +
             '</select>' +
+            '<button id="aiSeedProdBtn" type="button" class="btn btn-ghost btn-sm">✨ 自动生成初始产品库</button>' +
             '<button id="aiNewProdBtn" type="button" class="btn btn-primary btn-sm">+ 新增产品</button></div></div>' +
             '<div class="table-wrap"><table><thead><tr><th>产品名称 / 代码</th><th>分类</th><th>特征标签（AI 识别依据）</th><th>适用范围</th><th>主填维度</th><th>状态</th><th>操作</th></tr></thead><tbody>' +
             (pRows || '<tr><td colspan="7" class="muted">暂无产品</td></tr>') +
@@ -1237,6 +1238,24 @@ export function renderAdminPageHtml(): string {
           };
         }
 
+        var seedProdBtn = document.getElementById('aiSeedProdBtn');
+        if (seedProdBtn) seedProdBtn.onclick = function () {
+          if (!confirm('将为产品库自动生成并补充缺失的友邦初始产品与 AI 识别特征标签（不会覆盖已修改的产品），确定继续吗？')) return;
+          seedProdBtn.disabled = true;
+          seedProdBtn.textContent = '生成中...';
+          apiFetch('/api/v1/admin/ai/products/seed', {
+            method: 'POST',
+            body: JSON.stringify({ overwrite: false })
+          }).then(function (res) {
+            state.ai.products = res.items || [];
+            toast('已生成初始产品库：新增 ' + Number(res.inserted || 0) + ' 个，跳过已有 ' + Number(res.skipped || 0) + ' 个，当前共 ' + Number(res.total || state.ai.products.length) + ' 个产品', 'success');
+            render();
+          }).catch(function (e) {
+            toast(e.message, 'error');
+            seedProdBtn.disabled = false;
+            seedProdBtn.textContent = '✨ 自动生成初始产品库';
+          });
+        };
         var newProdBtn = document.getElementById('aiNewProdBtn');
         if (newProdBtn) newProdBtn.onclick = function () { openAiProductModal(null); };
         document.querySelectorAll('.js-ai-edit-prod').forEach(function (btn) {

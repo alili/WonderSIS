@@ -48,6 +48,7 @@ import {
   getAiSettings,
   listAiProducts,
   listAiStrategyRules,
+  seedInitialAiProducts,
   testLlmConnection,
   toPublicAdminSettings,
   transcribeAudioWithAsr,
@@ -2883,6 +2884,14 @@ export function createApp() {
     if (!requireAdmin(c)) return c.json({ ok: false, error: '管理员密钥无效' }, 401);
     const items = await listAiProducts(c.env.DB, false);
     return c.json({ ok: true, items });
+  });
+
+  app.post('/api/v1/admin/ai/products/seed', async (c) => {
+    if (!requireAdmin(c)) return c.json({ ok: false, error: '管理员密钥无效' }, 401);
+    const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+    const overwrite = Boolean(body.overwrite);
+    const result = await seedInitialAiProducts(c.env.DB, { overwrite });
+    return c.json({ ok: true, ...result });
   });
 
   app.post('/api/v1/admin/ai/products', async (c) => {

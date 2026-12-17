@@ -516,6 +516,75 @@ const BUILTIN_DEFAULT_PRODUCTS: AiProductRecord[] = [
     createdAt: 1700000000000,
     updatedAt: 1700000000000,
   },
+  {
+    id: 'prod_ci_child',
+    name: '友如意星享少儿重疾',
+    productCode: '',
+    category: 'critical_illness',
+    matchKeywords: ['友如意星享', '少儿重疾', '星享珍藏', '儿童重疾'],
+    tags: ['少儿重疾', '白血病/特定重疾双倍', '高性价比', '轻中重症', '投保人豁免'],
+    minAge: 0,
+    maxAge: 17,
+    minBudget: 1500,
+    maxBudget: 0,
+    amountMode: 'coverage',
+    defaultAmount: 500000,
+    planTiers: ['星享版', '珍藏版'],
+    paymentPeriods: ['10年', '20年', '30年'],
+    defaultPaymentPeriod: '20年',
+    defaultRiders: ['少儿特定重疾双倍', '投保人保费豁免'],
+    featureSummary: '专为0-17岁未成年人设计的重疾保障，含少儿特定疾病额外赔付及轻中重症多次保障。',
+    sortOrder: 35,
+    active: true,
+    createdAt: 1700000000000,
+    updatedAt: 1700000000000,
+  },
+  {
+    id: 'prod_acc_care',
+    name: '友邦安益/守护综合意外险',
+    productCode: '',
+    category: 'accident',
+    matchKeywords: ['安益', '守护意外', '综合意外', '意外医疗', '意外险'],
+    tags: ['意外身故伤残', '意外医疗报销', '含猝死保障', '低保费高杠杆', '全年龄段兜底'],
+    minAge: 0,
+    maxAge: 75,
+    minBudget: 100,
+    maxBudget: 0,
+    amountMode: 'coverage',
+    defaultAmount: 500000,
+    planTiers: ['基础版', '尊享版'],
+    paymentPeriods: ['1年'],
+    defaultPaymentPeriod: '1年',
+    defaultRiders: ['意外医药补偿'],
+    featureSummary: '覆盖意外身故伤残、门急诊及住院意外医疗费用，高杠杆补齐日常交通及运动意外风险。',
+    sortOrder: 70,
+    active: true,
+    createdAt: 1700000000000,
+    updatedAt: 1700000000000,
+  },
+  {
+    id: 'prod_tl_pillar',
+    name: '友邦挚爱/守护定期寿险',
+    productCode: '',
+    category: 'term_life',
+    matchKeywords: ['挚爱', '定期寿险', '定寿', '身故保障', '家庭支柱'],
+    tags: ['家庭经济支柱', '高杠杆身故', '覆盖房贷车贷', '保至60/65岁', '低保费高保额'],
+    minAge: 18,
+    maxAge: 55,
+    minBudget: 500,
+    maxBudget: 0,
+    amountMode: 'coverage',
+    defaultAmount: 1000000,
+    planTiers: ['标准版'],
+    paymentPeriods: ['10年', '20年', '30年'],
+    defaultPaymentPeriod: '20年',
+    defaultRiders: [],
+    featureSummary: '专为背负房贷、车贷及子女抚养责任的家庭经济支柱配置，低保费撬动百万级身故全残保障。',
+    sortOrder: 80,
+    active: true,
+    createdAt: 1700000000000,
+    updatedAt: 1700000000000,
+  },
 ];
 
 const BUILTIN_DEFAULT_RULES: AiStrategyRuleRecord[] = [
@@ -714,6 +783,69 @@ export async function upsertAiProduct(
 export async function deleteAiProduct(db: D1Database, id: string): Promise<boolean> {
   const res = await db.prepare('DELETE FROM ai_products WHERE id = ?').bind(id).run();
   return Number(res.meta?.changes || 0) > 0;
+}
+
+/**
+ * 自动生成并落库初始可推荐产品库与 AI 识别特征标签。
+ * 默认不覆盖已有产品（按 id 与产品名称去重）；overwrite=true 时重置内置产品。
+ */
+export async function seedInitialAiProducts(
+  db: D1Database,
+  options: { overwrite?: boolean } = {}
+): Promise<{ inserted: number; updated: number; skipped: number; total: number; items: AiProductRecord[] }> {
+  const overwrite = Boolean(options.overwrite);
+  const { results } = await db
+    .prepare('SELECT id, name FROM ai_products')
+    .all<Record<string, unknown>>()
+    .catch(() => ({ results: [] }));
+  const existingIds = new Set<string>();
+  const existingNames = new Set<string>();
+  for (const row of results || []) {
+    if (row.id) existingIds.add(String(row.id));
+    if (row.name) existingNames.add(String(row.name).trim());
+  }
+
+  let inserted = 0;
+  let updated = 0;
+  let skipped = 0;
+
+  for (const prod of BUILTIN_DEFAULT_PRODUCTS) {
+    const hasId = existingIds.has(prod.id);
+    const hasName = existingNames.has(prod.name.trim());
+    if (!overwrite && (hasId || hasName)) {
+      skipped += 1;
+      continue;
+    }
+    await upsertAiProduct(
+      db,
+      {
+        name: prod.name,
+        productCode: prod.productCode,
+        category: prod.category,
+        matchKeywords: prod.matchKeywords,
+        tags: prod.tags,
+        minAge: prod.minAge,
+        maxAge: prod.maxAge,
+        minBudget: prod.minBudget,
+        maxBudget: prod.maxBudget,
+        amountMode: prod.amountMode,
+        defaultAmount: prod.defaultAmount,
+        planTiers: prod.planTiers,
+        paymentPeriods: prod.paymentPeriods,
+        defaultPaymentPeriod: prod.defaultPaymentPeriod,
+        defaultRiders: prod.defaultRiders,
+        featureSummary: prod.featureSummary,
+        sortOrder: prod.sortOrder,
+        active: prod.active,
+      },
+      prod.id
+    );
+    if (hasId) updated += 1;
+    else inserted += 1;
+  }
+
+  const items = await listAiProducts(db, false);
+  return { inserted, updated, skipped, total: items.length, items };
 }
 
 function mapRuleRow(row: Record<string, unknown>): AiStrategyRuleRecord {

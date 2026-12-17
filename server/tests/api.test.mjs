@@ -1283,4 +1283,35 @@ test('AI Advisor: admin product/rule CRUD, settings masking, quota, rule stratif
   assert.equal(delRule.status, 200);
   const delProd = await req('DELETE', `/api/v1/admin/ai/products/${createdProdId}`, { adminKey });
   assert.equal(delProd.status, 200);
+
+  // 6. 自动生成初始产品库与 AI 识别特征标签（覆盖 7 大险种分类且幂等不覆盖已有修改）
+  const seedUnauth = await req('POST', '/api/v1/admin/ai/products/seed', { body: {} });
+  assert.equal(seedUnauth.status, 401);
+
+  await DB.prepare('DELETE FROM ai_products').run();
+  const seed1 = await req('POST', '/api/v1/admin/ai/products/seed', { adminKey, body: {} });
+  assert.equal(seed1.status, 200);
+  assert.equal(seed1.data.ok, true);
+  assert.equal(seed1.data.inserted, 9);
+  assert.equal(seed1.data.total, 9);
+  const cats = new Set(seed1.data.items.map((x) => x.category));
+  for (const c of ['medical', 'critical_illness', 'annuity', 'pension', 'whole_life', 'accident', 'term_life']) {
+    assert.ok(cats.has(c), `missing category ${c}`);
+  }
+  assert.ok(seed1.data.items.every((x) => Array.isArray(x.tags) && x.tags.length > 0), 'all seeded products must have AI tags');
+
+  // 修改其中一个产品后再次生成，不应覆盖已有产品
+  const edited = await req('PUT', '/api/v1/admin/ai/products/prod_acc_care', {
+    adminKey,
+    body: { name: '自定义意外险名称', category: 'accident', tags: ['自定义标签'] },
+  });
+  assert.equal(edited.status, 200);
+
+  const seed2 = await req('POST', '/api/v1/admin/ai/products/seed', { adminKey, body: { overwrite: false } });
+  assert.equal(seed2.status, 200);
+  assert.equal(seed2.data.inserted, 0);
+  assert.equal(seed2.data.skipped, 9);
+  const accItem = seed2.data.items.find((x) => x.id === 'prod_acc_care');
+  assert.equal(accItem.name, '自定义意外险名称');
+  assert.deepEqual(accItem.tags, ['自定义标签']);
 });
