@@ -2717,7 +2717,7 @@ export function createApp() {
       dailyLimit: access.dailyLimit,
       usedToday: access.usedToday,
       remainingToday: access.remainingToday,
-      llmConfigured: Boolean(settings.llmBaseUrl && settings.llmApiKey),
+      llmConfigured: Boolean(settings.llmBaseUrl),
       asrConfigured: Boolean(settings.asrBaseUrl && settings.asrApiKey),
       products: products.map((p) => ({
         id: p.id,

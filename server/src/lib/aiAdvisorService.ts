@@ -1812,8 +1812,8 @@ export async function callOpenAiCompatibleLlm(
 ): Promise<{ content: string; model: string }> {
   const baseUrl = normalizeOpenAiBaseUrl(settings.llmBaseUrl);
   const apiKey = String(settings.llmApiKey || '').trim();
-  if (!baseUrl || !apiKey) {
-    throw new Error('未配置 LLM 接口地址或 API Key');
+  if (!baseUrl) {
+    throw new Error('未配置 LLM 接口地址');
   }
 
   const endpoint = `${baseUrl}/chat/completions`;
@@ -1831,12 +1831,15 @@ export async function callOpenAiCompatibleLlm(
       if (withJsonFormat) {
         bodyPayload.response_format = { type: 'json_object' };
       }
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+      };
+      if (apiKey) {
+        headers.Authorization = `Bearer ${apiKey}`;
+      }
       return await fetchImpl(endpoint, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${apiKey}`,
-        },
+        headers,
         body: JSON.stringify(bodyPayload),
         signal: controller?.signal,
       });
@@ -2002,7 +2005,7 @@ export async function analyzeCustomerProfile(
     guidanceNote: r.guidanceNote,
   }));
 
-  const hasLlm = Boolean(settings.llmBaseUrl && settings.llmApiKey);
+  const hasLlm = Boolean(settings.llmBaseUrl);
   if (!hasLlm || opts.mode === 'rules_only') {
     const budgetText = heuristicProfile.annualBudget ? `年预算约 ¥${heuristicProfile.annualBudget.toLocaleString()}` : '预算未明确';
     const relLabel =
@@ -2021,7 +2024,7 @@ export async function analyzeCustomerProfile(
       customer: heuristicProfile,
       recommendations: ruleRecs,
       matchedRules: matchedRuleSummaries,
-      warnings: hasLlm ? [] : ['当前未配置大模型 API Key，已使用后台配置的产品标签与策略规则引擎生成方案'],
+      warnings: [],
     };
   }
 
