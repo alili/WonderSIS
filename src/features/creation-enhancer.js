@@ -680,6 +680,27 @@
     }
   }
 
+  function stripLeadingChevronFromProductNames(tableWrap) {
+    if (!tableWrap || typeof tableWrap.querySelectorAll !== 'function') return;
+    var targets = tableWrap.querySelectorAll('.mypronameClass, .completed_tr .inner_table li:not(.t_header) .lisBox > span:first-child, .completed_tr .trFlexBoxMainFJ > span:first-child');
+    targets.forEach(function (el) {
+      if (!el || !el.childNodes) return;
+      for (var i = 0; i < el.childNodes.length; i++) {
+        var node = el.childNodes[i];
+        if (!node) continue;
+        if (node.nodeType === 3) {
+          var raw = String(node.nodeValue || '');
+          var cleaned = raw.replace(/^[\s\u00a0]*[>›»]+[\s\u00a0]*/, '');
+          if (cleaned !== raw && raw.trim()) {
+            node.nodeValue = cleaned;
+            break;
+          }
+          if (raw.trim()) break;
+        }
+      }
+    });
+  }
+
   function enhanceCompletedProposalCards(tableWrap) {
     if (!tableWrap || !tableWrap.querySelectorAll) return;
     var cards = tableWrap.querySelectorAll('tbody.tbodyEd tr.completed_tr');
@@ -898,6 +919,7 @@
       var rowCount = activeRows.length;
 
       enhanceCompletedProposalCards(tableWrap);
+      stripLeadingChevronFromProductNames(tableWrap);
       syncBatchCheckboxes(activeTable, activeKey);
       var batchItems = getBatchTargetRows(activeTable, activeKey);
       var batchSelected = batchItems.filter(function (item) { return item.checked; });

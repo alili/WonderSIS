@@ -338,7 +338,7 @@ test('AiAdvisor builds editable plan structure and CreationEnhancer autofills St
   }
 });
 
-test('Compliance: no forbidden 回本 substring in new AI files and v1.3.4 aligned', () => {
+test('Compliance: no forbidden 回本 substring in new AI files and v1.3.5 aligned', () => {
   const AccountClient = require('../src/core/account-client.js');
   assert.equal(typeof AccountClient.apiRequest, 'function', 'AccountClient must export apiRequest for AiClient');
   const aiClientSrc = fs.readFileSync(path.join(ROOT, 'src/core/ai-client.js'), 'utf8');
