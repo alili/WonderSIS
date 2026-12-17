@@ -1247,7 +1247,8 @@
     },
     computeFilesFingerprint: computeFilesFingerprint,
     encodeQrMatrix: encodeQrMatrix,
-    renderQrSvg: renderQrSvg
+    renderQrSvg: renderQrSvg,
+    apiRequest: apiRequest
   };
 
   if (typeof root !== 'undefined') {
