@@ -82,8 +82,8 @@
       AccountCenter.init(page, settings);
     }
 
-    if (AiAdvisor && page === 'home') {
-      if (settings.aiAdvisor !== false) {
+    if (AiAdvisor) {
+      if (page === 'home' && settings.aiAdvisor === true) {
         AiAdvisor.init(page, settings);
       } else if (typeof AiAdvisor.destroy === 'function') {
         AiAdvisor.destroy();
