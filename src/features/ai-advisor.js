@@ -914,77 +914,7 @@
   }
 
   function ensureHomeCard() {
-    if (typeof document === 'undefined' || uiState.page !== 'home') return false;
-    var cont = document.querySelector('.landing_page .landing_page_cont');
-    var list = cont ? cont.querySelector('ul.cle') : null;
-    if (!cont || !list) return false;
-    if (document.getElementById(HOME_CARD_ID)) return true;
-
-    var card = document.createElement('section');
-    card.id = HOME_CARD_ID;
-    card.className = 'ws-ai-home-card';
-
-    var sampleChips = SAMPLES.map(function (s, idx) {
-      return '<button type="button" class="ws-ai-sample-chip" data-sample-idx="' + idx + '">' + esc(s.label) + '</button>';
-    }).join('');
-
-    card.innerHTML = [
-      '<div class="ws-ai-card-head">',
-        '<div class="ws-ai-card-title-wrap">',
-          '<span class="ws-ai-spark">AI</span>',
-          '<div>',
-            '<h3>AI 智能配单识别</h3>',
-            '<p>语音或输入客户年龄、预算与需求，自动匹配产品与额度并填入后续计划书</p>',
-          '</div>',
-        '</div>',
-        '<div class="ws-ai-card-badges">',
-          '<span class="ws-ai-privacy-pill" title="姓名与电话仅留本地填表，不上传云端">🔒 隐私脱敏</span>',
-          '<span id="wsAiQuotaBadge" class="ws-ai-quota-pill">已开启隐私脱敏</span>',
-          '<button type="button" id="wsAiHistoryBtn" class="ws-ai-history-btn">最近方案</button>',
-        '</div>',
-      '</div>',
-      '<div class="ws-ai-input-wrap">',
-        '<textarea id="wsAiHomeInput" rows="2" placeholder="例如：王先生38岁，有社保，年预算4万，想配中高端医疗和退休养老金；或点击右侧语音输入...">' + esc(uiState.inputText) + '</textarea>',
-      '</div>',
-      '<div class="ws-ai-card-foot">',
-        '<div class="ws-ai-samples">' + sampleChips + '<span id="wsAiVoiceStatus" class="ws-ai-voice-status" style="display:none;"></span></div>',
-        '<div class="ws-ai-actions">',
-          '<button type="button" id="wsAiVoiceBtn" class="ws-ai-voice-btn">🎤 语音输入</button>',
-          '<button type="button" id="wsAiAnalyzeBtn" class="ws-ai-analyze-btn">✨ AI 智能分析匹配</button>',
-        '</div>',
-      '</div>'
-    ].join('');
-
-    cont.insertBefore(card, list);
-
-    var ta = card.querySelector('#wsAiHomeInput');
-    ta.addEventListener('input', function () {
-      uiState.inputText = ta.value;
-    });
-    ta.addEventListener('keydown', function (e) {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
-        e.preventDefault();
-        handleAnalyzeClick();
-      }
-    });
-
-    card.querySelectorAll('.ws-ai-sample-chip').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var idx = Number(btn.getAttribute('data-sample-idx'));
-        var sample = SAMPLES[idx];
-        if (!sample) return;
-        uiState.inputText = sample.text;
-        ta.value = sample.text;
-        ta.focus();
-      });
-    });
-
-    card.querySelector('#wsAiVoiceBtn').addEventListener('click', startVoiceInput);
-    card.querySelector('#wsAiAnalyzeBtn').addEventListener('click', handleAnalyzeClick);
-    card.querySelector('#wsAiHistoryBtn').addEventListener('click', openHistoryPopover);
-
-    updateHomeQuotaBadge();
-    return true;
+    return false;
   }
 
   function observeDom() {
@@ -1004,24 +934,7 @@
   function init(page, settings) {
     uiState.page = page || '';
     uiState.settings = settings || {};
-    if (uiState.page !== 'home') {
-      destroy();
-      return;
-    }
-    ensureHomeCard();
-    observeDom();
-
-    var client = getAiClient();
-    if (client && typeof client.fetchAiConfig === 'function') {
-      client.fetchAiConfig(false).then(function (cfg) {
-        uiState.config = cfg;
-        updateHomeQuotaBadge();
-      }).catch(function () {});
-    }
-    var dp = getDirectProposalApi();
-    if (dp && typeof dp.scanAndCacheCatalog === 'function') {
-      dp.scanAndCacheCatalog({ force: false }).catch(function () {});
-    }
+    destroy();
   }
 
   function destroy() {
