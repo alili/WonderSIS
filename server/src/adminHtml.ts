@@ -738,13 +738,14 @@ export function renderAdminPageHtml(): string {
           });
           var pRows = filteredProds.map(function (p) {
             var tagsHtml = (p.tags || []).map(function (t) { return '<span class="tag-chip">' + esc(t) + '</span>'; }).join('');
+            var ridersCount = (p.availableRiders || []).length;
             var bRange = (p.minBudget || 0) === 0 && (p.maxBudget || 0) === 0 ? '不限' : ((p.minBudget || 0) + '~' + (p.maxBudget || '不限'));
             return '<tr>' +
-              '<td><strong>' + esc(p.name) + '</strong><div class="muted">代码：<code>' + esc(p.productCode || '按名称匹配') + '</code></div></td>' +
+              '<td><strong>' + esc(p.name) + '</strong><div class="muted">代码：<code>' + esc(p.productCode || '按名称匹配') + '</code>' + (ridersCount > 0 ? (' · 附加险 ' + ridersCount + ' 项') : '') + '</div></td>' +
               '<td><span class="badge badge-crimson">' + esc(catNames[p.category] || p.category) + '</span></td>' +
               '<td>' + (tagsHtml || '<span class="muted">无标签</span>') + '</td>' +
               '<td>' + Number(p.minAge) + '-' + Number(p.maxAge) + '岁<div class="muted">预算 ' + esc(bRange) + '</div></td>' +
-              '<td>' + esc(modeNames[p.amountMode] || p.amountMode) + '<div class="muted">默认 ' + Number(p.defaultAmount || 0).toLocaleString() + (p.defaultPaymentPeriod ? ' · ' + esc(p.defaultPaymentPeriod) : '') + '</div></td>' +
+              '<td>' + esc(modeNames[p.amountMode] || p.amountMode || '按保额') + '<div class="muted">默认 ' + Number(p.defaultAmount || 0).toLocaleString() + (p.defaultPaymentPeriod ? ' · ' + esc(p.defaultPaymentPeriod) : '') + '</div></td>' +
               '<td>' + (p.active ? '<span class="badge badge-green">启用</span>' : '<span class="badge badge-gray">停用</span>') + '</td>' +
               '<td><div class="actions"><button type="button" class="btn btn-ghost btn-sm js-ai-edit-prod" data-id="' + esc(p.id) + '">编辑</button><button type="button" class="btn btn-ghost btn-sm js-ai-del-prod" data-id="' + esc(p.id) + '">删除</button></div></td>' +
               '</tr>';
@@ -1051,13 +1052,14 @@ export function renderAdminPageHtml(): string {
         }
 
         function openAiProductModal(prod) {
-          var p = prod || { name: '', productCode: '', category: 'medical', matchKeywords: [], tags: [], minAge: 0, maxAge: 70, minBudget: 0, maxBudget: 0, amountMode: 'coverage', defaultAmount: 500000, planTiers: [], paymentPeriods: ['10年', '20年'], defaultPaymentPeriod: '20年', defaultRiders: [], featureSummary: '', sortOrder: 100, active: true };
-          var quickTags = ['百万医疗', '高端医疗', '特需/国际部', '0免赔', '保证续保', '性价比', '有社保优选', '重疾兜底', '养老现金流', '终身领取', '增额终身寿', '灵活减保', '子女教育储备', '财富传承', '个人养老金', '税优抵扣'];
+          var p = prod || { name: '', productCode: '', category: 'medical', matchKeywords: [], tags: [], minAge: 0, maxAge: 70, minBudget: 0, maxBudget: 0, amountMode: 'coverage', defaultAmount: 500000, planTiers: [], paymentPeriods: ['10年', '20年'], defaultPaymentPeriod: '20年', coveragePeriods: ['终身'], defaultCoveragePeriod: '终身', availableRiders: [], defaultRiders: [], calcRuleNote: '', featureSummary: '', sortOrder: 100, active: true };
+          var ridersDraft = JSON.parse(JSON.stringify(p.availableRiders || []));
+          var quickTags = ['百万医疗', '高端医疗', '特需/国际部', '0免赔', '保证续保', '性价比', '有社保优选', '重疾兜底', '少儿重疾', '养老现金流', '终身领取', '增额终身寿', '灵活减保', '子女教育储备', '财富传承', '个人养老金', '税优抵扣'];
           var tagPicks = quickTags.map(function (t) { return '<button type="button" class="tag-pick js-pick-tag" data-tag="' + esc(t) + '">+ ' + esc(t) + '</button>'; }).join(' ');
           openModal((prod ? '编辑产品：' : '新增产品：') + esc(p.name || ''), [
             '<div class="form-grid-2">',
             '<div class="field"><label class="label">产品名称 *</label><input id="apName" value="' + esc(p.name) + '" placeholder="如：传世无忧高端医疗" /></div>',
-            '<div class="field"><label class="label">AIA 产品代码（选填，用于精确匹配）</label><input id="apCode" value="' + esc(p.productCode || '') + '" placeholder="如：G_PPB / WLABD" /></div>',
+            '<div class="field"><label class="label">AIA 产品代码（选填，用于精确匹配）</label><input id="apCode" value="' + esc(p.productCode || '') + '" placeholder="如：G_PPB / G_QAUWT / G_DIMB" /></div>',
             '<div class="field"><label class="label">产品分类</label><select id="apCat">' +
               '<option value="medical"' + (p.category === 'medical' ? ' selected' : '') + '>医疗险</option>' +
               '<option value="critical_illness"' + (p.category === 'critical_illness' ? ' selected' : '') + '>重疾险</option>' +
@@ -1067,24 +1069,29 @@ export function renderAdminPageHtml(): string {
               '<option value="accident"' + (p.category === 'accident' ? ' selected' : '') + '>意外险</option>' +
               '<option value="term_life"' + (p.category === 'term_life' ? ' selected' : '') + '>定期寿险</option>' +
             '</select></div>',
-            '<div class="field"><label class="label">主填维度</label><select id="apMode">' +
-              '<option value="coverage"' + (p.amountMode === 'coverage' ? ' selected' : '') + '>按保额（元）</option>' +
-              '<option value="premium"' + (p.amountMode === 'premium' ? ' selected' : '') + '>按年交保费（元）</option>' +
-              '<option value="plan"' + (p.amountMode === 'plan' ? ' selected' : '') + '>按计划档次</option>' +
+            '<div class="field"><label class="label">保费计算方式（主填维度）</label><select id="apMode">' +
+              '<option value="coverage"' + (p.amountMode === 'coverage' ? ' selected' : '') + '>按保额算保费（填基本保额）</option>' +
+              '<option value="premium"' + (p.amountMode === 'premium' ? ' selected' : '') + '>按保费算保额（填年交保费）</option>' +
+              '<option value="plan"' + (p.amountMode === 'plan' ? ' selected' : '') + '>按保障计划档次（固定保额）</option>' +
+              '<option value="unit"' + (p.amountMode === 'unit' ? ' selected' : '') + '>按份数（每份固定保额）</option>' +
             '</select></div>',
-            '<div class="field"><label class="label">默认推荐数值（元）</label><input id="apDefAmt" type="number" min="0" value="' + Number(p.defaultAmount || 0) + '" /></div>',
+            '<div class="field"><label class="label">默认推荐数值（元/份）</label><input id="apDefAmt" type="number" min="0" value="' + Number(p.defaultAmount || 0) + '" /></div>',
             '<div class="field"><label class="label">默认交费期</label><input id="apDefPay" value="' + esc(p.defaultPaymentPeriod || '') + '" placeholder="如：20年 / 5年 / 1年" /></div>',
             '<div class="field"><label class="label">适用最小年龄</label><input id="apMinAge" type="number" min="0" max="105" value="' + Number(p.minAge || 0) + '" /></div>',
             '<div class="field"><label class="label">适用最大年龄</label><input id="apMaxAge" type="number" min="0" max="105" value="' + Number(p.maxAge ?? 80) + '" /></div>',
             '<div class="field"><label class="label">建议最小年预算（0不限）</label><input id="apMinBudget" type="number" min="0" value="' + Number(p.minBudget || 0) + '" /></div>',
             '<div class="field"><label class="label">建议最大年预算（0不限）</label><input id="apMaxBudget" type="number" min="0" value="' + Number(p.maxBudget || 0) + '" /></div>',
             '</div>',
+            '<div class="field"><label class="label">保费计算规则说明</label><input id="apCalcNote" value="' + esc(p.calcRuleNote || '') + '" placeholder="如：输入基本保额（coverageEnable=Y），系统自动试算年交保费" /></div>',
             '<div class="field"><label class="label">特征标签（逗号分隔，点击下方标签快捷添加）</label><input id="apTags" value="' + esc((p.tags || []).join(', ')) + '" /><div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;">' + tagPicks + '</div></div>',
             '<div class="field"><label class="label">匹配关键词（逗号分隔，用于选产品页定位）</label><input id="apKeywords" value="' + esc((p.matchKeywords || []).join(', ')) + '" /></div>',
             '<div class="form-grid-2">',
             '<div class="field"><label class="label">可选计划档次（逗号分隔）</label><input id="apTiers" value="' + esc((p.planTiers || []).join(', ')) + '" placeholder="如：标准计划, 特需计划" /></div>',
             '<div class="field"><label class="label">可选交费期（逗号分隔）</label><input id="apPays" value="' + esc((p.paymentPeriods || []).join(', ')) + '" placeholder="如：趸交, 3年, 5年, 10年" /></div>',
+            '<div class="field"><label class="label">可选保障期间（逗号分隔）</label><input id="apCovPeriods" value="' + esc((p.coveragePeriods || ['终身']).join(', ')) + '" placeholder="如：终身, 至70周岁, 1年" /></div>',
+            '<div class="field"><label class="label">默认保障期间</label><input id="apDefCovPeriod" value="' + esc(p.defaultCoveragePeriod || '终身') + '" /></div>',
             '</div>',
+            '<div class="field"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><label class="label" style="margin:0;">可选附加险方案（供 AI 配单弹窗勾选）</label><button type="button" id="apAddRiderBtn" class="btn btn-ghost btn-sm">+ 添加附加险</button></div><div id="apRidersList" style="display:flex;flex-direction:column;gap:6px;"></div></div>',
             '<div class="field"><label class="label">产品卖点与 AI 识别说明</label><textarea id="apSummary" rows="2">' + esc(p.featureSummary || '') + '</textarea></div>',
             '<div class="form-grid-2">',
             '<div class="field"><label class="label">排序权重（越小越靠前）</label><input id="apSort" type="number" value="' + Number(p.sortOrder ?? 100) + '" /></div>',
@@ -1092,6 +1099,43 @@ export function renderAdminPageHtml(): string {
             '</div>',
             '<button id="apSaveBtn" type="button" class="btn btn-primary">保存产品</button>'
           ].join(''));
+
+          function renderRidersEditor() {
+            var box = document.getElementById('apRidersList');
+            if (!box) return;
+            if (ridersDraft.length === 0) {
+              box.innerHTML = '<div class="muted" style="font-size:12px;">暂无可选附加险，点击右上角添加</div>';
+              return;
+            }
+            box.innerHTML = ridersDraft.map(function (rd, rIdx) {
+              return '<div style="display:grid;grid-template-columns:110px 1fr 110px 100px auto auto;gap:6px;align-items:center;">' +
+                '<input class="js-rd-code" data-idx="' + rIdx + '" value="' + esc(rd.code || '') + '" placeholder="代码如QCCR10" />' +
+                '<input class="js-rd-name" data-idx="' + rIdx + '" value="' + esc(rd.name || '') + '" placeholder="附加险名称" />' +
+                '<select class="js-rd-mode" data-idx="' + rIdx + '">' +
+                  '<option value="coverage"' + (rd.amountMode === 'coverage' ? ' selected' : '') + '>按保额</option>' +
+                  '<option value="premium"' + (rd.amountMode === 'premium' ? ' selected' : '') + '>按保费</option>' +
+                  '<option value="plan"' + (rd.amountMode === 'plan' ? ' selected' : '') + '>随主险/计划</option>' +
+                '</select>' +
+                '<input class="js-rd-amt" type="number" data-idx="' + rIdx + '" value="' + Number(rd.defaultAmount || 0) + '" placeholder="默认额度" />' +
+                '<label style="font-size:12px;display:inline-flex;align-items:center;gap:4px;"><input type="checkbox" class="js-rd-def" data-idx="' + rIdx + '"' + (rd.defaultSelected ? ' checked' : '') + ' />默认</label>' +
+                '<button type="button" class="btn btn-ghost btn-sm js-rd-del" data-idx="' + rIdx + '">删</button>' +
+              '</div>';
+            }).join('');
+            box.querySelectorAll('.js-rd-code').forEach(function (el) { el.oninput = function () { ridersDraft[Number(el.getAttribute('data-idx'))].code = el.value.trim(); }; });
+            box.querySelectorAll('.js-rd-name').forEach(function (el) { el.oninput = function () { ridersDraft[Number(el.getAttribute('data-idx'))].name = el.value.trim(); }; });
+            box.querySelectorAll('.js-rd-mode').forEach(function (el) { el.onchange = function () { ridersDraft[Number(el.getAttribute('data-idx'))].amountMode = el.value; }; });
+            box.querySelectorAll('.js-rd-amt').forEach(function (el) { el.oninput = function () { ridersDraft[Number(el.getAttribute('data-idx'))].defaultAmount = Number(el.value || 0); }; });
+            box.querySelectorAll('.js-rd-def').forEach(function (el) { el.onchange = function () { ridersDraft[Number(el.getAttribute('data-idx'))].defaultSelected = el.checked; }; });
+            box.querySelectorAll('.js-rd-del').forEach(function (el) { el.onclick = function () { ridersDraft.splice(Number(el.getAttribute('data-idx')), 1); renderRidersEditor(); }; });
+          }
+          renderRidersEditor();
+          var addRdBtn = document.getElementById('apAddRiderBtn');
+          if (addRdBtn) {
+            addRdBtn.onclick = function () {
+              ridersDraft.push({ code: '', name: '', amountMode: 'coverage', defaultAmount: 0, defaultSelected: false });
+              renderRidersEditor();
+            };
+          }
 
           document.querySelectorAll('.js-pick-tag').forEach(function (tBtn) {
             tBtn.onclick = function () {
@@ -1115,10 +1159,15 @@ export function renderAdminPageHtml(): string {
               maxAge: Number(document.getElementById('apMaxAge').value || 80),
               minBudget: Number(document.getElementById('apMinBudget').value || 0),
               maxBudget: Number(document.getElementById('apMaxBudget').value || 0),
+              calcRuleNote: document.getElementById('apCalcNote').value.trim(),
               tags: document.getElementById('apTags').value,
               matchKeywords: document.getElementById('apKeywords').value,
               planTiers: document.getElementById('apTiers').value,
               paymentPeriods: document.getElementById('apPays').value,
+              coveragePeriods: document.getElementById('apCovPeriods').value,
+              defaultCoveragePeriod: document.getElementById('apDefCovPeriod').value.trim() || '终身',
+              availableRiders: ridersDraft.filter(function (x) { return x.name || x.code; }),
+              defaultRiders: ridersDraft.filter(function (x) { return x.defaultSelected && (x.name || x.code); }).map(function (x) { return x.code ? (x.name + '(' + x.code + ')') : x.name; }),
               featureSummary: document.getElementById('apSummary').value.trim(),
               sortOrder: Number(document.getElementById('apSort').value || 100),
               active: document.getElementById('apActive').value === '1'

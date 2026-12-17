@@ -16,6 +16,8 @@ function createMockD1() {
   sqlite.exec(migrationSql);
   const aiMigrationSql = fs.readFileSync(path.join(SERVER_ROOT, 'migrations/0010_ai_advisor.sql'), 'utf8');
   sqlite.exec(aiMigrationSql);
+  const aiRidersSql = fs.readFileSync(path.join(SERVER_ROOT, 'migrations/0011_ai_product_riders_calc.sql'), 'utf8');
+  sqlite.exec(aiRidersSql);
 
   function makeStatement(sql, bound = []) {
     return {
@@ -1314,4 +1316,13 @@ test('AI Advisor: admin product/rule CRUD, settings masking, quota, rule stratif
   const accItem = seed2.data.items.find((x) => x.id === 'prod_acc_care');
   assert.equal(accItem.name, '自定义意外险名称');
   assert.deepEqual(accItem.tags, ['自定义标签']);
+
+  // 验证 overwrite=true 重置后包含真实附加险与保费计算规则
+  const seedOverwrite = await req('POST', '/api/v1/admin/ai/products/seed', { adminKey, body: { overwrite: true } });
+  assert.equal(seedOverwrite.status, 200);
+  const ciCore = seedOverwrite.data.items.find((x) => x.id === 'prod_ci_core');
+  assert.equal(ciCore.productCode, 'G_QAUWT');
+  assert.equal(ciCore.amountMode, 'coverage');
+  assert.ok(Array.isArray(ciCore.availableRiders) && ciCore.availableRiders.length >= 3);
+  assert.ok(ciCore.calcRuleNote.includes('coverageEnable=Y'));
 });

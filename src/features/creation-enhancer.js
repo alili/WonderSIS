@@ -8065,19 +8065,31 @@
     var active = getActiveAiItem(plan);
     var prodLabel = active && active.item ? (active.item.productName || 'AI配单') : 'AI配单';
 
+    var dp = root && root.WonderSIS && root.WonderSIS.AiaDirectProposal ? root.WonderSIS.AiaDirectProposal : null;
+    var appAgeVal = Number.isFinite(Number(app.age)) ? Number(app.age) : 35;
+    var insAgeVal = c.relation === 'self' ? appAgeVal : (Number.isFinite(Number(ins.age)) ? Number(ins.age) : 3);
+    var appOcc = (dp && dp.resolveOccupation)
+      ? dp.resolveOccupation(appAgeVal, app.occupationName || app.occupationKeyword, app.occupationType)
+      : { code: app.occupationCode || 'AA1', name: app.occupationName || '企业内勤人员(不从事危险工作)' };
+    var insOcc = c.relation === 'self'
+      ? appOcc
+      : ((dp && dp.resolveOccupation)
+        ? dp.resolveOccupation(insAgeVal, ins.occupationName || ins.occupationKeyword, ins.occupationType)
+        : { code: ins.occupationCode || (insAgeVal <= 6 ? 'RE3' : (insAgeVal <= 17 ? 'NA1' : (insAgeVal >= 60 ? 'RE4' : 'AA1'))), name: ins.occupationName || (insAgeVal <= 6 ? '儿童' : (insAgeVal <= 17 ? '学生' : (insAgeVal >= 60 ? '退休人员' : '企业内勤人员(不从事危险工作)'))) });
+
     var preset = {
       label: (app.name || '客户') + ' · AI配单',
       relation: relIdx,
       tName: app.name || '张先生',
-      tAge: Number.isFinite(Number(app.age)) ? Number(app.age) : 35,
+      tAge: appAgeVal,
       tGender: app.gender === 'F' ? 'F' : 'M',
-      tJobName: '企业内勤人员(不从事危险工作)',
-      tJobCode: 'AA1',
+      tJobName: app.occupationName || appOcc.name,
+      tJobCode: app.occupationCode || appOcc.code,
       bName: c.relation === 'self' ? (app.name || '张先生') : (ins.name || '被保人'),
-      bAge: c.relation === 'self' ? Number(app.age || 35) : Number(ins.age || 3),
+      bAge: insAgeVal,
       bGender: c.relation === 'self' ? (app.gender === 'F' ? 'F' : 'M') : (ins.gender === 'F' ? 'F' : 'M'),
-      bJobName: (ins.age !== undefined && Number(ins.age) <= 6) ? '学龄前儿童' : '企业内勤人员(不从事危险工作)',
-      bJobCode: 'AA1',
+      bJobName: c.relation === 'self' ? (app.occupationName || appOcc.name) : (ins.occupationName || insOcc.name),
+      bJobCode: c.relation === 'self' ? (app.occupationCode || appOcc.code) : (ins.occupationCode || insOcc.code),
       customRemark: (c.relation === 'self' ? (app.name || '客户') : (ins.name || '客户')) + '_' + prodLabel
     };
 
@@ -8207,14 +8219,18 @@
       if (selectRed && riders.length > 0 && selectRed.dataset.wsAiRidersApplied !== '1') {
         selectRed.dataset.wsAiRidersApplied = '1';
         var candidates = selectRed.querySelectorAll('li, .select_red_item, label');
-        riders.forEach(function (rName) {
-          var rNorm = normalizeMatchText(rName);
-          if (!rNorm) return;
+        riders.forEach(function (rItem) {
+          var rName = typeof rItem === 'object' && rItem ? String(rItem.name || rItem.code || '') : String(rItem || '');
+          var rCode = typeof rItem === 'object' && rItem ? String(rItem.code || '') : '';
+          var cleanName = rName.replace(/\([^)]*\)/g, '').trim();
+          var rNorm = normalizeMatchText(cleanName || rName);
+          var rCodeNorm = normalizeMatchText(rCode);
+          if (!rNorm && !rCodeNorm) return;
           for (var i = 0; i < candidates.length; i++) {
             var cand = candidates[i];
             if (cand.classList && cand.classList.contains('ws-hidden')) continue;
             var txtNorm = normalizeMatchText(cand.textContent);
-            if (txtNorm.indexOf(rNorm) !== -1) {
+            if ((rNorm && txtNorm.indexOf(rNorm) !== -1) || (rCodeNorm && txtNorm.indexOf(rCodeNorm) !== -1)) {
               if (typeof cand.click === 'function') cand.click();
               matchedCount += 1;
               break;

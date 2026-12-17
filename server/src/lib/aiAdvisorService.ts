@@ -10,8 +10,17 @@ export type AiProductCategory =
   | 'accident'
   | 'term_life';
 
-export type AiAmountMode = 'coverage' | 'premium' | 'plan';
+export type AiAmountMode = 'coverage' | 'premium' | 'plan' | 'unit';
 export type AiAccessPolicy = 'member_or_trial' | 'pro_only' | 'all';
+export type AiOccupationType = 'adult_office' | 'child' | 'student' | 'retired' | 'custom';
+
+export interface AiRiderOption {
+  code: string;
+  name: string;
+  amountMode: AiAmountMode;
+  defaultAmount: number;
+  defaultSelected?: boolean;
+}
 
 export interface AiSettingsRecord {
   enabled: boolean;
@@ -45,6 +54,12 @@ export interface AiProductRecord {
   paymentPeriods: string[];
   defaultPaymentPeriod: string;
   defaultRiders: string[];
+  availableRiders: AiRiderOption[];
+  coveragePeriods: string[];
+  defaultCoveragePeriod: string;
+  payoutAges: number[];
+  defaultPayoutAge: number | null;
+  calcRuleNote: string;
   featureSummary: string;
   sortOrder: number;
   active: boolean;
@@ -90,15 +105,22 @@ export interface AiStrategyRuleRecord {
 
 export interface ExtractedCustomerProfile {
   relation: 'self' | 'child' | 'spouse' | 'parent';
+  relationCode?: '20' | '21' | '23' | '25';
   applicant: {
     gender: 'M' | 'F';
     age: number;
     occupationKeyword: string;
+    occupationCode?: string;
+    occupationName?: string;
+    occupationType?: AiOccupationType;
   };
   insured: {
     gender: 'M' | 'F';
     age: number;
     occupationKeyword: string;
+    occupationCode?: string;
+    occupationName?: string;
+    occupationType?: AiOccupationType;
     hasSocialSecurity: boolean | null;
   };
   annualBudget: number | null;
@@ -121,6 +143,9 @@ export interface AiRecommendationItem {
   coveragePeriod: string;
   payoutAge: number | null;
   riders: string[];
+  availableRiders?: AiRiderOption[];
+  coveragePeriods?: string[];
+  calcRuleNote?: string;
   reason: string;
   matchedRuleName: string;
 }
@@ -337,6 +362,36 @@ export async function updateAiSettings(
   return getAiSettings(db, env);
 }
 
+function normalizeRiderOptions(raw: unknown): AiRiderOption[] {
+  if (!Array.isArray(raw)) return [];
+  const out: AiRiderOption[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as Record<string, unknown>;
+    const code = String(rec.code || '').trim();
+    const name = String(rec.name || code).trim();
+    if (!name && !code) continue;
+    const mRaw = String(rec.amountMode || 'coverage').trim();
+    const amountMode: AiAmountMode =
+      mRaw === 'premium' || mRaw === 'plan' || mRaw === 'unit' ? mRaw : 'coverage';
+    out.push({
+      code,
+      name,
+      amountMode,
+      defaultAmount: clampInt(rec.defaultAmount, 0, 1000000000, 0),
+      defaultSelected: Boolean(rec.defaultSelected),
+    });
+  }
+  return out;
+}
+
+function normalizePayoutAges(raw: unknown): number[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((x) => clampInt(x, 0, 105, -1))
+    .filter((x) => x > 0);
+}
+
 function mapProductRow(row: Record<string, unknown>): AiProductRecord {
   const catRaw = String(row.category || 'medical').trim();
   const validCats: AiProductCategory[] = [
@@ -350,7 +405,8 @@ function mapProductRow(row: Record<string, unknown>): AiProductRecord {
   ];
   const category = (validCats.includes(catRaw as AiProductCategory) ? catRaw : 'medical') as AiProductCategory;
   const modeRaw = String(row.amount_mode || 'coverage').trim();
-  const amountMode: AiAmountMode = modeRaw === 'premium' || modeRaw === 'plan' ? modeRaw : 'coverage';
+  const amountMode: AiAmountMode =
+    modeRaw === 'premium' || modeRaw === 'plan' || modeRaw === 'unit' ? modeRaw : 'coverage';
 
   return {
     id: String(row.id),
@@ -369,6 +425,15 @@ function mapProductRow(row: Record<string, unknown>): AiProductRecord {
     paymentPeriods: safeJsonParse<string[]>(row.payment_periods_json, []),
     defaultPaymentPeriod: String(row.default_payment_period || ''),
     defaultRiders: safeJsonParse<string[]>(row.default_riders_json, []),
+    availableRiders: normalizeRiderOptions(safeJsonParse<unknown[]>(row.available_riders_json, [])),
+    coveragePeriods: safeJsonParse<string[]>(row.coverage_periods_json, ['终身']),
+    defaultCoveragePeriod: String(row.default_coverage_period || (category === 'medical' || category === 'accident' ? '1年' : '终身')),
+    payoutAges: normalizePayoutAges(safeJsonParse<unknown[]>(row.payout_ages_json, [])),
+    defaultPayoutAge:
+      row.default_payout_age !== null && row.default_payout_age !== undefined && Number(row.default_payout_age) > 0
+        ? clampInt(row.default_payout_age, 1, 105, 60)
+        : null,
+    calcRuleNote: String(row.calc_rule_note || ''),
     featureSummary: String(row.feature_summary || ''),
     sortOrder: clampInt(row.sort_order, 0, 9999, 100),
     active: Number(row.active ?? 1) === 1,
@@ -380,22 +445,32 @@ function mapProductRow(row: Record<string, unknown>): AiProductRecord {
 const BUILTIN_DEFAULT_PRODUCTS: AiProductRecord[] = [
   {
     id: 'prod_med_value',
-    name: '智选康惠/惠享百万医疗',
-    productCode: '',
+    name: '智选逸生百万医疗',
+    productCode: 'G_DIMB',
     category: 'medical',
-    matchKeywords: ['智选康惠', '惠享', '百万医疗', '智选康逸'],
+    matchKeywords: ['智选逸生', '智选康逸', '康惠一家', '百万医疗', 'G_DIMB', 'G_MIBSN'],
     tags: ['百万医疗', '性价比', '中低预算', '有社保优选', '保证续保'],
     minAge: 0,
-    maxAge: 65,
+    maxAge: 70,
     minBudget: 0,
     maxBudget: 20000,
     amountMode: 'plan',
     defaultAmount: 4000000,
-    planTiers: ['普通部标准版', '特需可选版'],
+    planTiers: ['基本责任A（有社保）', '基本责任A（无社保）', '基本责任B-加购（有社保）'],
     paymentPeriods: ['1年'],
     defaultPaymentPeriod: '1年',
-    defaultRiders: [],
-    featureSummary: '高性价比百万医疗险，适合预算有限或基础医疗兜底需求，支持有社保优选方案。',
+    defaultRiders: ['扩展特需国际计划A(DIMRAS)', '院外一般药械(DIMR3S)'],
+    availableRiders: [
+      { code: 'DIMRAS', name: '扩展特需国际计划A', amountMode: 'plan', defaultAmount: 4000000, defaultSelected: false },
+      { code: 'DIMR3S', name: '院外一般药械', amountMode: 'plan', defaultAmount: 4000000, defaultSelected: true },
+      { code: 'DIMR4S', name: '全球特药海外医疗', amountMode: 'plan', defaultAmount: 4000000, defaultSelected: false },
+    ],
+    coveragePeriods: ['1年'],
+    defaultCoveragePeriod: '1年',
+    payoutAges: [],
+    defaultPayoutAge: null,
+    calcRuleNote: '固定400万保额（coverageEnable=N），按子计划与有无社保计算保费。',
+    featureSummary: '友邦主力高性价比百万医疗险（G_DIMB），400万保额，支持扩展特需、院外药械及全球特药。',
     sortOrder: 10,
     active: true,
     createdAt: 1700000000000,
@@ -403,10 +478,10 @@ const BUILTIN_DEFAULT_PRODUCTS: AiProductRecord[] = [
   },
   {
     id: 'prod_med_highend',
-    name: '传世无忧高端医疗',
-    productCode: '',
+    name: '传世无忧（2026）高端医疗',
+    productCode: 'DIYHEM',
     category: 'medical',
-    matchKeywords: ['传世无忧', '高端医疗', '尊享医疗', '臻享医疗'],
+    matchKeywords: ['传世无忧', '高端医疗', '尊享医疗', 'DIYHEM'],
     tags: ['高端医疗', '特需/国际部', '中高预算', '0免赔', '直付服务'],
     minAge: 0,
     maxAge: 70,
@@ -414,10 +489,18 @@ const BUILTIN_DEFAULT_PRODUCTS: AiProductRecord[] = [
     maxBudget: 0,
     amountMode: 'plan',
     defaultAmount: 8000000,
-    planTiers: ['标准计划', '特需计划', '国际尊享计划'],
+    planTiers: ['大陆计划（600万）', '大中华计划（800万）', '全球除美国计划（800万）', '全球计划（800万）'],
     paymentPeriods: ['1年'],
     defaultPaymentPeriod: '1年',
-    defaultRiders: [],
+    defaultRiders: ['可选门诊/牙科/海外医疗(DIYOCR)'],
+    availableRiders: [
+      { code: 'DIYOCR', name: '可选门诊/牙科/重疾海外医疗', amountMode: 'plan', defaultAmount: 8000000, defaultSelected: true },
+    ],
+    coveragePeriods: ['1年'],
+    defaultCoveragePeriod: '1年',
+    payoutAges: [],
+    defaultPayoutAge: null,
+    calcRuleNote: '按地区计划与免赔额（2万/1万/0元）及是否含昂贵医院固定保额（600万/800万）试算保费。',
     featureSummary: '覆盖公立特需部、国际部及私立医院直付，适合中高预算家庭及高品质就医需求。',
     sortOrder: 20,
     active: true,
@@ -426,45 +509,96 @@ const BUILTIN_DEFAULT_PRODUCTS: AiProductRecord[] = [
   },
   {
     id: 'prod_ci_core',
-    name: '友如意重疾保障计划',
-    productCode: '',
+    name: '友如意顺心版（2025）成人重疾',
+    productCode: 'G_QAUWT',
     category: 'critical_illness',
-    matchKeywords: ['友如意', '重疾', '星享', '顺心'],
-    tags: ['重疾兜底', '轻中重症', '多次赔付', '少儿/成人可选'],
-    minAge: 0,
+    matchKeywords: ['友如意', '顺心版', '成人重疾', '重疾', 'G_QAUWT', 'G_RPICB2'],
+    tags: ['重疾兜底', '轻中重症', '多次赔付', '成人主力'],
+    minAge: 18,
     maxAge: 55,
     minBudget: 3000,
     maxBudget: 0,
     amountMode: 'coverage',
     defaultAmount: 500000,
-    planTiers: ['顺心版', '星享版', '悦享版'],
+    planTiers: ['A：轻10%中20%', 'B：轻20%中40%', 'C：轻30%中60%'],
     paymentPeriods: ['10年', '20年', '30年'],
     defaultPaymentPeriod: '20年',
-    defaultRiders: ['恶性肿瘤多次赔'],
-    featureSummary: '覆盖轻症、中症、重疾的核心收入损失补偿方案，建议家庭经济支柱保额30万~50万以上。',
+    defaultRiders: ['恶性肿瘤多次赔(QCCR10)', '附加豁免保费(QCIWPUB)'],
+    availableRiders: [
+      { code: 'QCCR10', name: '恶性肿瘤多次赔', amountMode: 'coverage', defaultAmount: 500000, defaultSelected: true },
+      { code: 'QMCIU10', name: '多次重疾赔付', amountMode: 'coverage', defaultAmount: 500000, defaultSelected: false },
+      { code: 'QCIWPUB', name: '附加轻如意豁免保费', amountMode: 'plan', defaultAmount: 0, defaultSelected: true },
+      { code: 'A65TL10', name: '定期寿险附加保障', amountMode: 'coverage', defaultAmount: 500000, defaultSelected: false },
+      { code: 'Y23LHI', name: '住院医疗津贴', amountMode: 'coverage', defaultAmount: 200, defaultSelected: false },
+    ],
+    coveragePeriods: ['终身'],
+    defaultCoveragePeriod: '终身',
+    payoutAges: [],
+    defaultPayoutAge: null,
+    calcRuleNote: '输入基本保额（coverageEnable=Y），系统按年龄、性别、计划ABC及交费期试算保费。',
+    featureSummary: '成人核心重疾方案（G_QAUWT），覆盖轻症、中症、重疾，建议家庭经济支柱保额30万~50万以上。',
     sortOrder: 30,
     active: true,
     createdAt: 1700000000000,
     updatedAt: 1700000000000,
   },
   {
-    id: 'prod_annuity_retire',
-    name: '友自在/自在未来养老年金',
-    productCode: '',
-    category: 'annuity',
-    matchKeywords: ['友自在', '自在未来', '养老年金', '年金'],
-    tags: ['养老现金流', '终身领取', '退休规划', '稳定给付'],
+    id: 'prod_ci_child',
+    name: '友如意星享版（2025）少儿重疾',
+    productCode: 'G_QAUWJT',
+    category: 'critical_illness',
+    matchKeywords: ['友如意星享', '星享版', '少儿重疾', '儿童重疾', 'G_QAUWJT', 'G_RPICBJ2'],
+    tags: ['少儿重疾', '白血病/特定重疾双倍', '高性价比', '轻中重症', '投保人豁免'],
     minAge: 0,
-    maxAge: 65,
+    maxAge: 17,
+    minBudget: 1500,
+    maxBudget: 0,
+    amountMode: 'coverage',
+    defaultAmount: 500000,
+    planTiers: ['B：轻20%中40%', 'C：轻30%中60%'],
+    paymentPeriods: ['10年', '20年', '30年'],
+    defaultPaymentPeriod: '20年',
+    defaultRiders: ['投保人保费豁免(QCIWPUB)', '少儿住院医疗(6YLJHSR4)'],
+    availableRiders: [
+      { code: 'QCIWPUB', name: '投保人保费豁免', amountMode: 'plan', defaultAmount: 0, defaultSelected: true },
+      { code: '6YLJHSR4', name: '少儿住院医疗', amountMode: 'plan', defaultAmount: 0, defaultSelected: true },
+      { code: 'QCCR20', name: '恶性肿瘤多次赔', amountMode: 'coverage', defaultAmount: 500000, defaultSelected: false },
+    ],
+    coveragePeriods: ['终身'],
+    defaultCoveragePeriod: '终身',
+    payoutAges: [],
+    defaultPayoutAge: null,
+    calcRuleNote: '少儿专属（0-17岁），输入基本保额（coverageEnable=Y）试算年交保费。',
+    featureSummary: '专为0-17岁未成年人设计的重疾保障（G_QAUWJT），含少儿特定疾病额外赔付及投保人豁免。',
+    sortOrder: 35,
+    active: true,
+    createdAt: 1700000000000,
+    updatedAt: 1700000000000,
+  },
+  {
+    id: 'prod_annuity_retire',
+    name: '友邦自在福2026A款养老年金',
+    productCode: 'G_SA2026A',
+    category: 'annuity',
+    matchKeywords: ['自在福', '友自在', '自在未来', '养老年金', '年金', 'G_SA2026A', 'G_RHYBN'],
+    tags: ['养老现金流', '分红型', '退休规划', '稳定给付'],
+    minAge: 0,
+    maxAge: 75,
     minBudget: 10000,
     maxBudget: 0,
     amountMode: 'premium',
     defaultAmount: 30000,
-    planTiers: ['终身领取版', '定期高领版'],
-    paymentPeriods: ['趸交', '3年', '5年', '10年', '15年', '20年'],
-    defaultPaymentPeriod: '10年',
+    planTiers: ['年领版', '月领版'],
+    paymentPeriods: ['趸交', '3年', '6年'],
+    defaultPaymentPeriod: '3年',
     defaultRiders: [],
-    featureSummary: '专为退休养老规划设计的终身现金流年金险，锁定未来稳定养老金领取。',
+    availableRiders: [],
+    coveragePeriods: ['20年', '25年', '30年'],
+    defaultCoveragePeriod: '25年',
+    payoutAges: [60, 65, 70],
+    defaultPayoutAge: 65,
+    calcRuleNote: '输入期交保费（preniumEnable=Y），系统反算基本保额与各年度现金流及分红利益。',
+    featureSummary: '高龄/退休养老现金流年金险（G_SA2026A），按保费测算，支持年领/月领及65/70岁起领。',
     sortOrder: 40,
     active: true,
     createdAt: 1700000000000,
@@ -472,10 +606,10 @@ const BUILTIN_DEFAULT_PRODUCTS: AiProductRecord[] = [
   },
   {
     id: 'prod_pension_tax',
-    name: '友邦优享未来个人养老金',
+    name: '友邦利享年年2026（个人养老金）',
     productCode: 'G_PPB',
     category: 'pension',
-    matchKeywords: ['优享未来', '优享年年', '个人养老金', 'G_PPB'],
+    matchKeywords: ['利享年年', '优享未来', '优享年年', '个人养老金', 'G_PPB'],
     tags: ['个人养老金', '税优抵扣', '年上限1.2万', '稳健养老'],
     minAge: 18,
     maxAge: 60,
@@ -484,10 +618,16 @@ const BUILTIN_DEFAULT_PRODUCTS: AiProductRecord[] = [
     amountMode: 'premium',
     defaultAmount: 12000,
     planTiers: ['个人养老金税优计划'],
-    paymentPeriods: ['5年', '10年', '20年'],
+    paymentPeriods: ['6年', '8年', '10年', '12年', '15年', '18年', '20年'],
     defaultPaymentPeriod: '10年',
     defaultRiders: [],
-    featureSummary: '国家个人养老金税优产品，每年最高抵税额度12,000元，适合有减税及补充养老需求的工薪阶层。',
+    availableRiders: [],
+    coveragePeriods: ['至70周岁'],
+    defaultCoveragePeriod: '至70周岁',
+    payoutAges: [55, 60, 65],
+    defaultPayoutAge: 60,
+    calcRuleNote: '输入年交保费（preniumEnable=Y，个人养老金默认12,000元上限），系统反算基本保额。',
+    featureSummary: '国家个人养老金税优产品（G_PPB），每年最高抵税额度12,000元，适合18-60岁工薪阶层。',
     sortOrder: 50,
     active: true,
     createdAt: 1700000000000,
@@ -495,10 +635,10 @@ const BUILTIN_DEFAULT_PRODUCTS: AiProductRecord[] = [
   },
   {
     id: 'prod_wl_legacy',
-    name: '传世盈佳/传世鑫选增额终身寿',
-    productCode: '',
+    name: '传世盈佳珍藏（增额终身寿·分红型）',
+    productCode: 'G_ISWLS6',
     category: 'whole_life',
-    matchKeywords: ['传世盈佳', '传世鑫选', '盈佳', '鑫选', '增额终身寿'],
+    matchKeywords: ['传世盈佳', '传世鑫选', '盈佳', '鑫选', '增额终身寿', 'G_ISWLS6', 'G_ISWLF6'],
     tags: ['增额终身寿', '长期储蓄', '灵活减保', '子女教育储备', '财富传承'],
     minAge: 0,
     maxAge: 70,
@@ -506,45 +646,31 @@ const BUILTIN_DEFAULT_PRODUCTS: AiProductRecord[] = [
     maxBudget: 0,
     amountMode: 'premium',
     defaultAmount: 50000,
-    planTiers: ['标准版'],
-    paymentPeriods: ['趸交', '3年', '5年', '10年'],
-    defaultPaymentPeriod: '5年',
+    planTiers: ['单被保人珍藏版'],
+    paymentPeriods: ['趸交', '3年', '6年', '10年', '15年', '20年'],
+    defaultPaymentPeriod: '6年',
     defaultRiders: [],
-    featureSummary: '兼顾长期稳健复利增长、灵活减保规划教育金与定向财富传承的增额终身寿险。',
+    availableRiders: [
+      { code: 'Y23LHI', name: '住院医疗津贴', amountMode: 'coverage', defaultAmount: 200, defaultSelected: false },
+      { code: 'A65TL10', name: '定期寿险附加保障', amountMode: 'coverage', defaultAmount: 500000, defaultSelected: false },
+    ],
+    coveragePeriods: ['终身'],
+    defaultCoveragePeriod: '终身',
+    payoutAges: [],
+    defaultPayoutAge: null,
+    calcRuleNote: '输入期交保费（preniumEnable=Y），支持设置领取模板（drawflag=2）测算教育金/养老金。',
+    featureSummary: '兼顾长期稳健复利增长、灵活减保规划教育金与定向财富传承的增额终身寿险（G_ISWLS6）。',
     sortOrder: 60,
     active: true,
     createdAt: 1700000000000,
     updatedAt: 1700000000000,
   },
   {
-    id: 'prod_ci_child',
-    name: '友如意星享少儿重疾',
-    productCode: '',
-    category: 'critical_illness',
-    matchKeywords: ['友如意星享', '少儿重疾', '星享珍藏', '儿童重疾'],
-    tags: ['少儿重疾', '白血病/特定重疾双倍', '高性价比', '轻中重症', '投保人豁免'],
-    minAge: 0,
-    maxAge: 17,
-    minBudget: 1500,
-    maxBudget: 0,
-    amountMode: 'coverage',
-    defaultAmount: 500000,
-    planTiers: ['星享版', '珍藏版'],
-    paymentPeriods: ['10年', '20年', '30年'],
-    defaultPaymentPeriod: '20年',
-    defaultRiders: ['少儿特定重疾双倍', '投保人保费豁免'],
-    featureSummary: '专为0-17岁未成年人设计的重疾保障，含少儿特定疾病额外赔付及轻中重症多次保障。',
-    sortOrder: 35,
-    active: true,
-    createdAt: 1700000000000,
-    updatedAt: 1700000000000,
-  },
-  {
     id: 'prod_acc_care',
-    name: '友邦安益/守护综合意外险',
-    productCode: '',
+    name: '友邦悦安益综合意外险',
+    productCode: 'G_C26NIPA',
     category: 'accident',
-    matchKeywords: ['安益', '守护意外', '综合意外', '意外医疗', '意外险'],
+    matchKeywords: ['悦安益', '安益', '守护意外', '综合意外', '意外险', 'G_C26NIPA'],
     tags: ['意外身故伤残', '意外医疗报销', '含猝死保障', '低保费高杠杆', '全年龄段兜底'],
     minAge: 0,
     maxAge: 75,
@@ -555,8 +681,18 @@ const BUILTIN_DEFAULT_PRODUCTS: AiProductRecord[] = [
     planTiers: ['基础版', '尊享版'],
     paymentPeriods: ['1年'],
     defaultPaymentPeriod: '1年',
-    defaultRiders: ['意外医药补偿'],
-    featureSummary: '覆盖意外身故伤残、门急诊及住院意外医疗费用，高杠杆补齐日常交通及运动意外风险。',
+    defaultRiders: ['意外医疗(C26SAMR)', '猝死保障(C26SDIS)', '意外住院津贴(C26SAHI)'],
+    availableRiders: [
+      { code: 'C26SAMR', name: '意外医药补偿(有社保)', amountMode: 'coverage', defaultAmount: 50000, defaultSelected: true },
+      { code: 'C26SDIS', name: '猝死特定保障', amountMode: 'coverage', defaultAmount: 300000, defaultSelected: true },
+      { code: 'C26SAHI', name: '意外住院每日津贴', amountMode: 'coverage', defaultAmount: 200, defaultSelected: false },
+    ],
+    coveragePeriods: ['1年'],
+    defaultCoveragePeriod: '1年',
+    payoutAges: [],
+    defaultPayoutAge: null,
+    calcRuleNote: '输入基本保额（coverageEnable=Y），同时可单独勾选并设定意外医疗/猝死/住院津贴保额。',
+    featureSummary: '全年龄段综合意外保障（G_C26NIPA），支持附加意外医疗、猝死与住院津贴。',
     sortOrder: 70,
     active: true,
     createdAt: 1700000000000,
@@ -564,22 +700,30 @@ const BUILTIN_DEFAULT_PRODUCTS: AiProductRecord[] = [
   },
   {
     id: 'prod_tl_pillar',
-    name: '友邦挚爱/守护定期寿险',
-    productCode: '',
+    name: '友邦百倍安欣（精英版）定期寿险',
+    productCode: 'G_A65TLB',
     category: 'term_life',
-    matchKeywords: ['挚爱', '定期寿险', '定寿', '身故保障', '家庭支柱'],
-    tags: ['家庭经济支柱', '高杠杆身故', '覆盖房贷车贷', '保至60/65岁', '低保费高保额'],
+    matchKeywords: ['百倍安欣', '挚爱', '定期寿险', '定寿', '身故保障', 'G_A65TLB'],
+    tags: ['家庭经济支柱', '高杠杆身故', '覆盖房贷车贷', '保至65岁', '低保费高保额'],
     minAge: 18,
     maxAge: 55,
     minBudget: 500,
     maxBudget: 0,
     amountMode: 'coverage',
     defaultAmount: 1000000,
-    planTiers: ['标准版'],
-    paymentPeriods: ['10年', '20年', '30年'],
+    planTiers: ['精英版'],
+    paymentPeriods: ['10年', '20年'],
     defaultPaymentPeriod: '20年',
-    defaultRiders: [],
-    featureSummary: '专为背负房贷、车贷及子女抚养责任的家庭经济支柱配置，低保费撬动百万级身故全残保障。',
+    defaultRiders: ['附加轻如意豁免保费(QCIWPUB)'],
+    availableRiders: [
+      { code: 'QCIWPUB', name: '附加轻如意豁免保费', amountMode: 'plan', defaultAmount: 0, defaultSelected: false },
+    ],
+    coveragePeriods: ['至65周岁'],
+    defaultCoveragePeriod: '至65周岁',
+    payoutAges: [],
+    defaultPayoutAge: null,
+    calcRuleNote: '输入身故基本保额（coverageEnable=Y），交费期10年/20年，保障至65周岁。',
+    featureSummary: '专为家庭经济支柱配置（G_A65TLB），低保费撬动百万级身故全残保障，覆盖房贷与家庭责任。',
     sortOrder: 80,
     active: true,
     createdAt: 1700000000000,
@@ -702,7 +846,8 @@ export async function upsertAiProduct(
   ];
   const category = validCats.includes(catRaw as AiProductCategory) ? catRaw : 'medical';
   const modeRaw = String(payload.amountMode || 'coverage').trim();
-  const amountMode = modeRaw === 'premium' || modeRaw === 'plan' ? modeRaw : 'coverage';
+  const amountMode =
+    modeRaw === 'premium' || modeRaw === 'plan' || modeRaw === 'unit' ? modeRaw : 'coverage';
 
   const productCode = String(payload.productCode || '').trim();
   const matchKeywords = normalizeStringArray(payload.matchKeywords);
@@ -716,6 +861,17 @@ export async function upsertAiProduct(
   const paymentPeriods = normalizeStringArray(payload.paymentPeriods);
   const defaultPaymentPeriod = String(payload.defaultPaymentPeriod || paymentPeriods[0] || '').trim();
   const defaultRiders = normalizeStringArray(payload.defaultRiders);
+  const availableRiders = normalizeRiderOptions(payload.availableRiders);
+  const coveragePeriods = normalizeStringArray(payload.coveragePeriods);
+  const defaultCoveragePeriod = String(
+    payload.defaultCoveragePeriod || coveragePeriods[0] || (category === 'medical' || category === 'accident' ? '1年' : '终身')
+  ).trim();
+  const payoutAges = normalizePayoutAges(payload.payoutAges);
+  const defaultPayoutAge =
+    payload.defaultPayoutAge !== null && payload.defaultPayoutAge !== undefined && Number(payload.defaultPayoutAge) > 0
+      ? clampInt(payload.defaultPayoutAge, 1, 105, 60)
+      : null;
+  const calcRuleNote = String(payload.calcRuleNote || '').trim().slice(0, 500);
   const featureSummary = String(payload.featureSummary || '').trim().slice(0, 1000);
   const sortOrder = clampInt(payload.sortOrder, 0, 9999, 100);
   const active = payload.active === undefined ? 1 : payload.active ? 1 : 0;
@@ -727,8 +883,10 @@ export async function upsertAiProduct(
          id, name, product_code, category, match_keywords_json, tags_json,
          min_age, max_age, min_budget, max_budget, amount_mode, default_amount,
          plan_tiers_json, payment_periods_json, default_payment_period, default_riders_json,
+         available_riders_json, coverage_periods_json, default_coverage_period,
+         payout_ages_json, default_payout_age, calc_rule_note,
          feature_summary, sort_order, active, created_at, updated_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET
          name = excluded.name,
          product_code = excluded.product_code,
@@ -745,6 +903,12 @@ export async function upsertAiProduct(
          payment_periods_json = excluded.payment_periods_json,
          default_payment_period = excluded.default_payment_period,
          default_riders_json = excluded.default_riders_json,
+         available_riders_json = excluded.available_riders_json,
+         coverage_periods_json = excluded.coverage_periods_json,
+         default_coverage_period = excluded.default_coverage_period,
+         payout_ages_json = excluded.payout_ages_json,
+         default_payout_age = excluded.default_payout_age,
+         calc_rule_note = excluded.calc_rule_note,
          feature_summary = excluded.feature_summary,
          sort_order = excluded.sort_order,
          active = excluded.active,
@@ -767,6 +931,12 @@ export async function upsertAiProduct(
       JSON.stringify(paymentPeriods),
       defaultPaymentPeriod,
       JSON.stringify(defaultRiders),
+      JSON.stringify(availableRiders),
+      JSON.stringify(coveragePeriods.length > 0 ? coveragePeriods : ['终身']),
+      defaultCoveragePeriod,
+      JSON.stringify(payoutAges),
+      defaultPayoutAge,
+      calcRuleNote,
       featureSummary,
       sortOrder,
       active,
@@ -834,6 +1004,12 @@ export async function seedInitialAiProducts(
         paymentPeriods: prod.paymentPeriods,
         defaultPaymentPeriod: prod.defaultPaymentPeriod,
         defaultRiders: prod.defaultRiders,
+        availableRiders: prod.availableRiders,
+        coveragePeriods: prod.coveragePeriods,
+        defaultCoveragePeriod: prod.defaultCoveragePeriod,
+        payoutAges: prod.payoutAges,
+        defaultPayoutAge: prod.defaultPayoutAge,
+        calcRuleNote: prod.calcRuleNote,
         featureSummary: prod.featureSummary,
         sortOrder: prod.sortOrder,
         active: prod.active,
@@ -1357,17 +1533,79 @@ export function extractProfileByHeuristics(rawText: string, nowYear = new Date()
 
   const preferredPaymentPeriod = extractPaymentPeriod(text);
 
+  function resolveOccupation(age: number, isApplicantForChild: boolean): {
+    occupationKeyword: string;
+    occupationCode: string;
+    occupationName: string;
+    occupationType: AiOccupationType;
+  } {
+    if (!isApplicantForChild && (age <= 6 || /婴儿|幼儿|宝宝|学龄前|儿童/.test(text))) {
+      return {
+        occupationKeyword: '儿童',
+        occupationCode: 'RE3',
+        occupationName: '儿童',
+        occupationType: 'child',
+      };
+    }
+    if (!isApplicantForChild && ((age >= 7 && age <= 17) || /学生|小学|中学|初中|高中|大学|研究生/.test(text))) {
+      return {
+        occupationKeyword: '学生',
+        occupationCode: 'NA1',
+        occupationName: '学生',
+        occupationType: 'student',
+      };
+    }
+    if (!isApplicantForChild && (age >= 60 || /退休|离休|养老老人/.test(text))) {
+      return {
+        occupationKeyword: '退休人员',
+        occupationCode: 'RE4',
+        occupationName: '退休人员',
+        occupationType: 'retired',
+      };
+    }
+    if (/企业主|老板|私企|创业|董事长|总经理/.test(lower)) {
+      return {
+        occupationKeyword: '企业负责人',
+        occupationCode: 'AA1',
+        occupationName: '企业内勤人员(不从事危险工作)',
+        occupationType: 'adult_office',
+      };
+    }
+    return {
+      occupationKeyword: occupationKeyword || '企业内勤',
+      occupationCode: 'AA1',
+      occupationName: '企业内勤人员(不从事危险工作)',
+      occupationType: 'adult_office',
+    };
+  }
+
+  const relationCodeMap: Record<'self' | 'child' | 'spouse' | 'parent', '20' | '21' | '23' | '25'> = {
+    self: '20',
+    spouse: '21',
+    parent: '23',
+    child: '25',
+  };
+  const appOcc = resolveOccupation(applicantAge, relation === 'child');
+  const insOcc = relation === 'self' ? appOcc : resolveOccupation(insuredAge, false);
+
   return {
     relation,
+    relationCode: relationCodeMap[relation],
     applicant: {
       gender: applicantGender,
       age: applicantAge,
-      occupationKeyword: relation === 'child' && applicantGender === 'F' ? '企业内勤' : occupationKeyword,
+      occupationKeyword: appOcc.occupationKeyword,
+      occupationCode: appOcc.occupationCode,
+      occupationName: appOcc.occupationName,
+      occupationType: appOcc.occupationType,
     },
     insured: {
       gender: insuredGender,
       age: insuredAge,
-      occupationKeyword,
+      occupationKeyword: insOcc.occupationKeyword,
+      occupationCode: insOcc.occupationCode,
+      occupationName: insOcc.occupationName,
+      occupationType: insOcc.occupationType,
       hasSocialSecurity,
     },
     annualBudget,
@@ -1472,9 +1710,12 @@ export function evaluateStrategyRules(
           prod.defaultPaymentPeriod ||
           prod.paymentPeriods[0] ||
           '',
-        coveragePeriod: spec.coveragePeriod || (prod.category === 'medical' ? '1年' : '终身'),
-        payoutAge: spec.payoutAge ?? null,
+        coveragePeriod: spec.coveragePeriod || prod.defaultCoveragePeriod || (prod.category === 'medical' ? '1年' : '终身'),
+        payoutAge: spec.payoutAge ?? prod.defaultPayoutAge ?? null,
         riders: spec.riders && spec.riders.length > 0 ? spec.riders : prod.defaultRiders,
+        availableRiders: prod.availableRiders || [],
+        coveragePeriods: prod.coveragePeriods || [],
+        calcRuleNote: prod.calcRuleNote || '',
         reason: spec.reasonTemplate || prod.featureSummary || `匹配策略「${rule.name}」`,
         matchedRuleName: rule.name,
       });
@@ -1526,9 +1767,12 @@ export function evaluateStrategyRules(
           candidate.defaultPaymentPeriod ||
           candidate.paymentPeriods[0] ||
           '',
-        coveragePeriod: candidate.category === 'medical' ? '1年' : '终身',
-        payoutAge: null,
+        coveragePeriod: candidate.defaultCoveragePeriod || (candidate.category === 'medical' ? '1年' : '终身'),
+        payoutAge: candidate.defaultPayoutAge ?? null,
         riders: candidate.defaultRiders,
+        availableRiders: candidate.availableRiders || [],
+        coveragePeriods: candidate.coveragePeriods || [],
+        calcRuleNote: candidate.calcRuleNote || '',
         reason: candidate.featureSummary || `按产品特征标签匹配「${candidate.tags.slice(0, 2).join('·')}」`,
         matchedRuleName: '产品标签智能匹配',
       });
@@ -1719,6 +1963,9 @@ function normalizeLlmOutput(
           ? clampInt(item.payoutAge, 1, 105, 60)
           : null,
       riders: normalizeStringArray(item.riders),
+      availableRiders: matchedProd?.availableRiders || [],
+      coveragePeriods: matchedProd?.coveragePeriods || [],
+      calcRuleNote: matchedProd?.calcRuleNote || '',
       reason: String(item.reason || matchedProd?.featureSummary || '').trim(),
       matchedRuleName: String(item.matchedRuleName || 'AI 智能策略匹配').trim(),
     });

@@ -185,6 +185,7 @@ struct WebViewContainer: UIViewRepresentable {
             "src/core/settings.js",
             "src/core/account-client.js",
             "src/core/ai-client.js",
+            "src/core/aia-direct-proposal.js",
             "src/core/asset-cache.js",
             "src/core/table-parser.js",
             "src/core/finance.js",

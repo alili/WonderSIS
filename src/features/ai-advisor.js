@@ -59,6 +59,29 @@
     return root && root.WonderSIS && root.WonderSIS.AccountCenter ? root.WonderSIS.AccountCenter : null;
   }
 
+  function getDirectProposalApi() {
+    return root && root.WonderSIS && root.WonderSIS.AiaDirectProposal ? root.WonderSIS.AiaDirectProposal : null;
+  }
+
+  function resolveOccLocal(age, hint, explicitType) {
+    var dp = getDirectProposalApi();
+    if (dp && typeof dp.resolveOccupation === 'function') {
+      return dp.resolveOccupation(age, hint, explicitType);
+    }
+    var nAge = Number(age);
+    var txt = String(hint || '');
+    if (explicitType === 'child' || (Number.isFinite(nAge) && nAge <= 6) || /儿童|幼儿|宝宝|婴儿/.test(txt)) {
+      return { type: 'child', code: 'RE3', name: '儿童' };
+    }
+    if (explicitType === 'student' || (Number.isFinite(nAge) && nAge >= 7 && nAge <= 17) || /学生|小学|中学|大学/.test(txt)) {
+      return { type: 'student', code: 'NA1', name: '学生' };
+    }
+    if (explicitType === 'retired' || (Number.isFinite(nAge) && nAge >= 60) || /退休|离休/.test(txt)) {
+      return { type: 'retired', code: 'RE4', name: '退休人员' };
+    }
+    return { type: 'adult_office', code: 'AA1', name: '企业内勤人员(不从事危险工作)' };
+  }
+
   function toast(msg, type) {
     var s = getSettingsApi();
     if (s && typeof s.showToast === 'function') {
@@ -259,6 +282,13 @@
     var app = cust.applicant || {};
     var ins = cust.insured || {};
     var recs = Array.isArray(analysis && analysis.recommendations) ? analysis.recommendations : [];
+    var rel = cust.relation || 'self';
+    var appAge = Number.isFinite(Number(app.age)) ? Number(app.age) : 35;
+    var insAge = rel === 'self' ? appAge : (Number.isFinite(Number(ins.age)) ? Number(ins.age) : 35);
+    var appOcc = resolveOccLocal(appAge, app.occupationName || app.occupationKeyword || rawText, app.occupationType);
+    var insOcc = rel === 'self'
+      ? appOcc
+      : resolveOccLocal(insAge, ins.occupationName || ins.occupationKeyword || rawText, ins.occupationType);
 
     return {
       id: 'plan_' + Date.now(),
@@ -269,18 +299,25 @@
       warnings: Array.isArray(analysis && analysis.warnings) ? analysis.warnings.slice() : [],
       matchedRules: Array.isArray(analysis && analysis.matchedRules) ? analysis.matchedRules.slice() : [],
       customer: {
-        relation: cust.relation || 'self',
+        relation: rel,
+        relationCode: cust.relationCode || (rel === 'child' ? '25' : rel === 'spouse' ? '21' : rel === 'parent' ? '23' : '20'),
         applicant: {
           name: app.name || '张先生',
           gender: app.gender === 'F' ? 'F' : 'M',
-          age: Number.isFinite(Number(app.age)) ? Number(app.age) : 35,
-          occupationKeyword: app.occupationKeyword || '企业内勤'
+          age: appAge,
+          occupationKeyword: app.occupationKeyword || appOcc.name,
+          occupationCode: app.occupationCode || appOcc.code,
+          occupationName: app.occupationName || appOcc.name,
+          occupationType: app.occupationType || appOcc.type
         },
         insured: {
-          name: ins.name || (cust.relation === 'self' ? (app.name || '张先生') : '被保人'),
+          name: ins.name || (rel === 'self' ? (app.name || '张先生') : '被保人'),
           gender: ins.gender === 'F' ? 'F' : 'M',
-          age: Number.isFinite(Number(ins.age)) ? Number(ins.age) : 35,
-          occupationKeyword: ins.occupationKeyword || '企业内勤',
+          age: insAge,
+          occupationKeyword: ins.occupationKeyword || insOcc.name,
+          occupationCode: ins.occupationCode || insOcc.code,
+          occupationName: ins.occupationName || insOcc.name,
+          occupationType: ins.occupationType || insOcc.type,
           hasSocialSecurity: ins.hasSocialSecurity === false ? false : true
         },
         annualBudget: cust.annualBudget ? Number(cust.annualBudget) : 0,
@@ -304,6 +341,8 @@
           coveragePeriod: r.coveragePeriod || '终身',
           payoutAge: r.payoutAge ? Number(r.payoutAge) : null,
           riders: Array.isArray(r.riders) ? r.riders.slice() : [],
+          availableRiders: Array.isArray(r.availableRiders) ? r.availableRiders.slice() : [],
+          calcRuleNote: r.calcRuleNote || '',
           reason: r.reason || '',
           matchedRuleName: r.matchedRuleName || ''
         };
@@ -369,15 +408,45 @@
 
         var quickAmounts = item.amountMode === 'premium'
           ? [10000, 30000, 50000, 100000]
-          : [300000, 500000, 1000000];
+          : (item.amountMode === 'unit' ? [1, 5, 10, 20] : [300000, 500000, 1000000]);
         var quickBtns = quickAmounts.map(function (amt) {
-          var lbl = amt >= 10000 ? (amt / 10000) + '万' : String(amt);
+          var lbl = item.amountMode === 'unit' ? (amt + '份') : (amt >= 10000 ? (amt / 10000) + '万' : String(amt));
           return '<button type="button" class="ws-ai-amt-chip" data-idx="' + idx + '" data-amt="' + amt + '">' + lbl + '</button>';
         }).join('');
 
+        var modeAmountLabel = item.amountMode === 'premium'
+          ? '推荐年交保费（元 · 按保费算保额）'
+          : (item.amountMode === 'plan'
+            ? '保障计划保额（元 · 选计划档次）'
+            : (item.amountMode === 'unit' ? '推荐份数（份）' : '推荐基本保额（元 · 按保额算保费）'));
+
+        var catalogProd = item.productId ? catalog.map[item.productId] : null;
+        var availRiders = (Array.isArray(item.availableRiders) && item.availableRiders.length > 0)
+          ? item.availableRiders
+          : (catalogProd && Array.isArray(catalogProd.availableRiders) ? catalogProd.availableRiders : []);
+        var curRiders = Array.isArray(item.riders) ? item.riders : [];
+        var riderChipsHtml = '';
+        if (availRiders.length > 0) {
+          riderChipsHtml = '<div class="ws-ai-rider-chips">' + availRiders.map(function (rd, rIdx) {
+            var rdLabel = rd.code ? (rd.name + '(' + rd.code + ')') : rd.name;
+            var isChecked = curRiders.some(function (cr) {
+              if (typeof cr === 'object' && cr) return (rd.code && cr.code === rd.code) || cr.name === rd.name;
+              var s = String(cr || '');
+              return (rd.code && s.indexOf(rd.code) !== -1) || s.indexOf(rd.name) !== -1;
+            });
+            var amtHint = Number(rd.defaultAmount || 0) > 0
+              ? (' · ' + (rd.defaultAmount >= 10000 ? (rd.defaultAmount / 10000) + '万' : rd.defaultAmount))
+              : '';
+            return '<label class="ws-ai-rider-chip' + (isChecked ? ' is-checked' : '') + '">' +
+              '<input type="checkbox" class="js-ai-rider-cb" data-item-idx="' + idx + '" data-rider-idx="' + rIdx + '"' + (isChecked ? ' checked' : '') + ' />' +
+              '<span>' + esc(rdLabel + amtHint) + '</span>' +
+            '</label>';
+          }).join('') + '</div>';
+        }
+
         return '<div class="ws-ai-rec-card' + (item.enabled ? '' : ' is-disabled') + '" data-item-idx="' + idx + '">' +
           '<div class="ws-ai-rec-head">' +
-            '<label class="ws-ai-rec-check"><input type="checkbox" class="js-ai-item-enabled"' + (item.enabled ? ' checked' : '') + ' /> <span>纳入自动填单</span></label>' +
+            '<label class="ws-ai-rec-check"><input type="checkbox" class="js-ai-item-enabled"' + (item.enabled ? ' checked' : '') + ' /> <span>纳入生成</span></label>' +
             '<span class="ws-ai-cat-tag">' + esc(CATEGORY_LABELS[item.category] || item.category) + '</span>' +
             (item.matchedRuleName ? '<span class="ws-ai-rule-tag">' + esc(item.matchedRuleName) + '</span>' : '') +
             '<button type="button" class="ws-ai-del-item" data-idx="' + idx + '" title="删除该产品">移除</button>' +
@@ -385,18 +454,20 @@
           '<div class="ws-ai-rec-grid">' +
             '<div class="ws-ai-field"><label>目录快速切换</label><select class="js-ai-item-catalog">' + prodOptions + '</select></div>' +
             '<div class="ws-ai-field"><label>产品名称（用于选产品定位）</label><input type="text" class="js-ai-item-name" value="' + esc(item.productName) + '" /></div>' +
-            '<div class="ws-ai-field"><label>产品代码（可选，如 G_PPB）</label><input type="text" class="js-ai-item-code" value="' + esc(item.productCode) + '" /></div>' +
+            '<div class="ws-ai-field"><label>产品代码（如 G_QAUWT / G_DIMB）</label><input type="text" class="js-ai-item-code" value="' + esc(item.productCode) + '" /></div>' +
             '<div class="ws-ai-field"><label>计划/档次</label><input type="text" class="js-ai-item-tier" value="' + esc(item.planTier) + '" placeholder="如：特需计划 / 星享版" /></div>' +
-            '<div class="ws-ai-field"><label>额度维度</label><select class="js-ai-item-mode">' +
-              '<option value="coverage"' + (item.amountMode === 'coverage' ? ' selected' : '') + '>按基本保额（元）</option>' +
-              '<option value="premium"' + (item.amountMode === 'premium' ? ' selected' : '') + '>按年交保费（元）</option>' +
-              '<option value="plan"' + (item.amountMode === 'plan' ? ' selected' : '') + '>按计划档次</option>' +
+            '<div class="ws-ai-field"><label>保费计算方式</label><select class="js-ai-item-mode">' +
+              '<option value="coverage"' + (item.amountMode === 'coverage' ? ' selected' : '') + '>按基本保额算保费</option>' +
+              '<option value="premium"' + (item.amountMode === 'premium' ? ' selected' : '') + '>按年交保费算保额</option>' +
+              '<option value="plan"' + (item.amountMode === 'plan' ? ' selected' : '') + '>按计划档次（固定保额）</option>' +
+              '<option value="unit"' + (item.amountMode === 'unit' ? ' selected' : '') + '>按份数</option>' +
             '</select></div>' +
-            '<div class="ws-ai-field"><label>保额/保费数值（元）</label><input type="number" class="js-ai-item-amt" min="0" step="1000" value="' + Number(item.amountValue || 0) + '" /><div class="ws-ai-amt-chips">' + quickBtns + '</div></div>' +
+            '<div class="ws-ai-field"><label>' + esc(modeAmountLabel) + '</label><input type="number" class="js-ai-item-amt" min="0" step="' + (item.amountMode === 'unit' ? '1' : '1000') + '" value="' + Number(item.amountValue || 0) + '" /><div class="ws-ai-amt-chips">' + quickBtns + '</div></div>' +
             '<div class="ws-ai-field"><label>交费期间</label><input type="text" class="js-ai-item-pay" value="' + esc(item.paymentPeriod) + '" placeholder="如：20年 / 5年 / 1年" /></div>' +
             '<div class="ws-ai-field"><label>保障期 / 领取年龄</label><div class="ws-ai-inline-pair"><input type="text" class="js-ai-item-cov" value="' + esc(item.coveragePeriod || '') + '" placeholder="终身 / 1年" /><input type="number" class="js-ai-item-payout" value="' + (item.payoutAge ? Number(item.payoutAge) : '') + '" placeholder="领取岁" /></div></div>' +
           '</div>' +
-          '<div class="ws-ai-field"><label>配套附加险（逗号分隔）</label><input type="text" class="js-ai-item-riders" value="' + esc((item.riders || []).join(', ')) + '" placeholder="例如：恶性肿瘤多次赔" /></div>' +
+          '<div class="ws-ai-field"><label>配套附加险选择' + (availRiders.length > 0 ? '（勾选或自定义）' : '（逗号分隔）') + '</label>' + riderChipsHtml + '<input type="text" class="js-ai-item-riders" value="' + esc(curRiders.map(function (r) { return typeof r === 'object' && r ? (r.code ? (r.name + '(' + r.code + ')') : r.name) : String(r); }).join(', ')) + '" placeholder="例如：恶性肿瘤多次赔(QCCR10)" /></div>' +
+          ((item.calcRuleNote || (catalogProd && catalogProd.calcRuleNote)) ? '<div class="ws-ai-rec-calc-note">📐 ' + esc(item.calcRuleNote || catalogProd.calcRuleNote) + '</div>' : '') +
           (item.reason ? '<div class="ws-ai-rec-reason">💡 ' + esc(item.reason) + '</div>' : '') +
         '</div>';
       }).join('');
@@ -418,9 +489,13 @@
             item.category = cp.category;
             item.matchKeywords = Array.isArray(cp.matchKeywords) ? cp.matchKeywords.slice() : [];
             item.amountMode = cp.amountMode || item.amountMode;
+            item.availableRiders = Array.isArray(cp.availableRiders) ? cp.availableRiders.slice() : [];
+            item.calcRuleNote = cp.calcRuleNote || '';
             if (cp.defaultAmount) item.amountValue = Number(cp.defaultAmount);
             if (cp.planTiers && cp.planTiers[0]) item.planTier = cp.planTiers[0];
             if (cp.defaultPaymentPeriod) item.paymentPeriod = cp.defaultPaymentPeriod;
+            if (cp.defaultCoveragePeriod) item.coveragePeriod = cp.defaultCoveragePeriod;
+            if (Array.isArray(cp.defaultRiders)) item.riders = cp.defaultRiders.slice();
             renderItemsList();
           } else {
             item.productId = '';
@@ -445,6 +520,31 @@
         };
         card.querySelector('.js-ai-item-riders').oninput = function (e) {
           item.riders = String(e.target.value || '').split(/[,，]+/).map(function (x) { return x.trim(); }).filter(Boolean);
+        };
+      });
+
+      listWrap.querySelectorAll('.js-ai-rider-cb').forEach(function (cb) {
+        cb.onchange = function () {
+          var iIdx = Number(cb.getAttribute('data-item-idx'));
+          var rIdx = Number(cb.getAttribute('data-rider-idx'));
+          var it = plan.items[iIdx];
+          var cp = it && it.productId ? catalog.map[it.productId] : null;
+          var avail = (it && Array.isArray(it.availableRiders) && it.availableRiders.length > 0)
+            ? it.availableRiders
+            : (cp && Array.isArray(cp.availableRiders) ? cp.availableRiders : []);
+          var rd = avail[rIdx];
+          if (!it || !rd) return;
+          var label = rd.code ? (rd.name + '(' + rd.code + ')') : rd.name;
+          var list = Array.isArray(it.riders) ? it.riders.slice() : [];
+          list = list.filter(function (cr) {
+            var s = typeof cr === 'object' && cr ? String(cr.code || cr.name || '') : String(cr || '');
+            return !((rd.code && s.indexOf(rd.code) !== -1) || s.indexOf(rd.name) !== -1);
+          });
+          if (cb.checked) {
+            list.push(label);
+          }
+          it.riders = list;
+          renderItemsList();
         };
       });
 
@@ -496,6 +596,11 @@
               '<div class="ws-ai-field"><label>投保人姓名</label><input id="wsAiAppName" type="text" value="' + esc(c.applicant.name) + '" /></div>',
               '<div class="ws-ai-field"><label>投保人性别</label><select id="wsAiAppGender"><option value="M"' + (c.applicant.gender === 'M' ? ' selected' : '') + '>男</option><option value="F"' + (c.applicant.gender === 'F' ? ' selected' : '') + '>女</option></select></div>',
               '<div class="ws-ai-field"><label>投保人年龄</label><input id="wsAiAppAge" type="number" min="18" max="100" value="' + Number(c.applicant.age || 35) + '" /></div>',
+              '<div class="ws-ai-field"><label>投保人职业（成人默认 AA1）</label><select id="wsAiAppOcc">' +
+                '<option value="adult_office"' + (c.applicant.occupationType === 'adult_office' || !c.applicant.occupationType ? ' selected' : '') + '>成年默认内勤 (AA1)</option>' +
+                '<option value="retired"' + (c.applicant.occupationType === 'retired' ? ' selected' : '') + '>退休人员 (RE4)</option>' +
+                '<option value="student"' + (c.applicant.occupationType === 'student' ? ' selected' : '') + '>在校学生 (NA1)</option>' +
+              '</select></div>',
               '<div class="ws-ai-field"><label>年总预算（元）</label><input id="wsAiBudget" type="number" min="0" step="1000" value="' + Number(c.annualBudget || 0) + '" /></div>',
               '<div class="ws-ai-field"><label>被保人社保</label><select id="wsAiSocial"><option value="1"' + (c.insured.hasSocialSecurity !== false ? ' selected' : '') + '>有社保</option><option value="0"' + (c.insured.hasSocialSecurity === false ? ' selected' : '') + '>无社保</option></select></div>',
             '</div>',
@@ -503,6 +608,12 @@
               '<div class="ws-ai-field"><label>被保人姓名</label><input id="wsAiInsName" type="text" value="' + esc(c.insured.name) + '" /></div>',
               '<div class="ws-ai-field"><label>被保人性别</label><select id="wsAiInsGender"><option value="M"' + (c.insured.gender === 'M' ? ' selected' : '') + '>男</option><option value="F"' + (c.insured.gender === 'F' ? ' selected' : '') + '>女</option></select></div>',
               '<div class="ws-ai-field"><label>被保人年龄</label><input id="wsAiInsAge" type="number" min="0" max="105" value="' + Number(c.insured.age || 0) + '" /></div>',
+              '<div class="ws-ai-field"><label>被保人职业（智能识别）</label><select id="wsAiInsOcc">' +
+                '<option value="adult_office"' + (c.insured.occupationType === 'adult_office' ? ' selected' : '') + '>成年内勤 (AA1)</option>' +
+                '<option value="child"' + (c.insured.occupationType === 'child' ? ' selected' : '') + '>学龄前儿童 (RE3)</option>' +
+                '<option value="student"' + (c.insured.occupationType === 'student' ? ' selected' : '') + '>学生 (NA1)</option>' +
+                '<option value="retired"' + (c.insured.occupationType === 'retired' ? ' selected' : '') + '>退休人员 (RE4)</option>' +
+              '</select></div>',
             '</div>',
           '</div>',
           '<div class="ws-ai-section">',
@@ -510,11 +621,13 @@
             '<div id="wsAiEditorItems" class="ws-ai-items-list"></div>',
           '</div>',
         '</div>',
+        '<div id="wsAiDirectStatusBar" class="ws-ai-direct-status" style="display:none;"></div>',
         '<div class="ws-ai-modal-foot">',
           '<button type="button" id="wsAiBackBtn" class="ws-ai-btn-ghost">返回修改描述</button>',
           '<div class="ws-ai-foot-right">',
             '<button type="button" id="wsAiSaveDraftBtn" class="ws-ai-btn-ghost">保存草稿</button>',
-            '<button type="button" id="wsAiConfirmStartBtn" class="ws-ai-btn-primary">确认并自动填入计划书 →</button>',
+            '<button type="button" id="wsAiStepAutofillBtn" class="ws-ai-btn-ghost">分步填表</button>',
+            '<button type="button" id="wsAiConfirmStartBtn" class="ws-ai-btn-primary">✨ 确认并直接生成建议书</button>',
           '</div>',
         '</div>'
       ].join('');
@@ -527,18 +640,51 @@
 
       var relSel = modal.querySelector('#wsAiCustRelation');
       var insRow = modal.querySelector('#wsAiInsuredRow');
+      var appOccSel = modal.querySelector('#wsAiAppOcc');
+      var insOccSel = modal.querySelector('#wsAiInsOcc');
       relSel.onchange = function () {
         c.relation = relSel.value;
+        c.relationCode = c.relation === 'child' ? '25' : c.relation === 'spouse' ? '21' : c.relation === 'parent' ? '23' : '20';
         insRow.style.display = c.relation === 'self' ? 'none' : '';
       };
       modal.querySelector('#wsAiAppName').oninput = function (e) { c.applicant.name = e.target.value; };
       modal.querySelector('#wsAiAppGender').onchange = function (e) { c.applicant.gender = e.target.value; };
-      modal.querySelector('#wsAiAppAge').oninput = function (e) { c.applicant.age = Number(e.target.value || 30); };
+      modal.querySelector('#wsAiAppAge').oninput = function (e) {
+        c.applicant.age = Number(e.target.value || 30);
+        var autoAppOcc = resolveOccLocal(c.applicant.age, '', '');
+        c.applicant.occupationType = autoAppOcc.type;
+        c.applicant.occupationCode = autoAppOcc.code;
+        c.applicant.occupationName = autoAppOcc.name;
+        if (appOccSel) appOccSel.value = autoAppOcc.type;
+      };
+      if (appOccSel) {
+        appOccSel.onchange = function (e) {
+          var occ = resolveOccLocal(c.applicant.age, '', e.target.value);
+          c.applicant.occupationType = occ.type;
+          c.applicant.occupationCode = occ.code;
+          c.applicant.occupationName = occ.name;
+        };
+      }
       modal.querySelector('#wsAiBudget').oninput = function (e) { c.annualBudget = Number(e.target.value || 0); syncPlanSummaryHeader(); };
       modal.querySelector('#wsAiSocial').onchange = function (e) { c.insured.hasSocialSecurity = e.target.value === '1'; };
       modal.querySelector('#wsAiInsName').oninput = function (e) { c.insured.name = e.target.value; };
       modal.querySelector('#wsAiInsGender').onchange = function (e) { c.insured.gender = e.target.value; };
-      modal.querySelector('#wsAiInsAge').oninput = function (e) { c.insured.age = Number(e.target.value || 0); };
+      modal.querySelector('#wsAiInsAge').oninput = function (e) {
+        c.insured.age = Number(e.target.value || 0);
+        var autoInsOcc = resolveOccLocal(c.insured.age, '', '');
+        c.insured.occupationType = autoInsOcc.type;
+        c.insured.occupationCode = autoInsOcc.code;
+        c.insured.occupationName = autoInsOcc.name;
+        if (insOccSel) insOccSel.value = autoInsOcc.type;
+      };
+      if (insOccSel) {
+        insOccSel.onchange = function (e) {
+          var occ = resolveOccLocal(c.insured.age, '', e.target.value);
+          c.insured.occupationType = occ.type;
+          c.insured.occupationCode = occ.code;
+          c.insured.occupationName = occ.name;
+        };
+      }
 
       modal.querySelector('#wsAiAddItemBtn').onclick = function () {
         var firstProd = catalog.list[0];
@@ -573,18 +719,21 @@
         }
       };
 
-      modal.querySelector('#wsAiConfirmStartBtn').onclick = function () {
+      function buildAutofillPayload() {
         if (c.relation === 'self') {
           c.insured.name = c.applicant.name;
           c.insured.gender = c.applicant.gender;
           c.insured.age = c.applicant.age;
+          c.insured.occupationType = c.applicant.occupationType;
+          c.insured.occupationCode = c.applicant.occupationCode;
+          c.insured.occupationName = c.applicant.occupationName;
         }
         var selectedItems = plan.items.filter(function (x) { return x.enabled && String(x.productName || x.productCode || '').trim(); });
         if (selectedItems.length === 0) {
           toast('请至少勾选并填写 1 款有效产品', 'error');
-          return;
+          return null;
         }
-        var autofillPayload = {
+        return {
           id: plan.id,
           rawInput: plan.rawInput,
           summary: plan.summary,
@@ -594,7 +743,9 @@
           }),
           activeIndex: 0
         };
+      }
 
+      function runFallbackStepAutofill(autofillPayload) {
         var client = getAiClient();
         if (client) {
           client.pushPlanHistory(plan);
@@ -604,19 +755,70 @@
             localStorage.setItem('ws_ai_autofill_plan_v1', JSON.stringify(Object.assign({ type: 'ws_ai_autofill_plan_v1', createdAt: Date.now() }, autofillPayload)));
           } catch (e) {}
         }
-
         try {
           if (typeof localStorage !== 'undefined' && localStorage) {
             localStorage.removeItem('directData');
             localStorage.removeItem('ws_poi_quick_proposal');
           }
         } catch (e2) {}
-
         closePlanEditor();
         toast('已生成 AI 自动配单任务，正在进入计划书流程...', 'success');
         if (typeof window !== 'undefined' && window.location) {
           window.location.href = resolveCreateUrl();
         }
+      }
+
+      var stepAutofillBtn = modal.querySelector('#wsAiStepAutofillBtn');
+      if (stepAutofillBtn) {
+        stepAutofillBtn.onclick = function () {
+          var payload = buildAutofillPayload();
+          if (payload) runFallbackStepAutofill(payload);
+        };
+      }
+
+      modal.querySelector('#wsAiConfirmStartBtn').onclick = function () {
+        var payload = buildAutofillPayload();
+        if (!payload) return;
+
+        var dp = getDirectProposalApi();
+        if (!dp || typeof dp.generateProposalDirectly !== 'function') {
+          runFallbackStepAutofill(payload);
+          return;
+        }
+
+        var btn = modal.querySelector('#wsAiConfirmStartBtn');
+        var statusBar = modal.querySelector('#wsAiDirectStatusBar');
+        btn.disabled = true;
+        btn.textContent = '正在生成建议书...';
+        if (statusBar) {
+          statusBar.style.display = 'block';
+          statusBar.textContent = '⚡ 正在连接 AIA 接口直连生成建议书...';
+        }
+
+        var client = getAiClient();
+        if (client) client.pushPlanHistory(plan);
+
+        dp.generateProposalDirectly(payload, {
+          onProgress: function (step, msg) {
+            if (statusBar) {
+              statusBar.textContent = '⚡ [' + step + '/4] ' + msg;
+            }
+          }
+        }).then(function (res) {
+          closePlanEditor();
+          toast('建议书已直接生成，正在打开计划书页面...', 'success');
+          if (typeof window !== 'undefined' && window.location && res && res.redirectUrl) {
+            window.location.href = res.redirectUrl;
+          }
+        }).catch(function (err) {
+          btn.disabled = false;
+          btn.textContent = '✨ 确认并直接生成建议书';
+          var errMsg = (err && err.message) || '直连生成未完成';
+          if (statusBar) {
+            statusBar.innerHTML = '⚠️ ' + esc(errMsg) + '，可点击左侧「分步填表」自动接力完成。';
+          }
+          toast(errMsg, 'info');
+        });
       };
 
       renderItemsList();
@@ -815,6 +1017,10 @@
         uiState.config = cfg;
         updateHomeQuotaBadge();
       }).catch(function () {});
+    }
+    var dp = getDirectProposalApi();
+    if (dp && typeof dp.scanAndCacheCatalog === 'function') {
+      dp.scanAndCacheCatalog({ force: false }).catch(function () {});
     }
   }
 

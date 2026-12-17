@@ -338,11 +338,153 @@ test('AiAdvisor builds editable plan structure and CreationEnhancer autofills St
   }
 });
 
-test('Compliance: no forbidden 回本 substring in new AI files and v1.3.0 aligned', () => {
+test('Compliance: no forbidden 回本 substring in new AI files and v1.3.1 aligned', () => {
   const AccountClient = require('../src/core/account-client.js');
   assert.equal(typeof AccountClient.apiRequest, 'function', 'AccountClient must export apiRequest for AiClient');
   const aiClientSrc = fs.readFileSync(path.join(ROOT, 'src/core/ai-client.js'), 'utf8');
   const aiAdvisorSrc = fs.readFileSync(path.join(ROOT, 'src/features/ai-advisor.js'), 'utf8');
+  const directSrc = fs.readFileSync(path.join(ROOT, 'src/core/aia-direct-proposal.js'), 'utf8');
   assert.equal(aiClientSrc.includes('回本'), false);
   assert.equal(aiAdvisorSrc.includes('回本'), false);
+  assert.equal(directSrc.includes('回本'), false);
+  const css = fs.readFileSync(path.join(ROOT, 'src/styles/wondersis-components.css'), 'utf8');
+  assert.match(css, /\.ws-ai-home-card\s*\{[^}]*width:\s*100%;[^}]*max-width:\s*1180px;/s, '.ws-ai-home-card width must match global 1180px container');
+});
+
+test('AiaDirectProposal resolves occupations (AA1/RE3/NA1/RE4), scans catalog read-only, and generates proposal directly', async () => {
+  const AiaDirect = require('../src/core/aia-direct-proposal.js');
+
+  assert.equal(AiaDirect.resolveRelationMeta('self').code, '20');
+  assert.equal(AiaDirect.resolveRelationMeta('spouse').code, '21');
+  assert.equal(AiaDirect.resolveRelationMeta('parent').code, '23');
+  assert.equal(AiaDirect.resolveRelationMeta('child').code, '25');
+
+  assert.equal(AiaDirect.resolveOccupation(35, '').code, 'AA1');
+  assert.equal(AiaDirect.resolveOccupation(3, '').code, 'RE3');
+  assert.equal(AiaDirect.resolveOccupation(12, '').code, 'NA1');
+  assert.equal(AiaDirect.resolveOccupation(62, '').code, 'RE4');
+  assert.equal(AiaDirect.resolveOccupation(20, '大学生').code, 'NA1');
+
+  const lsMap = new Map([
+    ['ACCESS_TOKEN', 'tok_test_123'],
+    ['loginParamData', JSON.stringify({ accountCode: 'AG001', companyCode: '01', channel: 'A' })],
+  ]);
+  const origLs = globalThis.localStorage;
+  globalThis.localStorage = {
+    getItem: (k) => (lsMap.has(k) ? lsMap.get(k) : null),
+    setItem: (k, v) => lsMap.set(k, String(v)),
+    removeItem: (k) => lsMap.delete(k),
+  };
+
+  try {
+    const calledUrls = [];
+    const mockFetch = async (url, init) => {
+      calledUrls.push({ url: String(url), body: JSON.parse(init.body || '{}') });
+      if (url.includes('directTrainCategory')) {
+        return {
+          ok: true,
+          json: async () => ({ categoryList: [{ code: 'CATEG_0008', name: '保障', type: 'C' }] }),
+        };
+      }
+      if (url.includes('getTSGroup')) {
+        return {
+          ok: true,
+          json: async () => ({ packageList: [{ code: 'G_QAUWT', name: '友如意顺心版（2025）', type: 'P', hasAttribute: true }] }),
+        };
+      }
+      if (url.includes('saveProposal')) {
+        const step = JSON.parse(init.body).proposalList[0].stepNum;
+        if (String(step) === '1') {
+          return { ok: true, json: async () => ({ proposalList: [{ proposalId: 'PROP_999', groupId: 'GRP_1' }] }) };
+        }
+        return { ok: true, json: async () => ({ resultList: [{ proposalId: 'PROP_999', status: 'ok' }] }) };
+      }
+      if (url.includes('queryProductDetail')) {
+        return {
+          ok: true,
+          json: async () => ({
+            productCodeInfoList: [{
+              productCode: 'G_QAUWT',
+              planCode: 'QAUW20T3',
+              optionalAttributeList: [{
+                attributeCode: 'PAY_TERM',
+                attributeName: '交费期间',
+                order: 1,
+                optionalAttributeValueList: [{ attributeValueCode: '20', attributeValueName: '20年', order: 1 }],
+              }],
+              optProductList: [{ productCode: 'QCCR10', productName: '恶性肿瘤多次赔', planCode: 'QCCR10' }],
+            }],
+          }),
+        };
+      }
+      if (url.includes('queryProducts')) {
+        return { ok: true, json: async () => ({ selectedProductCodeInfoList: [{ planCode: 'QAUW20T3', planName: '友如意顺心版' }] }) };
+      }
+      if (url.includes('querySelectedRider')) {
+        return {
+          ok: true,
+          json: async () => ({
+            planAmounts: [
+              { sn: '01', planCode: 'QAUW20T3', packageCode: 'G_QAUWT', coverageEnable: 'Y', preniumEnable: 'N', unitEnable: 'N' },
+              { sn: '02', planCode: 'QCCR10', packageCode: 'QCCR10', coverageEnable: 'Y', preniumEnable: 'N', unitEnable: 'N' },
+            ],
+          }),
+        };
+      }
+      if (url.includes('premiumCalculate')) {
+        return {
+          ok: true,
+          json: async () => ({
+            allCost: '8600',
+            planList: [{ isMainPlan: 'Y', planCode: 'QAUW20T3', coverageAmount: '500000', modePremium: '8600' }],
+          }),
+        };
+      }
+      if (url.includes('calculateBenefit')) {
+        return { ok: true, json: async () => ({ proposalId: 'PROP_999', benefitList: [] }) };
+      }
+      throw new Error('Unexpected URL: ' + url);
+    };
+
+    // 1. Read-only scan must not invoke saveProposal
+    const catalog = await AiaDirect.scanAndCacheCatalog({ force: true, fetchImpl: mockFetch });
+    assert.equal(catalog.products.length, 1);
+    assert.equal(catalog.products[0].code, 'G_QAUWT');
+    assert.equal(calledUrls.some((c) => c.url.includes('saveProposal')), false);
+
+    // 2. Direct proposal generation skips Step1..4 pages
+    const progressSteps = [];
+    const res = await AiaDirect.generateProposalDirectly({
+      customer: {
+        relation: 'child',
+        applicant: { name: '林女士', gender: 'F', age: 32, occupationType: 'adult_office' },
+        insured: { name: '林宝宝', gender: 'M', age: 3, occupationType: 'child', hasSocialSecurity: true },
+      },
+      items: [{
+        enabled: true,
+        productCode: 'G_QAUWT',
+        productName: '友如意顺心版（2025）',
+        amountMode: 'coverage',
+        amountValue: 500000,
+        paymentPeriod: '20年',
+        coveragePeriod: '终身',
+        riders: ['恶性肿瘤多次赔(QCCR10)'],
+      }],
+    }, {
+      fetchImpl: mockFetch,
+      onProgress: (s) => progressSteps.push(s),
+    });
+
+    assert.equal(res.ok, true);
+    assert.equal(res.proposalId, 'PROP_999');
+    assert.equal(res.redirectUrl, '/NewSIS/SIS/web/profitDemo/recommendation-new-multiple.html');
+    assert.deepEqual(progressSteps, [1, 2, 3, 4]);
+    const savedRec = JSON.parse(lsMap.get('saveRecommendationData'));
+    assert.equal(savedRec.proposalId, 'PROP_999');
+    assert.equal(savedRec.customerList[0].occupation, 'AA1');
+    assert.equal(savedRec.customerList[1].occupation, 'RE3');
+    assert.equal(savedRec.customerList[1].relation, '25');
+  } finally {
+    globalThis.localStorage = origLs;
+  }
 });
