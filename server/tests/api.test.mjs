@@ -14,6 +14,8 @@ function createMockD1() {
   sqlite.exec('PRAGMA foreign_keys = ON;');
   const migrationSql = fs.readFileSync(path.join(SERVER_ROOT, 'migrations/0001_init.sql'), 'utf8');
   sqlite.exec(migrationSql);
+  const aiMigrationSql = fs.readFileSync(path.join(SERVER_ROOT, 'migrations/0010_ai_advisor.sql'), 'utf8');
+  sqlite.exec(aiMigrationSql);
 
   function makeStatement(sql, bound = []) {
     return {
@@ -1100,4 +1102,173 @@ test('DELETE /api/v1/account deletes user account and all foreign-key linked dat
 
   const meAfter = await req('GET', '/api/v1/me', { token: tok });
   assert.equal(meAfter.status, 401);
+});
+
+test('AI Advisor: admin product/rule CRUD, settings masking, quota, rule stratification, and LLM mock', async () => {
+  const { req, DB, env } = createTestHarness();
+  const adminKey = env.ADMIN_API_KEY;
+
+  // 1. 管理员新增自定义产品与策略规则
+  const prodRes = await req('POST', '/api/v1/admin/ai/products', {
+    adminKey,
+    body: {
+      name: '定制尊享百万医疗',
+      productCode: 'CUSTOM_MED',
+      category: 'medical',
+      tags: ['百万医疗', '高性价比'],
+      matchKeywords: ['定制尊享', 'CUSTOM_MED'],
+      minAge: 0,
+      maxAge: 65,
+      amountMode: 'plan',
+      defaultAmount: 4000000,
+      planTiers: ['标准版', '特需版'],
+      paymentPeriods: ['1年'],
+      defaultPaymentPeriod: '1年',
+    },
+  });
+  assert.equal(prodRes.status, 200);
+  assert.equal(prodRes.data.item.productCode, 'CUSTOM_MED');
+  const createdProdId = prodRes.data.item.id;
+
+  const ruleRes = await req('POST', '/api/v1/admin/ai/rules', {
+    adminKey,
+    body: {
+      name: '18-25岁青年医疗专项',
+      priority: 5,
+      conditions: { minAge: 18, maxAge: 25, minBudget: 0, maxBudget: 12000, goals: ['medical'], hasSocialSecurity: 'any' },
+      recommendations: [{ productId: createdProdId, planTier: '标准版', amountMode: 'plan', amountValue: 4000000, paymentPeriod: '1年', reasonTemplate: '青年性价比医疗' }],
+      guidanceNote: '年轻客户优先性价比',
+    },
+  });
+  assert.equal(ruleRes.status, 200);
+  const createdRuleId = ruleRes.data.item.id;
+
+  // 2. 管理员设置 LLM Key 脱敏与留空保留
+  const setRes1 = await req('PUT', '/api/v1/admin/ai/settings', {
+    adminKey,
+    body: { llmBaseUrl: 'https://api.deepseek.com/v1', llmApiKey: 'sk-test-secret-123456', llmModel: 'deepseek-chat', dailyLimitPerUser: 2 },
+  });
+  assert.equal(setRes1.status, 200);
+  assert.equal(setRes1.data.settings.hasLlmApiKey, true);
+  assert.ok(setRes1.data.settings.llmApiKeyMasked.includes('****'));
+
+  const setRes2 = await req('PUT', '/api/v1/admin/ai/settings', {
+    adminKey,
+    body: { llmApiKey: '', dailyLimitPerUser: 2 },
+  });
+  assert.equal(setRes2.status, 200);
+  assert.equal(setRes2.data.settings.hasLlmApiKey, true);
+
+  // 3. 沙盒仅规则引擎验证不同预算/目的分层
+  const sbLowMed = await req('POST', '/api/v1/admin/ai/sandbox', {
+    adminKey,
+    body: { text: '23岁男，有社保，年预算6000，想要医疗险', mode: 'rules_only' },
+  });
+  assert.equal(sbLowMed.status, 200);
+  assert.equal(sbLowMed.data.result.recommendations[0].productCode, 'CUSTOM_MED');
+
+  const sbHighMed = await req('POST', '/api/v1/admin/ai/sandbox', {
+    adminKey,
+    body: { text: '38岁男，有社保，年预算6万，想配高端医疗和退休养老金', mode: 'rules_only' },
+  });
+  assert.equal(sbHighMed.status, 200);
+  const highIds = sbHighMed.data.result.recommendations.map((r) => r.productId);
+  assert.ok(highIds.includes('prod_med_highend'), '高预算应推荐高端医疗');
+  assert.ok(highIds.includes('prod_annuity_retire'), '退休养老目的应推荐养老年金');
+
+  const sbEdu = await req('POST', '/api/v1/admin/ai/sandbox', {
+    adminKey,
+    body: { text: '35岁妈妈给4岁儿子存教育金和稳健储蓄，年预算10万', mode: 'rules_only' },
+  });
+  assert.equal(sbEdu.status, 200);
+  assert.equal(sbEdu.data.result.customer.relation, 'child');
+  assert.ok(sbEdu.data.result.recommendations.some((r) => r.productId === 'prod_wl_legacy'), '教育与储蓄目的应推荐增额终身寿');
+
+  // 4. 客户端权限、Mock LLM 与每日频控验证
+  const loginRes = await req('POST', '/api/v1/auth/session', {
+    body: { agentCode: 'CNAI001', companyCode: '020', deviceId: 'dev_ai' },
+  });
+  const tok = loginRes.data.token;
+
+  const cfgRes = await req('GET', '/api/v1/ai/config', { token: tok });
+  assert.equal(cfgRes.status, 200);
+  assert.equal(cfgRes.data.allowed, true);
+  assert.equal(cfgRes.data.remainingToday, 2);
+
+  // Mock fetch 模拟 OpenAI 兼容 LLM 响应
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async () =>
+    new Response(
+      JSON.stringify({
+        model: 'deepseek-chat',
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                summary: 'LLM 为 38 岁客户提供高端医疗与养老金组合',
+                customer: {
+                  relation: 'self',
+                  applicant: { gender: 'M', age: 38, occupationKeyword: '企业内勤' },
+                  insured: { gender: 'M', age: 38, occupationKeyword: '企业内勤', hasSocialSecurity: true },
+                  annualBudget: 50000,
+                  goals: ['high_end_medical', 'retirement'],
+                },
+                recommendations: [
+                  {
+                    productId: 'prod_med_highend',
+                    productCode: '',
+                    productName: '传世无忧高端医疗',
+                    category: 'medical',
+                    planTier: '特需计划',
+                    amountMode: 'plan',
+                    amountValue: 8000000,
+                    estimatedAnnualPremium: 9000,
+                    paymentPeriod: '1年',
+                    coveragePeriod: '1年',
+                    payoutAge: null,
+                    riders: [],
+                    reason: '匹配高预算特需医疗',
+                    matchedRuleName: '中高预算高端/特需医疗策略',
+                  },
+                ],
+                warnings: [],
+              }),
+            },
+          },
+        ],
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    );
+
+  try {
+    const a1 = await req('POST', '/api/v1/ai/analyze', { token: tok, body: { text: '38岁男，有社保，预算5万，高端医疗和养老' } });
+    assert.equal(a1.status, 200);
+    assert.equal(a1.data.result.engineMode, 'llm');
+    assert.equal(a1.data.result.recommendations[0].productId, 'prod_med_highend');
+    assert.equal(a1.data.quota.remainingToday, 1);
+
+    // 第 2 次应成功（触发 LLM 失败降级规则引擎也应返回 200）
+    globalThis.fetch = async () => new Response('upstream error', { status: 502 });
+    const a2 = await req('POST', '/api/v1/ai/analyze', { token: tok, body: { text: '30岁男，预算3万，重疾险' } });
+    assert.equal(a2.status, 200);
+    assert.equal(a2.data.result.engineMode, 'rules_fallback');
+    assert.equal(a2.data.quota.remainingToday, 0);
+
+    // 第 3 次超出每日上限应返回 429
+    const a3 = await req('POST', '/api/v1/ai/analyze', { token: tok, body: { text: '30岁男，重疾险' } });
+    assert.equal(a3.status, 429);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+
+  // 5. 试用已过期且未订阅用户应返回 403
+  await DB.prepare('UPDATE users SET trial_expires_at = ? WHERE id = ?').bind(Date.now() - 10000, 'CNAI001').run();
+  const cfgExpired = await req('GET', '/api/v1/ai/config', { token: tok });
+  assert.equal(cfgExpired.data.allowed, false);
+
+  // 清理删除测试产品与规则
+  const delRule = await req('DELETE', `/api/v1/admin/ai/rules/${createdRuleId}`, { adminKey });
+  assert.equal(delRule.status, 200);
+  const delProd = await req('DELETE', `/api/v1/admin/ai/products/${createdProdId}`, { adminKey });
+  assert.equal(delProd.status, 200);
 });

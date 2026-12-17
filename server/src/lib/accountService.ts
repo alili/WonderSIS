@@ -90,6 +90,12 @@ export interface AppEnv extends WechatPayEnv {
   POINTS_PER_CNY?: string;
   REFERRAL_INVITER_POINTS?: string;
   REFERRAL_INVITEE_POINTS?: string;
+  AI_LLM_BASE_URL?: string;
+  AI_LLM_API_KEY?: string;
+  AI_LLM_MODEL?: string;
+  AI_ASR_BASE_URL?: string;
+  AI_ASR_API_KEY?: string;
+  AI_ASR_MODEL?: string;
 }
 
 export function normalizeAgentCode(raw: string): string {

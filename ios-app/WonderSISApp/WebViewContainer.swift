@@ -184,6 +184,7 @@ struct WebViewContainer: UIViewRepresentable {
         let endScripts = [
             "src/core/settings.js",
             "src/core/account-client.js",
+            "src/core/ai-client.js",
             "src/core/asset-cache.js",
             "src/core/table-parser.js",
             "src/core/finance.js",
@@ -193,6 +194,7 @@ struct WebViewContainer: UIViewRepresentable {
             "src/features/creation-enhancer.js",
             "src/features/policy-review-enhancer.js",
             "src/features/account-center.js",
+            "src/features/ai-advisor.js",
             "src/features/benefit-table-enhancer.js",
             "src/content/main.js"
         ]

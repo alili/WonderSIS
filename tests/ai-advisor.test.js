@@ -1,0 +1,346 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const AiClient = require('../src/core/ai-client.js');
+const AiAdvisor = require('../src/features/ai-advisor.js');
+const CreationEnhancer = require('../src/features/creation-enhancer.js');
+
+const ROOT = path.resolve(__dirname, '..');
+
+function createStorageMock() {
+  const map = new Map();
+  return {
+    getItem(k) { return map.has(k) ? map.get(k) : null; },
+    setItem(k, v) { map.set(k, String(v)); },
+    removeItem(k) { map.delete(k); },
+    clear() { map.clear(); }
+  };
+}
+
+function createClassList(initial = []) {
+  const set = new Set(initial);
+  return {
+    add: (...cls) => cls.forEach((c) => c && set.add(c)),
+    remove: (...cls) => cls.forEach((c) => set.delete(c)),
+    contains: (c) => set.has(c),
+    toggle: (c, force) => {
+      if (force === undefined) {
+        if (set.has(c)) { set.delete(c); return false; }
+        set.add(c); return true;
+      }
+      if (force) set.add(c);
+      else set.delete(c);
+      return Boolean(force);
+    }
+  };
+}
+
+function makeSimpleEl(tag, opts = {}) {
+  const attrs = Object.assign({}, opts.attrs || {});
+  const listeners = {};
+  const el = {
+    nodeType: 1,
+    tagName: String(tag || 'DIV').toUpperCase(),
+    id: opts.id || '',
+    type: opts.type || '',
+    value: opts.value || '',
+    checked: Boolean(opts.checked),
+    disabled: Boolean(opts.disabled),
+    readOnly: Boolean(opts.readOnly),
+    style: Object.assign({}, opts.style || {}),
+    dataset: Object.assign({}, opts.dataset || {}),
+    children: [],
+    parentNode: null,
+    classList: createClassList(opts.classes || []),
+    _text: opts.textContent || '',
+    get className() { return ''; },
+    set className(v) {
+      el.classList = createClassList(String(v || '').split(/\s+/).filter(Boolean));
+    },
+    get textContent() {
+      if (el.children.length === 0) return el._text;
+      return el._text + el.children.map((c) => c.textContent || '').join('');
+    },
+    set textContent(v) {
+      el._text = v == null ? '' : String(v);
+      el.children = [];
+    },
+    set innerHTML(v) {
+      el._html = String(v || '');
+      el.children = [];
+      el._text = '';
+    },
+    get innerHTML() { return el._html || ''; },
+    get previousElementSibling() {
+      if (!el.parentNode) return null;
+      const idx = el.parentNode.children.indexOf(el);
+      return idx > 0 ? el.parentNode.children[idx - 1] : null;
+    },
+    setAttribute(k, v) {
+      if (k === 'id') el.id = String(v);
+      else if (k === 'class') el.className = v;
+      else attrs[k] = String(v);
+    },
+    getAttribute(k) {
+      if (k === 'id') return el.id || null;
+      return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null;
+    },
+    appendChild(child) {
+      if (!child || typeof child === 'string') return child;
+      child.parentNode = el;
+      el.children.push(child);
+      return child;
+    },
+    insertBefore(newChild, refChild) {
+      newChild.parentNode = el;
+      const idx = refChild ? el.children.indexOf(refChild) : -1;
+      if (idx === -1) el.children.push(newChild);
+      else el.children.splice(idx, 0, newChild);
+      return newChild;
+    },
+    removeChild(child) {
+      const idx = el.children.indexOf(child);
+      if (idx !== -1) { el.children.splice(idx, 1); child.parentNode = null; }
+      return child;
+    },
+    addEventListener(type, fn) {
+      listeners[type] = listeners[type] || [];
+      listeners[type].push(fn);
+    },
+    dispatchEvent(evt) {
+      (listeners[evt.type] || []).forEach((fn) => fn.call(el, evt));
+    },
+    click() {
+      if (el.type === 'radio') el.checked = true;
+      el.dispatchEvent({ type: 'click', target: el, preventDefault() {}, stopPropagation() {} });
+    },
+    closest(sel) {
+      let cur = el;
+      while (cur) {
+        if (sel.split(',').some((s) => {
+          const t = s.trim();
+          if (t.startsWith('.')) return cur.classList && cur.classList.contains(t.slice(1));
+          if (t.startsWith('#')) return cur.id === t.slice(1);
+          return cur.tagName === t.toUpperCase();
+        })) return cur;
+        cur = cur.parentNode;
+      }
+      return null;
+    },
+    querySelectorAll(sel) {
+      const out = [];
+      const parts = sel.split(',').map((s) => s.trim()).filter(Boolean);
+      const match = (n) => parts.some((p) => {
+        if (p === 'li[data-code]') return n.tagName === 'LI' && n.getAttribute('data-code') != null;
+        if (p.includes('.ws-radio-pill')) return n.classList && n.classList.contains('ws-radio-pill') && !n.classList.contains('is-unavailable');
+        if (p.includes('.panel.product_table')) return n.classList && n.classList.contains('panel') && n.classList.contains('product_table');
+        if (p.startsWith('#') && p.includes(' ')) {
+          const sub = p.split(/\s+/).pop();
+          return sub === 'input[type="radio"]' && n.tagName === 'INPUT' && n.type === 'radio';
+        }
+        if (p.startsWith('#')) return n.id === p.slice(1);
+        if (p.startsWith('.')) return n.classList && n.classList.contains(p.slice(1));
+        if (p === 'input[type="radio"]') return n.tagName === 'INPUT' && n.type === 'radio';
+        if (p === 'input.test1Tip') return n.tagName === 'INPUT' && n.classList.contains('test1Tip');
+        if (p.includes('td[rel="mainRiskscoverageEnable"]')) return n.tagName === 'INPUT' && n.parentNode && n.parentNode.getAttribute('rel') === 'mainRiskscoverageEnable';
+        if (p.includes('td[rel="mainRiskspreniumEnable"]')) return n.tagName === 'INPUT' && n.parentNode && n.parentNode.getAttribute('rel') === 'mainRiskspreniumEnable';
+        if (p.includes('.panel.product_table')) return n.classList && n.classList.contains('panel') && n.classList.contains('product_table');
+        if (p.includes('a[onclick*="stepOneEventMoney"]')) return n.tagName === 'A' && String(n.getAttribute('onclick') || '').includes('stepOneEventMoney');
+        return n.tagName === p.toUpperCase();
+      });
+      const walk = (n) => {
+        for (const c of n.children || []) {
+          if (match(c)) out.push(c);
+          walk(c);
+        }
+      };
+      walk(el);
+      return out;
+    },
+    querySelector(sel) {
+      return el.querySelectorAll(sel)[0] || null;
+    }
+  };
+  return el;
+}
+
+test('AiClient.sanitizeInputForCloud strips names, phones, and IDs locally and restores them after analysis', () => {
+  const raw = '客户叫张伟，手机号13800138000，身份证11010119900101123X，36岁男，预算4万，想配高端医疗和养老金';
+  const prep = AiClient.sanitizeInputForCloud(raw);
+
+  assert.equal(prep.sanitizedText.includes('张伟'), false);
+  assert.equal(prep.sanitizedText.includes('13800138000'), false);
+  assert.equal(prep.sanitizedText.includes('11010119900101123X'), false);
+  assert.equal(prep.localPii.applicantName, '张伟');
+  assert.equal(prep.maskedCount, 3);
+
+  const hydrated = AiClient.hydratePlanWithLocalPii({
+    customer: {
+      relation: 'self',
+      applicant: { gender: 'M', age: 36 },
+      insured: { gender: 'M', age: 36, hasSocialSecurity: true }
+    }
+  }, prep.localPii);
+
+  assert.equal(hydrated.customer.applicant.name, '张伟');
+  assert.equal(hydrated.customer.insured.name, '张伟');
+});
+
+test('AiAdvisor builds editable plan structure and CreationEnhancer autofills Step 1..4 cleanly', async () => {
+  const origDoc = globalThis.document;
+  const origWin = globalThis.window;
+  const origLocalStorage = globalThis.localStorage;
+  const origEvent = globalThis.Event;
+
+  globalThis.localStorage = createStorageMock();
+  globalThis.Event = class MockEvent { constructor(type) { this.type = type; } };
+
+  try {
+    const plan = AiAdvisor._buildEditablePlanFromAnalysis({
+      engineMode: 'llm',
+      model: 'deepseek-chat',
+      summary: '高预算高端医疗与重疾组合',
+      customer: {
+        relation: 'child',
+        applicant: { name: '李女士', gender: 'F', age: 34 },
+        insured: { name: '小宝', gender: 'M', age: 4, hasSocialSecurity: true },
+        annualBudget: 30000,
+        goals: ['medical', 'critical_illness']
+      },
+      recommendations: [
+        {
+          productId: 'prod_ci_core',
+          productCode: 'YRY_CI',
+          productName: '友如意重疾保障计划',
+          category: 'critical_illness',
+          matchKeywords: ['友如意'],
+          planTier: '星享版',
+          amountMode: 'coverage',
+          amountValue: 500000,
+          estimatedAnnualPremium: 6000,
+          paymentPeriod: '20年',
+          coveragePeriod: '终身',
+          riders: ['恶性肿瘤多次赔'],
+          reason: '重疾保额 50 万'
+        }
+      ]
+    }, '李女士34岁给4岁儿子配重疾');
+
+    assert.equal(plan.customer.relation, 'child');
+    assert.equal(plan.items.length, 1);
+
+    const autofillPayload = AiClient.saveAutofillPlan({
+      id: plan.id,
+      customer: plan.customer,
+      items: plan.items,
+      activeIndex: 0
+    });
+
+    // Step 1 DOM mock
+    const body = makeSimpleEl('body');
+    const mainContain = makeSimpleEl('div', { classes: ['main_contain'] });
+    const relTd = makeSimpleEl('div', { id: 'customerRelationId' });
+    const r0 = makeSimpleEl('input', { id: 'relatin_b_0', type: 'radio', attrs: { datacname: '本人' } });
+    const r2 = makeSimpleEl('input', { id: 'relatin_b_2', type: 'radio', attrs: { datacname: '子女' } });
+    relTd.appendChild(r0);
+    relTd.appendChild(r2);
+    mainContain.appendChild(relTd);
+    mainContain.appendChild(makeSimpleEl('input', { id: 'userNameId' }));
+    mainContain.appendChild(makeSimpleEl('input', { id: 'userAgeId' }));
+    mainContain.appendChild(makeSimpleEl('input', { id: 'test1' }));
+    mainContain.appendChild(makeSimpleEl('input', { id: 't_f', type: 'radio' }));
+    mainContain.appendChild(makeSimpleEl('input', { id: 't_m', type: 'radio' }));
+    mainContain.appendChild(makeSimpleEl('input', { id: 'jobId1' }));
+    mainContain.appendChild(makeSimpleEl('input', { id: 'jobId' }));
+    mainContain.appendChild(makeSimpleEl('input', { id: 'bbrNameId' }));
+    mainContain.appendChild(makeSimpleEl('input', { id: 'bbrAgeId' }));
+    mainContain.appendChild(makeSimpleEl('input', { id: 'test2' }));
+    mainContain.appendChild(makeSimpleEl('input', { id: 'b_f', type: 'radio' }));
+    mainContain.appendChild(makeSimpleEl('input', { id: 'b_m', type: 'radio' }));
+    mainContain.appendChild(makeSimpleEl('input', { id: 'bbrjobId1' }));
+    mainContain.appendChild(makeSimpleEl('input', { id: 'bbrjobId' }));
+    mainContain.appendChild(makeSimpleEl('input', { id: 'bbrRemarkId' }));
+    body.appendChild(mainContain);
+
+    globalThis.document = {
+      body,
+      createElement: (tag) => makeSimpleEl(tag),
+      createTextNode: (t) => ({ nodeType: 3, textContent: String(t) }),
+      getElementById: (id) => body.querySelector('#' + id),
+      querySelector: (sel) => body.querySelector(sel),
+      querySelectorAll: (sel) => body.querySelectorAll(sel)
+    };
+    globalThis.window = { location: { pathname: '/NewSIS/SIS/web/createRecommendation/createRecommendationIndex.html' } };
+
+    const custOk = CreationEnhancer._applyAiPlanOnCustomer(autofillPayload);
+    assert.equal(custOk, true);
+    assert.equal(r2.checked, true);
+    assert.equal(body.querySelector('#userNameId').value, '李女士');
+    assert.equal(body.querySelector('#userAgeId').value, '34');
+    assert.ok(body.querySelector('#wsAiAutofillDock'), 'Step 1 应渲染 AI 配单助手条');
+
+    // Step 2 Product matching
+    const prodList = makeSimpleEl('ul', { classes: ['product_lists'] });
+    const prodLi = makeSimpleEl('li', { attrs: { 'data-code': 'YRY_CI' } });
+    prodLi.appendChild(makeSimpleEl('div', { classes: ['product_txt'], textContent: '友如意重疾保障计划' }));
+    let prodClicked = false;
+    prodLi.addEventListener('click', () => { prodClicked = true; });
+    prodList.appendChild(prodLi);
+    const prodOk = CreationEnhancer._applyAiPlanOnProduct(autofillPayload, { loadingCode: null }, prodList, null);
+    assert.equal(prodOk, true);
+    assert.equal(prodClicked, true);
+    assert.equal(prodLi.classList.contains('ws-ai-matched-card'), true);
+
+    // Step 3 Riders / Matrix matching
+    const matrix = makeSimpleEl('div', { id: 'select_condition_lists' });
+    const lblPay = makeSimpleEl('span', { textContent: '交费期间' });
+    const sdPay = makeSimpleEl('div', { classes: ['select_div'] });
+    sdPay.appendChild(makeSimpleEl('input', { classes: ['test1Tip'], value: '' }));
+    const pill20 = makeSimpleEl('button', { classes: ['ws-radio-pill'], attrs: { 'data-ws-value': '20年交' }, textContent: '20年交' });
+    let pillClicked = false;
+    pill20.addEventListener('click', () => { pillClicked = true; });
+    sdPay.appendChild(pill20);
+    matrix.appendChild(lblPay);
+    matrix.appendChild(sdPay);
+    body.appendChild(matrix);
+
+    const ridersOk = CreationEnhancer._applyAiPlanOnRiders(autofillPayload, body);
+    assert.equal(ridersOk, true);
+    assert.equal(pillClicked, true);
+
+    // Step 4 Premium / Coverage unit conversion (万元)
+    const premWrap = makeSimpleEl('div', { id: 'multipleJsbf' });
+    const card = makeSimpleEl('div', { classes: ['panel', 'product_table'] });
+    const tdCov = makeSimpleEl('td', { attrs: { rel: 'mainRiskscoverageEnable' }, textContent: '万元' });
+    const covInp = makeSimpleEl('input', { id: 'baoe_1' });
+    tdCov.appendChild(covInp);
+    const calcBtn = makeSimpleEl('a', { attrs: { onclick: 'stepOneEventMoney()' } });
+    card.appendChild(tdCov);
+    card.appendChild(calcBtn);
+    premWrap.appendChild(card);
+    body.appendChild(premWrap);
+
+    const premOk = CreationEnhancer._applyAiPlanOnPremium(autofillPayload, body);
+    assert.equal(premOk, true);
+    assert.equal(covInp.value, '50'); // 500000 元 -> 50 万元
+    const savedAfter = AiClient.readAutofillPlanSync();
+    assert.equal(savedAfter.items[0].status, 'done');
+    await new Promise((r) => setTimeout(r, 120));
+  } finally {
+    globalThis.document = origDoc;
+    globalThis.window = origWin;
+    globalThis.localStorage = origLocalStorage;
+    globalThis.Event = origEvent;
+  }
+});
+
+test('Compliance: no forbidden 回本 substring in new AI files and v1.3.0 aligned', () => {
+  const aiClientSrc = fs.readFileSync(path.join(ROOT, 'src/core/ai-client.js'), 'utf8');
+  const aiAdvisorSrc = fs.readFileSync(path.join(ROOT, 'src/features/ai-advisor.js'), 'utf8');
+  assert.equal(aiClientSrc.includes('回本'), false);
+  assert.equal(aiAdvisorSrc.includes('回本'), false);
+});

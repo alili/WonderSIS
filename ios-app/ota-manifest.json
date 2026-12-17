@@ -1,11 +1,11 @@
 {
-  "version": "1.2.88",
+  "version": "1.3.0",
   "minNativeVersion": "1.2.76",
-  "latestNativeVersion": "1.2.88",
+  "latestNativeVersion": "1.3.0",
   "nativeInstallUrl": "",
-  "releaseNotes": "WonderSIS v1.2.88 资源更新",
-  "generatedAt": "2026-12-16T01:12:20.689Z",
-  "fileCount": 208,
+  "releaseNotes": "WonderSIS v1.3.0 资源更新",
+  "generatedAt": "2026-12-17T08:11:08.447Z",
+  "fileCount": 210,
   "files": [
     {
       "path": "icons/icon128.png",
@@ -39,8 +39,8 @@
     },
     {
       "path": "src/background/service-worker.js",
-      "sha256": "f41e1be8d46f55f6c8c33ce32dc1b62c17ad35712cd71d9dd1041a3373c91b07",
-      "size": 22164
+      "sha256": "3d881f1c4dce648724d5252c509fb322bc382c71af6a5230bc9392b4e6a05bf3",
+      "size": 22404
     },
     {
       "path": "src/charts/chart-engine.js",
@@ -49,13 +49,13 @@
     },
     {
       "path": "src/content/early-init.js",
-      "sha256": "7e8afe5c03e0c7db8ddde0b40f0eb862370771d6f4af4a6b9c76b49595ad5761",
-      "size": 8600
+      "sha256": "1dfcc8a72d7766332ee0c7554475f9d0f46eae583c0248a22b364015a14d16b8",
+      "size": 8621
     },
     {
       "path": "src/content/main.js",
-      "sha256": "42d2f355a206201f93393e399c0e31d02e2cd3c73f49b5fd3092cbeb343bd6c1",
-      "size": 9648
+      "sha256": "1871661eaace210df3e6023bc239f0360e025f83e8a1cb8558e9b79741c8ef49",
+      "size": 10044
     },
     {
       "path": "src/content/my-proposals-bridge.js",
@@ -64,8 +64,13 @@
     },
     {
       "path": "src/core/account-client.js",
-      "sha256": "fffd60608ce467151ec5921de5a70ccb7fba613f812f3bf552f1e55cb6bcb97a",
-      "size": 45480
+      "sha256": "88a759fc5a1561e63c2716ac29df56b2b36b7349fa268cbdb565c62bfdcacc4b",
+      "size": 45518
+    },
+    {
+      "path": "src/core/ai-client.js",
+      "sha256": "fd209eccea227c5d8319a26cf1cc1577407df8e8bda80e28dbed1ea5bd07e90c",
+      "size": 12466
     },
     {
       "path": "src/core/asset-cache.js",
@@ -84,8 +89,8 @@
     },
     {
       "path": "src/core/settings.js",
-      "sha256": "371943541974a752f3f0f1badf471a41b1861f7e301d2ed8160f73e650bf0d8d",
-      "size": 10048
+      "sha256": "fe785f91a97afcc0dd57678e8ff2aebd06aeb49b54476abcc143086a75d444b1",
+      "size": 10069
     },
     {
       "path": "src/core/table-parser.js",
@@ -98,14 +103,19 @@
       "size": 144888
     },
     {
+      "path": "src/features/ai-advisor.js",
+      "sha256": "58e45df9492c3d9dfd35120ce27ae2830fc3b1600795ead84877cdd4495ad8be",
+      "size": 38550
+    },
+    {
       "path": "src/features/benefit-table-enhancer.js",
-      "sha256": "1de1ba0408a0f7b51e226fbccecd4205625e1ecea7a32f3cf3746a6811898f26",
-      "size": 115685
+      "sha256": "312d71ed6b7f71d27bcde312e637bde20557183afc037456b41eb90ffbeb7dc1",
+      "size": 115692
     },
     {
       "path": "src/features/creation-enhancer.js",
-      "sha256": "c2c06f03e701f6d5ecaadd315e6aaa97f4cea552cec3cac61a86fc40c1e9a64a",
-      "size": 312978
+      "sha256": "dddd8cbede7722bd7712adf2c5e1004c2a3b947d42b232f2cf47a24ce0903362",
+      "size": 337034
     },
     {
       "path": "src/features/login-enhancer.js",
@@ -1039,8 +1049,8 @@
     },
     {
       "path": "src/styles/wondersis-components.css",
-      "sha256": "3698ed96e88a8dc771e3bf7c6c12da97dea46c2eea2f7b649287e527c2455fdb",
-      "size": 56046
+      "sha256": "6aa02be343373a0e1b8b9f64a8c29476a9c474f85030d1c099af8da7a0abdee3",
+      "size": 66743
     },
     {
       "path": "src/styles/wondersis-theme.css",

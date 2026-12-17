@@ -10,7 +10,8 @@
     policyReview: true,
     tableAnalytics: true,
     injectTableIrrCols: true,
-    assetCache: true
+    assetCache: true,
+    aiAdvisor: true
   };
 
   var STORAGE_KEY = 'ws_settings';

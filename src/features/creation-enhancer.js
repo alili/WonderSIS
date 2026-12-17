@@ -3088,7 +3088,13 @@
     hydratePoiQuickProposalFromStorage(function (quickPayload) {
       if (quickPayload) {
         applyQuickProposalOnCustomer(quickPayload);
+        return;
       }
+      hydrateAiAutofillPlanFromStorage(function (aiPlan) {
+        if (aiPlan) {
+          applyAiPlanOnCustomer(aiPlan);
+        }
+      });
     });
   }
 
@@ -4539,6 +4545,10 @@
         }
 
         processCategoryQueue();
+        var activeAiPlan = readAiAutofillPlanSync();
+        if (activeAiPlan) {
+          applyAiPlanOnProduct(activeAiPlan, state, listsEl, sectionsRoot);
+        }
       });
       listObs.observe(listsEl, { childList: true });
     }
@@ -4552,6 +4562,11 @@
     }
 
     processCategoryQueue();
+    hydrateAiAutofillPlanFromStorage(function (aiPlan) {
+      if (aiPlan) {
+        applyAiPlanOnProduct(aiPlan, state, listsEl, sectionsRoot);
+      }
+    });
   }
 
   var isMutatingRidersDom = false;
@@ -6076,6 +6091,10 @@
       var matrixRoot = document.getElementById('select_condition_lists');
       if (matrixRoot) syncAttrMatrixToolbar(matrixRoot);
       syncRidersCollapse();
+      var activeAiPlan = readAiAutofillPlanSync();
+      if (activeAiPlan) {
+        applyAiPlanOnRiders(activeAiPlan, rootEl);
+      }
     }
 
     activeRidersScanFn = scanRidersDom;
@@ -7452,6 +7471,11 @@
 
     bindPlanCards();
     bindPremiumNextButton();
+    hydrateAiAutofillPlanFromStorage(function (aiPlan) {
+      if (aiPlan) {
+        applyAiPlanOnPremium(aiPlan, rootEl);
+      }
+    });
 
     var multiContainer = document.getElementById('multipleJsbf');
     if (multiContainer && !multiContainer.dataset.wsPremObserver) {
@@ -7482,6 +7506,10 @@
 
     bindPlanCards();
     bindPremiumNextButton();
+    var premAiPlan = readAiAutofillPlanSync();
+    if (premAiPlan) {
+      applyAiPlanOnPremium(premAiPlan, rootEl);
+    }
       });
       obs.observe(multiContainer, { childList: true, subtree: true });
     }
@@ -7784,6 +7812,543 @@
     }
   }
 
+  var AI_AUTOFILL_PLAN_KEY = 'ws_ai_autofill_plan_v1';
+  var AI_AUTOFILL_TTL_MS = 60 * 60 * 1000;
+
+  function isValidAiAutofillPlan(plan) {
+    if (!plan || typeof plan !== 'object' || plan.type !== AI_AUTOFILL_PLAN_KEY) return false;
+    var ts = Number(plan.createdAt || 0);
+    if (ts > 0 && (Date.now() - ts) > AI_AUTOFILL_TTL_MS) return false;
+    if (!Array.isArray(plan.items) || plan.items.length === 0) return false;
+    return true;
+  }
+
+  function readAiAutofillPlanSync() {
+    var ac = root && root.WonderSIS && root.WonderSIS.AiClient;
+    if (ac && typeof ac.readAutofillPlanSync === 'function') {
+      return ac.readAutofillPlanSync();
+    }
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage) {
+        var raw = localStorage.getItem(AI_AUTOFILL_PLAN_KEY);
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (isValidAiAutofillPlan(parsed)) return parsed;
+          localStorage.removeItem(AI_AUTOFILL_PLAN_KEY);
+        }
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  function saveAiAutofillPlan(plan) {
+    var ac = root && root.WonderSIS && root.WonderSIS.AiClient;
+    if (ac && typeof ac.saveAutofillPlan === 'function') {
+      return ac.saveAutofillPlan(plan);
+    }
+    var payload = Object.assign({}, plan || {}, {
+      type: AI_AUTOFILL_PLAN_KEY,
+      createdAt: (plan && plan.createdAt) || Date.now()
+    });
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage) {
+        localStorage.setItem(AI_AUTOFILL_PLAN_KEY, JSON.stringify(payload));
+      }
+    } catch (e) {}
+    try {
+      if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+        var obj = {};
+        obj[AI_AUTOFILL_PLAN_KEY] = payload;
+        chrome.storage.local.set(obj);
+      }
+    } catch (e2) {}
+    return payload;
+  }
+
+  function clearAiAutofillPlan() {
+    var ac = root && root.WonderSIS && root.WonderSIS.AiClient;
+    if (ac && typeof ac.clearAutofillPlan === 'function') {
+      ac.clearAutofillPlan();
+      return;
+    }
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage) localStorage.removeItem(AI_AUTOFILL_PLAN_KEY);
+    } catch (e) {}
+    try {
+      if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local && chrome.storage.local.remove) {
+        chrome.storage.local.remove(AI_AUTOFILL_PLAN_KEY);
+      }
+    } catch (e2) {}
+  }
+
+  function hydrateAiAutofillPlanFromStorage(callback) {
+    var ac = root && root.WonderSIS && root.WonderSIS.AiClient;
+    if (ac && typeof ac.readAutofillPlanAsync === 'function') {
+      ac.readAutofillPlanAsync(callback);
+      return;
+    }
+    var localPlan = readAiAutofillPlanSync();
+    if (localPlan) {
+      callback(localPlan);
+      return;
+    }
+    try {
+      if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local && chrome.storage.local.get) {
+        chrome.storage.local.get(AI_AUTOFILL_PLAN_KEY, function (res) {
+          var payload = res && res[AI_AUTOFILL_PLAN_KEY];
+          if (isValidAiAutofillPlan(payload)) {
+            saveAiAutofillPlan(payload);
+            callback(payload);
+          } else {
+            if (payload) clearAiAutofillPlan();
+            callback(null);
+          }
+        });
+        return;
+      }
+    } catch (e) {}
+    callback(null);
+  }
+
+  function getActiveAiItem(plan) {
+    if (!plan || !Array.isArray(plan.items) || plan.items.length === 0) return null;
+    var idx = typeof plan.activeIndex === 'number' ? plan.activeIndex : 0;
+    if (idx < 0 || idx >= plan.items.length) idx = 0;
+    return { item: plan.items[idx], index: idx };
+  }
+
+  function resolveCreateRecommendationUrl() {
+    var p = (typeof window !== 'undefined' && window.location && window.location.pathname) ? String(window.location.pathname) : '';
+    if (p.indexOf('/NewSIS/SIS/web/') !== -1) {
+      return '../createRecommendation/createRecommendationIndex.html';
+    }
+    return '/NewSIS/SIS/web/createRecommendation/createRecommendationIndex.html';
+  }
+
+  function mountAiAutofillDock(page, statusMsg) {
+    if (typeof document === 'undefined') return null;
+    var plan = readAiAutofillPlanSync();
+    var existing = document.getElementById('wsAiAutofillDock');
+    if (!plan) {
+      if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+      return null;
+    }
+
+    var active = getActiveAiItem(plan);
+    var c = plan.customer || {};
+    var app = c.applicant || {};
+    var ins = c.insured || {};
+    var targetPerson = c.relation === 'self' ? app : ins;
+    var custText = (targetPerson.name || '客户') + ' · ' + (targetPerson.age || '') + '岁' + (targetPerson.gender === 'F' ? '女' : '男') +
+      (ins.hasSocialSecurity === false ? ' · 无社保' : ' · 有社保');
+
+    if (!existing) {
+      existing = createEl('div', { id: 'wsAiAutofillDock', className: 'ws-ai-dock' });
+      var host = document.querySelector('.main_contain') || document.querySelector('.contain2') || document.querySelector('.contain') || document.body;
+      if (host && host.insertBefore) {
+        host.insertBefore(existing, host.firstChild);
+      }
+    }
+
+    existing.innerHTML = '';
+
+    var topRow = createEl('div', { className: 'ws-ai-dock-top' }, [
+      createEl('div', { className: 'ws-ai-dock-title' }, [
+        createEl('span', { className: 'ws-ai-dock-badge', textContent: 'AI 配单助手' }),
+        createEl('strong', { textContent: custText })
+      ]),
+      createEl('div', { className: 'ws-ai-dock-actions' })
+    ]);
+
+    var actionsBox = topRow.querySelector('.ws-ai-dock-actions');
+    var nextPendingIdx = -1;
+    plan.items.forEach(function (it, idx) {
+      if (idx !== (active ? active.index : 0) && it.status !== 'done' && nextPendingIdx === -1) {
+        nextPendingIdx = idx;
+      }
+    });
+
+    if (nextPendingIdx !== -1) {
+      var nextItem = plan.items[nextPendingIdx];
+      var nextProdBtn = createEl('button', {
+        type: 'button',
+        className: 'ws-ai-dock-btn ws-ai-dock-btn-primary',
+        textContent: '下一款开单：' + (nextItem.productName || '待配置')
+      });
+      nextProdBtn.addEventListener('click', function () {
+        plan.activeIndex = nextPendingIdx;
+        plan.items.forEach(function (it, idx) {
+          if (idx === nextPendingIdx) it.status = 'active';
+        });
+        saveAiAutofillPlan(plan);
+        if (typeof window !== 'undefined' && window.location) {
+          window.location.href = resolveCreateRecommendationUrl();
+        }
+      });
+      actionsBox.appendChild(nextProdBtn);
+    }
+
+    var exitBtn = createEl('button', {
+      type: 'button',
+      className: 'ws-ai-dock-btn',
+      textContent: '退出配单'
+    });
+    exitBtn.addEventListener('click', function () {
+      clearAiAutofillPlan();
+      if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+      toast('已退出 AI 自动配单模式', 'info');
+    });
+    actionsBox.appendChild(exitBtn);
+    existing.appendChild(topRow);
+
+    var queueRow = createEl('div', { className: 'ws-ai-dock-queue' });
+    plan.items.forEach(function (it, idx) {
+      var isAct = active && idx === active.index;
+      var amtStr = it.amountMode === 'premium'
+        ? ('年交¥' + Number(it.amountValue || 0).toLocaleString())
+        : (it.amountMode === 'coverage' && it.amountValue > 0 ? ('保额' + (it.amountValue >= 10000 ? (it.amountValue / 10000) + '万' : it.amountValue)) : (it.planTier || '默认'));
+      var pill = createEl('button', {
+        type: 'button',
+        className: 'ws-ai-dock-pill' + (isAct ? ' is-active' : '') + (it.status === 'done' ? ' is-done' : ''),
+        textContent: (it.status === 'done' ? '✓ ' : (idx + 1) + '. ') + (it.productName || it.productCode) + ' (' + amtStr + ')'
+      });
+      pill.addEventListener('click', function () {
+        plan.activeIndex = idx;
+        plan.items[idx].status = 'active';
+        saveAiAutofillPlan(plan);
+        mountAiAutofillDock(page, '已切换当前配单产品：' + (it.productName || it.productCode));
+      });
+      queueRow.appendChild(pill);
+    });
+    existing.appendChild(queueRow);
+
+    if (statusMsg) {
+      existing.appendChild(createEl('div', { className: 'ws-ai-dock-status', textContent: '⚡ ' + statusMsg }));
+    }
+    return existing;
+  }
+
+  function resolveRelationRadioIndex(relationKey) {
+    var mapRe = {
+      self: /本人/,
+      spouse: /配偶|夫妻|老公|老婆|丈夫|妻子/,
+      child: /子女|儿子|女儿|父母与子女|少儿/,
+      parent: /父母|父亲|母亲/
+    };
+    var fallbackIdx = { self: 0, spouse: 1, child: 2, parent: 3 };
+    var re = mapRe[relationKey] || /本人/;
+    if (typeof document !== 'undefined') {
+      var radios = document.querySelectorAll('#customerRelationId input[type="radio"]');
+      for (var i = 0; i < radios.length; i++) {
+        var r = radios[i];
+        var lbl = r.id ? document.querySelector('label[for="' + r.id + '"]') : null;
+        var txt = String(r.getAttribute('datacname') || (lbl && lbl.textContent) || '').trim();
+        if (re.test(txt)) {
+          var m = /relatin_b_(\d+)/.exec(r.id || '');
+          return m ? Number(m[1]) : i;
+        }
+      }
+    }
+    return fallbackIdx[relationKey] !== undefined ? fallbackIdx[relationKey] : 0;
+  }
+
+  function applyAiPlanOnCustomer(plan) {
+    if (!plan || !plan.customer) return false;
+    var container = typeof document !== 'undefined' ? document.querySelector('.main_contain') : null;
+    if (!container || container.dataset.wsAiCustApplied === '1') return false;
+    container.dataset.wsAiCustApplied = '1';
+
+    var c = plan.customer;
+    var app = c.applicant || {};
+    var ins = c.insured || {};
+    var relIdx = resolveRelationRadioIndex(c.relation || 'self');
+    var active = getActiveAiItem(plan);
+    var prodLabel = active && active.item ? (active.item.productName || 'AI配单') : 'AI配单';
+
+    var preset = {
+      label: (app.name || '客户') + ' · AI配单',
+      relation: relIdx,
+      tName: app.name || '张先生',
+      tAge: Number.isFinite(Number(app.age)) ? Number(app.age) : 35,
+      tGender: app.gender === 'F' ? 'F' : 'M',
+      tJobName: '企业内勤人员(不从事危险工作)',
+      tJobCode: 'AA1',
+      bName: c.relation === 'self' ? (app.name || '张先生') : (ins.name || '被保人'),
+      bAge: c.relation === 'self' ? Number(app.age || 35) : Number(ins.age || 3),
+      bGender: c.relation === 'self' ? (app.gender === 'F' ? 'F' : 'M') : (ins.gender === 'F' ? 'F' : 'M'),
+      bJobName: (ins.age !== undefined && Number(ins.age) <= 6) ? '学龄前儿童' : '企业内勤人员(不从事危险工作)',
+      bJobCode: 'AA1',
+      customRemark: (c.relation === 'self' ? (app.name || '客户') : (ins.name || '客户')) + '_' + prodLabel
+    };
+
+    applyCustomerPreset(preset);
+
+    if (typeof document !== 'undefined') {
+      var ssVal = ins.hasSocialSecurity === false ? '无' : '有';
+      var ssRadios = document.querySelectorAll('input[type="radio"][name*="social" i], input[type="radio"][id*="social" i], input[type="radio"][name*="shebao" i]');
+      ssRadios.forEach(function (r) {
+        var lbl = r.id ? document.querySelector('label[for="' + r.id + '"]') : null;
+        var txt = String(r.getAttribute('datacname') || (lbl && lbl.textContent) || '').trim();
+        if (txt.indexOf(ssVal) !== -1 && typeof r.click === 'function') r.click();
+      });
+    }
+
+    mountAiAutofillDock('step-customer', '已按 AI 方案自动填充客户信息，请核对后点击「下一步」选产品');
+    return true;
+  }
+
+  function normalizeMatchText(s) {
+    return String(s || '').toLowerCase().replace(/[\s\-_()（）【】\[\]\/·]/g, '');
+  }
+
+  function matchAiItemAgainstCard(item, code, title) {
+    var targetCode = String(item.productCode || '').trim().toLowerCase();
+    var cardCode = String(code || '').trim().toLowerCase();
+    if (targetCode && cardCode && targetCode === cardCode) return 100;
+
+    var normTitle = normalizeMatchText(title);
+    var normName = normalizeMatchText(item.productName);
+    if (normName && normTitle && (normTitle.indexOf(normName) !== -1 || normName.indexOf(normTitle) !== -1)) {
+      return 80;
+    }
+    var kws = Array.isArray(item.matchKeywords) ? item.matchKeywords : [];
+    for (var i = 0; i < kws.length; i++) {
+      var nkw = normalizeMatchText(kws[i]);
+      if (nkw && normTitle.indexOf(nkw) !== -1) return 60;
+    }
+    return 0;
+  }
+
+  function applyAiPlanOnProduct(plan, state, listsEl, sectionsRoot) {
+    var active = getActiveAiItem(plan);
+    if (!active || !active.item) return false;
+    var item = active.item;
+    var dockMsg = '正在定位推荐产品：' + (item.productName || item.productCode);
+
+    var container = (sectionsRoot && sectionsRoot.querySelectorAll('.ws-category-section').length > 0) ? sectionsRoot : listsEl;
+    if (!container) {
+      mountAiAutofillDock('step-product', dockMsg);
+      return false;
+    }
+
+    var cards = container.querySelectorAll('li[data-code]');
+    var bestLi = null;
+    var bestScore = 0;
+    cards.forEach(function (li) {
+      var code = (li.getAttribute('data-code') || '').trim();
+      var txtEl = li.querySelector('.product_txt');
+      var title = (txtEl ? txtEl.textContent : li.textContent || '').trim();
+      var score = matchAiItemAgainstCard(item, code, title);
+      if (score > bestScore) {
+        bestScore = score;
+        bestLi = li;
+      }
+    });
+
+    if (bestLi) {
+      bestLi.classList.add('ws-ai-matched-card');
+      if (!bestLi.querySelector('.ws-ai-card-badge')) {
+        bestLi.appendChild(createEl('span', { className: 'ws-ai-card-badge', textContent: 'AI 推荐' }));
+      }
+      if (!bestLi.dataset.wsAiAutoClicked && (!state || !state.loadingCode)) {
+        bestLi.dataset.wsAiAutoClicked = '1';
+        if (typeof bestLi.scrollIntoView === 'function') {
+          try { bestLi.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+        }
+        if (!bestLi.classList.contains('active') && typeof bestLi.click === 'function') {
+          bestLi.click();
+        }
+      }
+      if (item.planTier) {
+        var subItems = document.querySelectorAll('.product_sub_list_tab li, .product_sub_list_tab .product-item-info, .product_sub_list li');
+        subItems.forEach(function (sub) {
+          var subTxt = normalizeMatchText(sub.textContent);
+          var tierNorm = normalizeMatchText(item.planTier);
+          if (tierNorm && subTxt.indexOf(tierNorm) !== -1) {
+            sub.classList.add('ws-ai-matched-card');
+          }
+        });
+      }
+      mountAiAutofillDock('step-product', '已定位产品「' + (item.productName || item.productCode) + '」，请确认子计划后进入下一步');
+      return true;
+    }
+
+    if (state && !state.loadingCode) {
+      var searchInp = document.querySelector('#wsProductToolbar .ws-product-search-input');
+      if (searchInp && !searchInp.dataset.wsAiFallbackFilled && item.productName) {
+        searchInp.dataset.wsAiFallbackFilled = '1';
+        var kw = String(item.productName).split(/[\/（(]/)[0].trim();
+        searchInp.value = kw;
+        if (typeof searchInp.dispatchEvent === 'function') {
+          searchInp.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        dockMsg = '未精确匹配代码，已按「' + kw + '」筛选，请点选目标产品';
+      }
+    }
+    mountAiAutofillDock('step-product', dockMsg);
+    return false;
+  }
+
+  function normalizeTermToken(val) {
+    return String(val || '').replace(/\s+/g, '').replace(/交$|期$/g, '').toLowerCase();
+  }
+
+  function applyAiPlanOnRiders(plan, rootEl) {
+    var active = getActiveAiItem(plan);
+    if (!active || !active.item) return false;
+    var item = active.item;
+    var c = plan.customer || {};
+    var ins = c.insured || {};
+
+    if (isAddRisksPage()) {
+      var selectRed = document.getElementById('selectRed');
+      var riders = Array.isArray(item.riders) ? item.riders : [];
+      var matchedCount = 0;
+      if (selectRed && riders.length > 0 && selectRed.dataset.wsAiRidersApplied !== '1') {
+        selectRed.dataset.wsAiRidersApplied = '1';
+        var candidates = selectRed.querySelectorAll('li, .select_red_item, label');
+        riders.forEach(function (rName) {
+          var rNorm = normalizeMatchText(rName);
+          if (!rNorm) return;
+          for (var i = 0; i < candidates.length; i++) {
+            var cand = candidates[i];
+            if (cand.classList && cand.classList.contains('ws-hidden')) continue;
+            var txtNorm = normalizeMatchText(cand.textContent);
+            if (txtNorm.indexOf(rNorm) !== -1) {
+              if (typeof cand.click === 'function') cand.click();
+              matchedCount += 1;
+              break;
+            }
+          }
+        });
+      }
+      mountAiAutofillDock('step-riders', riders.length > 0 ? ('附加险匹配完成（自动勾选 ' + matchedCount + ' 项），请确认后继续') : '请确认附加险或直接点击下一步');
+      return matchedCount > 0;
+    }
+
+    var matrixRoot = document.getElementById('select_condition_lists') || rootEl;
+    if (!matrixRoot) return false;
+
+    var desiredTokens = [];
+    if (item.planTier) desiredTokens.push({ label: '档次', val: item.planTier });
+    if (item.paymentPeriod) desiredTokens.push({ label: '交费期', val: item.paymentPeriod });
+    if (item.coveragePeriod) desiredTokens.push({ label: '保障期', val: item.coveragePeriod });
+    if (item.payoutAge) desiredTokens.push({ label: '领取年龄', val: String(item.payoutAge) + '岁' });
+    desiredTokens.push({ label: '社保', val: ins.hasSocialSecurity === false ? '无社保' : '有社保' });
+
+    var appliedLabels = [];
+    var selectDivs = matrixRoot.querySelectorAll('.select_div');
+    selectDivs.forEach(function (sd) {
+      if (sd.dataset.wsAiSelected === '1') return;
+      var inp = sd.querySelector('input.test1Tip');
+      if (!inp || inp.disabled) return;
+      var rowLabelEl = sd.previousElementSibling;
+      var rowLabel = rowLabelEl ? String(rowLabelEl.textContent || '') : '';
+      var pills = sd.querySelectorAll('.ws-radio-pill:not(.is-unavailable):not(:disabled)');
+      if (!pills || pills.length === 0) return;
+
+      for (var d = 0; d < desiredTokens.length; d++) {
+        var tok = desiredTokens[d];
+        var normTarget = normalizeTermToken(tok.val);
+        if (!normTarget) continue;
+        if (tok.label === '交费期' && rowLabel && !/交费|缴费|年期/.test(rowLabel)) continue;
+        if (tok.label === '领取年龄' && rowLabel && !/领取|年龄/.test(rowLabel)) continue;
+        if (tok.label === '社保' && rowLabel && !/社保|医保/.test(rowLabel)) continue;
+
+        for (var p = 0; p < pills.length; p++) {
+          var pill = pills[p];
+          var pillVal = String(pill.getAttribute('data-ws-value') || pill.textContent || '').trim();
+          var normPill = normalizeTermToken(pillVal);
+          if (normPill === normTarget || (normTarget.length >= 2 && normPill.indexOf(normTarget) !== -1)) {
+            sd.dataset.wsAiSelected = '1';
+            if ((inp.value || '').trim() !== pillVal && typeof pill.click === 'function') {
+              pill.click();
+            }
+            appliedLabels.push(tok.label + ':' + pillVal);
+            return;
+          }
+        }
+      }
+    });
+
+    mountAiAutofillDock(
+      'step-riders',
+      appliedLabels.length > 0
+        ? ('已自动匹配参数：' + appliedLabels.join(' · '))
+        : '请确认当前产品参数后点击下一步'
+    );
+    return appliedLabels.length > 0;
+  }
+
+  function applyAiPlanOnPremium(plan, rootEl) {
+    var active = getActiveAiItem(plan);
+    if (!active || !active.item) return false;
+    var item = active.item;
+    var cards = (rootEl || document).querySelectorAll('#multipleJsbf .panel.product_table, .contain2 > .panel.product_table');
+    if (!cards || cards.length === 0) {
+      mountAiAutofillDock('step-premium', '正在等待保费测算卡片加载...');
+      return false;
+    }
+
+    var targetCard = cards[0];
+    var itemSig = (item.uid || item.productName || '') + ':' + item.amountMode + ':' + item.amountValue;
+    if (targetCard.dataset.wsAiPremApplied === itemSig) {
+      mountAiAutofillDock('step-premium', '已填入「' + (item.productName || '') + '」额度并触发保费试算');
+      return true;
+    }
+
+    var filled = false;
+    var amt = Number(item.amountValue || 0);
+
+    if (amt > 0 && item.amountMode === 'premium') {
+      var premInputs = targetCard.querySelectorAll('td[rel="mainRiskspreniumEnable"] input, input[id^="baofei"]');
+      for (var i = 0; i < premInputs.length; i++) {
+        var pi = premInputs[i];
+        if (!pi.disabled && !pi.readOnly && pi.type !== 'hidden') {
+          var cellTxt = (pi.closest && pi.closest('td')) ? String(pi.closest('td').textContent || '') : '';
+          var isWan = /万元/.test(cellTxt);
+          var finalVal = isWan ? String(Math.round((amt / 10000) * 100) / 100) : String(Math.round(amt));
+          setInputValue(pi, finalVal);
+          filled = true;
+          break;
+        }
+      }
+    }
+
+    if (!filled && amt > 0 && (item.amountMode === 'coverage' || item.amountMode === 'premium')) {
+      var covInputs = targetCard.querySelectorAll('td[rel="mainRiskscoverageEnable"] input, input[id^="baoe"], input[id*="coverage" i]');
+      for (var j = 0; j < covInputs.length; j++) {
+        var ci = covInputs[j];
+        if (!ci.disabled && !ci.readOnly && ci.type !== 'hidden') {
+          var cTxt = (ci.closest && ci.closest('td, div, li')) ? String(ci.closest('td, div, li').textContent || '') : '';
+          var cWan = /万元/.test(cTxt);
+          var cVal = cWan ? String(Math.round((amt / 10000) * 100) / 100) : String(Math.round(amt));
+          setInputValue(ci, cVal);
+          filled = true;
+          break;
+        }
+      }
+    }
+
+    targetCard.dataset.wsAiPremApplied = itemSig;
+    if (filled) {
+      var calcBtn = targetCard.querySelector('a[onclick*="stepOneEventMoney"]');
+      if (calcBtn && typeof calcBtn.click === 'function') {
+        setTimeout(function () {
+          try { safeClickElement(calcBtn); } catch (e) {}
+        }, 100);
+      }
+      plan.items[active.index].status = 'done';
+      saveAiAutofillPlan(plan);
+      mountAiAutofillDock('step-premium', '已自动填入建议额度并触发试算，确认后可进入利益演示或继续下一款产品');
+    } else {
+      plan.items[active.index].status = 'done';
+      saveAiAutofillPlan(plan);
+      mountAiAutofillDock('step-premium', '请核对当前保费/保额输入框并点击「计算保费」');
+    }
+    return filled;
+  }
+
   function init(page, settings) {
     // Keep .ws-has-steps synced on .left_bar for environments without :has()
     var leftBar = document.querySelector('.left_bar');
@@ -7802,6 +8367,12 @@
     else if (page === 'step-riders') enhanceRidersStep();
     else if (page === 'step-premium') enhancePremiumStep();
     else if (page === 'step-overview') enhanceOverviewStep();
+
+    if (page === 'step-customer' || page === 'step-product' || page === 'step-riders' || page === 'step-premium' || page === 'step-overview') {
+      hydrateAiAutofillPlanFromStorage(function (aiPlan) {
+        if (aiPlan) mountAiAutofillDock(page);
+      });
+    }
 
     scheduleNextStepsPreload(page, settings);
   }
@@ -7841,7 +8412,12 @@
     _setupInlineCustomerSuggestions: setupInlineCustomerSuggestions,
     _openDobCalendarFor: openDobCalendarFor,
     _closeDobCalendar: closeDobCalendar,
-    _safeClickElement: safeClickElement
+    _safeClickElement: safeClickElement,
+    _applyAiPlanOnCustomer: applyAiPlanOnCustomer,
+    _applyAiPlanOnProduct: applyAiPlanOnProduct,
+    _applyAiPlanOnRiders: applyAiPlanOnRiders,
+    _applyAiPlanOnPremium: applyAiPlanOnPremium,
+    _mountAiAutofillDock: mountAiAutofillDock
   };
 
   if (typeof root !== 'undefined') {

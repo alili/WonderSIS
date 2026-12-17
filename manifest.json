@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "WonderSIS — 友邦 SIS 计划书增强助手",
-  "version": "1.2.88",
+  "version": "1.3.0",
   "description": "为友邦 NewSIS 提供现代化界面、流畅计划书创建体验，以及保障利益表 Excel/CSV 下载、IRR/单利收益率计算与可视化图表分析。",
   "permissions": [
     "storage",
@@ -70,6 +70,7 @@
       "js": [
         "src/core/settings.js",
         "src/core/account-client.js",
+        "src/core/ai-client.js",
         "src/core/asset-cache.js",
         "src/core/table-parser.js",
         "src/core/finance.js",
@@ -79,6 +80,7 @@
         "src/features/creation-enhancer.js",
         "src/features/policy-review-enhancer.js",
         "src/features/account-center.js",
+        "src/features/ai-advisor.js",
         "src/features/benefit-table-enhancer.js",
         "src/content/main.js"
       ],

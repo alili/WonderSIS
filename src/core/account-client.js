@@ -485,7 +485,8 @@
                 method: method,
                 url: url,
                 headers: headers,
-                body: payload
+                body: payload,
+                timeoutMs: timeoutMs
               },
               function (resp) {
                 if (settled) return;

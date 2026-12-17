@@ -40,6 +40,21 @@ import { renderAdminPageHtml } from './adminHtml.ts';
 import { renderHomePageHtml } from './homeHtml.ts';
 import { renderPrivacyPageHtml } from './privacyHtml.ts';
 import { renderTermsPageHtml } from './termsHtml.ts';
+import {
+  analyzeCustomerProfile,
+  checkAiAccess,
+  deleteAiProduct,
+  deleteAiStrategyRule,
+  getAiSettings,
+  listAiProducts,
+  listAiStrategyRules,
+  testLlmConnection,
+  toPublicAdminSettings,
+  transcribeAudioWithAsr,
+  updateAiSettings,
+  upsertAiProduct,
+  upsertAiStrategyRule,
+} from './lib/aiAdvisorService.ts';
 
 type Variables = {
   userId: string;
@@ -2676,6 +2691,256 @@ export function createApp() {
         createdAt: Number(r.created_at || 0),
       })),
     });
+  });
+
+  // 14. AI 智能配单（客户端）
+  app.get('/api/v1/ai/config', async (c) => {
+    const userId = await requireAuth(c);
+    if (!userId) return c.json({ ok: false, error: '未登录或会话已过期' }, 401);
+
+    const now = Date.now();
+    const [snapshot, settings, products] = await Promise.all([
+      buildUserSnapshot(c.env.DB, userId, getOrigin(c.req.raw), c.env, now),
+      getAiSettings(c.env.DB, c.env),
+      listAiProducts(c.env.DB, true),
+    ]);
+    if (!snapshot) return c.json({ ok: false, error: '用户不存在' }, 404);
+
+    const access = await checkAiAccess(c.env.DB, userId, snapshot, settings, now);
+    return c.json({
+      ok: true,
+      enabled: settings.enabled,
+      allowed: access.allowed,
+      denyReason: access.denyReason,
+      accessPolicy: settings.accessPolicy,
+      dailyLimit: access.dailyLimit,
+      usedToday: access.usedToday,
+      remainingToday: access.remainingToday,
+      llmConfigured: Boolean(settings.llmBaseUrl && settings.llmApiKey),
+      asrConfigured: Boolean(settings.asrBaseUrl && settings.asrApiKey),
+      products: products.map((p) => ({
+        id: p.id,
+        name: p.name,
+        productCode: p.productCode,
+        category: p.category,
+        matchKeywords: p.matchKeywords,
+        tags: p.tags,
+        amountMode: p.amountMode,
+        defaultAmount: p.defaultAmount,
+        planTiers: p.planTiers,
+        paymentPeriods: p.paymentPeriods,
+        defaultPaymentPeriod: p.defaultPaymentPeriod,
+        defaultRiders: p.defaultRiders,
+        featureSummary: p.featureSummary,
+      })),
+    });
+  });
+
+  app.post('/api/v1/ai/analyze', async (c) => {
+    const userId = await requireAuth(c);
+    if (!userId) return c.json({ ok: false, error: '未登录或会话已过期' }, 401);
+
+    const body = (await c.req.json().catch(() => ({}))) as { text?: string };
+    const inputText = String(body.text || '').trim();
+    if (!inputText) {
+      return c.json({ ok: false, error: '请输入客户情况描述' }, 400);
+    }
+    if (inputText.length > 2000) {
+      return c.json({ ok: false, error: '输入内容过长（最多 2000 字）' }, 400);
+    }
+
+    const now = Date.now();
+    const [snapshot, settings] = await Promise.all([
+      buildUserSnapshot(c.env.DB, userId, getOrigin(c.req.raw), c.env, now),
+      getAiSettings(c.env.DB, c.env),
+    ]);
+    if (!snapshot) return c.json({ ok: false, error: '用户不存在' }, 404);
+
+    const access = await checkAiAccess(c.env.DB, userId, snapshot, settings, now);
+    if (!access.allowed) {
+      const code = access.usedToday >= access.dailyLimit ? 429 : 403;
+      return c.json({ ok: false, error: access.denyReason, access }, code);
+    }
+
+    const result = await analyzeCustomerProfile(c.env.DB, c.env, inputText);
+    const todayDate = getShanghaiDateStr(now);
+    await c.env.DB.prepare(
+      `INSERT INTO ai_usage_logs (id, user_id, usage_date, mode, model, matched_rule_count, product_count, latency_ms, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+      .bind(
+        generateId('aiu'),
+        userId,
+        todayDate,
+        result.engineMode,
+        result.model,
+        result.matchedRules.length,
+        result.recommendations.length,
+        result.latencyMs,
+        now
+      )
+      .run()
+      .catch(() => {});
+
+    return c.json({
+      ok: true,
+      result,
+      quota: {
+        dailyLimit: access.dailyLimit,
+        usedToday: access.usedToday + 1,
+        remainingToday: Math.max(0, access.remainingToday - 1),
+      },
+    });
+  });
+
+  app.post('/api/v1/ai/transcribe', async (c) => {
+    const userId = await requireAuth(c);
+    if (!userId) return c.json({ ok: false, error: '未登录或会话已过期' }, 401);
+
+    const now = Date.now();
+    const [snapshot, settings] = await Promise.all([
+      buildUserSnapshot(c.env.DB, userId, getOrigin(c.req.raw), c.env, now),
+      getAiSettings(c.env.DB, c.env),
+    ]);
+    if (!snapshot) return c.json({ ok: false, error: '用户不存在' }, 404);
+    const access = await checkAiAccess(c.env.DB, userId, snapshot, settings, now);
+    if (!access.allowed) {
+      return c.json({ ok: false, error: access.denyReason }, 403);
+    }
+
+    const contentType = String(c.req.header('Content-Type') || '').toLowerCase();
+    let audioBytes: Uint8Array | null = null;
+    let filename = 'voice.webm';
+    let mimeType = 'audio/webm';
+
+    if (contentType.includes('multipart/form-data')) {
+      const formData = await c.req.formData().catch(() => null);
+      const rawFile = formData?.get('file') as unknown;
+      if (rawFile && typeof rawFile === 'object' && typeof (rawFile as { arrayBuffer?: unknown }).arrayBuffer === 'function') {
+        const f = rawFile as { arrayBuffer: () => Promise<ArrayBuffer>; name?: string; type?: string };
+        const buf = await f.arrayBuffer();
+        audioBytes = new Uint8Array(buf);
+        filename = f.name || filename;
+        mimeType = f.type || mimeType;
+      }
+    } else {
+      const body = (await c.req.json().catch(() => ({}))) as {
+        audioBase64?: string;
+        filename?: string;
+        mimeType?: string;
+      };
+      if (body.audioBase64) {
+        const cleanB64 = String(body.audioBase64).replace(/^data:[^;]+;base64,/i, '');
+        const bin = atob(cleanB64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        audioBytes = bytes;
+        if (body.filename) filename = String(body.filename);
+        if (body.mimeType) mimeType = String(body.mimeType);
+      }
+    }
+
+    if (!audioBytes || audioBytes.byteLength === 0) {
+      return c.json({ ok: false, error: '未收到有效语音数据' }, 400);
+    }
+    if (audioBytes.byteLength > 5 * 1024 * 1024) {
+      return c.json({ ok: false, error: '语音文件不能超过 5MB' }, 400);
+    }
+
+    const text = await transcribeAudioWithAsr(settings, audioBytes, filename, mimeType);
+    return c.json({ ok: true, text });
+  });
+
+  // 15. AI 策略配置（Admin）
+  app.get('/api/v1/admin/ai/settings', async (c) => {
+    if (!requireAdmin(c)) return c.json({ ok: false, error: '管理员密钥无效' }, 401);
+    const settings = await getAiSettings(c.env.DB, c.env);
+    return c.json({ ok: true, settings: toPublicAdminSettings(settings, c.env) });
+  });
+
+  app.put('/api/v1/admin/ai/settings', async (c) => {
+    if (!requireAdmin(c)) return c.json({ ok: false, error: '管理员密钥无效' }, 401);
+    const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+    const updated = await updateAiSettings(c.env.DB, c.env, body);
+    return c.json({ ok: true, settings: toPublicAdminSettings(updated, c.env) });
+  });
+
+  app.post('/api/v1/admin/ai/test-connection', async (c) => {
+    if (!requireAdmin(c)) return c.json({ ok: false, error: '管理员密钥无效' }, 401);
+    const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+    const current = await getAiSettings(c.env.DB, c.env);
+    const effective = {
+      ...current,
+      llmBaseUrl: body.llmBaseUrl ? String(body.llmBaseUrl) : current.llmBaseUrl,
+      llmApiKey: body.llmApiKey ? String(body.llmApiKey) : current.llmApiKey,
+      llmModel: body.llmModel ? String(body.llmModel) : current.llmModel,
+    };
+    const res = await testLlmConnection(effective);
+    return c.json(res);
+  });
+
+  app.get('/api/v1/admin/ai/products', async (c) => {
+    if (!requireAdmin(c)) return c.json({ ok: false, error: '管理员密钥无效' }, 401);
+    const items = await listAiProducts(c.env.DB, false);
+    return c.json({ ok: true, items });
+  });
+
+  app.post('/api/v1/admin/ai/products', async (c) => {
+    if (!requireAdmin(c)) return c.json({ ok: false, error: '管理员密钥无效' }, 401);
+    const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+    const item = await upsertAiProduct(c.env.DB, body);
+    return c.json({ ok: true, item });
+  });
+
+  app.put('/api/v1/admin/ai/products/:id', async (c) => {
+    if (!requireAdmin(c)) return c.json({ ok: false, error: '管理员密钥无效' }, 401);
+    const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+    const item = await upsertAiProduct(c.env.DB, body, c.req.param('id'));
+    return c.json({ ok: true, item });
+  });
+
+  app.delete('/api/v1/admin/ai/products/:id', async (c) => {
+    if (!requireAdmin(c)) return c.json({ ok: false, error: '管理员密钥无效' }, 401);
+    const deleted = await deleteAiProduct(c.env.DB, c.req.param('id'));
+    if (!deleted) return c.json({ ok: false, error: '产品不存在' }, 404);
+    return c.json({ ok: true });
+  });
+
+  app.get('/api/v1/admin/ai/rules', async (c) => {
+    if (!requireAdmin(c)) return c.json({ ok: false, error: '管理员密钥无效' }, 401);
+    const items = await listAiStrategyRules(c.env.DB, false);
+    return c.json({ ok: true, items });
+  });
+
+  app.post('/api/v1/admin/ai/rules', async (c) => {
+    if (!requireAdmin(c)) return c.json({ ok: false, error: '管理员密钥无效' }, 401);
+    const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+    const item = await upsertAiStrategyRule(c.env.DB, body);
+    return c.json({ ok: true, item });
+  });
+
+  app.put('/api/v1/admin/ai/rules/:id', async (c) => {
+    if (!requireAdmin(c)) return c.json({ ok: false, error: '管理员密钥无效' }, 401);
+    const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+    const item = await upsertAiStrategyRule(c.env.DB, body, c.req.param('id'));
+    return c.json({ ok: true, item });
+  });
+
+  app.delete('/api/v1/admin/ai/rules/:id', async (c) => {
+    if (!requireAdmin(c)) return c.json({ ok: false, error: '管理员密钥无效' }, 401);
+    const deleted = await deleteAiStrategyRule(c.env.DB, c.req.param('id'));
+    if (!deleted) return c.json({ ok: false, error: '策略不存在' }, 404);
+    return c.json({ ok: true });
+  });
+
+  app.post('/api/v1/admin/ai/sandbox', async (c) => {
+    if (!requireAdmin(c)) return c.json({ ok: false, error: '管理员密钥无效' }, 401);
+    const body = (await c.req.json().catch(() => ({}))) as { text?: string; mode?: string };
+    const inputText = String(body.text || '').trim();
+    if (!inputText) return c.json({ ok: false, error: '请输入模拟客户话术' }, 400);
+    const mode = body.mode === 'rules_only' ? 'rules_only' : 'auto';
+    const result = await analyzeCustomerProfile(c.env.DB, c.env, inputText, { mode });
+    return c.json({ ok: true, result });
   });
 
   return app;

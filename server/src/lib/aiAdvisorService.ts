@@ -1,0 +1,1435 @@
+import { generateId } from './crypto.ts';
+import { getShanghaiDateStr, type AppEnv } from './accountService.ts';
+
+export type AiProductCategory =
+  | 'medical'
+  | 'critical_illness'
+  | 'annuity'
+  | 'whole_life'
+  | 'pension'
+  | 'accident'
+  | 'term_life';
+
+export type AiAmountMode = 'coverage' | 'premium' | 'plan';
+export type AiAccessPolicy = 'member_or_trial' | 'pro_only' | 'all';
+
+export interface AiSettingsRecord {
+  enabled: boolean;
+  llmBaseUrl: string;
+  llmApiKey: string;
+  llmModel: string;
+  llmTemperature: number;
+  systemPromptExtra: string;
+  asrBaseUrl: string;
+  asrApiKey: string;
+  asrModel: string;
+  accessPolicy: AiAccessPolicy;
+  dailyLimitPerUser: number;
+  updatedAt: number;
+}
+
+export interface AiProductRecord {
+  id: string;
+  name: string;
+  productCode: string;
+  category: AiProductCategory;
+  matchKeywords: string[];
+  tags: string[];
+  minAge: number;
+  maxAge: number;
+  minBudget: number;
+  maxBudget: number;
+  amountMode: AiAmountMode;
+  defaultAmount: number;
+  planTiers: string[];
+  paymentPeriods: string[];
+  defaultPaymentPeriod: string;
+  defaultRiders: string[];
+  featureSummary: string;
+  sortOrder: number;
+  active: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface AiRuleConditions {
+  minAge?: number;
+  maxAge?: number;
+  minBudget?: number;
+  maxBudget?: number;
+  goals?: string[];
+  hasSocialSecurity?: 'any' | 'yes' | 'no';
+  roles?: string[];
+}
+
+export interface AiRuleRecommendationSpec {
+  productId: string;
+  planTier?: string;
+  amountMode?: AiAmountMode;
+  amountValue?: number;
+  budgetRatio?: number;
+  paymentPeriod?: string;
+  coveragePeriod?: string;
+  payoutAge?: number | null;
+  riders?: string[];
+  reasonTemplate?: string;
+}
+
+export interface AiStrategyRuleRecord {
+  id: string;
+  name: string;
+  category: string;
+  priority: number;
+  conditions: AiRuleConditions;
+  recommendations: AiRuleRecommendationSpec[];
+  guidanceNote: string;
+  active: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface ExtractedCustomerProfile {
+  relation: 'self' | 'child' | 'spouse' | 'parent';
+  applicant: {
+    gender: 'M' | 'F';
+    age: number;
+    occupationKeyword: string;
+  };
+  insured: {
+    gender: 'M' | 'F';
+    age: number;
+    occupationKeyword: string;
+    hasSocialSecurity: boolean | null;
+  };
+  annualBudget: number | null;
+  goals: string[];
+}
+
+export interface AiRecommendationItem {
+  productId: string;
+  productCode: string;
+  productName: string;
+  category: AiProductCategory;
+  matchKeywords: string[];
+  tags: string[];
+  planTier: string;
+  amountMode: AiAmountMode;
+  amountValue: number;
+  estimatedAnnualPremium: number;
+  paymentPeriod: string;
+  coveragePeriod: string;
+  payoutAge: number | null;
+  riders: string[];
+  reason: string;
+  matchedRuleName: string;
+}
+
+export interface AiAnalysisResult {
+  engineMode: 'llm' | 'rules_fallback' | 'rules_only';
+  model: string;
+  latencyMs: number;
+  summary: string;
+  customer: ExtractedCustomerProfile;
+  recommendations: AiRecommendationItem[];
+  matchedRules: Array<{ id: string; name: string; category: string; guidanceNote: string }>;
+  warnings: string[];
+}
+
+function safeJsonParse<T>(raw: unknown, fallback: T): T {
+  if (typeof raw !== 'string' || !raw.trim()) return fallback;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function normalizeStringArray(val: unknown): string[] {
+  if (Array.isArray(val)) {
+    return val.map((x) => String(x || '').trim()).filter(Boolean);
+  }
+  if (typeof val === 'string') {
+    return val
+      .split(/[,，、\n]+/)
+      .map((x) => x.trim())
+      .filter(Boolean);
+  }
+  return [];
+}
+
+function clampInt(val: unknown, min: number, max: number, fallback: number): number {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(n)));
+}
+
+export function maskSecret(raw: string): string {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  if (s.length <= 8) return '*'.repeat(s.length);
+  return s.slice(0, 4) + '****' + s.slice(-4);
+}
+
+export function normalizeOpenAiBaseUrl(rawUrl: string): string {
+  let clean = String(rawUrl || '').trim().replace(/\/+$/, '');
+  if (!clean) return '';
+  if (/\/chat\/completions$/i.test(clean)) {
+    clean = clean.replace(/\/chat\/completions$/i, '');
+  }
+  if (/\/audio\/transcriptions$/i.test(clean)) {
+    clean = clean.replace(/\/audio\/transcriptions$/i, '');
+  }
+  return clean;
+}
+
+export async function getAiSettings(db: D1Database, env: Partial<AppEnv>): Promise<AiSettingsRecord> {
+  const row = await db
+    .prepare('SELECT * FROM ai_settings WHERE id = ?')
+    .bind('default')
+    .first<Record<string, unknown>>()
+    .catch(() => null);
+
+  const policyRaw = String(row?.access_policy || 'member_or_trial').trim();
+  const accessPolicy: AiAccessPolicy =
+    policyRaw === 'all' || policyRaw === 'pro_only' ? policyRaw : 'member_or_trial';
+
+  const llmBaseUrl = String(row?.llm_base_url || env.AI_LLM_BASE_URL || '').trim();
+  const llmApiKey = String(row?.llm_api_key || env.AI_LLM_API_KEY || '').trim();
+  const llmModel = String(row?.llm_model || env.AI_LLM_MODEL || 'deepseek-chat').trim() || 'deepseek-chat';
+  const asrBaseUrl = String(row?.asr_base_url || env.AI_ASR_BASE_URL || '').trim();
+  const asrApiKey = String(row?.asr_api_key || env.AI_ASR_API_KEY || '').trim();
+  const asrModel = String(row?.asr_model || env.AI_ASR_MODEL || 'whisper-1').trim() || 'whisper-1';
+
+  const tempRaw = Number(row?.llm_temperature ?? 0.2);
+  const llmTemperature = Number.isFinite(tempRaw) ? Math.max(0, Math.min(1.5, tempRaw)) : 0.2;
+
+  return {
+    enabled: row ? Number(row.enabled ?? 1) === 1 : true,
+    llmBaseUrl,
+    llmApiKey,
+    llmModel,
+    llmTemperature,
+    systemPromptExtra: String(row?.system_prompt_extra || ''),
+    asrBaseUrl,
+    asrApiKey,
+    asrModel,
+    accessPolicy,
+    dailyLimitPerUser: clampInt(row?.daily_limit_per_user, 1, 1000, 30),
+    updatedAt: Number(row?.updated_at || 0),
+  };
+}
+
+export function toPublicAdminSettings(settings: AiSettingsRecord, env: Partial<AppEnv>) {
+  return {
+    enabled: settings.enabled,
+    llmBaseUrl: settings.llmBaseUrl,
+    llmApiKeyMasked: maskSecret(settings.llmApiKey),
+    hasLlmApiKey: Boolean(settings.llmApiKey),
+    llmFromEnv: !settings.llmApiKey && Boolean(env.AI_LLM_API_KEY),
+    llmModel: settings.llmModel,
+    llmTemperature: settings.llmTemperature,
+    systemPromptExtra: settings.systemPromptExtra,
+    asrBaseUrl: settings.asrBaseUrl,
+    asrApiKeyMasked: maskSecret(settings.asrApiKey),
+    hasAsrApiKey: Boolean(settings.asrApiKey),
+    asrModel: settings.asrModel,
+    accessPolicy: settings.accessPolicy,
+    dailyLimitPerUser: settings.dailyLimitPerUser,
+    updatedAt: settings.updatedAt,
+  };
+}
+
+export async function updateAiSettings(
+  db: D1Database,
+  env: Partial<AppEnv>,
+  patch: Record<string, unknown>
+): Promise<AiSettingsRecord> {
+  const existingRow = await db
+    .prepare('SELECT * FROM ai_settings WHERE id = ?')
+    .bind('default')
+    .first<Record<string, unknown>>()
+    .catch(() => null);
+
+  const now = Date.now();
+  const enabled = patch.enabled !== undefined ? (Boolean(patch.enabled) ? 1 : 0) : Number(existingRow?.enabled ?? 1);
+  const llmBaseUrl =
+    patch.llmBaseUrl !== undefined
+      ? normalizeOpenAiBaseUrl(String(patch.llmBaseUrl || ''))
+      : String(existingRow?.llm_base_url || '');
+  const llmApiKey =
+    patch.llmApiKey !== undefined && String(patch.llmApiKey || '').trim() !== ''
+      ? String(patch.llmApiKey).trim()
+      : patch.clearLlmApiKey === true
+        ? ''
+        : String(existingRow?.llm_api_key || '');
+  const llmModel =
+    patch.llmModel !== undefined
+      ? String(patch.llmModel || 'deepseek-chat').trim() || 'deepseek-chat'
+      : String(existingRow?.llm_model || 'deepseek-chat');
+  const tempNum = Number(patch.llmTemperature ?? existingRow?.llm_temperature ?? 0.2);
+  const llmTemperature = Number.isFinite(tempNum) ? Math.max(0, Math.min(1.5, Math.round(tempNum * 100) / 100)) : 0.2;
+  const systemPromptExtra =
+    patch.systemPromptExtra !== undefined
+      ? String(patch.systemPromptExtra || '').slice(0, 4000)
+      : String(existingRow?.system_prompt_extra || '');
+  const asrBaseUrl =
+    patch.asrBaseUrl !== undefined
+      ? normalizeOpenAiBaseUrl(String(patch.asrBaseUrl || ''))
+      : String(existingRow?.asr_base_url || '');
+  const asrApiKey =
+    patch.asrApiKey !== undefined && String(patch.asrApiKey || '').trim() !== ''
+      ? String(patch.asrApiKey).trim()
+      : patch.clearAsrApiKey === true
+        ? ''
+        : String(existingRow?.asr_api_key || '');
+  const asrModel =
+    patch.asrModel !== undefined
+      ? String(patch.asrModel || 'whisper-1').trim() || 'whisper-1'
+      : String(existingRow?.asr_model || 'whisper-1');
+  const policyStr = String(patch.accessPolicy ?? existingRow?.access_policy ?? 'member_or_trial').trim();
+  const accessPolicy: AiAccessPolicy =
+    policyStr === 'all' || policyStr === 'pro_only' ? policyStr : 'member_or_trial';
+  const dailyLimitPerUser = clampInt(
+    patch.dailyLimitPerUser ?? existingRow?.daily_limit_per_user,
+    1,
+    1000,
+    30
+  );
+
+  await db
+    .prepare(
+      `INSERT INTO ai_settings (
+         id, enabled, llm_base_url, llm_api_key, llm_model, llm_temperature,
+         system_prompt_extra, asr_base_url, asr_api_key, asr_model,
+         access_policy, daily_limit_per_user, updated_at
+       ) VALUES ('default', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         enabled = excluded.enabled,
+         llm_base_url = excluded.llm_base_url,
+         llm_api_key = excluded.llm_api_key,
+         llm_model = excluded.llm_model,
+         llm_temperature = excluded.llm_temperature,
+         system_prompt_extra = excluded.system_prompt_extra,
+         asr_base_url = excluded.asr_base_url,
+         asr_api_key = excluded.asr_api_key,
+         asr_model = excluded.asr_model,
+         access_policy = excluded.access_policy,
+         daily_limit_per_user = excluded.daily_limit_per_user,
+         updated_at = excluded.updated_at`
+    )
+    .bind(
+      enabled,
+      llmBaseUrl,
+      llmApiKey,
+      llmModel,
+      llmTemperature,
+      systemPromptExtra,
+      asrBaseUrl,
+      asrApiKey,
+      asrModel,
+      accessPolicy,
+      dailyLimitPerUser,
+      now
+    )
+    .run();
+
+  return getAiSettings(db, env);
+}
+
+function mapProductRow(row: Record<string, unknown>): AiProductRecord {
+  const catRaw = String(row.category || 'medical').trim();
+  const validCats: AiProductCategory[] = [
+    'medical',
+    'critical_illness',
+    'annuity',
+    'whole_life',
+    'pension',
+    'accident',
+    'term_life',
+  ];
+  const category = (validCats.includes(catRaw as AiProductCategory) ? catRaw : 'medical') as AiProductCategory;
+  const modeRaw = String(row.amount_mode || 'coverage').trim();
+  const amountMode: AiAmountMode = modeRaw === 'premium' || modeRaw === 'plan' ? modeRaw : 'coverage';
+
+  return {
+    id: String(row.id),
+    name: String(row.name || ''),
+    productCode: String(row.product_code || ''),
+    category,
+    matchKeywords: safeJsonParse<string[]>(row.match_keywords_json, []),
+    tags: safeJsonParse<string[]>(row.tags_json, []),
+    minAge: clampInt(row.min_age, 0, 105, 0),
+    maxAge: clampInt(row.max_age, 0, 105, 80),
+    minBudget: clampInt(row.min_budget, 0, 100000000, 0),
+    maxBudget: clampInt(row.max_budget, 0, 100000000, 0),
+    amountMode,
+    defaultAmount: clampInt(row.default_amount, 0, 1000000000, 0),
+    planTiers: safeJsonParse<string[]>(row.plan_tiers_json, []),
+    paymentPeriods: safeJsonParse<string[]>(row.payment_periods_json, []),
+    defaultPaymentPeriod: String(row.default_payment_period || ''),
+    defaultRiders: safeJsonParse<string[]>(row.default_riders_json, []),
+    featureSummary: String(row.feature_summary || ''),
+    sortOrder: clampInt(row.sort_order, 0, 9999, 100),
+    active: Number(row.active ?? 1) === 1,
+    createdAt: Number(row.created_at || 0),
+    updatedAt: Number(row.updated_at || 0),
+  };
+}
+
+export async function listAiProducts(db: D1Database, onlyActive = false): Promise<AiProductRecord[]> {
+  const sql = onlyActive
+    ? 'SELECT * FROM ai_products WHERE active = 1 ORDER BY sort_order ASC, created_at ASC'
+    : 'SELECT * FROM ai_products ORDER BY sort_order ASC, created_at ASC';
+  const { results } = await db.prepare(sql).all<Record<string, unknown>>().catch(() => ({ results: [] }));
+  return (results || []).map(mapProductRow);
+}
+
+export async function upsertAiProduct(
+  db: D1Database,
+  payload: Record<string, unknown>,
+  explicitId?: string
+): Promise<AiProductRecord> {
+  const now = Date.now();
+  const id = String(explicitId || payload.id || '').trim() || `prod_${generateId('').replace(/_/g, '').slice(0, 12)}`;
+  const name = String(payload.name || '').trim();
+  if (!name) throw new Error('产品名称不能为空');
+
+  const existing = await db
+    .prepare('SELECT created_at FROM ai_products WHERE id = ?')
+    .bind(id)
+    .first<{ created_at: number }>()
+    .catch(() => null);
+
+  const catRaw = String(payload.category || 'medical').trim();
+  const validCats: AiProductCategory[] = [
+    'medical',
+    'critical_illness',
+    'annuity',
+    'whole_life',
+    'pension',
+    'accident',
+    'term_life',
+  ];
+  const category = validCats.includes(catRaw as AiProductCategory) ? catRaw : 'medical';
+  const modeRaw = String(payload.amountMode || 'coverage').trim();
+  const amountMode = modeRaw === 'premium' || modeRaw === 'plan' ? modeRaw : 'coverage';
+
+  const productCode = String(payload.productCode || '').trim();
+  const matchKeywords = normalizeStringArray(payload.matchKeywords);
+  const tags = normalizeStringArray(payload.tags);
+  const minAge = clampInt(payload.minAge, 0, 105, 0);
+  const maxAge = Math.max(minAge, clampInt(payload.maxAge, 0, 105, 80));
+  const minBudget = clampInt(payload.minBudget, 0, 100000000, 0);
+  const maxBudget = clampInt(payload.maxBudget, 0, 100000000, 0);
+  const defaultAmount = clampInt(payload.defaultAmount, 0, 1000000000, 0);
+  const planTiers = normalizeStringArray(payload.planTiers);
+  const paymentPeriods = normalizeStringArray(payload.paymentPeriods);
+  const defaultPaymentPeriod = String(payload.defaultPaymentPeriod || paymentPeriods[0] || '').trim();
+  const defaultRiders = normalizeStringArray(payload.defaultRiders);
+  const featureSummary = String(payload.featureSummary || '').trim().slice(0, 1000);
+  const sortOrder = clampInt(payload.sortOrder, 0, 9999, 100);
+  const active = payload.active === undefined ? 1 : payload.active ? 1 : 0;
+  const createdAt = existing ? Number(existing.created_at || now) : now;
+
+  await db
+    .prepare(
+      `INSERT INTO ai_products (
+         id, name, product_code, category, match_keywords_json, tags_json,
+         min_age, max_age, min_budget, max_budget, amount_mode, default_amount,
+         plan_tiers_json, payment_periods_json, default_payment_period, default_riders_json,
+         feature_summary, sort_order, active, created_at, updated_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         name = excluded.name,
+         product_code = excluded.product_code,
+         category = excluded.category,
+         match_keywords_json = excluded.match_keywords_json,
+         tags_json = excluded.tags_json,
+         min_age = excluded.min_age,
+         max_age = excluded.max_age,
+         min_budget = excluded.min_budget,
+         max_budget = excluded.max_budget,
+         amount_mode = excluded.amount_mode,
+         default_amount = excluded.default_amount,
+         plan_tiers_json = excluded.plan_tiers_json,
+         payment_periods_json = excluded.payment_periods_json,
+         default_payment_period = excluded.default_payment_period,
+         default_riders_json = excluded.default_riders_json,
+         feature_summary = excluded.feature_summary,
+         sort_order = excluded.sort_order,
+         active = excluded.active,
+         updated_at = excluded.updated_at`
+    )
+    .bind(
+      id,
+      name,
+      productCode,
+      category,
+      JSON.stringify(matchKeywords),
+      JSON.stringify(tags),
+      minAge,
+      maxAge,
+      minBudget,
+      maxBudget,
+      amountMode,
+      defaultAmount,
+      JSON.stringify(planTiers),
+      JSON.stringify(paymentPeriods),
+      defaultPaymentPeriod,
+      JSON.stringify(defaultRiders),
+      featureSummary,
+      sortOrder,
+      active,
+      createdAt,
+      now
+    )
+    .run();
+
+  const saved = await db.prepare('SELECT * FROM ai_products WHERE id = ?').bind(id).first<Record<string, unknown>>();
+  if (!saved) throw new Error('保存产品失败');
+  return mapProductRow(saved);
+}
+
+export async function deleteAiProduct(db: D1Database, id: string): Promise<boolean> {
+  const res = await db.prepare('DELETE FROM ai_products WHERE id = ?').bind(id).run();
+  return Number(res.meta?.changes || 0) > 0;
+}
+
+function mapRuleRow(row: Record<string, unknown>): AiStrategyRuleRecord {
+  return {
+    id: String(row.id),
+    name: String(row.name || ''),
+    category: String(row.category || 'combo'),
+    priority: clampInt(row.priority, 1, 9999, 100),
+    conditions: safeJsonParse<AiRuleConditions>(row.conditions_json, {}),
+    recommendations: safeJsonParse<AiRuleRecommendationSpec[]>(row.recommendations_json, []),
+    guidanceNote: String(row.guidance_note || ''),
+    active: Number(row.active ?? 1) === 1,
+    createdAt: Number(row.created_at || 0),
+    updatedAt: Number(row.updated_at || 0),
+  };
+}
+
+export async function listAiStrategyRules(db: D1Database, onlyActive = false): Promise<AiStrategyRuleRecord[]> {
+  const sql = onlyActive
+    ? 'SELECT * FROM ai_strategy_rules WHERE active = 1 ORDER BY priority ASC, created_at ASC'
+    : 'SELECT * FROM ai_strategy_rules ORDER BY priority ASC, created_at ASC';
+  const { results } = await db.prepare(sql).all<Record<string, unknown>>().catch(() => ({ results: [] }));
+  return (results || []).map(mapRuleRow);
+}
+
+export async function upsertAiStrategyRule(
+  db: D1Database,
+  payload: Record<string, unknown>,
+  explicitId?: string
+): Promise<AiStrategyRuleRecord> {
+  const now = Date.now();
+  const id = String(explicitId || payload.id || '').trim() || `rule_${generateId('').replace(/_/g, '').slice(0, 12)}`;
+  const name = String(payload.name || '').trim();
+  if (!name) throw new Error('策略名称不能为空');
+
+  const existing = await db
+    .prepare('SELECT created_at FROM ai_strategy_rules WHERE id = ?')
+    .bind(id)
+    .first<{ created_at: number }>()
+    .catch(() => null);
+
+  const condIn = (payload.conditions && typeof payload.conditions === 'object' ? payload.conditions : {}) as Record<string, unknown>;
+  const conditions: AiRuleConditions = {
+    minAge: clampInt(condIn.minAge, 0, 105, 0),
+    maxAge: clampInt(condIn.maxAge, 0, 105, 80),
+    minBudget: clampInt(condIn.minBudget, 0, 100000000, 0),
+    maxBudget: clampInt(condIn.maxBudget, 0, 100000000, 0),
+    goals: normalizeStringArray(condIn.goals),
+    hasSocialSecurity:
+      condIn.hasSocialSecurity === 'yes' || condIn.hasSocialSecurity === 'no' ? condIn.hasSocialSecurity : 'any',
+    roles: normalizeStringArray(condIn.roles),
+  };
+
+  const recsRaw = Array.isArray(payload.recommendations) ? payload.recommendations : [];
+  const recommendations: AiRuleRecommendationSpec[] = recsRaw
+    .filter((r) => r && typeof r === 'object' && String((r as Record<string, unknown>).productId || '').trim())
+    .map((r) => {
+      const rec = r as Record<string, unknown>;
+      const modeRaw = String(rec.amountMode || 'coverage').trim();
+      const amountMode: AiAmountMode = modeRaw === 'premium' || modeRaw === 'plan' ? modeRaw : 'coverage';
+      const ratio = Number(rec.budgetRatio);
+      const payout = Number(rec.payoutAge);
+      return {
+        productId: String(rec.productId).trim(),
+        planTier: String(rec.planTier || '').trim(),
+        amountMode,
+        amountValue: clampInt(rec.amountValue, 0, 1000000000, 0),
+        budgetRatio: Number.isFinite(ratio) && ratio > 0 && ratio <= 1 ? Math.round(ratio * 100) / 100 : undefined,
+        paymentPeriod: String(rec.paymentPeriod || '').trim(),
+        coveragePeriod: String(rec.coveragePeriod || '').trim(),
+        payoutAge: Number.isFinite(payout) && payout > 0 && payout <= 105 ? Math.round(payout) : null,
+        riders: normalizeStringArray(rec.riders),
+        reasonTemplate: String(rec.reasonTemplate || '').trim().slice(0, 500),
+      };
+    });
+
+  const category = String(payload.category || 'combo').trim() || 'combo';
+  const priority = clampInt(payload.priority, 1, 9999, 100);
+  const guidanceNote = String(payload.guidanceNote || '').trim().slice(0, 2000);
+  const active = payload.active === undefined ? 1 : payload.active ? 1 : 0;
+  const createdAt = existing ? Number(existing.created_at || now) : now;
+
+  await db
+    .prepare(
+      `INSERT INTO ai_strategy_rules (
+         id, name, category, priority, conditions_json, recommendations_json,
+         guidance_note, active, created_at, updated_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         name = excluded.name,
+         category = excluded.category,
+         priority = excluded.priority,
+         conditions_json = excluded.conditions_json,
+         recommendations_json = excluded.recommendations_json,
+         guidance_note = excluded.guidance_note,
+         active = excluded.active,
+         updated_at = excluded.updated_at`
+    )
+    .bind(
+      id,
+      name,
+      category,
+      priority,
+      JSON.stringify(conditions),
+      JSON.stringify(recommendations),
+      guidanceNote,
+      active,
+      createdAt,
+      now
+    )
+    .run();
+
+  const saved = await db
+    .prepare('SELECT * FROM ai_strategy_rules WHERE id = ?')
+    .bind(id)
+    .first<Record<string, unknown>>();
+  if (!saved) throw new Error('保存策略规则失败');
+  return mapRuleRow(saved);
+}
+
+export async function deleteAiStrategyRule(db: D1Database, id: string): Promise<boolean> {
+  const res = await db.prepare('DELETE FROM ai_strategy_rules WHERE id = ?').bind(id).run();
+  return Number(res.meta?.changes || 0) > 0;
+}
+
+export async function checkAiAccess(
+  db: D1Database,
+  userId: string,
+  snapshot: { entitlements?: { subscriptionTier?: string | null; trialActive?: boolean } } | null,
+  settings: AiSettingsRecord,
+  now = Date.now()
+): Promise<{
+  allowed: boolean;
+  denyReason: string;
+  usedToday: number;
+  dailyLimit: number;
+  remainingToday: number;
+}> {
+  const todayDate = getShanghaiDateStr(now);
+  const countRow = await db
+    .prepare('SELECT COUNT(*) AS cnt FROM ai_usage_logs WHERE user_id = ? AND usage_date = ? AND mode != ?')
+    .bind(userId, todayDate, 'admin_sandbox')
+    .first<{ cnt: number }>()
+    .catch(() => ({ cnt: 0 }));
+  const usedToday = Number(countRow?.cnt || 0);
+  const dailyLimit = settings.dailyLimitPerUser;
+  const remainingToday = Math.max(0, dailyLimit - usedToday);
+
+  if (!settings.enabled) {
+    return {
+      allowed: false,
+      denyReason: 'AI 智能配单功能暂未开启',
+      usedToday,
+      dailyLimit,
+      remainingToday,
+    };
+  }
+
+  const tier = snapshot?.entitlements?.subscriptionTier || null;
+  const trialActive = Boolean(snapshot?.entitlements?.trialActive);
+
+  if (settings.accessPolicy === 'pro_only' && tier !== 'pro') {
+    return {
+      allowed: false,
+      denyReason: 'AI 智能配单当前仅限「销冠会员」使用，请先升级订阅',
+      usedToday,
+      dailyLimit,
+      remainingToday,
+    };
+  }
+
+  if (settings.accessPolicy === 'member_or_trial' && !tier && !trialActive) {
+    return {
+      allowed: false,
+      denyReason: '您的 7 天试用已到期，开通「精英会员」或「销冠会员」即可继续使用 AI 智能配单',
+      usedToday,
+      dailyLimit,
+      remainingToday,
+    };
+  }
+
+  if (usedToday >= dailyLimit) {
+    return {
+      allowed: false,
+      denyReason: `今日 AI 分析次数已达上限（${dailyLimit} 次/日），请明天再试`,
+      usedToday,
+      dailyLimit,
+      remainingToday: 0,
+    };
+  }
+
+  return {
+    allowed: true,
+    denyReason: '',
+    usedToday,
+    dailyLimit,
+    remainingToday,
+  };
+}
+
+function parseChineseBudget(text: string): number | null {
+  // 月交/每月 X 元
+  const monthMatch = /(?:每月|月交|一个月|月预算)\s*(?:约|大概|在)?\s*(\d+(?:\.\d+)?)\s*(万|w|千|k|元|块)?/i.exec(text);
+  if (monthMatch) {
+    const val = Number(monthMatch[1]);
+    const unit = (monthMatch[2] || '').toLowerCase();
+    if (Number.isFinite(val) && val > 0) {
+      const monthly = unit === '万' || unit === 'w' ? val * 10000 : unit === '千' || unit === 'k' ? val * 1000 : val;
+      return Math.round(monthly * 12);
+    }
+  }
+
+  // 年预算 / 预算 X 万 / 一年 X w
+  const yearMatch =
+    /(?:年预算|每年|一年|总预算|预算|保费)\s*(?:约|大概|在|控制在)?\s*(\d+(?:\.\d+)?)\s*(?:[-~到至]\s*(\d+(?:\.\d+)?))?\s*(万|w|千|k|元|块)?/i.exec(
+      text
+    );
+  if (yearMatch) {
+    const v1 = Number(yearMatch[1]);
+    const v2 = yearMatch[2] ? Number(yearMatch[2]) : NaN;
+    const val = Number.isFinite(v2) ? (v1 + v2) / 2 : v1;
+    const unit = (yearMatch[3] || '').toLowerCase();
+    if (Number.isFinite(val) && val > 0) {
+      if (unit === '万' || unit === 'w') return Math.round(val * 10000);
+      if (unit === '千' || unit === 'k') return Math.round(val * 1000);
+      if (val < 200 && !unit) return Math.round(val * 10000); // e.g. "预算3" rarely without unit, but "预算1.5" -> 1.5w
+      return Math.round(val);
+    }
+  }
+
+  // 兜底：例如 "3万左右" / "5w"
+  const looseWan = /(\d+(?:\.\d+)?)\s*(?:万|w)(?:元)?(?:左右|预算|以内)?/i.exec(text);
+  if (looseWan) {
+    const val = Number(looseWan[1]);
+    if (Number.isFinite(val) && val > 0 && val <= 1000) {
+      return Math.round(val * 10000);
+    }
+  }
+  return null;
+}
+
+export function extractProfileByHeuristics(rawText: string): ExtractedCustomerProfile {
+  const text = String(rawText || '').trim();
+  const lower = text.toLowerCase();
+
+  let relation: 'self' | 'child' | 'spouse' | 'parent' = 'self';
+  if (/(?:给|帮|为).{0,6}(?:孩子|宝宝|儿子|女儿|小孩|娃)|少儿|男宝|女宝/.test(text)) {
+    relation = 'child';
+  } else if (/(?:给|帮|为).{0,6}(?:老公|丈夫|太太|妻子|老婆|配偶)/.test(text)) {
+    relation = 'spouse';
+  } else if (/(?:给|帮|为).{0,6}(?:父母|爸爸|妈妈|父亲|母亲|老人|爸妈)/.test(text)) {
+    relation = 'parent';
+  }
+
+  // 提取所有出现的年龄
+  const ages: number[] = [];
+  const ageRe = /(\d{1,3})\s*(?:岁|周岁)/g;
+  let am: RegExpExecArray | null;
+  while ((am = ageRe.exec(text)) !== null) {
+    const ageVal = Number(am[1]);
+    if (Number.isFinite(ageVal) && ageVal >= 0 && ageVal <= 105) {
+      ages.push(ageVal);
+    }
+  }
+
+  let applicantAge = ages[0] ?? 32;
+  let insuredAge = ages[0] ?? 32;
+  if (relation === 'child') {
+    if (ages.length >= 2) {
+      applicantAge = Math.max(...ages);
+      insuredAge = Math.min(...ages);
+    } else if (ages.length === 1) {
+      if (ages[0] <= 17) {
+        insuredAge = ages[0];
+        applicantAge = 32;
+      } else {
+        applicantAge = ages[0];
+        insuredAge = 3;
+      }
+    } else {
+      applicantAge = 32;
+      insuredAge = 3;
+    }
+  } else if (relation === 'parent') {
+    if (ages.length >= 2) {
+      applicantAge = Math.min(...ages);
+      insuredAge = Math.max(...ages);
+    } else if (ages.length === 1) {
+      if (ages[0] >= 48) {
+        insuredAge = ages[0];
+        applicantAge = 32;
+      } else {
+        applicantAge = ages[0];
+        insuredAge = 58;
+      }
+    } else {
+      applicantAge = 32;
+      insuredAge = 58;
+    }
+  } else if (relation === 'spouse' && ages.length >= 2) {
+    applicantAge = ages[0];
+    insuredAge = ages[1];
+  }
+
+  let applicantGender: 'M' | 'F' = 'M';
+  if (/妈妈|母亲|女宝|女儿|女士|小姐|老婆|妻子|太太|\b女\b/.test(text) || /\d+岁女/.test(text)) {
+    applicantGender = 'F';
+  }
+  let insuredGender: 'M' | 'F' = applicantGender;
+  if (relation === 'child') {
+    if (/女宝|女儿|闺女|女孩/.test(text)) insuredGender = 'F';
+    else if (/男宝|儿子|男孩/.test(text)) insuredGender = 'M';
+    if (/妈妈|母亲|女士|太太/.test(text)) applicantGender = 'F';
+    else if (/爸爸|父亲|先生/.test(text)) applicantGender = 'M';
+  } else if (relation === 'spouse') {
+    if (/给老公|给丈夫/.test(text)) {
+      applicantGender = 'F';
+      insuredGender = 'M';
+    } else if (/给老婆|给妻子|给太太/.test(text)) {
+      applicantGender = 'M';
+      insuredGender = 'F';
+    }
+  }
+
+  let hasSocialSecurity: boolean | null = null;
+  if (/无社保|没有社保|没交社保|非社保/.test(text)) {
+    hasSocialSecurity = false;
+  } else if (/有社保|社保|医保|公费医疗/.test(text)) {
+    hasSocialSecurity = true;
+  }
+
+  const goals: string[] = [];
+  if (/高端医疗|特需|国际部|私立医院|直付|0免赔|中端医疗/.test(text)) {
+    goals.push('high_end_medical');
+    goals.push('medical');
+  } else if (/医疗|住院|百万医疗|门诊/.test(text)) {
+    goals.push('medical');
+  }
+  if (/重疾|大病|防癌|癌症|收入损失/.test(text)) {
+    goals.push('critical_illness');
+  }
+  if (/个人养老金|税优|抵税|节税/.test(text)) {
+    goals.push('tax_saving');
+  }
+  if (/养老|退休|年金|现金流|终身领|领钱/.test(text)) {
+    goals.push('retirement');
+  }
+  if (/教育|上学|大学|留学|婚嫁/.test(text)) {
+    goals.push('education');
+  }
+  if (/增额|增额寿|储蓄|理财|增值|稳健|复利|减保/.test(text)) {
+    goals.push('savings');
+  }
+  if (/传承|遗产|留给|指定受益/.test(text)) {
+    goals.push('legacy');
+  }
+  if (/意外/.test(text)) {
+    goals.push('accident');
+  }
+  if (/寿险|身故|房贷|定寿/.test(text) && !/增额/.test(text)) {
+    goals.push('term_life');
+  }
+
+  // 若用户未明确说险种，根据年龄和预算给通用保障目标
+  const annualBudget = parseChineseBudget(text);
+  if (goals.length === 0) {
+    goals.push('medical');
+    if (insuredAge <= 50) goals.push('critical_illness');
+    if (annualBudget && annualBudget >= 30000) goals.push('savings');
+  }
+
+  let occupationKeyword = '企业内勤';
+  if (/企业主|老板|私企|创业|董事长|总经理/.test(lower)) occupationKeyword = '私营企业主';
+  else if (/医生|护士|医护/.test(text)) occupationKeyword = '医护人员';
+  else if (/教师|老师/.test(text)) occupationKeyword = '教师';
+  else if (/程序员|工程师|it|互联网/i.test(text)) occupationKeyword = '计算机软件工程师';
+  else if (relation === 'child' && insuredAge <= 6) occupationKeyword = '学龄前儿童';
+  else if (relation === 'child' && insuredAge <= 18) occupationKeyword = '学生';
+
+  return {
+    relation,
+    applicant: {
+      gender: applicantGender,
+      age: applicantAge,
+      occupationKeyword: relation === 'child' && applicantGender === 'F' ? '企业内勤' : occupationKeyword,
+    },
+    insured: {
+      gender: insuredGender,
+      age: insuredAge,
+      occupationKeyword,
+      hasSocialSecurity,
+    },
+    annualBudget,
+    goals: Array.from(new Set(goals)),
+  };
+}
+
+function roundToThousand(n: number): number {
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  if (n < 1000) return Math.round(n);
+  return Math.round(n / 1000) * 1000;
+}
+
+export function evaluateStrategyRules(
+  profile: ExtractedCustomerProfile,
+  products: AiProductRecord[],
+  rules: AiStrategyRuleRecord[]
+): {
+  matchedRules: AiStrategyRuleRecord[];
+  recommendations: AiRecommendationItem[];
+} {
+  const productMap = new Map<string, AiProductRecord>();
+  for (const p of products) {
+    if (p.active) productMap.set(p.id, p);
+  }
+
+  const insuredAge = profile.insured.age;
+  const budget = profile.annualBudget;
+  const goalSet = new Set(profile.goals);
+
+  const matchedRules: AiStrategyRuleRecord[] = [];
+  const recommendations: AiRecommendationItem[] = [];
+  const seenProductIds = new Set<string>();
+
+  const sortedRules = rules.filter((r) => r.active).sort((a, b) => a.priority - b.priority);
+  for (const rule of sortedRules) {
+    const c = rule.conditions || {};
+    const minAge = Number(c.minAge ?? 0);
+    const maxAge = Number(c.maxAge ?? 105);
+    if (insuredAge < minAge || insuredAge > maxAge) continue;
+
+    if (budget !== null) {
+      const minB = Number(c.minBudget ?? 0);
+      const maxB = Number(c.maxBudget ?? 0);
+      if (minB > 0 && budget < minB) continue;
+      if (maxB > 0 && budget > maxB) continue;
+    } else if (Number(c.minBudget ?? 0) > 20000) {
+      // 未提预算时不触发高门槛专属策略
+      continue;
+    }
+
+    if (c.hasSocialSecurity === 'yes' && profile.insured.hasSocialSecurity === false) continue;
+    if (c.hasSocialSecurity === 'no' && profile.insured.hasSocialSecurity === true) continue;
+
+    if (Array.isArray(c.roles) && c.roles.length > 0 && !c.roles.includes(profile.relation)) continue;
+
+    if (Array.isArray(c.goals) && c.goals.length > 0) {
+      const hasGoalMatch = c.goals.some((g) => goalSet.has(g));
+      if (!hasGoalMatch) continue;
+    }
+
+    matchedRules.push(rule);
+    for (const spec of rule.recommendations || []) {
+      const prod = productMap.get(spec.productId);
+      if (!prod || seenProductIds.has(prod.id)) continue;
+      if (insuredAge < prod.minAge || insuredAge > prod.maxAge) continue;
+
+      seenProductIds.add(prod.id);
+      const amountMode = spec.amountMode || prod.amountMode;
+      let amountValue = Number(spec.amountValue || prod.defaultAmount || 0);
+      if (amountMode === 'premium' && spec.budgetRatio && budget && budget > 0) {
+        amountValue = Math.max(1000, roundToThousand(budget * spec.budgetRatio));
+      } else if (amountMode === 'coverage' && budget && budget > 0 && budget <= 10000 && amountValue > 300000) {
+        // 小预算自动温和下调建议保额至 30 万起
+        amountValue = 300000;
+      }
+
+      const estimatedAnnualPremium =
+        amountMode === 'premium'
+          ? amountValue
+          : prod.category === 'medical'
+            ? prod.id === 'prod_med_highend'
+              ? 8500
+              : 1200
+            : Math.max(2000, Math.round(amountValue * 0.015));
+
+      recommendations.push({
+        productId: prod.id,
+        productCode: prod.productCode,
+        productName: prod.name,
+        category: prod.category,
+        matchKeywords: prod.matchKeywords,
+        tags: prod.tags,
+        planTier: spec.planTier || prod.planTiers[0] || '',
+        amountMode,
+        amountValue,
+        estimatedAnnualPremium,
+        paymentPeriod: spec.paymentPeriod || prod.defaultPaymentPeriod || prod.paymentPeriods[0] || '',
+        coveragePeriod: spec.coveragePeriod || (prod.category === 'medical' ? '1年' : '终身'),
+        payoutAge: spec.payoutAge ?? null,
+        riders: spec.riders && spec.riders.length > 0 ? spec.riders : prod.defaultRiders,
+        reason: spec.reasonTemplate || prod.featureSummary || `匹配策略「${rule.name}」`,
+        matchedRuleName: rule.name,
+      });
+    }
+  }
+
+  // 若规则未覆盖的目标仍有对应产品，做标签/类别兜底补充
+  const goalToCategory: Record<string, AiProductCategory> = {
+    medical: 'medical',
+    high_end_medical: 'medical',
+    critical_illness: 'critical_illness',
+    retirement: 'annuity',
+    tax_saving: 'pension',
+    education: 'whole_life',
+    savings: 'whole_life',
+    legacy: 'whole_life',
+    accident: 'accident',
+    term_life: 'term_life',
+  };
+
+  for (const g of profile.goals) {
+    const cat = goalToCategory[g];
+    if (!cat) continue;
+    if (recommendations.some((r) => r.category === cat)) continue;
+    const candidate = products.find(
+      (p) =>
+        p.active &&
+        !seenProductIds.has(p.id) &&
+        p.category === cat &&
+        insuredAge >= p.minAge &&
+        insuredAge <= p.maxAge &&
+        (budget === null || ((p.minBudget === 0 || budget >= p.minBudget) && (p.maxBudget === 0 || budget <= p.maxBudget)))
+    );
+    if (candidate) {
+      seenProductIds.add(candidate.id);
+      recommendations.push({
+        productId: candidate.id,
+        productCode: candidate.productCode,
+        productName: candidate.name,
+        category: candidate.category,
+        matchKeywords: candidate.matchKeywords,
+        tags: candidate.tags,
+        planTier: candidate.planTiers[0] || '',
+        amountMode: candidate.amountMode,
+        amountValue: candidate.defaultAmount,
+        estimatedAnnualPremium: candidate.amountMode === 'premium' ? candidate.defaultAmount : 3000,
+        paymentPeriod: candidate.defaultPaymentPeriod || candidate.paymentPeriods[0] || '',
+        coveragePeriod: candidate.category === 'medical' ? '1年' : '终身',
+        payoutAge: null,
+        riders: candidate.defaultRiders,
+        reason: candidate.featureSummary || `按产品特征标签匹配「${candidate.tags.slice(0, 2).join('·')}」`,
+        matchedRuleName: '产品标签智能匹配',
+      });
+    }
+  }
+
+  return { matchedRules, recommendations };
+}
+
+function extractJsonObject(raw: string): Record<string, unknown> | null {
+  const txt = String(raw || '').trim();
+  if (!txt) return null;
+  const fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(txt);
+  const candidate = fenced ? fenced[1].trim() : txt;
+  try {
+    const parsed = JSON.parse(candidate);
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null;
+  } catch {
+    const first = candidate.indexOf('{');
+    const last = candidate.lastIndexOf('}');
+    if (first !== -1 && last > first) {
+      try {
+        const sliced = JSON.parse(candidate.slice(first, last + 1));
+        return sliced && typeof sliced === 'object' ? (sliced as Record<string, unknown>) : null;
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  }
+}
+
+export async function callOpenAiCompatibleLlm(
+  settings: AiSettingsRecord,
+  messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>,
+  fetchImpl: typeof fetch = fetch
+): Promise<{ content: string; model: string }> {
+  const baseUrl = normalizeOpenAiBaseUrl(settings.llmBaseUrl);
+  const apiKey = String(settings.llmApiKey || '').trim();
+  if (!baseUrl || !apiKey) {
+    throw new Error('未配置 LLM 接口地址或 API Key');
+  }
+
+  const endpoint = `${baseUrl}/chat/completions`;
+  const model = settings.llmModel || 'deepseek-chat';
+
+  async function doRequest(withJsonFormat: boolean): Promise<Response> {
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 28000) : null;
+    try {
+      const bodyPayload: Record<string, unknown> = {
+        model,
+        temperature: settings.llmTemperature,
+        messages,
+      };
+      if (withJsonFormat) {
+        bodyPayload.response_format = { type: 'json_object' };
+      }
+      return await fetchImpl(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify(bodyPayload),
+        signal: controller?.signal,
+      });
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  let res = await doRequest(true);
+  if (!res.ok && res.status === 400) {
+    // 部分 OpenAI 兼容网关不支持 response_format，自动回退一次
+    res = await doRequest(false);
+  }
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(`LLM 请求失败 (${res.status}): ${errText.slice(0, 180)}`);
+  }
+
+  const json = (await res.json()) as {
+    model?: string;
+    choices?: Array<{ message?: { content?: string } }>;
+  };
+  const content = String(json?.choices?.[0]?.message?.content || '').trim();
+  if (!content) {
+    throw new Error('LLM 返回内容为空');
+  }
+  return { content, model: String(json?.model || model) };
+}
+
+function normalizeLlmOutput(
+  parsed: Record<string, unknown>,
+  fallbackProfile: ExtractedCustomerProfile,
+  products: AiProductRecord[],
+  fallbackRecs: AiRecommendationItem[]
+): {
+  summary: string;
+  customer: ExtractedCustomerProfile;
+  recommendations: AiRecommendationItem[];
+  warnings: string[];
+} {
+  const prodById = new Map<string, AiProductRecord>();
+  const prodByName = new Map<string, AiProductRecord>();
+  for (const p of products) {
+    prodById.set(p.id, p);
+    prodByName.set(p.name.toLowerCase(), p);
+  }
+
+  const custIn = (parsed.customer && typeof parsed.customer === 'object'
+    ? parsed.customer
+    : {}) as Record<string, unknown>;
+  const appIn = (custIn.applicant && typeof custIn.applicant === 'object'
+    ? custIn.applicant
+    : {}) as Record<string, unknown>;
+  const insIn = (custIn.insured && typeof custIn.insured === 'object'
+    ? custIn.insured
+    : {}) as Record<string, unknown>;
+
+  const relRaw = String(custIn.relation || fallbackProfile.relation).trim();
+  const relation: 'self' | 'child' | 'spouse' | 'parent' =
+    relRaw === 'child' || relRaw === 'spouse' || relRaw === 'parent' ? relRaw : 'self';
+
+  const customer: ExtractedCustomerProfile = {
+    relation,
+    applicant: {
+      gender: appIn.gender === 'F' ? 'F' : appIn.gender === 'M' ? 'M' : fallbackProfile.applicant.gender,
+      age: clampInt(appIn.age, 18, 100, fallbackProfile.applicant.age),
+      occupationKeyword: String(appIn.occupationKeyword || fallbackProfile.applicant.occupationKeyword || '企业内勤'),
+    },
+    insured: {
+      gender: insIn.gender === 'F' ? 'F' : insIn.gender === 'M' ? 'M' : fallbackProfile.insured.gender,
+      age: clampInt(insIn.age, 0, 105, fallbackProfile.insured.age),
+      occupationKeyword: String(insIn.occupationKeyword || fallbackProfile.insured.occupationKeyword || '企业内勤'),
+      hasSocialSecurity:
+        typeof insIn.hasSocialSecurity === 'boolean'
+          ? insIn.hasSocialSecurity
+          : fallbackProfile.insured.hasSocialSecurity,
+    },
+    annualBudget:
+      custIn.annualBudget !== undefined && custIn.annualBudget !== null && Number(custIn.annualBudget) > 0
+        ? clampInt(custIn.annualBudget, 0, 100000000, fallbackProfile.annualBudget || 0)
+        : fallbackProfile.annualBudget,
+    goals:
+      Array.isArray(custIn.goals) && custIn.goals.length > 0
+        ? normalizeStringArray(custIn.goals)
+        : fallbackProfile.goals,
+  };
+
+  const recsIn = Array.isArray(parsed.recommendations) ? parsed.recommendations : [];
+  const recommendations: AiRecommendationItem[] = [];
+  for (const rawItem of recsIn) {
+    if (!rawItem || typeof rawItem !== 'object') continue;
+    const item = rawItem as Record<string, unknown>;
+    const pid = String(item.productId || '').trim();
+    const pname = String(item.productName || '').trim();
+    const matchedProd =
+      prodById.get(pid) ||
+      prodByName.get(pname.toLowerCase()) ||
+      products.find((p) => pname && p.name.includes(pname));
+
+    const modeRaw = String(item.amountMode || matchedProd?.amountMode || 'coverage').trim();
+    const amountMode: AiAmountMode = modeRaw === 'premium' || modeRaw === 'plan' ? modeRaw : 'coverage';
+    const amountValue = clampInt(item.amountValue, 0, 1000000000, matchedProd?.defaultAmount || 0);
+
+    recommendations.push({
+      productId: matchedProd?.id || pid || `custom_${recommendations.length + 1}`,
+      productCode: String(item.productCode || matchedProd?.productCode || '').trim(),
+      productName: pname || matchedProd?.name || '定制保险方案',
+      category: matchedProd?.category || ((item.category as AiProductCategory) || 'medical'),
+      matchKeywords: matchedProd?.matchKeywords || (pname ? [pname] : []),
+      tags: matchedProd?.tags || [],
+      planTier: String(item.planTier || matchedProd?.planTiers?.[0] || '').trim(),
+      amountMode,
+      amountValue,
+      estimatedAnnualPremium: clampInt(
+        item.estimatedAnnualPremium,
+        0,
+        100000000,
+        amountMode === 'premium' ? amountValue : 3000
+      ),
+      paymentPeriod: String(item.paymentPeriod || matchedProd?.defaultPaymentPeriod || '').trim(),
+      coveragePeriod: String(item.coveragePeriod || '').trim() || '终身',
+      payoutAge:
+        item.payoutAge !== null && item.payoutAge !== undefined && Number(item.payoutAge) > 0
+          ? clampInt(item.payoutAge, 1, 105, 60)
+          : null,
+      riders: normalizeStringArray(item.riders),
+      reason: String(item.reason || matchedProd?.featureSummary || '').trim(),
+      matchedRuleName: String(item.matchedRuleName || 'AI 智能策略匹配').trim(),
+    });
+  }
+
+  return {
+    summary: String(parsed.summary || '').trim() || '已结合客户画像与策略规则生成建议配置',
+    customer,
+    recommendations: recommendations.length > 0 ? recommendations : fallbackRecs,
+    warnings: normalizeStringArray(parsed.warnings),
+  };
+}
+
+export async function analyzeCustomerProfile(
+  db: D1Database,
+  env: Partial<AppEnv>,
+  inputText: string,
+  opts: { mode?: 'auto' | 'rules_only'; fetchImpl?: typeof fetch } = {}
+): Promise<AiAnalysisResult> {
+  const start = Date.now();
+  const [settings, products, rules] = await Promise.all([
+    getAiSettings(db, env),
+    listAiProducts(db, true),
+    listAiStrategyRules(db, true),
+  ]);
+
+  const heuristicProfile = extractProfileByHeuristics(inputText);
+  const { matchedRules, recommendations: ruleRecs } = evaluateStrategyRules(heuristicProfile, products, rules);
+
+  const matchedRuleSummaries = matchedRules.map((r) => ({
+    id: r.id,
+    name: r.name,
+    category: r.category,
+    guidanceNote: r.guidanceNote,
+  }));
+
+  const hasLlm = Boolean(settings.llmBaseUrl && settings.llmApiKey);
+  if (!hasLlm || opts.mode === 'rules_only') {
+    const budgetText = heuristicProfile.annualBudget ? `年预算约 ¥${heuristicProfile.annualBudget.toLocaleString()}` : '预算未明确';
+    const relLabel =
+      heuristicProfile.relation === 'child'
+        ? '为子女投保'
+        : heuristicProfile.relation === 'spouse'
+          ? '为配偶投保'
+          : heuristicProfile.relation === 'parent'
+            ? '为父母投保'
+            : '本人投保';
+    return {
+      engineMode: opts.mode === 'rules_only' ? 'rules_only' : 'rules_fallback',
+      model: 'rule-engine-v1',
+      latencyMs: Date.now() - start,
+      summary: `${relLabel}（被保人 ${heuristicProfile.insured.age} 岁${heuristicProfile.insured.gender === 'F' ? '女' : '男'}，${budgetText}），命中 ${matchedRules.length} 条推荐策略，已匹配 ${ruleRecs.length} 款产品方案。`,
+      customer: heuristicProfile,
+      recommendations: ruleRecs,
+      matchedRules: matchedRuleSummaries,
+      warnings: hasLlm ? [] : ['当前未配置大模型 API Key，已使用后台配置的产品标签与策略规则引擎生成方案'],
+    };
+  }
+
+  const productCatalogPrompt = products.map((p) => ({
+    id: p.id,
+    name: p.name,
+    productCode: p.productCode,
+    category: p.category,
+    tags: p.tags,
+    ageRange: [p.minAge, p.maxAge],
+    budgetRange: [p.minBudget, p.maxBudget],
+    amountMode: p.amountMode,
+    defaultAmount: p.defaultAmount,
+    planTiers: p.planTiers,
+    paymentPeriods: p.paymentPeriods,
+    defaultPaymentPeriod: p.defaultPaymentPeriod,
+    defaultRiders: p.defaultRiders,
+    featureSummary: p.featureSummary,
+  }));
+
+  const rulesPrompt = rules.map((r) => ({
+    name: r.name,
+    priority: r.priority,
+    conditions: r.conditions,
+    recommendations: r.recommendations,
+    guidanceNote: r.guidanceNote,
+  }));
+
+  const systemPrompt = [
+    '你是友邦保险资深方案规划专家，请根据顾问输入的脱敏客户情况，结合「可用产品库（含产品标签特征）」和「后台配置策略规则」输出精准的保险产品组合与保额/保费建议。',
+    '要求：',
+    '1. 严格从「可用产品库」中选择最匹配的产品，保留其 productId 和 productCode。',
+    '2. 充分遵循策略规则（如不同预算/年龄下的医疗险分层、养老现金流选年金 vs 教育/储蓄/传承选增额寿、税优节税选个人养老金）。',
+    '3. 若年预算明确，各项产品的 estimatedAnnualPremium 之和应合理贴近预算。',
+    '4. 必须严格输出合法 JSON 对象，字段结构：',
+    '{ "summary": "一句话规划思路", "customer": { "relation": "self|child|spouse|parent", "applicant": { "gender": "M|F", "age": 35, "occupationKeyword": "企业内勤" }, "insured": { "gender": "M|F", "age": 35, "occupationKeyword": "企业内勤", "hasSocialSecurity": true }, "annualBudget": 30000, "goals": ["medical"] }, "recommendations": [{ "productId": "...", "productCode": "...", "productName": "...", "category": "medical", "planTier": "...", "amountMode": "coverage|premium|plan", "amountValue": 500000, "estimatedAnnualPremium": 5000, "paymentPeriod": "20年", "coveragePeriod": "终身", "payoutAge": null, "riders": [], "reason": "...", "matchedRuleName": "..." }], "warnings": ["..."] }',
+    settings.systemPromptExtra ? `运营补充策略指导：\n${settings.systemPromptExtra}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const userPrompt = JSON.stringify(
+    {
+      customerInput: inputText,
+      heuristicExtracted: heuristicProfile,
+      matchedRuleNames: matchedRules.map((r) => r.name),
+      strategyRules: rulesPrompt,
+      availableProducts: productCatalogPrompt,
+    },
+    null,
+    2
+  );
+
+  try {
+    const llmRes = await callOpenAiCompatibleLlm(
+      settings,
+      [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userPrompt },
+      ],
+      opts.fetchImpl
+    );
+    const parsed = extractJsonObject(llmRes.content);
+    if (!parsed) throw new Error('大模型未返回有效 JSON 格式');
+
+    const normalized = normalizeLlmOutput(parsed, heuristicProfile, products, ruleRecs);
+    return {
+      engineMode: 'llm',
+      model: llmRes.model,
+      latencyMs: Date.now() - start,
+      summary: normalized.summary,
+      customer: normalized.customer,
+      recommendations: normalized.recommendations,
+      matchedRules: matchedRuleSummaries,
+      warnings: normalized.warnings,
+    };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : '大模型调用失败';
+    return {
+      engineMode: 'rules_fallback',
+      model: 'rule-engine-fallback',
+      latencyMs: Date.now() - start,
+      summary: `已使用策略规则引擎生成 ${ruleRecs.length} 款推荐配置（大模型暂不可用，已自动兜底）。`,
+      customer: heuristicProfile,
+      recommendations: ruleRecs,
+      matchedRules: matchedRuleSummaries,
+      warnings: [`大模型调用降级：${msg}`],
+    };
+  }
+}
+
+export async function testLlmConnection(
+  settings: AiSettingsRecord,
+  fetchImpl: typeof fetch = fetch
+): Promise<{ ok: boolean; model: string; latencyMs: number; reply: string }> {
+  const start = Date.now();
+  const res = await callOpenAiCompatibleLlm(
+    settings,
+    [
+      { role: 'system', content: '你是一个连通性测试助手，请只回复 OK。' },
+      { role: 'user', content: 'ping' },
+    ],
+    fetchImpl
+  );
+  return {
+    ok: true,
+    model: res.model,
+    latencyMs: Date.now() - start,
+    reply: res.content.slice(0, 80),
+  };
+}
+
+export async function transcribeAudioWithAsr(
+  settings: AiSettingsRecord,
+  audioBytes: Uint8Array,
+  filename: string,
+  mimeType: string,
+  fetchImpl: typeof fetch = fetch
+): Promise<string> {
+  const baseUrl = normalizeOpenAiBaseUrl(settings.asrBaseUrl);
+  const apiKey = String(settings.asrApiKey || '').trim();
+  if (!baseUrl || !apiKey) {
+    throw new Error('未配置语音转写 (ASR) 服务');
+  }
+  const form = new FormData();
+  const copy = new Uint8Array(audioBytes.byteLength);
+  copy.set(audioBytes);
+  const blob = new Blob([copy.buffer], { type: mimeType || 'audio/webm' });
+  form.append('file', blob, filename || 'voice.webm');
+  form.append('model', settings.asrModel || 'whisper-1');
+  form.append('language', 'zh');
+
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), 25000) : null;
+  try {
+    const res = await fetchImpl(`${baseUrl}/audio/transcriptions`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: form,
+      signal: controller?.signal,
+    });
+    if (!res.ok) {
+      const errTxt = await res.text().catch(() => '');
+      throw new Error(`语音转写失败 (${res.status}): ${errTxt.slice(0, 140)}`);
+    }
+    const json = (await res.json()) as { text?: string };
+    return String(json?.text || '').trim();
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}

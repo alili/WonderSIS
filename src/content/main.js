@@ -9,6 +9,7 @@
   var PolicyReviewEnhancer = WS.PolicyReviewEnhancer;
   var AccountClient = WS.AccountClient;
   var AccountCenter = WS.AccountCenter;
+  var AiAdvisor = WS.AiAdvisor;
   var BenefitTableEnhancer = WS.BenefitTableEnhancer;
 
   if (!Settings) return;
@@ -38,6 +39,7 @@
     if (!settings.enabled) {
       if (AssetCache) AssetCache.init(page, settings);
       if (PolicyReviewEnhancer) PolicyReviewEnhancer.destroy();
+      if (AiAdvisor && typeof AiAdvisor.destroy === 'function') AiAdvisor.destroy();
       if (BenefitTableEnhancer) BenefitTableEnhancer.updateSettings(settings);
       if (page === 'login' && LoginEnhancer && typeof LoginEnhancer.cancelPendingAutoLogin === 'function') {
         LoginEnhancer.cancelPendingAutoLogin();
@@ -80,6 +82,14 @@
       AccountCenter.init(page, settings);
     }
 
+    if (AiAdvisor && page === 'home') {
+      if (settings.aiAdvisor !== false) {
+        AiAdvisor.init(page, settings);
+      } else if (typeof AiAdvisor.destroy === 'function') {
+        AiAdvisor.destroy();
+      }
+    }
+
     if (settings.creationEnhance && CreationEnhancer) {
       if (page === 'my-proposals' ||
           page === 'my-customers' ||
@@ -104,7 +114,7 @@
 
   function isNavigationTrigger(target) {
     if (!target || typeof target.closest !== 'function') return false;
-    if (target.closest('.ws-analytics-suite, .ws-table-toolbar, .ws-modal-overlay, .ws-cust-modal-overlay, .ws-ac-overlay, .ws-account-rail-tab, .ws-policy-review-tab, .ws-home-poi-card, .ws-poi-workspace')) return false;
+    if (target.closest('.ws-analytics-suite, .ws-table-toolbar, .ws-modal-overlay, .ws-cust-modal-overlay, .ws-ac-overlay, .ws-account-rail-tab, .ws-policy-review-tab, .ws-home-poi-card, .ws-poi-workspace, .ws-ai-home-card, .ws-ai-modal-overlay, .ws-ai-dock')) return false;
     var el = target.closest('a, button, .left_bar li, [onclick]');
     if (!el) return false;
     if (el.hasAttribute('download')) return false;

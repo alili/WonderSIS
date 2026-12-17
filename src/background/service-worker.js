@@ -17,7 +17,8 @@
     policyReview: true,
     tableAnalytics: true,
     injectTableIrrCols: true,
-    assetCache: true
+    assetCache: true,
+    aiAdvisor: true
   };
 
   function createEmptyStats(now) {
@@ -625,10 +626,14 @@
           sendResponse({ ok: false, status: 400, networkError: true, error: '非法 API 地址' });
           return false;
         }
+        var rawTimeout = Number(message.timeoutMs);
+        var reqTimeoutMs = Number.isFinite(rawTimeout) && rawTimeout > 0
+          ? Math.max(5000, Math.min(60000, Math.round(rawTimeout)))
+          : 12000;
         var controller = typeof AbortController === 'function' ? new AbortController() : null;
         var timeoutId = controller ? setTimeout(function () {
           try { controller.abort(); } catch (e) {}
-        }, 12000) : null;
+        }, reqTimeoutMs) : null;
         var fetchInit = {
           method: message.method || 'GET',
           headers: message.headers || {},
