@@ -65,6 +65,11 @@ test('Left rail places 用户权益 and 开门红 toggle switch at bottom, and �
       if (s.startsWith('#')) return el.id === s.slice(1);
       if (s.startsWith('.')) return el.classList.contains(s.slice(1));
       if (s === 'ul.left-header') return el.tagName === 'UL' && el.classList.contains('left-header');
+      const attrMatch = s.match(/^([a-z]+)\[type="([^"]+)"\]$/i);
+      if (attrMatch) {
+        return el.tagName === attrMatch[1].toUpperCase() &&
+          String(el.getAttribute('type') || el.type || '').toLowerCase() === attrMatch[2].toLowerCase();
+      }
       return el.tagName === s.toUpperCase();
     });
   };
@@ -336,6 +341,11 @@ test('Left rail MutationObserver converges cleanly without infinite loop when ws
       if (s.startsWith('#')) return el.id === s.slice(1);
       if (s.startsWith('.')) return el.classList.contains(s.slice(1));
       if (s === 'ul.left-header') return el.tagName === 'UL' && el.classList.contains('left-header');
+      const attrMatch = s.match(/^([a-z]+)\[type="([^"]+)"\]$/i);
+      if (attrMatch) {
+        return el.tagName === attrMatch[1].toUpperCase() &&
+          String(el.getAttribute('type') || el.type || '').toLowerCase() === attrMatch[2].toLowerCase();
+      }
       return el.tagName === s.toUpperCase();
     });
   };
@@ -645,6 +655,11 @@ test('Left rail goodStart toggle switch accurately reflects ON/OFF across text, 
       if (s.startsWith('#')) return el.id === s.slice(1);
       if (s.startsWith('.')) return el.classList.contains(s.slice(1));
       if (s === 'ul.left-header') return el.tagName === 'UL' && el.classList.contains('left-header');
+      const attrMatch = s.match(/^([a-z]+)\[type="([^"]+)"\]$/i);
+      if (attrMatch) {
+        return el.tagName === attrMatch[1].toUpperCase() &&
+          String(el.getAttribute('type') || el.type || '').toLowerCase() === attrMatch[2].toLowerCase();
+      }
       return el.tagName === s.toUpperCase();
     });
   };
@@ -820,6 +835,50 @@ test('Left rail goodStart toggle switch accurately reflects ON/OFF across text, 
     ssMap.set('goodStart', '0');
     CreationEnhancer.enhanceLeftRail();
     assert.equal(gs6.getAttribute('data-ws-switch-on'), '0');
+
+    // 8. 交互转发与防遮挡：原生 checkbox hitbox + 普通子元素 img 点击兜底转发，且 main.js 排除 goodStart 导航 loading
+    const mainSrc = fs.readFileSync(path.join(ROOT, 'src/content/main.js'), 'utf8');
+    assert.ok(mainSrc.includes('.left_bar li:not(.goodStart):not(.preOpen)'), 'main.js must exclude .goodStart from navigation loader');
+    assert.ok(themeCss.includes('.ws-rail-switch-native-hitbox'), 'CSS must define .ws-rail-switch-native-hitbox for interactive native controls');
+
+    ul.removeChild(gs6);
+    const gs7 = makeEl('li', { classes: ['goodStart', 'left-header'] });
+    const chk7 = makeEl('input', { attrs: { type: 'checkbox' } });
+    chk7.type = 'checkbox';
+    chk7.checked = false;
+    chk7.click = () => {
+      chk7.checked = !chk7.checked;
+    };
+    gs7.appendChild(chk7);
+    gs7.appendChild(makeEl('h6', { textContent: '开门红' }));
+    ul.appendChild(gs7);
+    CreationEnhancer.enhanceLeftRail();
+    assert.equal(chk7.classList.contains('ws-rail-switch-native-hitbox'), true, 'native checkbox must get hitbox class instead of pointer-events:none');
+    assert.equal(chk7.classList.contains('ws-rail-switch-native-hidden'), false);
+
+    // 点击 li 时自动转发给 checkbox
+    gs7.click();
+    await new Promise(r => setTimeout(r, 20));
+    assert.equal(chk7.checked, true, 'clicking li must forward to native checkbox');
+    assert.equal(gs7.getAttribute('data-ws-switch-on'), '1');
+
+    // 原生事件绑定在普通子元素 img 上，点击 li 无直接变化时 30ms 后自动转发给 img
+    ul.removeChild(gs7);
+    const gs8 = makeEl('li', { classes: ['goodStart', 'left-header'] });
+    const img8 = makeEl('img', { attrs: { src: 'images/goodStart_off.png' } });
+    img8.addEventListener('click', () => {
+      img8.setAttribute('src', img8.getAttribute('src').includes('off') ? 'images/goodStart_on.png' : 'images/goodStart_off.png');
+    });
+    gs8.appendChild(img8);
+    gs8.appendChild(makeEl('h6', { textContent: '开门红' }));
+    ul.appendChild(gs8);
+    CreationEnhancer.enhanceLeftRail();
+    assert.equal(gs8.getAttribute('data-ws-switch-on'), '0');
+
+    gs8.click();
+    await new Promise(r => setTimeout(r, 60));
+    assert.equal(img8.getAttribute('src'), 'images/goodStart_on.png', 'clicking li must fallback-forward to img when li itself has no handler');
+    assert.equal(gs8.getAttribute('data-ws-switch-on'), '1');
   } finally {
     global.sessionStorage = prevSS;
     global.document = prevDoc;

@@ -766,6 +766,26 @@ html.ws-enabled.ws-theme-on ul.left-header > li .ws-rail-switch-native-hidden {
   pointer-events: none !important;
 }
 
+html.ws-enabled.ws-theme-on ul.left-header > li .ws-rail-switch-native-hitbox {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  clip: auto !important;
+  clip-path: none !important;
+  overflow: visible !important;
+  opacity: 0 !important;
+  pointer-events: auto !important;
+  cursor: pointer !important;
+  z-index: 2 !important;
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  background: transparent !important;
+}
+
 html.ws-enabled.ws-theme-on ul.left-header > li .ws-rail-switch-ui {
   display: flex !important;
   flex-direction: column !important;

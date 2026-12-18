@@ -120,7 +120,7 @@
     if (el.hasAttribute('download')) return false;
     if (el.getAttribute('target') === '_blank') return false;
 
-    if (el.matches('.prev_next_btn a, a.lastStep, a.nextStep, .next_tap, .next_tap_bg, .left_bar a, .left_bar li, .creatNewSis, .myNewSis')) {
+    if (el.matches('.prev_next_btn a, a.lastStep, a.nextStep, .next_tap, .next_tap_bg, .left_bar a, .left_bar li:not(.goodStart):not(.preOpen), .creatNewSis, .myNewSis')) {
       return true;
     }
 

@@ -6573,6 +6573,59 @@
     }
   }
 
+  function isInteractiveSwitchChild(el) {
+    if (!el || !el.tagName) return false;
+    var tag = String(el.tagName).toUpperCase();
+    if (tag === 'INPUT') {
+      var type = String((el.getAttribute && el.getAttribute('type')) || el.type || '').toLowerCase();
+      return type === 'checkbox' || type === 'radio';
+    }
+    if (tag === 'A' || tag === 'BUTTON' || tag === 'LABEL') return true;
+    if (el.getAttribute && el.getAttribute('onclick')) return true;
+    return false;
+  }
+
+  function findInteractiveSwitchTarget(li) {
+    if (!li) return null;
+    var queue = [];
+    var ch = li.children || [];
+    for (var i = 0; i < ch.length; i++) {
+      if (ch[i] && (!ch[i].classList || !ch[i].classList.contains('ws-rail-switch-ui'))) {
+        queue.push(ch[i]);
+      }
+    }
+    while (queue.length) {
+      var node = queue.shift();
+      if (isInteractiveSwitchChild(node)) return node;
+      var sub = node.children || [];
+      for (var j = 0; j < sub.length; j++) {
+        if (sub[j] && (!sub[j].classList || !sub[j].classList.contains('ws-rail-switch-ui'))) {
+          queue.push(sub[j]);
+        }
+      }
+    }
+    return null;
+  }
+
+  function findFallbackClickableChild(li) {
+    if (!li) return null;
+    var ch = li.children || [];
+    var priorityTags = ['IMG', 'SPAN', 'H6', 'P'];
+    for (var p = 0; p < priorityTags.length; p++) {
+      for (var i = 0; i < ch.length; i++) {
+        var node = ch[i];
+        if (!node || (node.classList && node.classList.contains('ws-rail-switch-ui'))) continue;
+        if (String(node.tagName || '').toUpperCase() === priorityTags[p]) return node;
+      }
+    }
+    for (var j = 0; j < ch.length; j++) {
+      var anyNode = ch[j];
+      if (!anyNode || (anyNode.classList && anyNode.classList.contains('ws-rail-switch-ui'))) continue;
+      return anyNode;
+    }
+    return null;
+  }
+
   function enhanceGoodStartSwitch(li) {
     if (!li || !li.classList) return;
     if (!li.classList.contains('ws-rail-switch-item')) {
@@ -6580,9 +6633,57 @@
     }
     if (!li._wsGoodStartClickBound && typeof li.addEventListener === 'function') {
       li._wsGoodStartClickBound = true;
-      li.addEventListener('click', function () {
+      li.addEventListener('change', function () {
         li._wsPendingClickUntil = Date.now() + 800;
         scheduleGoodStartResync(li);
+      });
+      li.addEventListener('click', function (e) {
+        if (li._wsForwardingClick) return;
+        if (li._wsFallbackForwardTimer) {
+          clearTimeout(li._wsFallbackForwardTimer);
+          li._wsFallbackForwardTimer = null;
+        }
+        var beforeSig = li._wsLastSig;
+        var beforeOn = li._wsLastOn;
+        li._wsPendingClickUntil = Date.now() + 800;
+        scheduleGoodStartResync(li);
+
+        var interactiveTarget = findInteractiveSwitchTarget(li);
+        var targetNode = e && e.target ? e.target : null;
+        if (interactiveTarget &&
+            targetNode !== interactiveTarget &&
+            !(typeof interactiveTarget.contains === 'function' && targetNode && interactiveTarget.contains(targetNode)) &&
+            typeof interactiveTarget.click === 'function') {
+          li._wsForwardingClick = true;
+          try {
+            interactiveTarget.click();
+          } finally {
+            li._wsForwardingClick = false;
+          }
+          scheduleGoodStartResync(li);
+          return;
+        }
+
+        if (!interactiveTarget && (!targetNode || targetNode === li || (targetNode.classList && targetNode.classList.contains('ws-rail-switch-ui')))) {
+          li._wsFallbackForwardTimer = setTimeout(function () {
+            li._wsFallbackForwardTimer = null;
+            if (li._wsForwardingClick) return;
+            var curState = detectRailSwitchState(li);
+            if (curState.signature === beforeSig && !!curState.on === !!beforeOn) {
+              var fallbackChild = findFallbackClickableChild(li);
+              if (fallbackChild && typeof fallbackChild.click === 'function') {
+                li._wsForwardingClick = true;
+                try {
+                  fallbackChild.click();
+                } finally {
+                  li._wsForwardingClick = false;
+                }
+                li._wsPendingClickUntil = Date.now() + 800;
+                scheduleGoodStartResync(li);
+              }
+            }
+          }, 30);
+        }
       });
     }
 
@@ -6608,8 +6709,16 @@
       var child = children[i];
       if (!child || !child.classList) continue;
       if (child.classList.contains('ws-rail-switch-ui')) continue;
-      if (!child.classList.contains('ws-rail-switch-native-hidden')) {
-        child.classList.add('ws-rail-switch-native-hidden');
+      if (isInteractiveSwitchChild(child)) {
+        child.classList.remove('ws-rail-switch-native-hidden');
+        if (!child.classList.contains('ws-rail-switch-native-hitbox')) {
+          child.classList.add('ws-rail-switch-native-hitbox');
+        }
+      } else {
+        child.classList.remove('ws-rail-switch-native-hitbox');
+        if (!child.classList.contains('ws-rail-switch-native-hidden')) {
+          child.classList.add('ws-rail-switch-native-hidden');
+        }
       }
     }
 
