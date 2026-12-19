@@ -4393,6 +4393,11 @@
       var nativeLi = listsEl.querySelector('li[data-code="' + productCode + '"]');
 
       if (activeTabCode === categoryCode && nativeLi) {
+        var existingSub = listsEl.querySelector('.product_sub_list_tab');
+        if (nativeLi.classList.contains('active') && existingSub && hasSubListContent(existingSub)) {
+          mountSubListIntoSection(sectionsRoot, existingSub, cardLi);
+          return;
+        }
         nativeLi.click();
         return;
       }
@@ -4572,8 +4577,8 @@
           return;
         }
 
-        var subTab = listsEl.querySelector('.product_sub_list_tab');
-        if (subTab) {
+        function tryMountSubList(subTab) {
+          if (!subTab) return;
           pruneEmptySubListPlaceholders(subTab);
           if (hasSubListContent(subTab)) {
             if (!state.activeSectionCard || !state.activeSectionCard.cardLi) {
@@ -4603,7 +4608,31 @@
                 }
               });
             }
+            return;
           }
+
+          if (!subTab._wsSubObserver && typeof MutationObserver === 'function') {
+            var subObs = new MutationObserver(function () {
+              if (subTab.parentNode !== listsEl) {
+                subObs.disconnect();
+                subTab._wsSubObserver = null;
+                return;
+              }
+              pruneEmptySubListPlaceholders(subTab);
+              if (hasSubListContent(subTab)) {
+                subObs.disconnect();
+                subTab._wsSubObserver = null;
+                tryMountSubList(subTab);
+              }
+            });
+            subTab._wsSubObserver = subObs;
+            subObs.observe(subTab, { childList: true, subtree: true, characterData: true });
+          }
+        }
+
+        var subTab = listsEl.querySelector('.product_sub_list_tab');
+        if (subTab) {
+          tryMountSubList(subTab);
         }
 
         if (listsEl.querySelector('li')) {

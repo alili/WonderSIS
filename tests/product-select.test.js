@@ -705,3 +705,115 @@ test('CreationEnhancer does not auto-expand empty sub-list on initial step-produ
     global.localStorage = prevLS;
   }
 });
+
+test('CreationEnhancer mounts .product_sub_list_tab populated asynchronously after initial empty append', async () => {
+  const dom = createProductDom();
+  const prevDoc = global.document;
+  const prevMO = global.MutationObserver;
+  const prevLS = global.localStorage;
+  global.document = dom.doc;
+  global.MutationObserver = dom.MockMutationObserver;
+  global.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+
+  let capturedSub = null;
+  const origAppendChild = dom.listsEl.appendChild.bind(dom.listsEl);
+  dom.listsEl.appendChild = (child) => {
+    if (child && child.classList && child.classList.contains('product_sub_list_tab')) {
+      // Simulate native JS appending an empty container first, then filling it asynchronously
+      child.innerHTML = '';
+      child.children = [];
+      capturedSub = child;
+    }
+    return origAppendChild(child);
+  };
+
+  try {
+    CreationEnhancer.init('step-product');
+    for (let i = 0; i < 6; i++) {
+      await Promise.resolve();
+    }
+
+    const wealthCard = dom.doc.getElementById('wsProductSections').querySelector('li[data-code="G_CSXX"]');
+    assert.ok(wealthCard, 'section card G_CSXX should be mounted');
+    wealthCard.click();
+
+    for (let i = 0; i < 6; i++) {
+      await Promise.resolve();
+    }
+
+    assert.ok(capturedSub, 'native JS should have appended empty .product_sub_list_tab');
+    assert.equal(dom.doc.getElementById('wsProductSections').querySelector('.product_sub_list_tab'), null, 'empty sub-list must not be mounted yet');
+
+    // Now asynchronously populate the sub-list container
+    const item = dom.doc.createElement('div');
+    item.className = 'product-item-info';
+    item.textContent = '传世鑫选A款';
+    capturedSub.appendChild(item);
+
+    for (let i = 0; i < 6; i++) {
+      await Promise.resolve();
+    }
+
+    const mounted = dom.doc.getElementById('wsProductSections').querySelector('.product_sub_list_tab');
+    assert.ok(mounted, 'async-populated .product_sub_list_tab must be mounted into section');
+  } finally {
+    global.document = prevDoc;
+    global.MutationObserver = prevMO;
+    global.localStorage = prevLS;
+  }
+});
+
+test('CreationEnhancer reuses already-active native sub-list instead of toggling it closed', async () => {
+  const dom = createProductDom();
+  const prevDoc = global.document;
+  const prevMO = global.MutationObserver;
+  const prevLS = global.localStorage;
+  global.document = dom.doc;
+  global.MutationObserver = dom.MockMutationObserver;
+  global.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+
+  try {
+    CreationEnhancer.init('step-product');
+    for (let i = 0; i < 6; i++) {
+      await Promise.resolve();
+    }
+
+    // Determine which category tab is currently active after queue finishes
+    const activeTab = dom.tagsEl.querySelector('li[data-categorycode].active');
+    assert.ok(activeTab, 'a category tab should be active');
+    const nativeLi = dom.listsEl.querySelector('li[data-code]');
+    assert.ok(nativeLi, 'native product li should exist in active tab');
+    const code = nativeLi.getAttribute('data-code');
+
+    nativeLi.classList.add('active');
+    const existingSub = dom.doc.createElement('div');
+    existingSub.className = 'product_sub_list product_sub_list_tab';
+    const item = dom.doc.createElement('div');
+    item.className = 'product-item-info';
+    item.textContent = '已有子产品';
+    existingSub.appendChild(item);
+    dom.listsEl.appendChild(existingSub);
+
+    let toggleClicks = 0;
+    const origClick = nativeLi.click.bind(nativeLi);
+    nativeLi.click = () => {
+      toggleClicks += 1;
+      origClick();
+    };
+
+    const cardLi = dom.doc.getElementById('wsProductSections').querySelector(`li[data-code="${code}"]`);
+    assert.ok(cardLi, 'matching expanded card should exist');
+    cardLi.click();
+
+    for (let i = 0; i < 6; i++) {
+      await Promise.resolve();
+    }
+
+    assert.equal(toggleClicks, 0, 'must not click already-active nativeLi and toggle it closed');
+    assert.ok(dom.doc.getElementById('wsProductSections').querySelector('.product_sub_list_tab'), 'existing sub-list must be mounted directly');
+  } finally {
+    global.document = prevDoc;
+    global.MutationObserver = prevMO;
+    global.localStorage = prevLS;
+  }
+});
