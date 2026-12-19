@@ -5242,6 +5242,10 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.ws-category-grid > .
   clear: both !important;
 }
 
+html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.product_lists > .product_sub_list:empty,
+html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.product_lists > .product_sub_list_tab:empty,
+html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.ws-category-grid > .product_sub_list:empty,
+html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.ws-category-grid > .product_sub_list_tab:empty,
 html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.product_lists > .product_sub_list > div:not(.product-item-info):not(.info):empty,
 html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.ws-category-grid > .product_sub_list > div:not(.product-item-info):not(.info):empty {
   display: none !important;
@@ -7237,7 +7241,7 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .optProductBox.select_co
 html.ws-enabled.ws-theme-on[data-ws-page="step-riders"] .fujiaBox.select_contain {
   width: 100% !important;
   height: auto !important;
-  margin: 0 0 8px !important;
+  margin: 0 auto 8px !important;
   padding: 10px 16px !important;
   background: var(--ws-surface) !important;
   border: 1px solid var(--ws-border) !important;

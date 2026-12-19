@@ -3228,15 +3228,34 @@
     });
   }
 
+  function hasSubListContent(subListEl) {
+    if (!subListEl) return false;
+    var hasText = Boolean((subListEl.textContent || '').trim());
+    var hasChildren = Boolean(subListEl.children && subListEl.children.length > 0);
+    if (!hasText && !hasChildren) return false;
+    if (subListEl.children && subListEl.children.length > 0) {
+      for (var i = 0; i < subListEl.children.length; i++) {
+        var child = subListEl.children[i];
+        if (!child) continue;
+        if (child.classList && (child.classList.contains('product-item-info') || child.classList.contains('info'))) return true;
+        if ((child.textContent || '').trim()) return true;
+        if (child.children && child.children.length > 0) return true;
+      }
+      return false;
+    }
+    return hasText;
+  }
+
   function mountSubListIntoSection(sectionsRoot, subListEl, cardLi) {
-    if (!sectionsRoot || !subListEl || !cardLi) return;
+    if (!sectionsRoot || !subListEl || !cardLi) return false;
     pruneEmptySubListPlaceholders(subListEl);
+    if (!hasSubListContent(subListEl)) return false;
     sectionsRoot.querySelectorAll('.product_sub_list_tab').forEach(function (el) {
       if (el !== subListEl && el.parentNode) el.parentNode.removeChild(el);
     });
 
     var grid = cardLi.closest('ul.ws-category-grid');
-    if (!grid) return;
+    if (!grid) return false;
 
     var visibleLis = Array.prototype.filter.call(
       grid.querySelectorAll(':scope > li[data-code]'),
@@ -3245,7 +3264,7 @@
     var idx = visibleLis.indexOf(cardLi);
     if (idx === -1) {
       grid.appendChild(subListEl);
-      return;
+      return true;
     }
     var rowEndIdx = Math.min(visibleLis.length - 1, Math.floor(idx / 3) * 3 + 2);
     var anchor = visibleLis[rowEndIdx];
@@ -3254,6 +3273,7 @@
     } else {
       grid.appendChild(subListEl);
     }
+    return true;
   }
 
   var isSyncingProductExpress = false;
@@ -4341,7 +4361,8 @@
     }
 
     function handleExpandedCardClick(categoryCode, productCode, cardLi) {
-      var wasActive = cardLi.classList.contains('active');
+      var hasMountedSub = Boolean(sectionsRoot.querySelector('.product_sub_list_tab'));
+      var wasActive = cardLi.classList.contains('active') && hasMountedSub;
       sectionsRoot.querySelectorAll('.product_sub_list_tab').forEach(function (el) {
         if (el.parentNode) el.parentNode.removeChild(el);
       });
@@ -4553,29 +4574,35 @@
 
         var subTab = listsEl.querySelector('.product_sub_list_tab');
         if (subTab) {
-          if (!state.activeSectionCard || !state.activeSectionCard.cardLi) {
-            var nativeActiveLi = listsEl.querySelector('li[data-code].active');
-            var activeProdCode = nativeActiveLi ? (nativeActiveLi.getAttribute('data-code') || '').trim() : '';
-            if (activeProdCode) {
-              var matchedCloneLi = sectionsRoot.querySelector('ul.ws-category-grid > li[data-code="' + activeProdCode + '"]');
-              var matchedSec = matchedCloneLi ? matchedCloneLi.closest('.ws-category-section') : null;
-              if (matchedCloneLi) {
-                matchedCloneLi.classList.add('active');
-                state.activeSectionCard = {
-                  categoryCode: matchedSec ? (matchedSec.getAttribute('data-categorycode') || '').trim() : '',
-                  productCode: activeProdCode,
-                  cardLi: matchedCloneLi
-                };
+          pruneEmptySubListPlaceholders(subTab);
+          if (hasSubListContent(subTab)) {
+            if (!state.activeSectionCard || !state.activeSectionCard.cardLi) {
+              var activeAiForMount = readAiAutofillPlanSync();
+              if (activeAiForMount) {
+                var nativeActiveLi = listsEl.querySelector('li[data-code].active');
+                var activeProdCode = nativeActiveLi ? (nativeActiveLi.getAttribute('data-code') || '').trim() : '';
+                if (activeProdCode) {
+                  var matchedCloneLi = sectionsRoot.querySelector('ul.ws-category-grid > li[data-code="' + activeProdCode + '"]');
+                  var matchedSec = matchedCloneLi ? matchedCloneLi.closest('.ws-category-section') : null;
+                  if (matchedCloneLi) {
+                    matchedCloneLi.classList.add('active');
+                    state.activeSectionCard = {
+                      categoryCode: matchedSec ? (matchedSec.getAttribute('data-categorycode') || '').trim() : '',
+                      productCode: activeProdCode,
+                      cardLi: matchedCloneLi
+                    };
+                  }
+                }
               }
             }
-          }
-          if (state.activeSectionCard && state.activeSectionCard.cardLi) {
-            var targetCard = state.activeSectionCard.cardLi;
-            Promise.resolve().then(function () {
-              if (subTab.parentNode === listsEl) {
-                mountSubListIntoSection(sectionsRoot, subTab, targetCard);
-              }
-            });
+            if (state.activeSectionCard && state.activeSectionCard.cardLi) {
+              var targetCard = state.activeSectionCard.cardLi;
+              Promise.resolve().then(function () {
+                if (subTab.parentNode === listsEl) {
+                  mountSubListIntoSection(sectionsRoot, subTab, targetCard);
+                }
+              });
+            }
           }
         }
 

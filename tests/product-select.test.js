@@ -667,3 +667,41 @@ test('CreationEnhancer step-product defaults 仅看收藏 to active when member 
     global.WonderSIS = prevWS;
   }
 });
+
+test('CreationEnhancer does not auto-expand empty sub-list on initial step-product load', async () => {
+  const dom = createProductDom();
+  const prevDoc = global.document;
+  const prevMO = global.MutationObserver;
+  const prevLS = global.localStorage;
+  global.document = dom.doc;
+  global.MutationObserver = dom.MockMutationObserver;
+  global.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+
+  // Simulate native default active first card with an empty .product_sub_list_tab
+  const nativeFirst = dom.listsEl.querySelector('li[data-code]');
+  if (nativeFirst) nativeFirst.classList.add('active');
+  const emptySub = dom.doc.createElement('div');
+  emptySub.className = 'product_sub_list product_sub_list_tab';
+  const blankPlaceholder = dom.doc.createElement('div');
+  blankPlaceholder.textContent = '   ';
+  emptySub.appendChild(blankPlaceholder);
+  dom.listsEl.appendChild(emptySub);
+
+  try {
+    CreationEnhancer.init('step-product');
+    for (let i = 0; i < 8; i++) {
+      await Promise.resolve();
+    }
+
+    const sectionsRoot = dom.doc.getElementById('wsProductSections');
+    assert.equal(sectionsRoot.querySelector('.product_sub_list_tab'), null, 'empty sub-list must not be mounted on initial load');
+    assert.equal(sectionsRoot.querySelector('li[data-code].active'), null, 'first card must not be marked active without user click or sub-list content');
+
+    const css = fs.readFileSync(path.join(ROOT, 'src/styles/wondersis-theme.css'), 'utf8');
+    assert.ok(css.includes('> .product_sub_list_tab:empty'), 'CSS must hide empty .product_sub_list_tab');
+  } finally {
+    global.document = prevDoc;
+    global.MutationObserver = prevMO;
+    global.localStorage = prevLS;
+  }
+});
