@@ -5962,6 +5962,43 @@
 
     markAmountColumns();
 
+    function styleOverviewActionButtons() {
+      var scope = document.body || rootEl;
+      if (!scope || typeof scope.querySelectorAll !== 'function') return;
+      var candidates = scope.querySelectorAll('a, button, input[type="button"], input[type="submit"]');
+      for (var i = 0; i < candidates.length; i++) {
+        var el = candidates[i];
+        if (!el || !el.classList) continue;
+        if (el.closest && el.closest('.ws-step-header, ul.left-header, .left_bar, .layui-layer')) continue;
+        var rawTxt = el.tagName === 'INPUT' ? (el.value || '') : (el.textContent || '');
+        var txt = String(rawTxt).replace(/\s+/g, '').trim();
+        if (!txt) continue;
+
+        var isPrimary = el.classList.contains('buildProposal') ||
+          /^(?:生成建议书|预览建议书|查看建议书|确认生成|下一步)$/.test(txt);
+        var isSecondary = el.classList.contains('lastStep') ||
+          el.classList.contains('set_btn') ||
+          /^(?:上一步|返回|修改|取消)$/.test(txt) ||
+          /预核保|健管服务/.test(txt);
+
+        if (!isPrimary && !isSecondary) continue;
+        if (isPrimary) {
+          el.classList.add('ws-overview-btn-primary');
+          el.classList.remove('ws-overview-btn-secondary');
+        } else {
+          el.classList.add('ws-overview-btn-secondary');
+          el.classList.remove('ws-overview-btn-primary');
+        }
+        if (el.parentNode && el.parentNode.classList &&
+            !el.parentNode.classList.contains('ws-overview-actions') &&
+            el.parentNode !== document.body) {
+          el.parentNode.classList.add('ws-overview-actions');
+        }
+      }
+    }
+
+    styleOverviewActionButtons();
+
     function shouldAutoSkipOverview() {
       var ref = String((typeof document !== 'undefined' && document.referrer) || '').toLowerCase();
       if (ref.indexOf('recommendation') !== -1 || ref.indexOf('profitdemo.html') !== -1) {

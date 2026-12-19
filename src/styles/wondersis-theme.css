@@ -6920,7 +6920,8 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 table tbody 
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .prev_next_btn,
-html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .font_rig {
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .font_rig,
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .ws-overview-actions {
   position: static !important;
   left: auto !important;
   right: auto !important;
@@ -6940,41 +6941,48 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .font_rig 
 html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .prev_next_btn > a,
 html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .prev_next_btn > button,
 html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .font_rig > a,
-html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .font_rig > button {
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .font_rig > button,
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .ws-overview-btn-secondary,
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .ws-overview-btn-primary {
   float: none !important;
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
   width: auto !important;
   min-width: 96px !important;
-  height: 34px !important;
-  line-height: 32px !important;
+  height: 38px !important;
+  line-height: 36px !important;
   padding: 0 22px !important;
   margin: 0 !important;
   border-radius: 8px !important;
-  font-size: 13px !important;
+  font-size: 13.5px !important;
   font-weight: 600 !important;
   text-decoration: none !important;
   cursor: pointer !important;
   box-sizing: border-box !important;
-  transition: all 0.14s ease !important;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.12s ease, box-shadow 0.14s ease !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .prev_next_btn > a.lastStep,
 html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .prev_next_btn > a.set_btn,
 html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .font_rig > a.lastStep,
-html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .font_rig > a.set_btn {
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .font_rig > a.set_btn,
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .ws-overview-btn-secondary {
   background: var(--ws-surface) !important;
+  background-color: var(--ws-surface) !important;
+  background-image: none !important;
   color: var(--ws-text) !important;
   border: 1px solid var(--ws-border) !important;
-  box-shadow: none !important;
+  box-shadow: 0 1px 2px rgba(20, 24, 33, 0.04) !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .prev_next_btn > a.lastStep:hover,
 html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .prev_next_btn > a.set_btn:hover,
 html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .font_rig > a.lastStep:hover,
-html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .font_rig > a.set_btn:hover {
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .font_rig > a.set_btn:hover,
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .ws-overview-btn-secondary:hover {
   background: var(--ws-surface-subtle) !important;
+  background-color: var(--ws-surface-subtle) !important;
   border-color: #C9C5BE !important;
   color: var(--ws-text) !important;
 }
@@ -6982,9 +6990,12 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .font_rig 
 html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .prev_next_btn > a:not(.lastStep):not(.set_btn),
 html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .prev_next_btn > button:not(.lastStep):not(.set_btn),
 html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .font_rig > a:not(.lastStep):not(.set_btn),
-html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .font_rig > button:not(.lastStep):not(.set_btn) {
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .font_rig > button:not(.lastStep):not(.set_btn),
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .ws-overview-btn-primary {
   min-width: 112px !important;
+  padding: 0 26px !important;
   background: var(--ws-crimson) !important;
+  background-color: var(--ws-crimson) !important;
   color: #FFFFFF !important;
   border: 1px solid var(--ws-crimson) !important;
   box-shadow: 0 4px 10px rgba(200, 16, 46, 0.22) !important;
@@ -6993,8 +7004,10 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .font_rig 
 html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .prev_next_btn > a:not(.lastStep):not(.set_btn):hover,
 html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .prev_next_btn > button:not(.lastStep):not(.set_btn):hover,
 html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .font_rig > a:not(.lastStep):not(.set_btn):hover,
-html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .font_rig > button:not(.lastStep):not(.set_btn):hover {
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .contain2 > .font_rig > button:not(.lastStep):not(.set_btn):hover,
+html.ws-enabled.ws-theme-on[data-ws-page="step-overview"] .ws-overview-btn-primary:hover {
   background: var(--ws-crimson-dark) !important;
+  background-color: var(--ws-crimson-dark) !important;
   border-color: var(--ws-crimson-dark) !important;
   color: #FFFFFF !important;
   transform: translateY(-1px);
