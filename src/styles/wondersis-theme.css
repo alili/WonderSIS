@@ -5141,7 +5141,7 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.ws-category-grid > l
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.product_lists > li[data-code].bg_gray,
-html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.ws-category-grid > li[data-code].bg_gray {
+html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.ws-category-grid > li[data-code].ws-card-dimmed {
   background: var(--ws-surface) !important;
   opacity: 0.72;
 }
@@ -5155,7 +5155,7 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.ws-category-grid > l
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.product_lists > li[data-code].active,
-html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.ws-category-grid > li[data-code].active {
+html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.ws-category-grid > li[data-code].ws-card-active {
   background: var(--ws-crimson-soft) !important;
   border-color: var(--ws-crimson) !important;
   opacity: 1;
@@ -5177,7 +5177,7 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.ws-category-grid > l
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.product_lists > li[data-code].active::before,
-html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.ws-category-grid > li[data-code].active::before {
+html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.ws-category-grid > li[data-code].ws-card-active::before {
   background: #FFFFFF;
   color: var(--ws-crimson);
   border: 1px solid var(--ws-crimson-border);
@@ -5194,7 +5194,7 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.ws-category-grid > l
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.product_lists > li[data-code].active .product_txt,
-html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.ws-category-grid > li[data-code].active .product_txt {
+html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.ws-category-grid > li[data-code].ws-card-active .product_txt {
   color: var(--ws-crimson) !important;
 }
 
@@ -5223,7 +5223,7 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.ws-category-grid > l
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.product_lists > li[data-code].active > img,
-html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.ws-category-grid > li[data-code].active > img {
+html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.ws-category-grid > li[data-code].ws-card-active > img {
   transform: rotate(0deg) !important;
   opacity: 1;
 }

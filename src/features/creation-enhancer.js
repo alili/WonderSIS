@@ -3211,7 +3211,8 @@
     var items = [];
     listsEl.querySelectorAll('li[data-code]').forEach(function (li) {
       var clone = li.cloneNode(true);
-      clone.classList.remove('active', 'bg_gray', 'ws-hidden');
+      clone.classList.remove('active', 'bg_gray', 'ws-hidden', 'ws-card-active', 'ws-card-dimmed');
+      if (typeof clone.removeAttribute === 'function') clone.removeAttribute('onclick');
       var oldFav = clone.querySelector('.ws-fav-btn');
       if (oldFav && oldFav.parentNode) oldFav.parentNode.removeChild(oldFav);
       items.push(clone);
@@ -3266,6 +3267,24 @@
     return code + '::' + txt;
   }
 
+  function setExpandedCardState(sectionsRoot, activeCardLi) {
+    if (!sectionsRoot) return;
+    sectionsRoot.querySelectorAll('ul.ws-category-grid > li[data-code]').forEach(function (li) {
+      li.classList.remove('active');
+      li.classList.remove('bg_gray');
+      if (!activeCardLi) {
+        li.classList.remove('ws-card-active');
+        li.classList.remove('ws-card-dimmed');
+      } else if (li === activeCardLi) {
+        li.classList.add('ws-card-active');
+        li.classList.remove('ws-card-dimmed');
+      } else {
+        li.classList.remove('ws-card-active');
+        li.classList.add('ws-card-dimmed');
+      }
+    });
+  }
+
   function mountSubListIntoSection(sectionsRoot, subListEl, cardLi) {
     if (!sectionsRoot || !subListEl || !cardLi) return false;
     pruneEmptySubListPlaceholders(subListEl);
@@ -3278,15 +3297,7 @@
     var existingMounted = sectionsRoot.querySelector('.product_sub_list_tab');
     if (existingMounted && existingMounted !== subListEl && existingMounted.parentNode === grid && existingMounted._wsSubSig === subSig) {
       subListEl._wsStaleSub = true;
-      sectionsRoot.querySelectorAll('ul.ws-category-grid > li[data-code]').forEach(function (li) {
-        if (li === cardLi) {
-          li.classList.add('active');
-          li.classList.remove('bg_gray');
-        } else {
-          li.classList.remove('active');
-          li.classList.add('bg_gray');
-        }
-      });
+      setExpandedCardState(sectionsRoot, cardLi);
       return true;
     }
 
@@ -3296,15 +3307,7 @@
 
     subListEl._wsSubSig = subSig;
 
-    sectionsRoot.querySelectorAll('ul.ws-category-grid > li[data-code]').forEach(function (li) {
-      if (li === cardLi) {
-        li.classList.add('active');
-        li.classList.remove('bg_gray');
-      } else {
-        li.classList.remove('active');
-        li.classList.add('bg_gray');
-      }
-    });
+    setExpandedCardState(sectionsRoot, cardLi);
 
     var visibleLis = Array.prototype.filter.call(
       grid.querySelectorAll(':scope > li[data-code]'),
@@ -4372,7 +4375,7 @@
 
           sec.classList.toggle('ws-hidden', hasFilter && secVisible === 0);
 
-          var activeLi = sec.querySelector('ul.ws-category-grid > li[data-code].active');
+          var activeLi = sec.querySelector('ul.ws-category-grid > li[data-code].ws-card-active');
           var hideSub = Boolean(activeLi && activeLi.classList.contains('ws-hidden'));
           sec.querySelectorAll('.product_sub_list_tab').forEach(function (sub) {
             sub.classList.toggle('ws-hidden', hideSub);
@@ -4416,16 +4419,13 @@
         return;
       }
       var hasMountedSub = Boolean(sectionsRoot.querySelector('.product_sub_list_tab'));
-      var wasActive = cardLi.classList.contains('active') && hasMountedSub;
+      var wasActive = cardLi.classList.contains('ws-card-active') && hasMountedSub;
       sectionsRoot.querySelectorAll('.product_sub_list_tab').forEach(function (el) {
         if (el.parentNode) el.parentNode.removeChild(el);
       });
 
       if (wasActive) {
-        sectionsRoot.querySelectorAll('ul.ws-category-grid > li[data-code]').forEach(function (li) {
-          li.classList.remove('active');
-          li.classList.remove('bg_gray');
-        });
+        setExpandedCardState(sectionsRoot, null);
         state.activeSectionCard = null;
         var currentNativeActive = listsEl.querySelector('li[data-code].active');
         if (currentNativeActive) safeClickElement(currentNativeActive);
@@ -4437,15 +4437,7 @@
         productCode: productCode,
         cardLi: cardLi
       };
-      sectionsRoot.querySelectorAll('ul.ws-category-grid > li[data-code]').forEach(function (li) {
-        if (li === cardLi) {
-          li.classList.add('active');
-          li.classList.remove('bg_gray');
-        } else {
-          li.classList.remove('active');
-          li.classList.add('bg_gray');
-        }
-      });
+      setExpandedCardState(sectionsRoot, cardLi);
 
       var activeTab = tagsEl ? tagsEl.querySelector('li[data-categorycode].active') : null;
       var activeTabCode = activeTab ? (activeTab.getAttribute('data-categorycode') || '').trim() : '';
@@ -4543,7 +4535,8 @@
           snap.items.forEach(function (origClone) {
             var li = origClone.cloneNode(true);
             var prodCode = (li.getAttribute('data-code') || '').trim();
-            li.addEventListener('click', function () {
+            li.addEventListener('click', function (e) {
+              if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
               handleExpandedCardClick(tabInfo.code, prodCode, li);
             });
             grid.appendChild(li);
@@ -4684,7 +4677,7 @@
                   var matchedCloneLi = sectionsRoot.querySelector('ul.ws-category-grid > li[data-code="' + activeProdCode + '"]');
                   var matchedSec = matchedCloneLi ? matchedCloneLi.closest('.ws-category-section') : null;
                   if (matchedCloneLi) {
-                    matchedCloneLi.classList.add('active');
+                    setExpandedCardState(sectionsRoot, matchedCloneLi);
                     state.activeSectionCard = {
                       categoryCode: matchedSec ? (matchedSec.getAttribute('data-categorycode') || '').trim() : '',
                       productCode: activeProdCode,
@@ -8654,7 +8647,7 @@
         if (typeof bestLi.scrollIntoView === 'function') {
           try { bestLi.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
         }
-        if (!bestLi.classList.contains('active') && typeof bestLi.click === 'function') {
+        if (!bestLi.classList.contains('ws-card-active') && !bestLi.classList.contains('active') && typeof bestLi.click === 'function') {
           bestLi.click();
         }
       }

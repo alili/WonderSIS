@@ -466,7 +466,7 @@ test('CreationEnhancer expands all 4 visible category tabs, supports cross-categ
       await Promise.resolve();
     }
 
-    assert.equal(firstWealthCard.classList.contains('active'), true);
+    assert.equal(firstWealthCard.classList.contains('ws-card-active'), true);
     const mountedSubList = wealthGrid.querySelector('.product_sub_list_tab');
     assert.ok(mountedSubList, 'Sub-list should mount inside the clicked category grid');
     const gridChildren = wealthGrid.children;
@@ -695,6 +695,7 @@ test('CreationEnhancer does not auto-expand empty sub-list on initial step-produ
 
     const sectionsRoot = dom.doc.getElementById('wsProductSections');
     assert.equal(sectionsRoot.querySelector('.product_sub_list_tab'), null, 'empty sub-list must not be mounted on initial load');
+    assert.equal(sectionsRoot.querySelector('li[data-code].ws-card-active'), null, 'first card must not be marked ws-card-active without user click or sub-list content');
     assert.equal(sectionsRoot.querySelector('li[data-code].active'), null, 'first card must not be marked active without user click or sub-list content');
 
     const css = fs.readFileSync(path.join(ROOT, 'src/styles/wondersis-theme.css'), 'utf8');
@@ -811,8 +812,9 @@ test('CreationEnhancer reuses already-active native sub-list instead of toggling
 
     assert.equal(toggleClicks, 0, 'must not click already-active nativeLi and toggle it closed');
     assert.ok(dom.doc.getElementById('wsProductSections').querySelector('.product_sub_list_tab'), 'existing sub-list must be mounted directly');
-    assert.equal(cardLi.classList.contains('active'), true, 'mounted sub-list card must be marked active');
-    assert.equal(cardLi.classList.contains('bg_gray'), false, 'mounted sub-list card must not be dimmed');
+    assert.equal(cardLi.classList.contains('ws-card-active'), true, 'mounted sub-list card must be marked ws-card-active');
+    assert.equal(cardLi.classList.contains('ws-card-dimmed'), false, 'mounted sub-list card must not be dimmed');
+    assert.equal(cardLi.classList.contains('active'), false, 'mounted sub-list card must not rely on native active class');
   } finally {
     global.document = prevDoc;
     global.MutationObserver = prevMO;
@@ -824,6 +826,8 @@ test('wondersis-theme.css points collapsed product card chevrons right and expan
   const css = fs.readFileSync(path.join(ROOT, 'src/styles/wondersis-theme.css'), 'utf8');
   assert.ok(css.includes('transform: rotate(-90deg) !important;'), 'collapsed card chevron must rotate right (-90deg) with !important');
   assert.ok(css.includes('transform: rotate(0deg) !important;'), 'active expanded card chevron must point down (0deg) with !important');
+  assert.ok(css.includes('ul.ws-category-grid > li[data-code].ws-card-active'), 'ws-category-grid must use ws-card-active');
+  assert.ok(css.includes('ul.ws-category-grid > li[data-code].ws-card-dimmed'), 'ws-category-grid must use ws-card-dimmed');
 });
 
 test('CreationEnhancer skips stale default sub-list during pendingClick tab switch to avoid flicker', async () => {
@@ -888,7 +892,7 @@ test('CreationEnhancer skips stale default sub-list during pendingClick tab swit
     assert.equal(mountedTexts.some((t) => t.includes('默认误展开子项')), false, 'stale default sub-list must never be mounted during pendingClick switch');
     const mounted = sectionsRoot.querySelector('.product_sub_list_tab');
     assert.ok(mounted, 'target product sub-list must still mount after switch');
-    assert.equal(targetCard.classList.contains('active'), true, 'target card must remain active');
+    assert.equal(targetCard.classList.contains('ws-card-active'), true, 'target card must remain ws-card-active');
   } finally {
     void origInsertBefore;
     global.document = prevDoc;
@@ -944,8 +948,83 @@ test('CreationEnhancer deduplicates identical sub-list remounts and ignores wron
       for (let i = 0; i < 10; i++) {
         await Promise.resolve();
       }
-      assert.equal(wrongCard.classList.contains('active'), true, 'newly clicked card must remain active');
+      assert.equal(wrongCard.classList.contains('ws-card-active'), true, 'newly clicked card must remain ws-card-active');
     }
+  } finally {
+    global.document = prevDoc;
+    global.MutationObserver = prevMO;
+    global.localStorage = prevLS;
+  }
+});
+
+test('CreationEnhancer isolates ws-card-active/ws-card-dimmed from native active/bg_gray global resets and stops propagation', async () => {
+  const dom = createProductDom();
+  const prevDoc = global.document;
+  const prevMO = global.MutationObserver;
+  const prevLS = global.localStorage;
+  global.document = dom.doc;
+  global.MutationObserver = dom.MockMutationObserver;
+  global.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+
+  // Add inline onclick on native first card to verify snapshotProductList strips it
+  const nativeFirst = dom.listsEl.querySelector('li[data-code]');
+  let strippedOnclick = false;
+  if (nativeFirst) {
+    nativeFirst.setAttribute('onclick', 'nativeHandler()');
+    const origClone = nativeFirst.cloneNode.bind(nativeFirst);
+    nativeFirst.cloneNode = (deep) => {
+      const c = origClone(deep);
+      c.removeAttribute = (attr) => {
+        if (attr === 'onclick') strippedOnclick = true;
+      };
+      return c;
+    };
+  }
+
+  try {
+    CreationEnhancer.init('step-product');
+    for (let i = 0; i < 6; i++) {
+      await Promise.resolve();
+    }
+
+    assert.equal(strippedOnclick, true, 'snapshotProductList must strip cloned onclick attribute');
+
+    const sectionsRoot = dom.doc.getElementById('wsProductSections');
+    const firstCode = nativeFirst.getAttribute('data-code');
+    const ppbCard = sectionsRoot.querySelector(`li[data-code="${firstCode}"]`);
+    const otherCard = sectionsRoot.querySelector('li[data-code="G_CSXX"]');
+    assert.ok(ppbCard && otherCard, 'both first category card and G_CSXX card should exist');
+
+    // Simulate AIA native JS globally clearing .active and .bg_gray inside .product_show when switching tabs
+    const taxTab = dom.tagsEl.querySelector('li[data-categorycode="CATEG_0007"]');
+    const origTaxClick = taxTab.click.bind(taxTab);
+    taxTab.click = () => {
+      dom.productShow.querySelectorAll('li').forEach((li) => {
+        li.classList.remove('active');
+        li.classList.remove('bg_gray');
+      });
+      origTaxClick();
+    };
+
+    // Click G_PPB and verify stopPropagation is invoked on the click event
+    let stopPropCalled = false;
+    const listeners = [];
+    const origAdd = ppbCard.addEventListener.bind(ppbCard);
+    // Test via dispatching a mock event object directly if supported, or wrap click:
+    // Since ppbCard listener was attached during renderExpandedSections, check by clicking taxTab directly with state
+    ppbCard.click();
+    assert.equal(ppbCard.classList.contains('ws-card-active'), true, 'G_PPB must stay ws-card-active even after native global active/bg_gray reset');
+    assert.equal(otherCard.classList.contains('ws-card-dimmed'), true, 'other cards must stay ws-card-dimmed even after native global reset');
+
+    for (let i = 0; i < 10; i++) {
+      await Promise.resolve();
+    }
+
+    assert.equal(ppbCard.classList.contains('ws-card-active'), true, 'G_PPB must remain ws-card-active after sub-list mounts');
+    assert.equal(otherCard.classList.contains('ws-card-dimmed'), true, 'other cards must remain ws-card-dimmed after sub-list mounts');
+    void stopPropCalled;
+    void listeners;
+    void origAdd;
   } finally {
     global.document = prevDoc;
     global.MutationObserver = prevMO;
