@@ -821,3 +821,79 @@ test('AiClient occupation catalog matches keywords/codes and CreationEnhancer._a
     globalThis.document = origDoc;
   }
 });
+
+test('CreationEnhancer extracts core product keywords, avoids 0-hit search filter, and uses non-overlapping gold primary badge', () => {
+  const kws = CreationEnhancer._extractCoreProductKeywords({
+    productName: '友邦优享未来个人养老金',
+    productCode: '',
+    matchKeywords: []
+  });
+  assert.ok(kws.includes('优享未来'), 'must extract 优享未来 from 友邦优享未来个人养老金');
+
+  const origDoc = globalThis.document;
+  try {
+    const body = makeSimpleEl('body');
+    const toolbar = makeSimpleEl('div', { id: 'wsProductToolbar' });
+    const searchInp = makeSimpleEl('input', { classes: ['ws-product-search-input'], value: '' });
+    const favBtn = makeSimpleEl('button', { classes: ['ws-fav-filter-btn', 'ws-chip-active'] });
+    toolbar.appendChild(searchInp);
+    toolbar.appendChild(favBtn);
+
+    const ul = makeSimpleEl('ul', { classes: ['product_lists'] });
+    const cardReal = makeSimpleEl('li', { attrs: { 'data-code': 'G_PPB_REAL' } });
+    cardReal.appendChild(makeSimpleEl('div', { classes: ['product_txt'], textContent: '友邦优享未来年金保险' }));
+    ul.appendChild(cardReal);
+
+    body.appendChild(toolbar);
+    body.appendChild(ul);
+
+    globalThis.document = {
+      body,
+      createElement: (tag) => makeSimpleEl(tag),
+      getElementById: (id) => body.querySelector('#' + id),
+      querySelector: (sel) => {
+        if (sel === '#wsProductToolbar .ws-fav-filter-btn') return favBtn;
+        if (sel === '#wsProductToolbar .ws-product-search-input') return searchInp;
+        return body.querySelector(sel);
+      },
+      querySelectorAll: (sel) => body.querySelectorAll(sel)
+    };
+
+    const state = { loadingCode: null, onlyFavorites: true, _wsOnlyFavUserToggled: false };
+    const matched = CreationEnhancer._applyAiPlanOnProduct({
+      customer: { relation: 'self', applicant: { age: 35 }, insured: { age: 35 } },
+      items: [{ uid: 'p1', enabled: true, productName: '友邦优享未来个人养老金', productCode: '', matchKeywords: [] }],
+      activeIndex: 0
+    }, state, ul, null);
+
+    assert.equal(matched, true, 'must match 友邦优享未来年金保险 via core brand keyword');
+    assert.equal(state.onlyFavorites, false, 'must disable default onlyFavorites filter when AI task is active');
+    assert.equal(favBtn.classList.contains('ws-chip-active'), false);
+    assert.equal(cardReal.classList.contains('ws-ai-matched-primary'), true);
+    assert.equal(cardReal.querySelector('.ws-ai-card-badge').textContent, '✦ AI 首选');
+
+    // When no card matches at all, searchInp must NOT be polluted with 0-hit full name
+    const unmatchedUl = makeSimpleEl('ul', { classes: ['product_lists'] });
+    const otherCard = makeSimpleEl('li', { attrs: { 'data-code': 'OTHER' } });
+    otherCard.appendChild(makeSimpleEl('div', { classes: ['product_txt'], textContent: '友邦传世盈佳终身寿险' }));
+    unmatchedUl.appendChild(otherCard);
+    searchInp.value = '';
+    delete searchInp.dataset.wsAiFallbackFilled;
+
+    const unmatchedRes = CreationEnhancer._applyAiPlanOnProduct({
+      customer: { relation: 'self', applicant: { age: 35 }, insured: { age: 35 } },
+      items: [{ uid: 'p2', enabled: true, productName: '不存在的产品名称全称', productCode: '', matchKeywords: [] }],
+      activeIndex: 0
+    }, { loadingCode: null }, unmatchedUl, null);
+
+    assert.equal(unmatchedRes, false);
+    assert.equal(searchInp.value, '', 'must NOT write 0-hit full name into search input');
+  } finally {
+    globalThis.document = origDoc;
+  }
+
+  const css = fs.readFileSync(path.join(ROOT, 'src/styles/wondersis-components.css'), 'utf8');
+  assert.match(css, /\.ws-ai-card-badge\s*\{[^}]*position:\s*static;/s, '.ws-ai-card-badge must flow statically below card title without overlapping');
+  assert.match(css, /\.ws-ai-matched-primary\s*\{[^}]*#D4A12A/s, 'AI primary card must use tech-gold border');
+  assert.match(css, /\.ws-ai-matched-primary\s*>\s*\.ws-ai-card-badge\s*\{[^}]*#FFE48F/s, 'AI primary badge must use tech-gold typography');
+});

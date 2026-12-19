@@ -4192,7 +4192,7 @@
       readFavoriteProductsSync().forEach(function (c) { initFavs[c] = true; });
       state = {
         favoritesSet: initFavs,
-        onlyFavorites: shouldDefaultOnlyFavorites(initFavs, Boolean(initialDirectData)),
+        onlyFavorites: shouldDefaultOnlyFavorites(initFavs, Boolean(initialDirectData) || Boolean(readAiAutofillPlanSync())),
         _wsOnlyFavUserToggled: false,
         query: '',
         categoryCache: {},
@@ -8748,6 +8748,42 @@
     return String(s || '').toLowerCase().replace(/[\s\-_()（）【】\[\]\/·]/g, '');
   }
 
+  function extractCoreProductKeywords(item) {
+    if (!item || typeof item !== 'object') return [];
+    var out = [];
+    var seen = {};
+    var addKw = function (raw) {
+      var s = String(raw || '').trim();
+      if (!s || s.length < 2 || seen[s]) return;
+      seen[s] = true;
+      out.push(s);
+    };
+
+    var genericRe = /^(?:重疾|重疾险|医疗|医疗险|年金|养老年金|个人养老金|养老金|养老|增额终身寿|终身寿险|定期寿险|意外险|保险)$/;
+    var kws = Array.isArray(item.matchKeywords) ? item.matchKeywords : [];
+    kws.forEach(function (kw) {
+      var s = String(kw || '').trim();
+      if (s && !genericRe.test(s)) addKw(s);
+    });
+
+    if (item.productName) {
+      String(item.productName).split(/[\/（(]/).forEach(function (seg) {
+        var clean = String(seg || '').replace(/[）)]/g, '').trim();
+        if (!clean) return;
+        var core = clean
+          .replace(/^友邦/, '')
+          .replace(/(?:个人养老金|养老年金|保障计划|高端医疗|百万医疗|增额终身寿|终身寿险|定期寿险|年金保险|重疾险|医疗险|保险)$/g, '')
+          .trim();
+        if (core && !genericRe.test(core)) addKw(core);
+        if (!genericRe.test(clean)) addKw(clean);
+      });
+    }
+
+    if (item.productCode) addKw(item.productCode);
+    kws.forEach(function (kw) { addKw(kw); });
+    return out;
+  }
+
   function matchAiItemAgainstCard(item, code, title) {
     var targetCode = String(item.productCode || '').trim().toLowerCase();
     var cardCode = String(code || '').trim().toLowerCase();
@@ -8758,6 +8794,15 @@
     if (normName && normTitle && (normTitle.indexOf(normName) !== -1 || normName.indexOf(normTitle) !== -1)) {
       return 80;
     }
+
+    var coreKeywords = extractCoreProductKeywords(item);
+    for (var ci = 0; ci < coreKeywords.length; ci++) {
+      var nck = normalizeMatchText(coreKeywords[ci]);
+      if (nck && nck.length >= 2 && normTitle.indexOf(nck) !== -1) {
+        return 70;
+      }
+    }
+
     var kws = Array.isArray(item.matchKeywords) ? item.matchKeywords : [];
     for (var i = 0; i < kws.length; i++) {
       var nkw = normalizeMatchText(kws[i]);
@@ -8772,6 +8817,16 @@
     var item = active.item;
     var allItems = Array.isArray(plan.items) ? plan.items.filter(function (x) { return x && x.enabled !== false; }) : [item];
     var dockMsg = '正在定位推荐产品：' + (item.productName || item.productCode);
+
+    if (state && state.onlyFavorites && !state._wsOnlyFavUserToggled) {
+      state.onlyFavorites = false;
+      var favBtn = document.querySelector('#wsProductToolbar .ws-fav-filter-btn');
+      if (favBtn && favBtn.classList) favBtn.classList.remove('ws-chip-active');
+      var searchForFav = document.querySelector('#wsProductToolbar .ws-product-search-input');
+      if (searchForFav && typeof searchForFav.dispatchEvent === 'function') {
+        searchForFav.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    }
 
     var container = (sectionsRoot && sectionsRoot.querySelectorAll('.ws-category-section').length > 0) ? sectionsRoot : listsEl;
     if (!container) {
@@ -8814,10 +8869,10 @@
         if (!existingBadge) {
           li.appendChild(createEl('span', {
             className: 'ws-ai-card-badge',
-            textContent: isPrimaryMatch ? 'AI 首选' : 'AI 推荐'
+            textContent: isPrimaryMatch ? '✦ AI 首选' : 'AI 推荐'
           }));
         } else {
-          existingBadge.textContent = isPrimaryMatch ? 'AI 首选' : 'AI 推荐';
+          existingBadge.textContent = isPrimaryMatch ? '✦ AI 首选' : 'AI 推荐';
         }
       }
     });
@@ -8877,14 +8932,44 @@
 
     if (state && !state.loadingCode) {
       var searchInp = document.querySelector('#wsProductToolbar .ws-product-search-input');
-      if (searchInp && !searchInp.dataset.wsAiFallbackFilled && item.productName) {
+      if (searchInp && !searchInp.dataset.wsAiFallbackFilled) {
         searchInp.dataset.wsAiFallbackFilled = '1';
-        var kw = String(item.productName).split(/[\/（(]/)[0].trim();
-        searchInp.value = kw;
-        if (typeof searchInp.dispatchEvent === 'function') {
-          searchInp.dispatchEvent(new Event('input', { bubbles: true }));
+        var candKws = extractCoreProductKeywords(item);
+        var matchedKw = '';
+        for (var ki = 0; ki < candKws.length; ki++) {
+          var cand = candKws[ki];
+          var normCand = normalizeMatchText(cand);
+          if (!normCand) continue;
+          var hit = 0;
+          cards.forEach(function (card) {
+            var cCode = (card.getAttribute('data-code') || '').trim();
+            var cTxtEl = card.querySelector('.product_txt');
+            var cTitle = (cTxtEl ? cTxtEl.textContent : card.textContent || '').trim();
+            if (normalizeMatchText(cCode + ' ' + cTitle).indexOf(normCand) !== -1) {
+              hit += 1;
+            }
+          });
+          if (hit > 0) {
+            matchedKw = cand;
+            break;
+          }
         }
-        dockMsg = '未精确匹配代码，已按「' + kw + '」筛选，请点选目标产品';
+
+        if (matchedKw) {
+          searchInp.value = matchedKw;
+          if (typeof searchInp.dispatchEvent === 'function') {
+            searchInp.dispatchEvent(new Event('input', { bubbles: true }));
+          }
+          dockMsg = '已按「' + matchedKw + '」筛选，请点选目标产品';
+        } else {
+          if (searchInp.value) {
+            searchInp.value = '';
+            if (typeof searchInp.dispatchEvent === 'function') {
+              searchInp.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+          }
+          dockMsg = '未自动匹配「' + (item.productName || item.productCode || '推荐产品') + '」，请在列表中选择目标产品';
+        }
       }
     }
     mountAiAutofillDock('step-product', dockMsg);
@@ -9380,7 +9465,8 @@
     _mountAiAutofillDock: mountAiAutofillDock,
     _reapplyAiPlanOnPage: reapplyAiPlanOnPage,
     _captureFinalCreatedProposal: captureFinalCreatedProposal,
-    _applyOccupationQuickFill: applyOccupationQuickFill
+    _applyOccupationQuickFill: applyOccupationQuickFill,
+    _extractCoreProductKeywords: extractCoreProductKeywords
   };
 
   if (typeof root !== 'undefined') {
