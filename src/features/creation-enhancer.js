@@ -3563,7 +3563,7 @@
               rsjd._wsExpressTabApplied = true;
               if (!tabInfo.el.classList.contains('processact')) {
                 (function (targetTab) {
-                  setTimeout(function () { targetTab.click(); }, 0);
+                  setTimeout(function () { safeClickElement(targetTab); }, 0);
                 })(tabInfo.el);
                 return;
               }
@@ -3677,7 +3677,7 @@
             }
           }
           if (nativeLi && typeof nativeLi.click === 'function') {
-            setTimeout(function () { nativeLi.click(); }, 0);
+            setTimeout(function () { safeClickElement(nativeLi); }, 0);
           }
         }
 
@@ -3792,13 +3792,13 @@
                         var nTitleEl = curItems[ci].querySelector('.product_txt');
                         var nTitle = String(nTitleEl ? nTitleEl.textContent : curItems[ci].textContent || '').replace(/\s+/g, ' ').trim();
                         if ((cCode && nCode === cCode) || (!cCode && cTitle && nTitle === cTitle)) {
-                          if (typeof curItems[ci].click === 'function') curItems[ci].click();
+                          safeClickElement(curItems[ci]);
                           return;
                         }
                       }
                     }
                     expressState.pendingClick = { tabName: tabItem.name, code: cCode, titleText: cTitle };
-                    if (typeof tabItem.el.click === 'function') tabItem.el.click();
+                    safeClickElement(tabItem.el);
                   });
                   grid.appendChild(card);
                 });
@@ -3875,7 +3875,7 @@
               expressState.queueClickTimer = setTimeout(function () {
                 expressState.queueClickTimer = null;
                 if (rsjd && rsjd._wsExpressQuickPayload) return;
-                nextTab.el.click();
+                safeClickElement(nextTab.el);
               }, 50);
               if (expressState.queueClickTimer && typeof expressState.queueClickTimer.unref === 'function') {
                 expressState.queueClickTimer.unref();
@@ -3915,7 +3915,7 @@
             rsjd._wsExpressAutoClicked = true;
             toast('已定位产品：' + matchedTitle + '，正在进入客户信息页…', 'info');
             (function (targetCard) {
-              setTimeout(function () { targetCard.click(); }, 80);
+              setTimeout(function () { safeClickElement(targetCard); }, 80);
             })(matchedLi);
           }
         }
@@ -4423,7 +4423,7 @@
         });
         state.activeSectionCard = null;
         var currentNativeActive = listsEl.querySelector('li[data-code].active');
-        if (currentNativeActive) currentNativeActive.click();
+        if (currentNativeActive) safeClickElement(currentNativeActive);
         return;
       }
 
@@ -4459,7 +4459,7 @@
           mountSubListIntoSection(sectionsRoot, existingSub, cardLi);
           return;
         }
-        nativeLi.click();
+        safeClickElement(nativeLi);
         return;
       }
 
@@ -4478,7 +4478,7 @@
           productCode: productCode,
           cardLi: cardLi
         };
-        targetTab.click();
+        safeClickElement(targetTab);
       }
     }
 
@@ -4610,7 +4610,7 @@
             processCategoryQueue();
           }
         }, 6000);
-        nextTab.tabEl.click();
+        safeClickElement(nextTab.tabEl);
       }
     }
 
@@ -4753,7 +4753,7 @@
                 staleSubs[s]._wsStaleSub = true;
               }
               dispatchedPendingClick = true;
-              nativeTarget.click();
+              safeClickElement(nativeTarget);
             }
           }
         }
