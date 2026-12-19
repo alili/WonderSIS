@@ -3,6 +3,8 @@
 
   var AUTOFILL_PLAN_KEY = 'ws_ai_autofill_plan_v1';
   var PLAN_HISTORY_KEY = 'ws_ai_plan_history_v1';
+  var ITERATION_RECORDS_KEY = 'ws_ai_iteration_records_v1';
+  var MAX_ITERATION_RECORDS = 200;
   var AUTOFILL_TTL_MS = 60 * 60 * 1000;
   var CONFIG_CACHE_TTL_MS = 60 * 1000;
 
@@ -139,14 +141,363 @@
     });
   }
 
-  function analyzeCustomerText(rawText) {
-    var ac = getAccountClient();
-    if (!ac || typeof ac.apiRequest !== 'function') {
-      return Promise.reject(new Error('账号客户端未就绪'));
+  function parseCnMoneyAmount(numStr, unitStr) {
+    var val = parseFloat(numStr);
+    if (!Number.isFinite(val) || val <= 0) return 0;
+    if (/万|w/i.test(unitStr || '')) return Math.round(val * 10000);
+    if (/千|k/i.test(unitStr || '')) return Math.round(val * 1000);
+    return Math.round(val);
+  }
+
+  function extractAgeFromPhrase(segment, fallbackAge) {
+    if (!segment) return fallbackAge;
+    var mAge = segment.match(/(\d{1,3})\s*(?:周?岁)/);
+    if (mAge) {
+      var a = parseInt(mAge[1], 10);
+      if (a >= 0 && a <= 105) return a;
     }
-    var prep = sanitizeInputForCloud(rawText);
+    var mYear = segment.match(/(19\d{2}|20[0-2]\d)\s*年(?:生|出生)?/);
+    if (mYear) {
+      var yr = parseInt(mYear[1], 10);
+      var curYr = new Date().getFullYear();
+      var calc = curYr - yr;
+      if (calc >= 0 && calc <= 105) return calc;
+    }
+    var mShortYear = segment.match(/(?:^|[，,。\s])([5-9]\d|0\d|1\d|2\d)\s*年(?:生|出生)?/);
+    if (mShortYear) {
+      var sy = parseInt(mShortYear[1], 10);
+      var fullYr = sy >= 30 ? (1900 + sy) : (2000 + sy);
+      var calcShort = new Date().getFullYear() - fullYr;
+      if (calcShort >= 0 && calcShort <= 105) return calcShort;
+    }
+    return fallbackAge;
+  }
+
+  function inferOccupationMeta(age, hintText) {
+    var txt = String(hintText || '');
+    if (age <= 6 || /儿童|幼儿|宝宝|婴儿/.test(txt)) {
+      return { type: 'child', code: 'RE3', name: '儿童' };
+    }
+    if ((age >= 7 && age <= 17) || /学生|小学|中学|大学/.test(txt)) {
+      return { type: 'student', code: 'NA1', name: '学生' };
+    }
+    if (age >= 60 || /退休|离休/.test(txt)) {
+      return { type: 'retired', code: 'RE4', name: '退休人员' };
+    }
+    return { type: 'adult_office', code: 'AA1', name: '企业内勤人员(不从事危险工作)' };
+  }
+
+  /**
+   * 本地轻量规则解析兜底：当云端接口离线、超时或未登录时，仍可解析客户画像、金额、交费期与基础险种。
+   */
+  function parseCustomerTextLocally(rawText) {
+    var text = String(rawText || '').trim();
+    var prep = sanitizeInputForCloud(text);
+    var sanitized = prep.sanitizedText || text;
+
+    var relation = 'self';
+    var relationCode = '20';
+    if (/(?:给|为|替|帮)?(?:儿子|女儿|孩子|宝宝|男宝|女宝|小孩|少儿|娃)/.test(sanitized)) {
+      relation = 'child';
+      relationCode = '25';
+    } else if (/(?:给|为|替|帮)?(?:配偶|老公|丈夫|妻子|老婆|太太|爱人)/.test(sanitized)) {
+      relation = 'spouse';
+      relationCode = '21';
+    } else if (/(?:给|为|替|帮)?(?:父母|父亲|母亲|爸爸|妈妈|老爸|老妈|老人)/.test(sanitized)) {
+      relation = 'parent';
+      relationCode = '23';
+    }
+
+    var appGender = 'M';
+    if (/女|女士|小姐|太太|妈妈|母亲|宝妈/.test(sanitized)) appGender = 'F';
+    if (/男|先生|爸爸|父亲|宝爸/.test(sanitized) && !/妈妈|母亲|宝妈/.test(sanitized)) appGender = 'M';
+
+    var insGender = appGender;
+    if (relation === 'child') {
+      insGender = /女儿|女宝|闺女|女孩|小公主/.test(sanitized) ? 'F' : 'M';
+    } else if (relation === 'spouse') {
+      insGender = /老婆|妻子|太太/.test(sanitized) ? 'F' : (/老公|丈夫/.test(sanitized) ? 'M' : appGender);
+    } else if (relation === 'parent') {
+      insGender = /妈妈|母亲|老妈/.test(sanitized) ? 'F' : (/爸爸|父亲|老爸/.test(sanitized) ? 'M' : appGender);
+    }
+
+    var appAge = 35;
+    var insAge = 35;
+    if (relation === 'self') {
+      appAge = extractAgeFromPhrase(sanitized, 35);
+      insAge = appAge;
+    } else {
+      var splitMatch = sanitized.match(/^(.*?)(?:给|为|替|帮)\s*(.+)$/);
+      if (splitMatch) {
+        appAge = extractAgeFromPhrase(splitMatch[1], 35);
+        insAge = extractAgeFromPhrase(splitMatch[2], relation === 'child' ? 3 : (relation === 'parent' ? 60 : 35));
+      } else {
+        var allAges = [];
+        var ageRe = /(\d{1,3})\s*(?:周?岁)/g;
+        var am;
+        while ((am = ageRe.exec(sanitized)) !== null) {
+          var av = parseInt(am[1], 10);
+          if (av >= 0 && av <= 105) allAges.push(av);
+        }
+        if (allAges.length >= 2) {
+          appAge = allAges[0];
+          insAge = allAges[1];
+        } else if (allAges.length === 1) {
+          insAge = allAges[0];
+          appAge = relation === 'child' && insAge < 18 ? 35 : insAge;
+        } else {
+          insAge = relation === 'child' ? 3 : (relation === 'parent' ? 60 : 35);
+        }
+      }
+      if (appAge < 18) appAge = 35;
+    }
+
+    var hasSocialSecurity = !/(?:无社保|没有社保|没社保|无医保|没医保)/.test(sanitized);
+
+    var annualBudget = 0;
+    var mBudget = sanitized.match(/(?:年?预算|年交|每年|预算|保费|年存|存)\s*[:：]?\s*(\d+(?:\.\d+)?)\s*(万|w|千|k|元|块)?/i);
+    if (mBudget) {
+      annualBudget = parseCnMoneyAmount(mBudget[1], mBudget[2] || (Number(mBudget[1]) <= 200 ? '万' : '元'));
+    }
+
+    var explicitCoverage = 0;
+    var mCov = sanitized.match(/(?:保额|额度|重疾保额|买)\s*[:：]?\s*(\d+(?:\.\d+)?)\s*(万|w|千|k|元|块)?/i);
+    if (mCov) {
+      explicitCoverage = parseCnMoneyAmount(mCov[1], mCov[2] || (Number(mCov[1]) <= 500 ? '万' : '元'));
+    }
+
+    var payPeriod = '';
+    var mPayUntil = sanitized.match(/交至\s*(\d{1,3})\s*周?岁/);
+    var mPayYears = sanitized.match(/(\d{1,2})\s*年交?/);
+    if (mPayUntil) {
+      payPeriod = '交至' + mPayUntil[1] + '周岁';
+    } else if (/趸交|一次交/.test(sanitized)) {
+      payPeriod = '趸交';
+    } else if (mPayYears) {
+      payPeriod = mPayYears[1] + '年';
+    }
+
+    var payoutAge = null;
+    var mPayout = sanitized.match(/(\d{2})\s*周?岁\s*(?:开始)?领取/);
+    if (mPayout) payoutAge = parseInt(mPayout[1], 10);
+
+    var riders = [];
+    if (/恶性肿瘤|癌症|肿瘤多次/.test(sanitized)) riders.push('恶性肿瘤多次赔');
+    if (/重疾多次|多次赔/.test(sanitized) && riders.indexOf('恶性肿瘤多次赔') === -1) riders.push('重疾多次赔');
+    if (/豁免/.test(sanitized)) riders.push('保费豁免');
+    if (/住院医疗|小额医疗/.test(sanitized)) riders.push('住院医疗');
+    if (/意外/.test(sanitized)) riders.push('意外伤害');
+
+    var goals = [];
+    var recs = [];
+
+    if (/高端|特需|国际部|传世无忧|尊享医疗|臻享医疗/.test(sanitized)) {
+      goals.push('medical');
+      recs.push({
+        productId: 'prod_med_highend',
+        productCode: '',
+        productName: '传世无忧高端医疗',
+        category: 'medical',
+        matchKeywords: ['传世无忧', '高端医疗', '特需', '尊享医疗'],
+        planTier: /特需/.test(sanitized) ? '特需计划' : '标准计划',
+        amountMode: 'plan',
+        amountValue: 8000000,
+        estimatedAnnualPremium: annualBudget > 0 ? Math.min(annualBudget, 25000) : 18000,
+        paymentPeriod: '1年',
+        coveragePeriod: '1年',
+        payoutAge: null,
+        riders: [],
+        reason: '客户提及高端/特需医疗需求，优先匹配传世无忧高端医疗',
+        matchedRuleName: '本地规则匹配'
+      });
+    } else if (/百万医疗|智选康惠|惠享|医疗险|住院/.test(sanitized)) {
+      goals.push('medical');
+      recs.push({
+        productId: 'prod_med_value',
+        productCode: '',
+        productName: '智选康惠/惠享百万医疗',
+        category: 'medical',
+        matchKeywords: ['智选康惠', '惠享', '百万医疗', '智选康逸'],
+        planTier: '普通部标准版',
+        amountMode: 'plan',
+        amountValue: 4000000,
+        estimatedAnnualPremium: 1200,
+        paymentPeriod: '1年',
+        coveragePeriod: '1年',
+        payoutAge: null,
+        riders: [],
+        reason: '覆盖大额住院医疗兜底需求',
+        matchedRuleName: '本地规则匹配'
+      });
+    }
+
+    if (/重疾|友如意|大病|星享|顺心/.test(sanitized)) {
+      goals.push('critical_illness');
+      var ciAmt = explicitCoverage > 0 ? explicitCoverage : (annualBudget >= 20000 ? 500000 : 300000);
+      recs.push({
+        productId: 'prod_ci_core',
+        productCode: '',
+        productName: '友如意重疾保障计划',
+        category: 'critical_illness',
+        matchKeywords: ['友如意', '重疾', '星享', '顺心'],
+        planTier: '星享版',
+        amountMode: 'coverage',
+        amountValue: ciAmt,
+        estimatedAnnualPremium: annualBudget > 0 ? Math.round(annualBudget * 0.6) : 8500,
+        paymentPeriod: payPeriod || '20年',
+        coveragePeriod: '终身',
+        payoutAge: null,
+        riders: riders.length > 0 ? riders.slice() : ['恶性肿瘤多次赔'],
+        reason: '核心重疾收入损失补偿，按需求设置基本保额与交费期',
+        matchedRuleName: '本地规则匹配'
+      });
+    }
+
+    if (/个人养老金|税优|抵税|优享未来|G_PPB/i.test(sanitized)) {
+      goals.push('pension');
+      recs.push({
+        productId: 'prod_pension_tax',
+        productCode: 'G_PPB',
+        productName: '友邦优享未来个人养老金',
+        category: 'pension',
+        matchKeywords: ['优享未来', '个人养老金', 'G_PPB'],
+        planTier: '个人养老金税优计划',
+        amountMode: 'premium',
+        amountValue: 12000,
+        estimatedAnnualPremium: 12000,
+        paymentPeriod: payPeriod || '10年',
+        coveragePeriod: '终身',
+        payoutAge: payoutAge || 60,
+        riders: [],
+        reason: '国家个人养老金税优产品，年缴费上限 12,000 元',
+        matchedRuleName: '本地规则匹配'
+      });
+    } else if (/养老年金|养老金|养老|年金|友自在|自在未来/.test(sanitized)) {
+      goals.push('annuity');
+      var annPrem = annualBudget > 0 ? annualBudget : 30000;
+      recs.push({
+        productId: 'prod_annuity_retire',
+        productCode: '',
+        productName: '友自在/自在未来养老年金',
+        category: 'annuity',
+        matchKeywords: ['友自在', '自在未来', '养老年金', '年金'],
+        planTier: '终身领取版',
+        amountMode: 'premium',
+        amountValue: annPrem,
+        estimatedAnnualPremium: annPrem,
+        paymentPeriod: payPeriod || '10年',
+        coveragePeriod: '终身',
+        payoutAge: payoutAge || 60,
+        riders: [],
+        reason: '锁定长期稳定养老现金流',
+        matchedRuleName: '本地规则匹配'
+      });
+    }
+
+    if (/增额|终身寿|教育金|储蓄|传承|传世盈佳|传世鑫选/.test(sanitized)) {
+      goals.push('whole_life');
+      var wlPrem = annualBudget > 0 ? annualBudget : 50000;
+      recs.push({
+        productId: 'prod_wl_legacy',
+        productCode: '',
+        productName: '传世盈佳/传世鑫选增额终身寿',
+        category: 'whole_life',
+        matchKeywords: ['传世盈佳', '传世鑫选', '增额终身寿', '盈佳', '鑫选'],
+        planTier: '标准版',
+        amountMode: 'premium',
+        amountValue: wlPrem,
+        estimatedAnnualPremium: wlPrem,
+        paymentPeriod: payPeriod || '5年',
+        coveragePeriod: '终身',
+        payoutAge: null,
+        riders: [],
+        reason: '兼顾教育储备、稳健增值与灵活规划',
+        matchedRuleName: '本地规则匹配'
+      });
+    }
+
+    if (recs.length === 0) {
+      goals.push('critical_illness');
+      recs.push({
+        productId: 'prod_ci_core',
+        productCode: '',
+        productName: '友如意重疾保障计划',
+        category: 'critical_illness',
+        matchKeywords: ['友如意', '重疾', '星享'],
+        planTier: '星享版',
+        amountMode: annualBudget > 0 && explicitCoverage === 0 ? 'premium' : 'coverage',
+        amountValue: explicitCoverage > 0 ? explicitCoverage : (annualBudget > 0 ? annualBudget : 500000),
+        estimatedAnnualPremium: annualBudget > 0 ? annualBudget : 8500,
+        paymentPeriod: payPeriod || '20年',
+        coveragePeriod: '终身',
+        payoutAge: null,
+        riders: riders,
+        reason: '根据客户年龄与预算生成的本地基础重疾方案',
+        matchedRuleName: '本地规则默认兜底'
+      });
+    }
+
+    var appOcc = inferOccupationMeta(appAge, sanitized);
+    var insOcc = relation === 'self' ? appOcc : inferOccupationMeta(insAge, sanitized);
+
+    var serverLike = {
+      engineMode: 'local_fallback',
+      model: 'local-rules',
+      latencyMs: 0,
+      summary: '已从描述中识别：' + (relation === 'self' ? '本人投保' : (relation === 'child' ? '为子女投保' : (relation === 'spouse' ? '为配偶投保' : '为父母投保'))) +
+        '（被保人 ' + insAge + ' 岁' + (insGender === 'F' ? '女' : '男') + '），匹配 ' + recs.length + ' 款产品。',
+      warnings: ['云端 AI 暂不可用，已自动切换本地规则解析'],
+      matchedRules: [{ id: 'local_fallback', name: '本地规则解析', category: 'combo', guidanceNote: '离线兜底解析' }],
+      customer: {
+        relation: relation,
+        relationCode: relationCode,
+        applicant: {
+          gender: appGender,
+          age: appAge,
+          occupationKeyword: appOcc.name,
+          occupationCode: appOcc.code,
+          occupationName: appOcc.name,
+          occupationType: appOcc.type
+        },
+        insured: {
+          gender: insGender,
+          age: insAge,
+          occupationKeyword: insOcc.name,
+          occupationCode: insOcc.code,
+          occupationName: insOcc.name,
+          occupationType: insOcc.type,
+          hasSocialSecurity: hasSocialSecurity
+        },
+        annualBudget: annualBudget || null,
+        preferredPaymentPeriod: payPeriod || '',
+        goals: goals
+      },
+      recommendations: recs
+    };
+
+    return {
+      result: hydratePlanWithLocalPii(serverLike, prep.localPii),
+      quota: null,
+      maskedCount: prep.maskedCount,
+      rawText: text,
+      sanitizedText: prep.sanitizedText
+    };
+  }
+
+  function analyzeCustomerText(rawText, options) {
+    var opts = options || {};
+    var cleanRaw = String(rawText || '').trim();
+    var prep = sanitizeInputForCloud(cleanRaw);
     if (!prep.sanitizedText) {
       return Promise.reject(new Error('请输入客户情况描述'));
+    }
+
+    var ac = getAccountClient();
+    if (!ac || typeof ac.apiRequest !== 'function') {
+      if (opts.allowLocalFallback !== false) {
+        return Promise.resolve(parseCustomerTextLocally(cleanRaw));
+      }
+      return Promise.reject(new Error('账号客户端未就绪'));
     }
 
     var ensure = typeof ac.ensureSession === 'function' ? ac.ensureSession().catch(function () { return null; }) : Promise.resolve(null);
@@ -164,8 +515,16 @@
       return {
         result: hydrated,
         quota: res.data.quota || null,
-        maskedCount: prep.maskedCount
+        maskedCount: prep.maskedCount,
+        rawText: cleanRaw,
+        sanitizedText: prep.sanitizedText
       };
+    }).catch(function (err) {
+      var status = err && err.status;
+      if (status === 403 || status === 429 || opts.allowLocalFallback === false) {
+        throw err;
+      }
+      return parseCustomerTextLocally(cleanRaw);
     });
   }
 
@@ -322,11 +681,470 @@
     return next;
   }
 
+  function normDiffToken(val) {
+    return String(val || '').toLowerCase().replace(/[\s\-_()（）【】\[\]\/·交期]/g, '');
+  }
+
+  function computePlanDiff(aiSuggestion, actualOutcome) {
+    var ai = aiSuggestion || {};
+    var act = actualOutcome || {};
+    var aiCust = ai.customer || {};
+    var aiApp = aiCust.applicant || {};
+    var aiIns = aiCust.insured || {};
+    var actCust = act.customer || null;
+
+    var customerChangedFields = [];
+    if (actCust) {
+      if (actCust.relation && aiCust.relation && actCust.relation !== aiCust.relation) {
+        customerChangedFields.push('relation');
+      }
+      var actApp = actCust.applicant || {};
+      var actIns = actCust.insured || {};
+      if (actApp.age !== undefined && Number(actApp.age) !== Number(aiApp.age)) {
+        customerChangedFields.push('applicantAge');
+      }
+      if (actApp.gender && aiApp.gender && actApp.gender !== aiApp.gender) {
+        customerChangedFields.push('applicantGender');
+      }
+      if (actIns.age !== undefined && Number(actIns.age) !== Number(aiIns.age)) {
+        customerChangedFields.push('insuredAge');
+      }
+      if (actIns.gender && aiIns.gender && actIns.gender !== aiIns.gender) {
+        customerChangedFields.push('insuredGender');
+      }
+      if (actIns.hasSocialSecurity !== undefined && aiIns.hasSocialSecurity !== undefined &&
+          Boolean(actIns.hasSocialSecurity) !== Boolean(aiIns.hasSocialSecurity)) {
+        customerChangedFields.push('hasSocialSecurity');
+      }
+    }
+
+    var aiItems = Array.isArray(ai.items) ? ai.items.filter(function (x) { return x && x.enabled !== false; }) : [];
+    var primaryAi = aiItems[0] || null;
+    var finalProp = act.finalProposal || null;
+    var finalPlans = (finalProp && Array.isArray(finalProp.planList)) ? finalProp.planList : [];
+    var actualMain = null;
+    for (var fi = 0; fi < finalPlans.length; fi++) {
+      if (finalPlans[fi] && (finalPlans[fi].isMain || fi === 0)) {
+        actualMain = finalPlans[fi];
+        break;
+      }
+    }
+    var actualProd = act.selectedProduct || (actualMain ? {
+      productCode: actualMain.productCode || actualMain.planCode || '',
+      productName: actualMain.productName || actualMain.planName || '',
+      subPlanName: actualMain.subPlanName || ''
+    } : null);
+
+    var productAdopted = null;
+    var productMatchType = 'pending';
+    if (actualProd && (actualProd.productCode || actualProd.productName)) {
+      var actCodeNorm = normDiffToken(actualProd.productCode);
+      var actNameNorm = normDiffToken(actualProd.productName);
+      for (var aiIdx = 0; aiIdx < aiItems.length; aiIdx++) {
+        var it = aiItems[aiIdx];
+        var itCode = normDiffToken(it.productCode);
+        var itName = normDiffToken(it.productName);
+        if (itCode && actCodeNorm && itCode === actCodeNorm) {
+          productAdopted = true;
+          productMatchType = 'exact_code';
+          break;
+        }
+        if (itName && actNameNorm && (actNameNorm.indexOf(itName) !== -1 || itName.indexOf(actNameNorm) !== -1)) {
+          productAdopted = true;
+          productMatchType = 'name_match';
+          break;
+        }
+        var kws = Array.isArray(it.matchKeywords) ? it.matchKeywords : [];
+        var kwMatched = kws.some(function (kw) {
+          var nkw = normDiffToken(kw);
+          return nkw && actNameNorm.indexOf(nkw) !== -1;
+        });
+        if (kwMatched) {
+          productAdopted = true;
+          productMatchType = 'name_match';
+          break;
+        }
+      }
+      if (productAdopted === null) {
+        productAdopted = false;
+        productMatchType = 'changed';
+      }
+    }
+
+    var paramsChanged = [];
+    var actParams = act.selectedParams || {};
+    var actPayPeriod = (actualMain && actualMain.paymentPeriod) || actParams['交费期间'] || actParams['交费期'] || '';
+    if (primaryAi && primaryAi.paymentPeriod && actPayPeriod) {
+      if (normDiffToken(primaryAi.paymentPeriod) !== normDiffToken(actPayPeriod)) {
+        paramsChanged.push('paymentPeriod');
+      }
+    }
+    var actCovPeriod = (actualMain && actualMain.coveragePeriod) || actParams['保险期间'] || actParams['保障期间'] || '';
+    if (primaryAi && primaryAi.coveragePeriod && actCovPeriod) {
+      if (normDiffToken(primaryAi.coveragePeriod) !== normDiffToken(actCovPeriod)) {
+        paramsChanged.push('coveragePeriod');
+      }
+    }
+
+    var recRiders = [];
+    aiItems.forEach(function (it) {
+      if (Array.isArray(it.riders)) {
+        it.riders.forEach(function (r) {
+          var lbl = typeof r === 'object' && r ? (r.name || r.code || '') : String(r || '');
+          if (lbl && recRiders.indexOf(lbl) === -1) recRiders.push(lbl);
+        });
+      }
+    });
+    var actRiders = Array.isArray(act.selectedRiders) && act.selectedRiders.length > 0
+      ? act.selectedRiders.slice()
+      : finalPlans.filter(function (p, idx) { return p && !p.isMain && idx > 0; }).map(function (p) { return p.productName || p.planName || p.productCode || ''; }).filter(Boolean);
+
+    var adoptedRiders = 0;
+    recRiders.forEach(function (rr) {
+      var rNorm = normDiffToken(rr.replace(/\([^)]*\)/g, ''));
+      var matched = actRiders.some(function (ar) {
+        var arStr = typeof ar === 'object' && ar ? (ar.name || ar.code || '') : String(ar || '');
+        var arNorm = normDiffToken(arStr.replace(/\([^)]*\)/g, ''));
+        return rNorm && arNorm && (arNorm.indexOf(rNorm) !== -1 || rNorm.indexOf(arNorm) !== -1);
+      });
+      if (matched) adoptedRiders += 1;
+    });
+
+    var riderRate = recRiders.length > 0 ? Math.round((adoptedRiders / recRiders.length) * 100) / 100 : null;
+    var riderAdoption = {
+      recommendedCount: recRiders.length,
+      adoptedCount: adoptedRiders,
+      extraCount: Math.max(0, actRiders.length - adoptedRiders),
+      rate: riderRate
+    };
+
+    var suggestedAmount = primaryAi ? Number(primaryAi.amountValue || 0) : 0;
+    var premRes = act.premiumResult || {};
+    var actualAmount = 0;
+    if (primaryAi && primaryAi.amountMode === 'premium') {
+      actualAmount = Number((actualMain && actualMain.annualPremium) || premRes.annualPremium || premRes.totalPremium || 0);
+    } else {
+      actualAmount = Number((actualMain && actualMain.coverage) || premRes.coverage || premRes.annualPremium || 0);
+    }
+    var diffAmount = (suggestedAmount > 0 && actualAmount > 0) ? (actualAmount - suggestedAmount) : null;
+    var diffPercent = (suggestedAmount > 0 && actualAmount > 0)
+      ? Math.round(((actualAmount - suggestedAmount) / suggestedAmount) * 100)
+      : null;
+
+    var parts = [];
+    if (productAdopted === true) parts.push('产品已采纳');
+    else if (productAdopted === false) parts.push('已更换产品');
+    if (recRiders.length > 0 && actRiders.length > 0) {
+      parts.push('附加险 ' + adoptedRiders + '/' + recRiders.length);
+    }
+    if (diffPercent !== null) {
+      parts.push(diffPercent === 0 ? '额度一致' : ('额度偏差 ' + (diffPercent > 0 ? '+' : '') + diffPercent + '%'));
+    }
+    if (customerChangedFields.length > 0) {
+      parts.push('客户改 ' + customerChangedFields.length + ' 项');
+    }
+
+    return {
+      customerChangedFields: customerChangedFields,
+      productAdopted: productAdopted,
+      productMatchType: productMatchType,
+      paramsChanged: paramsChanged,
+      riderAdoption: riderAdoption,
+      amountDiff: {
+        suggestedAmount: suggestedAmount,
+        actualAmount: actualAmount,
+        diffAmount: diffAmount,
+        diffPercent: diffPercent
+      },
+      summaryText: parts.join(' · ') || '进行中'
+    };
+  }
+
+  function readIterationRecords() {
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage) {
+        var arr = safeJsonParse(localStorage.getItem(ITERATION_RECORDS_KEY));
+        return Array.isArray(arr) ? arr : [];
+      }
+    } catch (e) {}
+    return [];
+  }
+
+  function writeIterationRecords(records) {
+    var sorted = (Array.isArray(records) ? records : [])
+      .filter(function (x) { return x && typeof x === 'object' && x.id; })
+      .sort(function (a, b) { return Number(b.updatedAt || b.createdAt || 0) - Number(a.updatedAt || a.createdAt || 0); })
+      .slice(0, MAX_ITERATION_RECORDS);
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage) {
+        localStorage.setItem(ITERATION_RECORDS_KEY, JSON.stringify(sorted));
+      }
+    } catch (e) {}
+    try {
+      if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local && chrome.storage.local.set) {
+        var obj = {};
+        obj[ITERATION_RECORDS_KEY] = sorted;
+        chrome.storage.local.set(obj);
+      }
+    } catch (e2) {}
+    return sorted;
+  }
+
+  function readIterationRecordsAsync(cb) {
+    var localList = readIterationRecords();
+    if (localList.length > 0) {
+      if (typeof cb === 'function') cb(localList);
+      return Promise.resolve(localList);
+    }
+    try {
+      if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local && chrome.storage.local.get) {
+        return new Promise(function (resolve) {
+          chrome.storage.local.get(ITERATION_RECORDS_KEY, function (res) {
+            var arr = res && Array.isArray(res[ITERATION_RECORDS_KEY]) ? res[ITERATION_RECORDS_KEY] : [];
+            if (arr.length > 0) {
+              try {
+                if (typeof localStorage !== 'undefined' && localStorage) {
+                  localStorage.setItem(ITERATION_RECORDS_KEY, JSON.stringify(arr));
+                }
+              } catch (err) {}
+            }
+            if (typeof cb === 'function') cb(arr);
+            resolve(arr);
+          });
+        });
+      }
+    } catch (e) {}
+    if (typeof cb === 'function') cb(localList);
+    return Promise.resolve(localList);
+  }
+
+  function createIterationRecord(plan, inputMeta) {
+    var p = plan || {};
+    var meta = inputMeta || {};
+    var rawText = String(meta.rawText || p.rawInput || '').trim();
+    var prep = sanitizeInputForCloud(rawText);
+    var now = Date.now();
+    var rec = {
+      id: 'airec_' + now + '_' + Math.random().toString(36).slice(2, 7),
+      planId: p.id || ('plan_' + now),
+      status: 'started',
+      createdAt: now,
+      updatedAt: now,
+      input: {
+        rawText: rawText,
+        sanitizedText: String(meta.sanitizedText || prep.sanitizedText || ''),
+        maskedCount: typeof meta.maskedCount === 'number' ? meta.maskedCount : prep.maskedCount
+      },
+      aiSuggestion: {
+        engineMode: p.engineMode || 'rules_fallback',
+        model: p.model || '',
+        summary: p.summary || '',
+        matchedRules: Array.isArray(p.matchedRules) ? p.matchedRules.slice() : [],
+        customer: p.customer ? JSON.parse(JSON.stringify(p.customer)) : {},
+        items: Array.isArray(p.items) ? JSON.parse(JSON.stringify(p.items)) : []
+      },
+      actualOutcome: {
+        customer: null,
+        selectedProduct: null,
+        selectedParams: {},
+        selectedRiders: [],
+        premiumResult: null,
+        finalProposal: null
+      },
+      stepTrace: [{ step: 'home', ts: now, action: 'smart_create', detail: '发起 AI 智能创建' }],
+      diffSummary: null
+    };
+    rec.diffSummary = computePlanDiff(rec.aiSuggestion, rec.actualOutcome);
+    var list = readIterationRecords().filter(function (x) { return x && x.id !== rec.id; });
+    writeIterationRecords([rec].concat(list));
+    return rec;
+  }
+
+  function updateIterationRecord(recordId, patchOrFn) {
+    if (!recordId) return null;
+    var list = readIterationRecords();
+    var idx = -1;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && list[i].id === recordId) {
+        idx = i;
+        break;
+      }
+    }
+    if (idx === -1) return null;
+    var rec = list[idx];
+    if (typeof patchOrFn === 'function') {
+      patchOrFn(rec);
+    } else if (patchOrFn && typeof patchOrFn === 'object') {
+      Object.assign(rec, patchOrFn);
+    }
+    rec.updatedAt = Date.now();
+    rec.diffSummary = computePlanDiff(rec.aiSuggestion, rec.actualOutcome);
+    list[idx] = rec;
+    writeIterationRecords(list);
+    return rec;
+  }
+
+  function recordStepProgress(recordId, step, action, detail, outcomePatch) {
+    if (!recordId) return null;
+    return updateIterationRecord(recordId, function (rec) {
+      rec.actualOutcome = rec.actualOutcome || {
+        customer: null,
+        selectedProduct: null,
+        selectedParams: {},
+        selectedRiders: [],
+        premiumResult: null,
+        finalProposal: null
+      };
+      if (outcomePatch && typeof outcomePatch === 'object') {
+        if (outcomePatch.customer) rec.actualOutcome.customer = outcomePatch.customer;
+        if (outcomePatch.selectedProduct) rec.actualOutcome.selectedProduct = outcomePatch.selectedProduct;
+        if (outcomePatch.selectedParams) {
+          rec.actualOutcome.selectedParams = Object.assign({}, rec.actualOutcome.selectedParams || {}, outcomePatch.selectedParams);
+        }
+        if (Array.isArray(outcomePatch.selectedRiders)) {
+          rec.actualOutcome.selectedRiders = outcomePatch.selectedRiders.slice();
+        }
+        if (outcomePatch.premiumResult) {
+          rec.actualOutcome.premiumResult = Object.assign({}, rec.actualOutcome.premiumResult || {}, outcomePatch.premiumResult);
+        }
+        if (outcomePatch.finalProposal) {
+          rec.actualOutcome.finalProposal = outcomePatch.finalProposal;
+          rec.status = 'completed';
+        }
+      }
+      if (rec.status === 'started') rec.status = 'in_progress';
+      var trace = Array.isArray(rec.stepTrace) ? rec.stepTrace : [];
+      var last = trace[trace.length - 1];
+      if (!last || last.step !== step || last.action !== action || last.detail !== detail) {
+        trace.push({ step: step || '', ts: Date.now(), action: action || '', detail: detail || '' });
+        if (trace.length > 40) trace = trace.slice(trace.length - 40);
+      }
+      rec.stepTrace = trace;
+    });
+  }
+
+  function deleteIterationRecord(recordId) {
+    if (!recordId) return [];
+    var next = readIterationRecords().filter(function (x) { return x && x.id !== recordId; });
+    return writeIterationRecords(next);
+  }
+
+  function clearIterationRecords() {
+    return writeIterationRecords([]);
+  }
+
+  function maskCustomerObj(cust) {
+    if (!cust || typeof cust !== 'object') return cust;
+    var copy = JSON.parse(JSON.stringify(cust));
+    if (copy.applicant && typeof copy.applicant === 'object') copy.applicant.name = '[已脱敏]';
+    if (copy.insured && typeof copy.insured === 'object') copy.insured.name = '[已脱敏]';
+    return copy;
+  }
+
+  function buildExportPayload(records, options) {
+    var opts = options || {};
+    var maskedOnly = opts.maskedOnly !== false;
+    var list = Array.isArray(records) ? records : readIterationRecords();
+    return list.map(function (rec) {
+      var copy = JSON.parse(JSON.stringify(rec || {}));
+      if (maskedOnly) {
+        if (copy.input) {
+          copy.input.rawText = copy.input.sanitizedText || '[已脱敏]';
+        }
+        if (copy.aiSuggestion && copy.aiSuggestion.customer) {
+          copy.aiSuggestion.customer = maskCustomerObj(copy.aiSuggestion.customer);
+        }
+        if (copy.actualOutcome) {
+          if (copy.actualOutcome.customer) {
+            copy.actualOutcome.customer = maskCustomerObj(copy.actualOutcome.customer);
+          }
+          if (copy.actualOutcome.finalProposal && Array.isArray(copy.actualOutcome.finalProposal.customerList)) {
+            copy.actualOutcome.finalProposal.customerList = copy.actualOutcome.finalProposal.customerList.map(function (c) {
+              return Object.assign({}, c, { name: '[已脱敏]' });
+            });
+          }
+        }
+      }
+      return copy;
+    });
+  }
+
+  function exportIterationRecordsJson(options) {
+    var payload = buildExportPayload(null, options);
+    return JSON.stringify(payload, null, 2);
+  }
+
+  function csvCell(val) {
+    var s = String(val === null || val === undefined ? '' : val);
+    if (/[",\n\r]/.test(s)) {
+      return '"' + s.replace(/"/g, '""') + '"';
+    }
+    return s;
+  }
+
+  function exportIterationRecordsCsv(options) {
+    var payload = buildExportPayload(null, options);
+    var headers = [
+      '记录ID', '创建时间', '状态', '输入文本', '引擎模式',
+      'AI推荐产品', 'AI推荐附加险', 'AI建议金额',
+      '实际产品', '实际交费期', '实际附加险', '实际保额', '实际年交保费',
+      '产品是否采纳', '附加险采纳率', '客户修改项', '建议书ID'
+    ];
+    var rows = [headers.map(csvCell).join(',')];
+    payload.forEach(function (rec) {
+      var ai = rec.aiSuggestion || {};
+      var act = rec.actualOutcome || {};
+      var diff = rec.diffSummary || computePlanDiff(ai, act);
+      var aiItems = Array.isArray(ai.items) ? ai.items : [];
+      var aiMain = aiItems[0] || {};
+      var aiProdsStr = aiItems.map(function (x) { return x.productName || x.productCode || ''; }).filter(Boolean).join('; ');
+      var aiRidersStr = aiItems.reduce(function (acc, it) {
+        return acc.concat(Array.isArray(it.riders) ? it.riders : []);
+      }, []).map(function (r) { return typeof r === 'object' && r ? (r.name || r.code) : String(r); }).filter(Boolean).join('; ');
+
+      var fp = act.finalProposal || {};
+      var fpPlans = Array.isArray(fp.planList) ? fp.planList : [];
+      var fpMain = fpPlans[0] || {};
+      var actProdName = (act.selectedProduct && (act.selectedProduct.productName || act.selectedProduct.productCode)) ||
+        fpMain.productName || fpMain.planName || fpMain.productCode || '';
+      var actPay = fpMain.paymentPeriod || (act.selectedParams && (act.selectedParams['交费期间'] || act.selectedParams['交费期'])) || '';
+      var actRiders = Array.isArray(act.selectedRiders) && act.selectedRiders.length > 0
+        ? act.selectedRiders
+        : fpPlans.filter(function (p, i) { return i > 0 && p; }).map(function (p) { return p.productName || p.planName || p.productCode || ''; });
+      var actCov = fpMain.coverage || (act.premiumResult && act.premiumResult.coverage) || '';
+      var actPrem = fpMain.annualPremium || (act.premiumResult && act.premiumResult.annualPremium) || '';
+
+      var row = [
+        rec.id || '',
+        rec.createdAt ? new Date(rec.createdAt).toISOString() : '',
+        rec.status || '',
+        (rec.input && (rec.input.rawText || rec.input.sanitizedText)) || '',
+        ai.engineMode || '',
+        aiProdsStr,
+        aiRidersStr,
+        aiMain.amountValue || '',
+        actProdName,
+        actPay,
+        actRiders.map(function (r) { return typeof r === 'object' && r ? (r.name || r.code) : String(r); }).filter(Boolean).join('; '),
+        actCov,
+        actPrem,
+        diff.productAdopted === null ? '' : (diff.productAdopted ? '是' : '否'),
+        diff.riderAdoption && diff.riderAdoption.rate !== null ? String(Math.round(diff.riderAdoption.rate * 100)) + '%' : '',
+        Array.isArray(diff.customerChangedFields) ? diff.customerChangedFields.join('; ') : '',
+        fp.proposalId || ''
+      ];
+      rows.push(row.map(csvCell).join(','));
+    });
+    return '\uFEFF' + rows.join('\n');
+  }
+
   var api = {
     AUTOFILL_PLAN_KEY: AUTOFILL_PLAN_KEY,
     PLAN_HISTORY_KEY: PLAN_HISTORY_KEY,
+    ITERATION_RECORDS_KEY: ITERATION_RECORDS_KEY,
     sanitizeInputForCloud: sanitizeInputForCloud,
     hydratePlanWithLocalPii: hydratePlanWithLocalPii,
+    parseCustomerTextLocally: parseCustomerTextLocally,
     fetchAiConfig: fetchAiConfig,
     analyzeCustomerText: analyzeCustomerText,
     transcribeAudioBlob: transcribeAudioBlob,
@@ -336,7 +1154,19 @@
     readAutofillPlanAsync: readAutofillPlanAsync,
     clearAutofillPlan: clearAutofillPlan,
     readPlanHistory: readPlanHistory,
-    pushPlanHistory: pushPlanHistory
+    pushPlanHistory: pushPlanHistory,
+    computePlanDiff: computePlanDiff,
+    readIterationRecords: readIterationRecords,
+    readIterationRecordsAsync: readIterationRecordsAsync,
+    writeIterationRecords: writeIterationRecords,
+    createIterationRecord: createIterationRecord,
+    updateIterationRecord: updateIterationRecord,
+    recordStepProgress: recordStepProgress,
+    deleteIterationRecord: deleteIterationRecord,
+    clearIterationRecords: clearIterationRecords,
+    buildExportPayload: buildExportPayload,
+    exportIterationRecordsJson: exportIterationRecordsJson,
+    exportIterationRecordsCsv: exportIterationRecordsCsv
   };
 
   if (typeof root !== 'undefined') {

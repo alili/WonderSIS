@@ -82,8 +82,18 @@
       AccountCenter.init(page, settings);
     }
 
+    var aiPages = [
+      'home',
+      'step-customer',
+      'step-product',
+      'product-express',
+      'step-riders',
+      'step-premium',
+      'step-overview',
+      'proposal-view'
+    ];
     if (AiAdvisor) {
-      if (page === 'home' && settings.aiAdvisor === true) {
+      if (settings.aiAdvisor !== false && aiPages.indexOf(page) !== -1) {
         AiAdvisor.init(page, settings);
       } else if (typeof AiAdvisor.destroy === 'function') {
         AiAdvisor.destroy();
@@ -107,14 +117,19 @@
       ensureMyProposalsBridge();
     }
 
-    if (page === 'proposal-view' && BenefitTableEnhancer) {
-      BenefitTableEnhancer.init(settings);
+    if (page === 'proposal-view') {
+      if (CreationEnhancer && typeof CreationEnhancer._captureFinalCreatedProposal === 'function') {
+        CreationEnhancer._captureFinalCreatedProposal('proposal-view');
+      }
+      if (BenefitTableEnhancer) {
+        BenefitTableEnhancer.init(settings);
+      }
     }
   }
 
   function isNavigationTrigger(target) {
     if (!target || typeof target.closest !== 'function') return false;
-    if (target.closest('.ws-analytics-suite, .ws-table-toolbar, .ws-modal-overlay, .ws-cust-modal-overlay, .ws-ac-overlay, .ws-account-rail-tab, .ws-policy-review-tab, .ws-home-poi-card, .ws-poi-workspace, .ws-ai-home-card, .ws-ai-modal-overlay, .ws-ai-dock')) return false;
+    if (target.closest('.ws-analytics-suite, .ws-table-toolbar, .ws-modal-overlay, .ws-cust-modal-overlay, .ws-ac-overlay, .ws-account-rail-tab, .ws-policy-review-tab, .ws-home-poi-card, .ws-poi-workspace, .ws-ai-home-card, .ws-ai-modal-overlay, .ws-ai-dock, .ws-ai-drawer, .ws-ai-launcher, .ws-ai-records-overlay')) return false;
     var el = target.closest('a, button, .left_bar li, [onclick]');
     if (!el) return false;
     if (el.hasAttribute('download')) return false;

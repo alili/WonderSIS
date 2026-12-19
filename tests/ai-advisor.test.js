@@ -144,7 +144,9 @@ function makeSimpleEl(tag, opts = {}) {
         }
         if (p.startsWith('#')) return n.id === p.slice(1);
         if (p.startsWith('.')) return n.classList && n.classList.contains(p.slice(1));
+        if (p === 'ul.cle') return n.tagName === 'UL' && n.classList && n.classList.contains('cle');
         if (p === 'input[type="radio"]') return n.tagName === 'INPUT' && n.type === 'radio';
+        if (p === 'input[type="checkbox"]') return n.tagName === 'INPUT' && n.type === 'checkbox';
         if (p === 'input.test1Tip') return n.tagName === 'INPUT' && n.classList.contains('test1Tip');
         if (p.includes('td[rel="mainRiskscoverageEnable"]')) return n.tagName === 'INPUT' && n.parentNode && n.parentNode.getAttribute('rel') === 'mainRiskscoverageEnable';
         if (p.includes('td[rel="mainRiskspreniumEnable"]')) return n.tagName === 'INPUT' && n.parentNode && n.parentNode.getAttribute('rel') === 'mainRiskspreniumEnable';
@@ -281,7 +283,7 @@ test('AiAdvisor builds editable plan structure and CreationEnhancer autofills St
     assert.equal(r2.checked, true);
     assert.equal(body.querySelector('#userNameId').value, '李女士');
     assert.equal(body.querySelector('#userAgeId').value, '34');
-    assert.ok(body.querySelector('#wsAiAutofillDock'), 'Step 1 应渲染 AI 配单助手条');
+    assert.ok(body.querySelector('#wsAiSideDrawer') || body.querySelector('#wsAiAutofillDock'), 'Step 1 应渲染 AI 侧边浮窗或配单助手条');
 
     // Step 2 Product matching
     const prodList = makeSimpleEl('ul', { classes: ['product_lists'] });
@@ -487,4 +489,275 @@ test('AiaDirectProposal resolves occupations (AA1/RE3/NA1/RE4), scans catalog re
   } finally {
     globalThis.localStorage = origLs;
   }
+});
+
+test('AiClient.parseCustomerTextLocally parses customer, budget, term, and products offline', () => {
+  const parsed = AiClient.parseCustomerTextLocally('35岁妈妈王芳给4岁儿子投保，无社保，年预算3万，想配友如意重疾50万加恶性肿瘤多次赔，20年交');
+  assert.equal(parsed.result.engineMode, 'local_fallback');
+  assert.equal(parsed.result.customer.relation, 'child');
+  assert.equal(parsed.result.customer.applicant.age, 35);
+  assert.equal(parsed.result.customer.applicant.gender, 'F');
+  assert.equal(parsed.result.customer.insured.age, 4);
+  assert.equal(parsed.result.customer.insured.gender, 'M');
+  assert.equal(parsed.result.customer.insured.hasSocialSecurity, false);
+  assert.equal(parsed.result.customer.annualBudget, 30000);
+  assert.equal(parsed.result.customer.preferredPaymentPeriod, '20年');
+  assert.ok(parsed.result.recommendations.length >= 1);
+  const ci = parsed.result.recommendations.find((r) => r.category === 'critical_illness');
+  assert.ok(ci, 'must match critical_illness recommendation');
+  assert.equal(ci.amountValue, 500000);
+  assert.equal(ci.paymentPeriod, '20年');
+  assert.ok(ci.riders.includes('恶性肿瘤多次赔'));
+});
+
+test('AiClient iteration records lifecycle: create, step progress, final capture diff, and masked JSON/CSV export', () => {
+  const origLs = globalThis.localStorage;
+  globalThis.localStorage = createStorageMock();
+  try {
+    const plan = {
+      id: 'plan_iter_1',
+      engineMode: 'llm',
+      model: 'deepseek-chat',
+      summary: '核心重疾配置',
+      customer: {
+        relation: 'self',
+        applicant: { name: '张先生', gender: 'M', age: 35 },
+        insured: { name: '张先生', gender: 'M', age: 35, hasSocialSecurity: true },
+        annualBudget: 15000
+      },
+      items: [{
+        productCode: 'G_QAUWT',
+        productName: '友如意顺心版',
+        amountMode: 'coverage',
+        amountValue: 500000,
+        paymentPeriod: '20年',
+        coveragePeriod: '终身',
+        riders: ['恶性肿瘤多次赔']
+      }]
+    };
+
+    const rec = AiClient.createIterationRecord(plan, {
+      rawText: '张先生35岁有社保，配友如意重疾50万，20年交加恶性肿瘤多次赔',
+      sanitizedText: '客户35岁有社保，配友如意重疾50万，20年交加恶性肿瘤多次赔',
+      maskedCount: 1
+    });
+    assert.ok(rec.id.startsWith('airec_'));
+    assert.equal(rec.status, 'started');
+
+    AiClient.recordStepProgress(rec.id, 'step-product', 'select_product', '选中产品', {
+      selectedProduct: { productCode: 'G_QAUWT', productName: '友如意顺心版' }
+    });
+    AiClient.recordStepProgress(rec.id, 'step-riders', 'apply_params_riders', '参数与附加险', {
+      selectedParams: { '交费期间': '20年交' },
+      selectedRiders: ['恶性肿瘤多次赔']
+    });
+    const completed = AiClient.recordStepProgress(rec.id, 'proposal-view', 'proposal_created', '归档建议书', {
+      finalProposal: {
+        proposalId: 'PROP_888',
+        customerList: [{ customerType: '1', name: '张先生', age: '35' }],
+        planList: [
+          { isMain: true, productCode: 'G_QAUWT', productName: '友如意顺心版', paymentPeriod: '20年交', coverage: 500000, annualPremium: 12800 },
+          { isMain: false, productCode: 'QCCR10', productName: '恶性肿瘤多次赔', coverage: 500000, annualPremium: 1200 }
+        ]
+      }
+    });
+
+    assert.equal(completed.status, 'completed');
+    assert.equal(completed.diffSummary.productAdopted, true);
+    assert.equal(completed.diffSummary.productMatchType, 'exact_code');
+    assert.equal(completed.diffSummary.riderAdoption.rate, 1);
+    assert.equal(completed.diffSummary.amountDiff.diffPercent, 0);
+
+    const maskedJson = JSON.parse(AiClient.exportIterationRecordsJson({ maskedOnly: true }));
+    assert.equal(maskedJson.length, 1);
+    assert.equal(maskedJson[0].input.rawText.includes('张先生'), false, 'masked JSON must hide raw customer name');
+    assert.equal(maskedJson[0].aiSuggestion.customer.applicant.name, '[已脱敏]');
+
+    const rawJson = JSON.parse(AiClient.exportIterationRecordsJson({ maskedOnly: false }));
+    assert.equal(rawJson[0].input.rawText.includes('张先生'), true);
+
+    const csv = AiClient.exportIterationRecordsCsv({ maskedOnly: true });
+    assert.ok(csv.startsWith('\uFEFF记录ID,创建时间,状态'), 'CSV must include UTF-8 BOM and headers');
+    assert.ok(csv.includes('PROP_888'));
+    assert.ok(csv.includes('友如意顺心版'));
+  } finally {
+    globalThis.localStorage = origLs;
+  }
+});
+
+test('AiAdvisor mounts homepage smart-create card and full-flow right side drawer', () => {
+  const origDoc = globalThis.document;
+  const origWin = globalThis.window;
+  const origLs = globalThis.localStorage;
+  const origSs = globalThis.sessionStorage;
+
+  try {
+    globalThis.localStorage = createStorageMock();
+    globalThis.sessionStorage = createStorageMock();
+    globalThis.window = { location: { pathname: '/NewSIS/SIS/web/home/home.html', href: '' } };
+
+    const gridUl = makeSimpleEl('ul', { classes: ['cle'] });
+    const landingCont = makeSimpleEl('div', { classes: ['landing_page_cont'] });
+    landingCont.appendChild(gridUl);
+    const landing = makeSimpleEl('div', { classes: ['landing_page'] });
+    landing.appendChild(landingCont);
+    const body = makeSimpleEl('body');
+    body.appendChild(landing);
+
+    const doc = {
+      body,
+      documentElement: body,
+      createElement: (tag) => makeSimpleEl(tag),
+      getElementById: (id) => body.querySelector('#' + id),
+      querySelector: (sel) => {
+        if (sel === '.landing_page .landing_page_cont') return landingCont;
+        if (sel === '.landing_page') return landing;
+        return body.querySelector(sel);
+      },
+      querySelectorAll: (sel) => body.querySelectorAll(sel)
+    };
+    globalThis.document = doc;
+    globalThis.WonderSIS = { AiClient, Settings: { showToast() {} } };
+
+    // Home card
+    AiAdvisor.init('home', { aiAdvisor: true });
+    assert.ok(landingCont.children.some((c) => c.id === 'wsHomeAiCard'), 'home card must mount above ul.cle');
+
+    // Side drawer on creation flow
+    AiClient.saveAutofillPlan({
+      id: 'plan_drawer_1',
+      recordId: 'airec_drawer_1',
+      rawInput: '35岁男，预算2万，买重疾',
+      customer: { relation: 'self', applicant: { name: '张先生', age: 35, gender: 'M' }, insured: { name: '张先生', age: 35, gender: 'M', hasSocialSecurity: true }, annualBudget: 20000 },
+      items: [{ uid: 'u1', productCode: 'G_QAUWT', productName: '友如意顺心版', amountMode: 'coverage', amountValue: 500000, riders: ['恶性肿瘤多次赔'] }],
+      activeIndex: 0
+    });
+    AiAdvisor.init('step-product', { aiAdvisor: true });
+    const drawer = body.querySelector('#wsAiSideDrawer');
+    const launcher = body.querySelector('#wsAiSideLauncher');
+    assert.ok(drawer, 'side drawer must be mounted on step-product');
+    assert.ok(launcher, 'side launcher must be mounted on step-product');
+    assert.equal(drawer.classList.contains('is-collapsed'), false, 'drawer defaults expanded when plan is active');
+  } finally {
+    AiAdvisor.destroy();
+    globalThis.document = origDoc;
+    globalThis.window = origWin;
+    globalThis.localStorage = origLs;
+    globalThis.sessionStorage = origSs;
+  }
+});
+
+test('CreationEnhancer highlights multi-products, matches pay-until-age + gz riders, and captures final proposal', () => {
+  const origDoc = globalThis.document;
+  const origWin = globalThis.window;
+  const origLs = globalThis.localStorage;
+  const origWS = globalThis.WonderSIS;
+
+  try {
+    globalThis.localStorage = createStorageMock();
+    globalThis.window = {
+      saveRecommendationData: {
+        proposalId: 'PROP_FINAL_1',
+        customerList: [{ customerType: '1', name: '李女士', age: '35' }],
+        planList: [
+          { isMain: true, productCode: 'G_QAUWT', productName: '友如意顺心版', payYear: '交至55周岁', amount: 500000, premium: 11000 }
+        ]
+      }
+    };
+    globalThis.WonderSIS = { AiClient };
+
+    const plan = {
+      id: 'plan_ce_1',
+      customer: {
+        relation: 'self',
+        applicant: { name: '李女士', age: 35, gender: 'F' },
+        insured: { name: '李女士', age: 35, gender: 'F', hasSocialSecurity: true }
+      },
+      items: [{
+        uid: 'i1',
+        enabled: true,
+        productCode: 'G_QAUWT',
+        productName: '友如意顺心版',
+        amountMode: 'coverage',
+        amountValue: 500000,
+        paymentPeriod: '20年',
+        riders: ['恶性肿瘤多次赔']
+      }],
+      activeIndex: 0
+    };
+    const rec = AiClient.createIterationRecord(plan, { rawText: '李女士35岁，友如意50万，20年交' });
+    plan.recordId = rec.id;
+    AiClient.saveAutofillPlan(plan);
+
+    // Step 2.5 additionalRisks_gz: pay-until-age (55 - 35 = 20年) + gz rider highlight
+    const body = makeSimpleEl('body');
+    const matrixRoot = makeSimpleEl('div', { id: 'select_condition_lists' });
+    const rowLabel = makeSimpleEl('div', { textContent: '交费期间' });
+    const selectDiv = makeSimpleEl('div', { classes: ['select_div'] });
+    const inp = makeSimpleEl('input', { classes: ['test1Tip'], value: '' });
+    const pill55 = makeSimpleEl('button', { classes: ['ws-radio-pill'], attrs: { 'data-ws-value': '交至55周岁' }, textContent: '交至55周岁' });
+    let pill55Clicks = 0;
+    pill55.click = () => { pill55Clicks += 1; inp.value = '交至55周岁'; };
+    selectDiv.appendChild(inp);
+    selectDiv.appendChild(pill55);
+    matrixRoot.appendChild(rowLabel);
+    matrixRoot.appendChild(selectDiv);
+
+    const fujiaBox = makeSimpleEl('div', { classes: ['fujiaBox'] });
+    const gzItem = makeSimpleEl('div', { classes: ['fujiaItem'] });
+    const tipsTitle = makeSimpleEl('div', { classes: ['tipsTitle'], textContent: '附加恶性肿瘤多次赔(QCCR10)' });
+    const checkBoxBox = makeSimpleEl('div', { classes: ['checkBoxBox'] });
+    const gzCb = makeSimpleEl('input', { type: 'checkbox' });
+    gzCb.click = () => { gzCb.checked = !gzCb.checked; };
+    checkBoxBox.appendChild(gzCb);
+    gzItem.appendChild(tipsTitle);
+    gzItem.appendChild(checkBoxBox);
+    fujiaBox.appendChild(gzItem);
+
+    body.appendChild(matrixRoot);
+    body.appendChild(fujiaBox);
+
+    globalThis.document = {
+      body,
+      documentElement: body,
+      createElement: (tag) => makeSimpleEl(tag),
+      getElementById: (id) => body.querySelector('#' + id),
+      querySelector: (sel) => {
+        if (sel === '.fujiaBox') return fujiaBox;
+        return body.querySelector(sel);
+      },
+      querySelectorAll: (sel) => {
+        if (sel === '#wsGzRiderList > li') return [];
+        if (sel === '.select_div') return [selectDiv];
+        return body.querySelectorAll(sel);
+      }
+    };
+
+    CreationEnhancer._applyAiPlanOnRiders(plan, body);
+    assert.equal(pill55Clicks, 1, 'pay-until-age 55 must match 20年 for age 35');
+    assert.equal(pill55.classList.contains('ws-ai-recommended-pill'), true);
+    assert.equal(gzItem.classList.contains('ws-ai-recommended-rider'), true);
+    assert.equal(gzCb.checked, true, 'compatible gz rider must be auto-checked');
+
+    // Final proposal capture on proposal-view
+    const captured = CreationEnhancer._captureFinalCreatedProposal('proposal-view');
+    assert.equal(captured, true);
+    const updated = AiClient.readIterationRecords().find((r) => r.id === rec.id);
+    assert.equal(updated.status, 'completed');
+    assert.equal(updated.actualOutcome.finalProposal.proposalId, 'PROP_FINAL_1');
+    assert.equal(updated.diffSummary.productAdopted, true);
+  } finally {
+    globalThis.document = origDoc;
+    globalThis.window = origWin;
+    globalThis.localStorage = origLs;
+    globalThis.WonderSIS = origWS;
+  }
+});
+
+test('main.js enables AiAdvisor across creation flow pages and ignores drawer clicks in navigation loader', () => {
+  const mainSrc = fs.readFileSync(path.join(ROOT, 'src/content/main.js'), 'utf8');
+  assert.ok(mainSrc.includes("'step-customer'") && mainSrc.includes("'proposal-view'"));
+  assert.ok(mainSrc.includes('.ws-ai-drawer'));
+  assert.ok(mainSrc.includes('.ws-ai-launcher'));
+  assert.ok(mainSrc.includes('_captureFinalCreatedProposal'));
 });
