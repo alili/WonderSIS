@@ -1299,3 +1299,40 @@ test('CreationEnhancer._enhanceProductExpress defaults 仅看收藏 to active wh
     global.localStorage = prevLS;
   }
 });
+
+test('CreationEnhancer formats pay-until-age hint and resolves insured age from saveRecommendationData', () => {
+  assert.equal(CreationEnhancer._getPayUntilAgeHint('交至54周岁', 43), '（缴费11年）');
+  assert.equal(CreationEnhancer._getPayUntilAgeHint('交至57周岁', 35), '（缴费22年）');
+  assert.equal(CreationEnhancer._getPayUntilAgeHint('交至64岁', 40), '（缴费24年）');
+  assert.equal(CreationEnhancer._getPayUntilAgeHint('20年交', 35), '');
+  assert.equal(CreationEnhancer._getPayUntilAgeHint('至79周岁', 35), '');
+  assert.equal(CreationEnhancer._getPayUntilAgeHint('交至30周岁', 35), '');
+  assert.equal(CreationEnhancer._getPayUntilAgeHint('交至54周岁', null), '');
+
+  const prevLS = global.localStorage;
+  const prevWin = global.window;
+  try {
+    global.window = {};
+    const store = new Map([
+      ['saveRecommendationData', JSON.stringify({
+        customerList: [
+          { customerType: '1', age: '38' },
+          { customerType: '2', age: '43' }
+        ]
+      })]
+    ]);
+    global.localStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null) };
+    assert.equal(CreationEnhancer._getInsuredAgeForRadioHint(), 43);
+
+    store.set('saveRecommendationData', JSON.stringify({
+      customerList: [{ customerType: '1', age: '30' }]
+    }));
+    assert.equal(CreationEnhancer._getInsuredAgeForRadioHint(), 30);
+
+    store.clear();
+    assert.equal(CreationEnhancer._getInsuredAgeForRadioHint(), null);
+  } finally {
+    global.localStorage = prevLS;
+    global.window = prevWin;
+  }
+});

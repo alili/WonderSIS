@@ -3271,6 +3271,16 @@
     var grid = cardLi.closest('ul.ws-category-grid');
     if (!grid) return false;
 
+    sectionsRoot.querySelectorAll('ul.ws-category-grid > li[data-code]').forEach(function (li) {
+      if (li === cardLi) {
+        li.classList.add('active');
+        li.classList.remove('bg_gray');
+      } else {
+        li.classList.remove('active');
+        li.classList.add('bg_gray');
+      }
+    });
+
     var visibleLis = Array.prototype.filter.call(
       grid.querySelectorAll(':scope > li[data-code]'),
       function (el) { return !el.classList.contains('ws-hidden'); }
@@ -4841,6 +4851,100 @@
     }
   }
 
+  function parseAgeNumber(raw) {
+    if (raw === null || raw === undefined || raw === '') return null;
+    var num = parseInt(String(raw).trim(), 10);
+    if (!Number.isFinite(num) || num < 0 || num >= 120) return null;
+    return num;
+  }
+
+  function extractInsuredAgeFromRecord(rec) {
+    if (!rec || typeof rec !== 'object') return null;
+    var list = Array.isArray(rec.customerList) ? rec.customerList : null;
+    if (list && list.length > 0) {
+      var target = null;
+      for (var i = 0; i < list.length; i++) {
+        if (list[i] && String(list[i].customerType) === '2') {
+          target = list[i];
+          break;
+        }
+      }
+      if (!target) target = list[0];
+      if (target && typeof target === 'object') {
+        var ageVal = parseAgeNumber(target.age);
+        if (ageVal !== null) return ageVal;
+        if (target.birthday) {
+          var parsedBd = parseFlexibleBirthDate(String(target.birthday));
+          if (parsedBd) {
+            return computeAgeFromBirthDate(parsedBd.year, parsedBd.month, parsedBd.day);
+          }
+        }
+      }
+    }
+    if (rec.insured && typeof rec.insured === 'object') {
+      var insAge = parseAgeNumber(rec.insured.age);
+      if (insAge !== null) return insAge;
+    }
+    return null;
+  }
+
+  function getInsuredAgeForRadioHint() {
+    var win = typeof window !== 'undefined' ? window : null;
+    var ls = typeof localStorage !== 'undefined' ? localStorage : null;
+    var candidates = [];
+
+    if (win) {
+      if (win.saveRecommendationData && typeof win.saveRecommendationData === 'object') {
+        candidates.push(win.saveRecommendationData);
+      }
+      if (Array.isArray(win.saveRecommendationDataList) && win.saveRecommendationDataList.length > 0) {
+        candidates.push(win.saveRecommendationDataList[0]);
+      }
+    }
+    if (ls && typeof ls.getItem === 'function') {
+      try {
+        var rawSingle = ls.getItem('saveRecommendationData');
+        if (rawSingle) candidates.push(safeJsonParse(rawSingle));
+      } catch (e) {}
+      try {
+        var rawList = ls.getItem('saveRecommendationDataList');
+        if (rawList) {
+          var parsedList = safeJsonParse(rawList);
+          if (Array.isArray(parsedList) && parsedList.length > 0) {
+            candidates.push(parsedList[0]);
+          }
+        }
+      } catch (e) {}
+    }
+
+    for (var i = 0; i < candidates.length; i++) {
+      var age = extractInsuredAgeFromRecord(candidates[i]);
+      if (age !== null) return age;
+    }
+
+    if (typeof document !== 'undefined' && document) {
+      var ageEl = document.getElementById('bbrAgeId') || document.getElementById('bAge');
+      if (ageEl && ageEl.value !== undefined) {
+        var domAge = parseAgeNumber(ageEl.value);
+        if (domAge !== null) return domAge;
+      }
+    }
+
+    return null;
+  }
+
+  function getPayUntilAgeHint(optText, insuredAge) {
+    if (!optText || typeof insuredAge !== 'number' || !Number.isFinite(insuredAge) || insuredAge < 0) {
+      return '';
+    }
+    var m = String(optText).match(/^\s*交至\s*(\d{1,3})\s*周?岁\s*$/);
+    if (!m) return '';
+    var targetAge = parseInt(m[1], 10);
+    var payYears = targetAge - insuredAge;
+    if (!Number.isFinite(payYears) || payYears <= 0 || payYears >= 120) return '';
+    return '（缴费' + payYears + '年）';
+  }
+
   function syncCustomDropdownToRadios(selectDiv) {
     if (!selectDiv) return;
     var input = selectDiv.querySelector('input.test1Tip');
@@ -4892,7 +4996,9 @@
 
     var currentVal = (input.value || '').trim();
     var isDisabled = Boolean(input.disabled);
-    var optsKey = displayOpts.join('\u001f');
+    var insuredAge = getInsuredAgeForRadioHint();
+    var ageKey = insuredAge === null ? '' : String(insuredAge);
+    var optsKey = displayOpts.join('\u001f') + '||age:' + ageKey;
     var availKey = optionTexts.join('\u001f');
     var sig = optsKey + '||' + availKey + '||' + currentVal + '||' + (isDisabled ? '1' : '0');
 
@@ -4923,15 +5029,20 @@
         });
 
         displayOpts.forEach(function (optText) {
+          var hintText = getPayUntilAgeHint(optText, insuredAge);
+          var btnChildren = [
+            createEl('span', { className: 'ws-radio-dot' }),
+            createEl('span', { className: 'ws-radio-text', textContent: optText })
+          ];
+          if (hintText) {
+            btnChildren.push(createEl('span', { className: 'ws-radio-hint', textContent: hintText }));
+          }
           var btn = createEl('button', {
             type: 'button',
             className: 'ws-radio-pill',
             role: 'radio',
             'data-ws-value': optText
-          }, [
-            createEl('span', { className: 'ws-radio-dot' }),
-            createEl('span', { className: 'ws-radio-text', textContent: optText })
-          ]);
+          }, btnChildren);
 
           btn.addEventListener('click', function (e) {
             e.preventDefault();
@@ -5057,7 +5168,9 @@
 
     var currentVal = selectEl.value;
     var isDisabled = Boolean(selectEl.disabled);
-    var optsKey = opts.map(function (o) { return o.value + ':' + (o.textContent || '').trim(); }).join('\u001f');
+    var insuredAge = getInsuredAgeForRadioHint();
+    var ageKey = insuredAge === null ? '' : String(insuredAge);
+    var optsKey = opts.map(function (o) { return o.value + ':' + (o.textContent || '').trim(); }).join('\u001f') + '||age:' + ageKey;
     var sig = optsKey + '||' + currentVal + '||' + (isDisabled ? '1' : '0');
     if (selectEl.dataset.wsRadioSig === sig && existingGroup) return;
 
@@ -5070,15 +5183,20 @@
         group = createEl('div', { className: 'ws-radio-group', role: 'radiogroup' });
         opts.forEach(function (opt) {
           var txt = (opt.textContent || '').trim();
+          var hintText = getPayUntilAgeHint(txt, insuredAge);
+          var btnChildren = [
+            createEl('span', { className: 'ws-radio-dot' }),
+            createEl('span', { className: 'ws-radio-text', textContent: txt })
+          ];
+          if (hintText) {
+            btnChildren.push(createEl('span', { className: 'ws-radio-hint', textContent: hintText }));
+          }
           var btn = createEl('button', {
             type: 'button',
             className: 'ws-radio-pill',
             role: 'radio',
             'data-ws-value': opt.value
-          }, [
-            createEl('span', { className: 'ws-radio-dot' }),
-            createEl('span', { className: 'ws-radio-text', textContent: txt })
-          ]);
+          }, btnChildren);
           btn.addEventListener('click', function (e) {
             e.preventDefault();
             e.stopPropagation();
@@ -8704,6 +8822,8 @@
     _openDobCalendarFor: openDobCalendarFor,
     _closeDobCalendar: closeDobCalendar,
     _safeClickElement: safeClickElement,
+    _getInsuredAgeForRadioHint: getInsuredAgeForRadioHint,
+    _getPayUntilAgeHint: getPayUntilAgeHint,
     _applyAiPlanOnCustomer: applyAiPlanOnCustomer,
     _applyAiPlanOnProduct: applyAiPlanOnProduct,
     _applyAiPlanOnRiders: applyAiPlanOnRiders,
