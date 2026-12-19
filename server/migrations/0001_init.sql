@@ -168,7 +168,7 @@ CREATE TABLE IF NOT EXISTS daily_checkins (
 CREATE TABLE IF NOT EXISTS user_activity_claims (
   user_id TEXT NOT NULL REFERENCES users(id),
   task_code TEXT NOT NULL,
-  points_earned INTEGER NOT NULL CHECK (points_earned > 0),
+  points_earned INTEGER NOT NULL CHECK (points_earned >= 0),
   claimed_at INTEGER NOT NULL,
   PRIMARY KEY (user_id, task_code)
 );

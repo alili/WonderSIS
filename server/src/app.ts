@@ -1244,6 +1244,7 @@ export function createApp() {
       ok: true,
       taskCode: res.taskCode,
       pointsAdded: res.pointsAdded,
+      rewardLabel: res.rewardLabel || '',
       activities,
       snapshot,
     });

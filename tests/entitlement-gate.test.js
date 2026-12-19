@@ -1055,7 +1055,9 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
   const activitiesState = {
     tasks: [
       { code: 'profile_complete', group: 'onboarding', title: '完善顾问名片', description: '填写姓名、头衔与联系方式并保存名片', points: 200, progress: 1, target: 1, completed: true, claimed: false, claimable: true, claimedAt: 0 },
-      { code: 'invite_3', group: 'referral', title: '团队裂变 · 邀请 3 位同事', description: '累计 3 位受邀同事完成首用激活', points: 1000, progress: 1, target: 3, completed: false, claimed: false, claimable: false, claimedAt: 0 },
+      { code: 'invite_3', group: 'referral', title: '助理经理 · 邀请 1 位同事', description: '累计 1 位受邀同事完成首用激活，加赠 1 个月精英会员', points: 0, rewardBadge: '赠 1个月精英会员', rewardLabel: '1个月精英会员', progress: 0, target: 1, completed: false, claimed: false, claimable: false, claimedAt: 0 },
+      { code: 'invite_10', group: 'referral', title: '业务经理 · 邀请 4 位同事', description: '累计 4 位受邀同事完成首用激活，加赠 1 个月销冠会员', points: 0, rewardBadge: '赠 1个月销冠会员', rewardLabel: '1个月销冠会员', progress: 1, target: 4, completed: false, claimed: false, claimable: false, claimedAt: 0 },
+      { code: 'invite_30', group: 'referral', title: '业务处经理 · 邀请 20 位同事', description: '累计 20 位受邀同事完成首用激活，加赠 100 次检视补充包', points: 0, rewardBadge: '赠 100次检视补充包', rewardLabel: '100次检视补充包', progress: 1, target: 20, completed: false, claimed: false, claimable: false, claimedAt: 0 },
     ],
     claimableCount: 1,
     totalClaimablePoints: 200,
@@ -1187,6 +1189,9 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
     assert.equal(modal.innerHTML.includes('wsAcRechargeBlock'), false, 'activities tab must NOT render points recharge/purchase block');
     assert.equal(modal.innerHTML.includes('ws-ac-wechat-buy'), false, 'activities tab must NOT render points recharge buttons');
     assert.ok(modal.innerHTML.includes('🎯 积分活动中心<') && !modal.innerHTML.includes('零零头凑整奖励'), 'activities title must omit parenthetical note');
+    assert.ok(modal.innerHTML.includes('助理经理 · 邀请 1 位同事') && modal.innerHTML.includes('赠 1个月精英会员'), 'invite_3 card must show assistant manager elite membership reward');
+    assert.ok(modal.innerHTML.includes('业务经理 · 邀请 4 位同事') && modal.innerHTML.includes('赠 1个月销冠会员'), 'invite_10 card must show business manager champion membership reward');
+    assert.ok(modal.innerHTML.includes('业务处经理 · 邀请 20 位同事') && modal.innerHTML.includes('赠 100次检视补充包'), 'invite_30 card must show agency manager 100 review pack reward');
     assert.ok(modal.innerHTML.includes('wsAcDailyProposalTask') && modal.innerHTML.includes('今日生成建议书任务') && modal.innerHTML.includes('已连签 2 天 · 满 7 天额外 +150 积分'), 'daily proposal task must render inside activities block');
 
     // 校验已领取活动排在未领取/今日任务后面

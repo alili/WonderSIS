@@ -828,6 +828,23 @@ export async function bindReferralInternal(
   };
 }
 
+export type ActivityRewardGrant =
+  | {
+      type: 'subscription';
+      planCode: string;
+      tier: 'basic' | 'pro';
+      durationDays: number;
+      poiCredits: number;
+      label: string;
+    }
+  | {
+      type: 'pack';
+      packCode: string;
+      packName: string;
+      credits: number;
+      label: string;
+    };
+
 export interface ActivityTaskDef {
   code: string;
   group: 'onboarding' | 'referral';
@@ -835,6 +852,8 @@ export interface ActivityTaskDef {
   description: string;
   points: number;
   target: number;
+  rewardBadge?: string;
+  rewardGrant?: ActivityRewardGrant;
 }
 
 export const ACTIVITY_TASKS: ActivityTaskDef[] = [
@@ -862,29 +881,56 @@ export const ACTIVITY_TASKS: ActivityTaskDef[] = [
     points: 500,
     target: 1,
   },
+  // 保留既有 task_code（invite_3 / invite_10 / invite_30）以兼容历史领取记录防重领
   {
     code: 'invite_3',
     group: 'referral',
-    title: '团队裂变 · 邀请 3 位同事',
-    description: '累计 3 位受邀同事完成首用激活（刚好换 7 天精英体验）',
-    points: 1000,
-    target: 3,
+    title: '助理经理 · 邀请 1 位同事',
+    description: '累计 1 位受邀同事完成首用激活，加赠 1 个月精英会员',
+    points: 0,
+    target: 1,
+    rewardBadge: '赠 1个月精英会员',
+    rewardGrant: {
+      type: 'subscription',
+      planCode: 'basic_monthly',
+      tier: 'basic',
+      durationDays: 30,
+      poiCredits: 0,
+      label: '1个月精英会员',
+    },
   },
   {
     code: 'invite_10',
     group: 'referral',
-    title: '团队之星 · 邀请 10 位同事',
-    description: '累计 10 位受邀同事完成首用激活（刚好换 1 个月精英会员）',
-    points: 3500,
-    target: 10,
+    title: '业务经理 · 邀请 4 位同事',
+    description: '累计 4 位受邀同事完成首用激活，加赠 1 个月销冠会员',
+    points: 0,
+    target: 4,
+    rewardBadge: '赠 1个月销冠会员',
+    rewardGrant: {
+      type: 'subscription',
+      planCode: 'pro_monthly',
+      tier: 'pro',
+      durationDays: 30,
+      poiCredits: 12,
+      label: '1个月销冠会员',
+    },
   },
   {
     code: 'invite_30',
     group: 'referral',
-    title: '营业区领袖 · 邀请 30 位同事',
-    description: '累计 30 位受邀同事完成首用激活（刚好换 30 次检视补充包）',
-    points: 12000,
-    target: 30,
+    title: '业务处经理 · 邀请 20 位同事',
+    description: '累计 20 位受邀同事完成首用激活，加赠 100 次检视补充包',
+    points: 0,
+    target: 20,
+    rewardBadge: '赠 100次检视补充包',
+    rewardGrant: {
+      type: 'pack',
+      packCode: 'pack_100',
+      packName: '检视补充包 · 100 次团队包',
+      credits: 100,
+      label: '100次检视补充包',
+    },
   },
 ];
 
@@ -960,6 +1006,8 @@ export async function getUserActivities(db: D1Database, userId: string) {
       title: def.title,
       description: def.description,
       points: def.points,
+      rewardBadge: def.rewardBadge || '',
+      rewardLabel: def.rewardGrant ? def.rewardGrant.label : '',
       progress,
       target: def.target,
       completed,
@@ -983,6 +1031,7 @@ export async function claimUserActivity(
   error?: string;
   taskCode?: string;
   pointsAdded?: number;
+  rewardLabel?: string;
 }> {
   const cleanCode = String(taskCode || '').trim();
   const def = ACTIVITY_TASKS.find((t) => t.code === cleanCode);
@@ -996,7 +1045,7 @@ export async function claimUserActivity(
     return { ok: false, code: 'TASK_NOT_COMPLETED', error: '尚未达到该活动的领取条件' };
   }
   if (task.claimed) {
-    return { ok: false, code: 'ALREADY_CLAIMED', error: '该活动积分已领取，不可重复领取' };
+    return { ok: false, code: 'ALREADY_CLAIMED', error: '该活动奖励已领取，不可重复领取' };
   }
 
   const ins = await db
@@ -1008,19 +1057,68 @@ export async function claimUserActivity(
     .run();
 
   if (!ins.meta || ins.meta.changes !== 1) {
-    return { ok: false, code: 'ALREADY_CLAIMED', error: '该活动积分已领取，不可重复领取' };
+    return { ok: false, code: 'ALREADY_CLAIMED', error: '该活动奖励已领取，不可重复领取' };
   }
 
-  await grantPointsAtomic(db, {
-    userId,
-    delta: def.points,
-    bizType: 'activity_reward',
-    refId: def.code,
-    remark: `活动奖励：${def.title}`,
-    now,
-  });
+  if (def.rewardGrant) {
+    if (def.rewardGrant.type === 'subscription') {
+      await activateSubscriptionRecord(db, {
+        userId,
+        planCode: def.rewardGrant.planCode,
+        tier: def.rewardGrant.tier,
+        durationDays: def.rewardGrant.durationDays,
+        poiCredits: def.rewardGrant.poiCredits,
+        pointsCost: 0,
+        now,
+      });
+    } else if (def.rewardGrant.type === 'pack') {
+      await createReviewPackRecord(db, {
+        userId,
+        packCode: def.rewardGrant.packCode,
+        packName: def.rewardGrant.packName,
+        credits: def.rewardGrant.credits,
+        pointsCost: 0,
+        now,
+      });
+    }
 
-  return { ok: true, taskCode: def.code, pointsAdded: def.points };
+    const userRow = await db
+      .prepare('SELECT points_balance FROM users WHERE id = ?')
+      .bind(userId)
+      .first<{ points_balance: number }>();
+    await db
+      .prepare(
+        `INSERT INTO points_ledger (id, user_id, delta, balance_after, biz_type, ref_id, remark, created_at)
+         VALUES (?, ?, 0, ?, 'activity_reward', ?, ?, ?)`
+      )
+      .bind(
+        generateId('ptx'),
+        userId,
+        Number(userRow?.points_balance || 0),
+        def.code,
+        `活动加赠：${def.title}（${def.rewardGrant.label}）`,
+        now
+      )
+      .run();
+  }
+
+  if (def.points > 0) {
+    await grantPointsAtomic(db, {
+      userId,
+      delta: def.points,
+      bizType: 'activity_reward',
+      refId: def.code,
+      remark: `活动奖励：${def.title}`,
+      now,
+    });
+  }
+
+  return {
+    ok: true,
+    taskCode: def.code,
+    pointsAdded: def.points,
+    rewardLabel: def.rewardGrant ? def.rewardGrant.label : '',
+  };
 }
 
 export async function buildUserSnapshot(

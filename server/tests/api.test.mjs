@@ -18,6 +18,8 @@ function createMockD1() {
   sqlite.exec(aiMigrationSql);
   const aiRidersSql = fs.readFileSync(path.join(SERVER_ROOT, 'migrations/0011_ai_product_riders_calc.sql'), 'utf8');
   sqlite.exec(aiRidersSql);
+  const claimsZeroSql = fs.readFileSync(path.join(SERVER_ROOT, 'migrations/0012_activity_claims_allow_zero_points.sql'), 'utf8');
+  sqlite.exec(claimsZeroSql);
 
   function makeStatement(sql, bound = []) {
     return {
@@ -822,7 +824,7 @@ test('10. 阶梯连签第7天+200积分（满周500分） & 订阅计费修复�
   assert.ok(basicRow.started_at >= proRow.expires_at, 'basic remaining duration must be deferred after pro expires');
 });
 
-test('11. 积分活动中心（新手任务 200+300+500=1000 分 & 邀请 3 人里程碑 +1000 分，防重领校验）', async () => {
+test('11. 积分活动中心（新手任务 200+300+500=1000 分 & 邀请 1/4/20 人加赠会员/补充包，防重领校验）', async () => {
   const { req, DB } = createTestHarness();
   const DAY_MS = 24 * 60 * 60 * 1000;
   const now = Date.now();
@@ -886,8 +888,8 @@ test('11. 积分活动中心（新手任务 200+300+500=1000 分 & 邀请 3 人�
   assert.equal(claimChk3.data.pointsAdded, 300);
   assert.equal(claimChk3.data.snapshot.user.pointsBalance, 1000);
 
-  // 5. 累计 3 位受邀同事完成首用激活后领取 invite_3 (+1,000)
-  for (const invId of ['ACT_F1', 'ACT_F2', 'ACT_F3']) {
+  // 5. 邀请 1 位（助理经理 -> 加赠 1 个月精英会员）、4 位（业务经理 -> 加赠 1 个月销冠会员）、20 位（业务处经理 -> 加赠 100 次检视补充包）
+  const inviteFriend = async (invId) => {
     const f = await req('POST', '/api/v1/auth/session', {
       body: { agentCode: invId, inviteCode: 'ACT_U1' },
     });
@@ -895,19 +897,57 @@ test('11. 积分活动中心（新手任务 200+300+500=1000 分 & 邀请 3 人�
       token: f.data.token,
       body: { source: 'proposal_generated' },
     });
-  }
-  const listRes = await req('GET', '/api/v1/activities', { token });
-  assert.equal(listRes.status, 200);
-  const inv3Task = listRes.data.tasks.find((t) => t.code === 'invite_3');
-  assert.equal(inv3Task.progress, 3);
-  assert.equal(inv3Task.claimable, true);
+  };
 
-  const claimInv3 = await req('POST', '/api/v1/activities/claim', {
+  await inviteFriend('ACT_F1');
+  let listRes = await req('GET', '/api/v1/activities', { token });
+  assert.equal(listRes.status, 200);
+  const inv1Task = listRes.data.tasks.find((t) => t.code === 'invite_3');
+  assert.equal(inv1Task.title, '助理经理 · 邀请 1 位同事');
+  assert.equal(inv1Task.target, 1);
+  assert.equal(inv1Task.progress, 1);
+  assert.equal(inv1Task.claimable, true);
+  assert.equal(inv1Task.rewardBadge, '赠 1个月精英会员');
+
+  const claimInv1 = await req('POST', '/api/v1/activities/claim', {
     token,
     body: { taskCode: 'invite_3' },
   });
-  assert.equal(claimInv3.status, 200);
-  assert.equal(claimInv3.data.pointsAdded, 1000);
+  assert.equal(claimInv1.status, 200);
+  assert.equal(claimInv1.data.pointsAdded, 0);
+  assert.equal(claimInv1.data.rewardLabel, '1个月精英会员');
+  assert.equal(claimInv1.data.snapshot.entitlements.subscriptionTier, 'basic');
+
+  const dupInv1 = await req('POST', '/api/v1/activities/claim', {
+    token,
+    body: { taskCode: 'invite_3' },
+  });
+  assert.equal(dupInv1.status, 409);
+
+  // 再邀 3 位凑满 4 位，领取业务经理加赠 1 个月销冠会员
+  for (let i = 2; i <= 4; i++) {
+    await inviteFriend(`ACT_F${i}`);
+  }
+  const claimInv4 = await req('POST', '/api/v1/activities/claim', {
+    token,
+    body: { taskCode: 'invite_10' },
+  });
+  assert.equal(claimInv4.status, 200);
+  assert.equal(claimInv4.data.rewardLabel, '1个月销冠会员');
+  assert.equal(claimInv4.data.snapshot.entitlements.subscriptionTier, 'pro');
+
+  // 再邀 16 位凑满 20 位，领取业务处经理加赠 100 次检视补充包
+  for (let i = 5; i <= 20; i++) {
+    await inviteFriend(`ACT_F${i}`);
+  }
+  const claimInv20 = await req('POST', '/api/v1/activities/claim', {
+    token,
+    body: { taskCode: 'invite_30' },
+  });
+  assert.equal(claimInv20.status, 200);
+  assert.equal(claimInv20.data.rewardLabel, '100次检视补充包');
+  const packs = DB._raw.prepare('SELECT pack_code, total_credits, remaining_credits FROM review_packs WHERE owner_user_id = ?').all('ACT_U1');
+  assert.ok(packs.some((p) => p.pack_code === 'pack_100' && p.total_credits === 100 && p.remaining_credits === 100));
 });
 
 test('12. 同工号不同设备识别为同一人：共享积分、名片资料与活跃设备统计', async () => {

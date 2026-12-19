@@ -952,18 +952,26 @@
         ].join('');
       }
       var t = entry.task;
+      var rewardBadgeText = t.rewardBadge
+        ? String(t.rewardBadge)
+        : t.rewardLabel
+          ? ('赠 ' + String(t.rewardLabel))
+          : ('+' + Number(t.points || 0).toLocaleString() + ' 积分');
       var tBtnHtml = '';
       if (t.claimed) {
         tBtnHtml = '<button type="button" class="ws-ac-btn ws-ac-btn-ghost ws-ac-btn-xs" disabled>已领取</button>';
       } else if (t.claimable) {
-        tBtnHtml = '<button type="button" class="ws-ac-btn ws-ac-btn-green ws-ac-btn-xs ws-ac-claim-activity" data-task="' + esc(t.code) + '">领取 +' + Number(t.points || 0).toLocaleString() + '</button>';
+        var claimBtnLabel = (t.rewardLabel || Number(t.points || 0) <= 0)
+          ? '领取奖励'
+          : ('领取 +' + Number(t.points || 0).toLocaleString());
+        tBtnHtml = '<button type="button" class="ws-ac-btn ws-ac-btn-green ws-ac-btn-xs ws-ac-claim-activity" data-task="' + esc(t.code) + '">' + esc(claimBtnLabel) + '</button>';
       } else {
         tBtnHtml = '<button type="button" class="ws-ac-btn ws-ac-btn-ghost ws-ac-btn-xs" disabled>进行中 ' + Number(t.progress || 0) + '/' + Number(t.target || 1) + '</button>';
       }
       return [
         '<div class="ws-ac-sku ' + (t.claimable ? 'is-promo-emerald' : 'is-promo-slate') + '" style="flex-direction:row;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;">',
         '<div style="min-width:0;flex:1;">',
-        '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><strong style="font-size:13px;">' + esc(t.title) + '</strong><span class="ws-ac-promo-badge">+' + Number(t.points || 0).toLocaleString() + ' 积分</span></div>',
+        '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><strong style="font-size:13px;">' + esc(t.title) + '</strong><span class="ws-ac-promo-badge">' + esc(rewardBadgeText) + '</span></div>',
         '<div class="ws-ac-muted" style="font-size:11.5px;margin-top:2px;">' + esc(t.description) + '</div>',
         '</div>',
         '<div style="flex-shrink:0;">' + tBtnHtml + '</div>',
@@ -972,9 +980,10 @@
     }).join('');
 
     var titleText = groupFilter === 'referral' ? '邀请里程碑奖励' : '积分活动中心';
+    var claimablePoints = Number((data && data.totalClaimablePoints) || 0);
     var subText = data && Number(data.claimableCount || 0) > 0
-      ? ('有 ' + data.claimableCount + ' 项奖励可领取（+' + Number(data.totalClaimablePoints || 0).toLocaleString() + ' 积分）')
-      : '完成日常任务或邀请同事即可免费领积分';
+      ? ('有 ' + data.claimableCount + ' 项奖励可领取' + (claimablePoints > 0 ? ('（+' + claimablePoints.toLocaleString() + ' 积分）') : ''))
+      : '完成日常任务或邀请同事即可领积分与会员奖励';
 
     return [
       '<div id="wsAcActivitiesBlock" class="ws-ac-card">',
@@ -2048,7 +2057,10 @@
         client.claimActivity(taskCode).then(function (res) {
           if (res.snapshot) uiState.snapshot = res.snapshot;
           if (res.activities) uiState.activities = res.activities;
-          toast('活动奖励到账 +' + Number(res.pointsAdded || 0).toLocaleString() + ' 积分！', 'success');
+          var msg = res.rewardLabel
+            ? ('活动奖励已到账：' + res.rewardLabel + '！')
+            : ('活动奖励到账 +' + Number(res.pointsAdded || 0).toLocaleString() + ' 积分！');
+          toast(msg, 'success');
           return ensureLoadedData().then(renderView);
         }).catch(function (err) {
           btn.disabled = false;
