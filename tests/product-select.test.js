@@ -811,9 +811,17 @@ test('CreationEnhancer reuses already-active native sub-list instead of toggling
 
     assert.equal(toggleClicks, 0, 'must not click already-active nativeLi and toggle it closed');
     assert.ok(dom.doc.getElementById('wsProductSections').querySelector('.product_sub_list_tab'), 'existing sub-list must be mounted directly');
+    assert.equal(cardLi.classList.contains('active'), true, 'mounted sub-list card must be marked active');
+    assert.equal(cardLi.classList.contains('bg_gray'), false, 'mounted sub-list card must not be dimmed');
   } finally {
     global.document = prevDoc;
     global.MutationObserver = prevMO;
     global.localStorage = prevLS;
   }
+});
+
+test('wondersis-theme.css points collapsed product card chevrons right and expanded active chevrons down', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'src/styles/wondersis-theme.css'), 'utf8');
+  assert.ok(css.includes('transform: rotate(-90deg);'), 'collapsed card chevron must rotate right (-90deg)');
+  assert.ok(css.includes('transform: rotate(0deg);'), 'active expanded card chevron must point down (0deg)');
 });

@@ -5212,13 +5212,19 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.ws-category-grid > l
   height: 12px !important;
   margin: 0 !important;
   object-fit: contain !important;
-  opacity: 0.55;
+  opacity: 0.45;
+  transform: rotate(-90deg);
   transition: transform 0.16s ease, opacity 0.16s ease;
+}
+
+html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.product_lists > li[data-code]:hover > img,
+html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.ws-category-grid > li[data-code]:hover > img {
+  opacity: 0.85;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.product_lists > li[data-code].active > img,
 html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.ws-category-grid > li[data-code].active > img {
-  transform: rotate(180deg);
+  transform: rotate(0deg);
   opacity: 1;
 }
 
