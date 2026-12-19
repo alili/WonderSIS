@@ -897,3 +897,89 @@ test('CreationEnhancer extracts core product keywords, avoids 0-hit search filte
   assert.match(css, /\.ws-ai-matched-primary\s*\{[^}]*#D4A12A/s, 'AI primary card must use tech-gold border');
   assert.match(css, /\.ws-ai-matched-primary\s*>\s*\.ws-ai-card-badge\s*\{[^}]*#FFE48F/s, 'AI primary badge must use tech-gold typography');
 });
+
+test('AiClient defaults personal pension to 利享年年 + 20年 + 65-85, supports strategy codes and custom strategy priority', () => {
+  const origLs = globalThis.localStorage;
+  globalThis.localStorage = createStorageMock();
+  try {
+    // 1. Default personal pension recommendation
+    const defParsed = AiClient.parseCustomerTextLocally('35岁男，想配个人养老金抵扣个税');
+    const pRec = defParsed.result.recommendations[0];
+    assert.ok(pRec.productName.includes('利享年年'), 'personal pension must prefer 利享年年');
+    assert.equal(pRec.productCode, 'G_PPB');
+    assert.equal(pRec.paymentPeriod, '20年');
+    assert.equal(pRec.coveragePeriod, '至85周岁');
+    assert.equal(pRec.payoutAge, 65);
+    assert.equal(pRec.amountValue, 12000);
+
+    // 2. Cloudflare config strategyRules caching
+    AiClient.saveCloudStrategyFromConfig({
+      products: [{ id: 'prod_ci_core', name: '友如意重疾', productCode: 'G_QAUWT', amountMode: 'coverage', defaultAmount: 500000 }],
+      strategyRules: [{
+        id: 'r_cf_1',
+        category: 'critical_illness',
+        conditions: { minAge: 20, maxAge: 45, goals: ['critical_illness'] },
+        recommendations: [{ productId: 'prod_ci_core', amountMode: 'coverage', amountValue: 500000, paymentPeriod: '20年', coveragePeriod: '终身' }]
+      }]
+    });
+    const cloudStrat = AiClient.getCloudDefaultStrategy();
+    assert.equal(cloudStrat.source, 'cloud');
+    assert.equal(cloudStrat.rules[0].productCode, 'G_QAUWT');
+
+    // 3. Custom strategy encode / decode round-trip & runtime priority
+    const custom = AiClient.saveActiveStrategy({
+      name: '高净值养老优先',
+      description: '30-55岁预算5万以上重疾定制',
+      rules: [{
+        demand: 'critical_illness',
+        minAge: 30,
+        maxAge: 55,
+        minBudget: 50000,
+        maxBudget: 0,
+        productName: '定制重疾尊享版',
+        productCode: 'CUSTOM_CI_PRO',
+        amountMode: 'coverage',
+        amountValue: 1000000,
+        paymentPeriod: '30年',
+        coveragePeriod: '终身',
+        riders: ['恶性肿瘤多次赔']
+      }]
+    });
+    const code = AiClient.encodeStrategyCode(custom);
+    assert.ok(code.startsWith('WSS1:'));
+    const decoded = AiClient.decodeStrategyCode(code);
+    assert.equal(decoded.kind, 'package');
+    assert.equal(decoded.strategy.name, '高净值养老优先');
+    assert.equal(decoded.strategy.rules[0].productCode, 'CUSTOM_CI_PRO');
+
+    const cloudShort = AiClient.decodeStrategyCode('ws-pension20');
+    assert.equal(cloudShort.kind, 'cloud_code');
+    assert.equal(cloudShort.shareCode, 'WS-PENSION20');
+
+    const localMatch = AiClient.parseCustomerTextLocally('38岁男，年预算8万，想买重疾险');
+    assert.equal(localMatch.result.recommendations[0].productCode, 'CUSTOM_CI_PRO');
+    assert.equal(localMatch.result.recommendations[0].amountValue, 1000000);
+    assert.equal(localMatch.result.recommendations[0].paymentPeriod, '30年');
+  } finally {
+    globalThis.localStorage = origLs;
+  }
+});
+
+test('AccountCenter renders Strategy Hall tab offline with custom rules, code import/copy, and hall cards', () => {
+  const AccountCenter = require('../src/features/account-center.js');
+  const origWS = globalThis.WonderSIS;
+  const origLs = globalThis.localStorage;
+  try {
+    globalThis.localStorage = createStorageMock();
+    globalThis.WonderSIS = { AiClient };
+    const html = AccountCenter._renderStrategyHallTab(null);
+    assert.ok(html.includes('当前生效策略'));
+    assert.ok(html.includes('端侧自定义推荐策略配置'));
+    assert.ok(html.includes('策略大厅（官方精选 & 顾问分享）'));
+    assert.ok(html.includes('WS-PENSION20'));
+    assert.equal(html.includes('回本'), false, 'AccountCenter strategy hall must not contain forbidden text');
+  } finally {
+    globalThis.WonderSIS = origWS;
+    globalThis.localStorage = origLs;
+  }
+});

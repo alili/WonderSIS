@@ -27,8 +27,16 @@
     profileStatus: null,
     pendingConfirm: null,
     toastTimer: null,
-    loadSeq: 0
+    loadSeq: 0,
+    strategyHallList: [],
+    strategyHallQuery: '',
+    strategyDraft: null,
+    strategyHallLoading: false
   };
+
+  function getAiClient() {
+    return root && root.WonderSIS && root.WonderSIS.AiClient ? root.WonderSIS.AiClient : null;
+  }
 
   function getClient() {
     return root && root.WonderSIS && root.WonderSIS.AccountClient ? root.WonderSIS.AccountClient : null;
@@ -293,6 +301,15 @@
       '.ws-ac-compare-pill.is-crown{padding:3px 10px;background:linear-gradient(135deg,#fef3c7 0%,#fde68a 100%);border:1px solid #fcd34d;color:#92400e;}',
       '.ws-ac-compare-crown-wrap{display:inline-flex;flex-direction:column;align-items:center;gap:3px;}',
       '.ws-ac-compare-subnote{font-size:10.5px;font-weight:600;color:#b45309;line-height:1.2;}',
+      '.ws-ac-strat-row{border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;background:#f8fafc;margin-bottom:8px;display:flex;flex-direction:column;gap:8px;}',
+      '.ws-ac-strat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:7px 9px;}',
+      '.ws-ac-strat-field{display:flex;flex-direction:column;gap:3px;}',
+      '.ws-ac-strat-field label{font-size:11px;font-weight:700;color:#64748b;}',
+      '.ws-ac-strat-field input,.ws-ac-strat-field select{width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:7px;padding:5px 8px;font-size:12px;background:#fff;color:#0f172a;}',
+      '.ws-ac-strat-hall-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px;margin-top:10px;}',
+      '.ws-ac-strat-hall-card{border:1px solid #e2e8f0;border-radius:11px;padding:12px 13px;background:#fff;display:flex;flex-direction:column;gap:7px;}',
+      '.ws-ac-strat-hall-card.is-official{border-color:#f59e0b;background:linear-gradient(135deg,#fffbeb 0%,#ffffff 100%);}',
+      '.ws-ac-strat-code{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;background:#f1f5f9;color:#334155;font-size:11px;font-weight:800;font-family:monospace;}',
       '.ws-ac-team-notice{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border-radius:11px;border:1.5px solid #bfdbfe;background:linear-gradient(135deg,#eff6ff 0%,#f8fafc 100%);color:#1e3a8a;font-size:12.5px;line-height:1.5;}'
     ].join('\n');
     document.head.appendChild(style);
@@ -309,6 +326,7 @@
     if (tabId === 'wallet' || tabId === 'points') return 'activities';
     if (tabId === 'team' || tabId === 'packs') return 'subscription';
     if (tabId === 'referral') return 'profile';
+    if (tabId === 'strategy' || tabId === 'strategies' || tabId === 'hall') return 'strategy';
     if (tabId === 'subscription' || tabId === 'activities' || tabId === 'profile') return tabId;
     return 'profile';
   }
@@ -515,6 +533,12 @@
               tasks.push(client.getActivities().then(function (r) { uiState.activities = r; }).catch(function () {}));
             }
           }
+        }
+        var aiClient = getAiClient();
+        if (uiState.activeTab === 'strategy' && aiClient && typeof aiClient.fetchStrategyHall === 'function') {
+          tasks.push(aiClient.fetchStrategyHall(uiState.strategyHallQuery).then(function (list) {
+            uiState.strategyHallList = Array.isArray(list) ? list : [];
+          }).catch(function () {}));
         }
         return Promise.all(tasks);
       });
@@ -1539,6 +1563,150 @@
     ].join('');
   }
 
+  function ensureStrategyDraft() {
+    var ai = getAiClient();
+    if (!uiState.strategyDraft) {
+      var cur = ai && typeof ai.getActiveStrategy === 'function' ? ai.getActiveStrategy() : { name: '我的推荐策略', description: '', rules: [] };
+      uiState.strategyDraft = JSON.parse(JSON.stringify(cur));
+      if (!Array.isArray(uiState.strategyDraft.rules) || uiState.strategyDraft.rules.length === 0) {
+        uiState.strategyDraft.rules = [{
+          demand: 'pension', minAge: 18, maxAge: 60, minBudget: 0, maxBudget: 0,
+          productName: '友邦利享年年2026（个人养老金）', productCode: 'G_PPB',
+          amountMode: 'premium', amountValue: 12000, paymentPeriod: '20年',
+          coveragePeriod: '至85周岁', payoutAge: 65, riders: [], reason: ''
+        }];
+      }
+    }
+    return uiState.strategyDraft;
+  }
+
+  function renderStrategyHallTab(snap) {
+    var ai = getAiClient();
+    if (!ai) {
+      return '<div class="ws-ac-card"><div class="ws-ac-card-title">策略大厅</div><div class="ws-ac-muted">AI 客户端模块尚未加载，请刷新页面重试。</div></div>';
+    }
+    var active = typeof ai.getActiveStrategy === 'function' ? ai.getActiveStrategy() : null;
+    var draft = ensureStrategyDraft();
+    var demands = Array.isArray(ai.STRATEGY_DEMANDS) ? ai.STRATEGY_DEMANDS : [
+      { id: 'pension', label: '个人养老金（税优）' },
+      { id: 'medical', label: '医疗险' },
+      { id: 'critical_illness', label: '重疾险' },
+      { id: 'annuity', label: '养老年金' },
+      { id: 'whole_life', label: '增额终身寿' }
+    ];
+    var sourceLabels = {
+      cloud: 'Cloudflare 官方下发',
+      builtin: '内置默认（利享年年20年65-85）',
+      custom: '端侧自定义策略',
+      hall: '策略大厅加载',
+      imported: '策略代码导入'
+    };
+    var activeSourceText = sourceLabels[(active && active.source) || 'builtin'] || '端侧策略';
+
+    var rulesHtml = (draft.rules || []).map(function (r, idx) {
+      var demandOpts = demands.map(function (d) {
+        return '<option value="' + esc(d.id) + '"' + (r.demand === d.id ? ' selected' : '') + '>' + esc(d.label) + '</option>';
+      }).join('');
+      var ridersVal = Array.isArray(r.riders) ? r.riders.join(', ') : String(r.riders || '');
+      return '<div class="ws-ac-strat-row" data-rule-idx="' + idx + '">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+          '<b style="font-size:12px;color:#0f172a;">规则 #' + (idx + 1) + '</b>' +
+          '<button type="button" class="ws-ac-btn ws-ac-btn-ghost ws-ac-btn-xs js-ac-del-rule" data-idx="' + idx + '">删除规则</button>' +
+        '</div>' +
+        '<div class="ws-ac-strat-grid">' +
+          '<div class="ws-ac-strat-field"><label>产品需求</label><select class="js-ac-r-demand">' + demandOpts + '</select></div>' +
+          '<div class="ws-ac-strat-field"><label>最小年龄</label><input type="number" class="js-ac-r-minage" min="0" max="105" value="' + Number(r.minAge || 0) + '" /></div>' +
+          '<div class="ws-ac-strat-field"><label>最大年龄</label><input type="number" class="js-ac-r-maxage" min="0" max="105" value="' + Number(r.maxAge || 105) + '" /></div>' +
+          '<div class="ws-ac-strat-field"><label>最低年预算(元)</label><input type="number" class="js-ac-r-minbudget" min="0" step="1000" value="' + Number(r.minBudget || 0) + '" /></div>' +
+          '<div class="ws-ac-strat-field"><label>最高年预算(0=不限)</label><input type="number" class="js-ac-r-maxbudget" min="0" step="1000" value="' + Number(r.maxBudget || 0) + '" /></div>' +
+          '<div class="ws-ac-strat-field"><label>推荐产品名称</label><input type="text" class="js-ac-r-pname" value="' + esc(r.productName || '') + '" placeholder="如：友邦利享年年2026" /></div>' +
+          '<div class="ws-ac-strat-field"><label>产品代码</label><input type="text" class="js-ac-r-pcode" value="' + esc(r.productCode || '') + '" placeholder="如：G_PPB" /></div>' +
+          '<div class="ws-ac-strat-field"><label>交费期</label><input type="text" class="js-ac-r-pay" value="' + esc(r.paymentPeriod || '') + '" placeholder="20年" /></div>' +
+          '<div class="ws-ac-strat-field"><label>起领岁数</label><input type="number" class="js-ac-r-payout" value="' + (r.payoutAge ? Number(r.payoutAge) : '') + '" placeholder="65" /></div>' +
+          '<div class="ws-ac-strat-field"><label>保障期</label><input type="text" class="js-ac-r-cov" value="' + esc(r.coveragePeriod || '') + '" placeholder="至85周岁 / 终身" /></div>' +
+          '<div class="ws-ac-strat-field"><label>计算方式</label><select class="js-ac-r-mode">' +
+            '<option value="premium"' + (r.amountMode === 'premium' ? ' selected' : '') + '>按年交保费</option>' +
+            '<option value="coverage"' + (r.amountMode === 'coverage' ? ' selected' : '') + '>按基本保额</option>' +
+            '<option value="plan"' + (r.amountMode === 'plan' ? ' selected' : '') + '>按计划档次</option>' +
+          '</select></div>' +
+          '<div class="ws-ac-strat-field"><label>建议金额(元)</label><input type="number" class="js-ac-r-amt" min="0" step="1000" value="' + Number(r.amountValue || 0) + '" /></div>' +
+        '</div>' +
+        '<div class="ws-ac-strat-grid">' +
+          '<div class="ws-ac-strat-field"><label>推荐附加险（逗号分隔）</label><input type="text" class="js-ac-r-riders" value="' + esc(ridersVal) + '" placeholder="如：恶性肿瘤多次赔" /></div>' +
+          '<div class="ws-ac-strat-field"><label>推荐理由</label><input type="text" class="js-ac-r-reason" value="' + esc(r.reason || '') + '" placeholder="说明该年龄/预算为何优先此方案" /></div>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+
+    var hallItems = Array.isArray(uiState.strategyHallList) && uiState.strategyHallList.length > 0
+      ? uiState.strategyHallList
+      : [ai.getBuiltinDefaultStrategy()];
+    var hallCardsHtml = hallItems.map(function (st, hIdx) {
+      var ruleTags = (st.rules || []).slice(0, 3).map(function (rr) {
+        return '<span class="ws-ac-preview-title-pill">' + esc((rr.productName || rr.demand) + (rr.paymentPeriod ? ' · ' + rr.paymentPeriod : '')) + '</span>';
+      }).join(' ');
+      return '<div class="ws-ac-strat-hall-card' + (st.isOfficial ? ' is-official' : '') + '" data-hall-idx="' + hIdx + '">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">' +
+          '<strong style="font-size:13.5px;color:#0f172a;">' + esc(st.name) + '</strong>' +
+          (st.shareCode ? '<span class="ws-ac-strat-code">' + esc(st.shareCode) + '</span>' : '') +
+        '</div>' +
+        '<div class="ws-ac-muted">' + esc(st.authorName || '顾问分享') + ' · 加载 ' + Number(st.useCount || 0) + ' 次</div>' +
+        (st.description ? '<div style="font-size:12px;color:#334155;">' + esc(st.description) + '</div>' : '') +
+        '<div style="display:flex;flex-wrap:wrap;gap:4px;">' + ruleTags + '</div>' +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:4px;">' +
+          '<button type="button" class="ws-ac-btn ws-ac-btn-primary ws-ac-btn-xs js-ac-hall-load" data-hall-idx="' + hIdx + '">加载启用</button>' +
+          '<button type="button" class="ws-ac-btn ws-ac-btn-ghost ws-ac-btn-xs js-ac-hall-copy" data-hall-idx="' + hIdx + '">复制策略码</button>' +
+          (st.isMine ? '<button type="button" class="ws-ac-btn ws-ac-btn-ghost ws-ac-btn-xs js-ac-hall-del" data-hall-id="' + esc(st.id) + '">删除</button>' : '') +
+        '</div>' +
+      '</div>';
+    }).join('');
+
+    return [
+      '<div class="ws-ac-card">',
+        '<div class="ws-ac-card-title">当前生效策略 & 策略代码导入</div>',
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">',
+          '<div>',
+            '<div style="font-size:14px;font-weight:800;color:#0f172a;">' + esc((active && active.name) || '默认策略') + ' <span class="ws-ac-preview-title-pill">' + esc(activeSourceText) + '</span></div>',
+            '<div class="ws-ac-muted" style="margin-top:3px;">' + esc((active && active.description) || '包含 ' + ((active && active.rules && active.rules.length) || 0) + ' 条推荐规则') + '</div>',
+          '</div>',
+          '<div style="display:flex;gap:6px;flex-wrap:wrap;">',
+            '<button type="button" id="wsAcCopyActiveStratBtn" class="ws-ac-btn ws-ac-btn-ghost">复制当前策略码</button>',
+            '<button type="button" id="wsAcSyncCloudStratBtn" class="ws-ac-btn ws-ac-btn-ghost">同步 Cloudflare 偏好</button>',
+            '<button type="button" id="wsAcResetStratBtn" class="ws-ac-btn ws-ac-btn-ghost">恢复官方默认</button>',
+          '</div>',
+        '</div>',
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;">',
+          '<input type="text" id="wsAcImportCodeInput" style="flex:1;min-width:220px;border:1px solid #cbd5e1;border-radius:8px;padding:7px 10px;font-size:12.5px;" placeholder="粘贴策略代码（支持 WS-XXXXXX 短码或 WSS1:... 离线完整代码）" />',
+          '<button type="button" id="wsAcImportCodeBtn" class="ws-ac-btn ws-ac-btn-primary">导入并启用</button>',
+        '</div>',
+      '</div>',
+      '<div class="ws-ac-card">',
+        '<div class="ws-ac-card-title">端侧自定义推荐策略配置</div>',
+        '<div class="ws-ac-strat-grid" style="margin-bottom:10px;">',
+          '<div class="ws-ac-strat-field"><label>策略名称</label><input type="text" id="wsAcStratName" value="' + esc(draft.name || '') + '" placeholder="如：我的高净值养老策略" /></div>',
+          '<div class="ws-ac-strat-field"><label>策略说明</label><input type="text" id="wsAcStratDesc" value="' + esc(draft.description || '') + '" placeholder="适用客群与配置思路" /></div>',
+        '</div>',
+        '<div id="wsAcStratRulesWrap">' + rulesHtml + '</div>',
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">',
+          '<button type="button" id="wsAcAddRuleBtn" class="ws-ac-btn ws-ac-btn-ghost">+ 添加规则</button>',
+          '<button type="button" id="wsAcSaveStratBtn" class="ws-ac-btn ws-ac-btn-primary">保存并启用此策略</button>',
+          '<button type="button" id="wsAcCopyDraftCodeBtn" class="ws-ac-btn ws-ac-btn-ghost">复制分享代码</button>',
+          '<button type="button" id="wsAcPublishHallBtn" class="ws-ac-btn ws-ac-btn-ghost">发布到策略大厅</button>',
+        '</div>',
+      '</div>',
+      '<div class="ws-ac-card">',
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">',
+          '<div class="ws-ac-card-title" style="margin:0;">策略大厅（官方精选 & 顾问分享）</div>',
+          '<div style="display:flex;gap:6px;">',
+            '<input type="text" id="wsAcHallSearchInput" value="' + esc(uiState.strategyHallQuery || '') + '" placeholder="搜索策略/代码/标签..." style="border:1px solid #cbd5e1;border-radius:8px;padding:5px 9px;font-size:12px;" />',
+            '<button type="button" id="wsAcHallRefreshBtn" class="ws-ac-btn ws-ac-btn-ghost">刷新大厅</button>',
+          '</div>',
+        '</div>',
+        '<div class="ws-ac-strat-hall-grid">' + hallCardsHtml + '</div>',
+      '</div>'
+    ].join('');
+  }
+
   function renderView() {
     if (typeof document === 'undefined' || !uiState.open) return;
     var rootEl = getViewRoot();
@@ -1551,12 +1719,15 @@
     var tabs = [
       { id: 'profile', label: '用户信息' },
       { id: 'subscription', label: '订阅&付费方案' },
-      { id: 'activities', label: '积分与活动' }
+      { id: 'activities', label: '积分与活动' },
+      { id: 'strategy', label: '策略大厅' }
     ];
 
     var bodyHtml = '';
     if (uiState.activeTab === 'profile') {
       bodyHtml = renderQuotaOrExpiryBanner(snap) + renderProfileTab(snap);
+    } else if (uiState.activeTab === 'strategy') {
+      bodyHtml = renderStrategyHallTab(snap);
     } else if (!snap || !snap.user) {
       bodyHtml = renderTabSyncPendingHtml(uiState.activeTab);
     } else if (uiState.activeTab === 'subscription') {
@@ -2178,6 +2349,258 @@
         }
       });
     });
+
+    if (uiState.activeTab === 'strategy') {
+      bindStrategyHallEvents(overlay);
+    }
+  }
+
+  function copyStrategyText(text, label) {
+    if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        toast((label || '策略代码') + '已复制到剪贴板', 'success');
+      }).catch(function () {
+        toast('复制成功：' + String(text).slice(0, 32), 'info');
+      });
+    } else {
+      toast('已生成策略代码：' + String(text).slice(0, 32), 'info');
+    }
+  }
+
+  function collectDraftFromOverlay(overlay) {
+    var draft = ensureStrategyDraft();
+    var nameInp = overlay.querySelector('#wsAcStratName');
+    var descInp = overlay.querySelector('#wsAcStratDesc');
+    if (nameInp) draft.name = String(nameInp.value || '').trim() || '我的推荐策略';
+    if (descInp) draft.description = String(descInp.value || '').trim();
+    var rows = overlay.querySelectorAll('.ws-ac-strat-row');
+    var nextRules = [];
+    rows.forEach(function (row) {
+      var val = function (sel) {
+        var el = row.querySelector(sel);
+        return el ? String(el.value || '').trim() : '';
+      };
+      nextRules.push({
+        demand: val('.js-ac-r-demand') || 'pension',
+        minAge: Number(val('.js-ac-r-minage') || 0),
+        maxAge: Number(val('.js-ac-r-maxage') || 105),
+        minBudget: Number(val('.js-ac-r-minbudget') || 0),
+        maxBudget: Number(val('.js-ac-r-maxbudget') || 0),
+        productName: val('.js-ac-r-pname'),
+        productCode: val('.js-ac-r-pcode'),
+        paymentPeriod: val('.js-ac-r-pay'),
+        payoutAge: val('.js-ac-r-payout') ? Number(val('.js-ac-r-payout')) : null,
+        coveragePeriod: val('.js-ac-r-cov'),
+        amountMode: val('.js-ac-r-mode') || 'premium',
+        amountValue: Number(val('.js-ac-r-amt') || 0),
+        riders: val('.js-ac-r-riders').split(/[,，、]+/).map(function (x) { return x.trim(); }).filter(Boolean),
+        reason: val('.js-ac-r-reason')
+      });
+    });
+    draft.rules = nextRules;
+    return draft;
+  }
+
+  function bindStrategyHallEvents(overlay) {
+    var ai = getAiClient();
+    if (!ai) return;
+
+    var copyActiveBtn = overlay.querySelector('#wsAcCopyActiveStratBtn');
+    if (copyActiveBtn) {
+      copyActiveBtn.onclick = function () {
+        var act = ai.getActiveStrategy();
+        var code = (act.shareCode && /^WS-/.test(act.shareCode)) ? act.shareCode : ai.encodeStrategyCode(act);
+        copyStrategyText(code, '当前策略代码');
+      };
+    }
+
+    var syncCloudBtn = overlay.querySelector('#wsAcSyncCloudStratBtn');
+    if (syncCloudBtn) {
+      syncCloudBtn.onclick = function () {
+        syncCloudBtn.disabled = true;
+        ai.fetchAiConfig(true).then(function () {
+          var cloud = ai.resetActiveStrategyToCloud();
+          uiState.strategyDraft = JSON.parse(JSON.stringify(cloud));
+          toast('已从 Cloudflare 同步最新推荐偏好', 'success');
+          renderView();
+        }).catch(function (err) {
+          syncCloudBtn.disabled = false;
+          toast((err && err.message) || '同步失败（请先登录）', 'error');
+        });
+      };
+    }
+
+    var resetBtn = overlay.querySelector('#wsAcResetStratBtn');
+    if (resetBtn) {
+      resetBtn.onclick = function () {
+        var def = ai.resetActiveStrategyToCloud();
+        uiState.strategyDraft = JSON.parse(JSON.stringify(def));
+        toast('已恢复默认推荐策略', 'info');
+        renderView();
+      };
+    }
+
+    var importBtn = overlay.querySelector('#wsAcImportCodeBtn');
+    if (importBtn) {
+      importBtn.onclick = function () {
+        var inp = overlay.querySelector('#wsAcImportCodeInput');
+        var code = inp ? String(inp.value || '').trim() : '';
+        if (!code) {
+          toast('请输入策略代码', 'info');
+          return;
+        }
+        importBtn.disabled = true;
+        ai.fetchStrategyByCode(code).then(function (strat) {
+          ai.saveActiveStrategy(strat);
+          if (strat.shareCode || strat.id) ai.markStrategyUsed(strat.shareCode || strat.id);
+          uiState.strategyDraft = JSON.parse(JSON.stringify(strat));
+          toast('已导入并启用策略：' + strat.name, 'success');
+          renderView();
+        }).catch(function (err) {
+          importBtn.disabled = false;
+          toast((err && err.message) || '导入策略失败', 'error');
+        });
+      };
+    }
+
+    var addRuleBtn = overlay.querySelector('#wsAcAddRuleBtn');
+    if (addRuleBtn) {
+      addRuleBtn.onclick = function () {
+        var draft = collectDraftFromOverlay(overlay);
+        draft.rules.push({
+          demand: 'critical_illness',
+          minAge: 18,
+          maxAge: 55,
+          minBudget: 0,
+          maxBudget: 0,
+          productName: '友如意重疾保障计划',
+          productCode: '',
+          amountMode: 'coverage',
+          amountValue: 500000,
+          paymentPeriod: '20年',
+          coveragePeriod: '终身',
+          payoutAge: null,
+          riders: ['恶性肿瘤多次赔'],
+          reason: ''
+        });
+        renderView();
+      };
+    }
+
+    overlay.querySelectorAll('.js-ac-del-rule').forEach(function (btn) {
+      btn.onclick = function () {
+        var draft = collectDraftFromOverlay(overlay);
+        var idx = Number(btn.getAttribute('data-idx'));
+        if (draft.rules.length <= 1) {
+          toast('至少保留 1 条规则', 'info');
+          return;
+        }
+        draft.rules.splice(idx, 1);
+        renderView();
+      };
+    });
+
+    var saveStratBtn = overlay.querySelector('#wsAcSaveStratBtn');
+    if (saveStratBtn) {
+      saveStratBtn.onclick = function () {
+        var draft = collectDraftFromOverlay(overlay);
+        draft.source = 'custom';
+        ai.saveMyStrategy(draft);
+        ai.saveActiveStrategy(draft);
+        toast('已保存并启用端侧推荐策略：' + draft.name, 'success');
+        renderView();
+      };
+    }
+
+    var copyDraftBtn = overlay.querySelector('#wsAcCopyDraftCodeBtn');
+    if (copyDraftBtn) {
+      copyDraftBtn.onclick = function () {
+        var draft = collectDraftFromOverlay(overlay);
+        var code = ai.encodeStrategyCode(draft);
+        copyStrategyText(code, '离线分享策略码');
+      };
+    }
+
+    var publishBtn = overlay.querySelector('#wsAcPublishHallBtn');
+    if (publishBtn) {
+      publishBtn.onclick = function () {
+        var draft = collectDraftFromOverlay(overlay);
+        publishBtn.disabled = true;
+        ai.publishStrategyToHall(draft).then(function (published) {
+          ai.saveActiveStrategy(published);
+          uiState.strategyDraft = JSON.parse(JSON.stringify(published));
+          copyStrategyText(published.shareCode, '策略短码 ' + published.shareCode);
+          return ai.fetchStrategyHall(uiState.strategyHallQuery);
+        }).then(function (list) {
+          uiState.strategyHallList = list;
+          renderView();
+        }).catch(function (err) {
+          publishBtn.disabled = false;
+          toast((err && err.message) || '发布失败（可点击「复制分享代码」离线分享）', 'error');
+        });
+      };
+    }
+
+    var refreshHallBtn = overlay.querySelector('#wsAcHallRefreshBtn');
+    if (refreshHallBtn) {
+      refreshHallBtn.onclick = function () {
+        var qInp = overlay.querySelector('#wsAcHallSearchInput');
+        uiState.strategyHallQuery = qInp ? String(qInp.value || '').trim() : '';
+        refreshHallBtn.disabled = true;
+        ai.fetchStrategyHall(uiState.strategyHallQuery).then(function (list) {
+          uiState.strategyHallList = list;
+          renderView();
+        }).catch(function () {
+          refreshHallBtn.disabled = false;
+        });
+      };
+    }
+
+    overlay.querySelectorAll('.js-ac-hall-load').forEach(function (btn) {
+      btn.onclick = function () {
+        var idx = Number(btn.getAttribute('data-hall-idx'));
+        var list = Array.isArray(uiState.strategyHallList) && uiState.strategyHallList.length > 0
+          ? uiState.strategyHallList
+          : [ai.getBuiltinDefaultStrategy()];
+        var st = list[idx];
+        if (!st) return;
+        var loaded = Object.assign({}, st, { source: 'hall' });
+        ai.saveActiveStrategy(loaded);
+        ai.markStrategyUsed(st.shareCode || st.id);
+        uiState.strategyDraft = JSON.parse(JSON.stringify(loaded));
+        toast('已加载并启用大厅策略：' + st.name, 'success');
+        renderView();
+      };
+    });
+
+    overlay.querySelectorAll('.js-ac-hall-copy').forEach(function (btn) {
+      btn.onclick = function () {
+        var idx = Number(btn.getAttribute('data-hall-idx'));
+        var list = Array.isArray(uiState.strategyHallList) && uiState.strategyHallList.length > 0
+          ? uiState.strategyHallList
+          : [ai.getBuiltinDefaultStrategy()];
+        var st = list[idx];
+        if (!st) return;
+        var code = st.shareCode || ai.encodeStrategyCode(st);
+        copyStrategyText(code, '策略代码 ' + code);
+      };
+    });
+
+    overlay.querySelectorAll('.js-ac-hall-del').forEach(function (btn) {
+      btn.onclick = function () {
+        var id = btn.getAttribute('data-hall-id');
+        if (!id) return;
+        ai.deleteSharedStrategyFromHall(id).then(function () {
+          toast('已删除大厅策略', 'info');
+          return ai.fetchStrategyHall(uiState.strategyHallQuery);
+        }).then(function (list) {
+          uiState.strategyHallList = list;
+          renderView();
+        }).catch(function (err) {
+          toast((err && err.message) || '删除失败', 'error');
+        });
+      };
+    });
   }
 
   function syncUrlTabParam(tabId) {
@@ -2558,7 +2981,8 @@
     close: close,
     buildAccountPageUrl: buildAccountPageUrl,
     _renderHomeMembershipBanner: renderHomeMembershipBanner,
-    _refreshLeftRailAccountTab: refreshLeftRailAccountTab
+    _refreshLeftRailAccountTab: refreshLeftRailAccountTab,
+    _renderStrategyHallTab: renderStrategyHallTab
   };
 
   if (typeof root !== 'undefined') {

@@ -1228,6 +1228,9 @@
     var sampleChips = SAMPLES.map(function (s, idx) {
       return '<button type="button" class="ws-ai-sample-chip" data-sample-idx="' + idx + '">' + esc(s.label) + '</button>';
     }).join('');
+    var client = getAiClient();
+    var activeStrat = (client && typeof client.getActiveStrategy === 'function') ? client.getActiveStrategy() : null;
+    var stratName = (activeStrat && activeStrat.name) ? activeStrat.name : '个人养老金利享年年20年65-85';
 
     card.innerHTML = [
       '<div class="ws-ai-card-head">',
@@ -1235,12 +1238,13 @@
           '<span class="ws-ai-spark">AI</span>',
           '<div>',
             '<h3>AI 智能创建助手</h3>',
-            '<p>输入投保人/被保人信息、保费/保额与产品需求，点击智能创建即自动填表与高亮推荐</p>',
+            '<p>输入投保人/被保人信息、保费/保额与产品需求，点击智能创建即自动填表 · 当前策略：' + esc(stratName) + '</p>',
           '</div>',
         '</div>',
         '<div class="ws-ai-card-badges">',
           '<span class="ws-ai-privacy-pill" title="姓名与电话仅留本地填表，不上传云端">🔒 本地脱敏</span>',
           '<span id="wsAiQuotaBadge" class="ws-ai-quota-pill">已开启隐私脱敏</span>',
+          '<button type="button" id="wsAiStrategyHallBtn" class="ws-ai-history-btn">策略大厅</button>',
           '<button type="button" id="wsAiRecordsBtn" class="ws-ai-history-btn">迭代记录</button>',
           '<button type="button" id="wsAiHistoryBtn" class="ws-ai-history-btn">最近方案</button>',
         '</div>',
@@ -1296,6 +1300,13 @@
     if (historyBtn) historyBtn.addEventListener('click', openHistoryPopover);
     var recordsBtn = card.querySelector('#wsAiRecordsBtn');
     if (recordsBtn) recordsBtn.addEventListener('click', openRecordsModal);
+    var stratHallBtn = card.querySelector('#wsAiStrategyHallBtn');
+    if (stratHallBtn) {
+      stratHallBtn.addEventListener('click', function () {
+        var ac = getAccountCenter();
+        if (ac && typeof ac.open === 'function') ac.open('strategy');
+      });
+    }
 
     updateHomeQuotaBadge();
     updateHomeRecordsCount();
@@ -1682,6 +1693,10 @@
 
       bodyHtml = [
         occAssistHtml,
+        '<div class="ws-ai-drawer-card">',
+          '<div class="ws-ai-drawer-card-head"><span>推荐策略</span><button type="button" id="wsAiDrawerStratHallBtn" class="ws-ai-link-btn">打开策略大厅 ›</button></div>',
+          '<div class="ws-ai-muted">' + esc((client && typeof client.getActiveStrategy === 'function' && client.getActiveStrategy().name) || '默认策略') + '</div>',
+        '</div>',
         (plan.rawInput ? '<div class="ws-ai-drawer-quote">“' + esc(plan.rawInput) + '”</div>' : ''),
         '<div class="ws-ai-drawer-card">',
           '<div class="ws-ai-drawer-card-head"><span>客户画像</span><button type="button" id="wsAiDrawerEditPlanBtn" class="ws-ai-link-btn">微调方案</button></div>',
@@ -1765,6 +1780,13 @@
     if (uiState.drawerTab === 'assist') {
       if (uiState.page === 'step-customer') {
         bindOccupationAssistantEvents(drawer, client);
+      }
+      var drawerStratBtn = drawer.querySelector('#wsAiDrawerStratHallBtn');
+      if (drawerStratBtn) {
+        drawerStratBtn.onclick = function () {
+          var ac = getAccountCenter();
+          if (ac && typeof ac.open === 'function') ac.open('strategy');
+        };
       }
       if (plan) {
         var editBtn = drawer.querySelector('#wsAiDrawerEditPlanBtn');

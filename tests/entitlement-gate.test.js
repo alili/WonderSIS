@@ -1149,7 +1149,7 @@ test('AccountCenter shows inline & toast feedback on profile save, merges subscr
     // 2. 订阅&付费方案独立页面：展示普通/精英/销冠三级权益对比表、月付/年付切换及合并后的团队补充包购买
     AccountCenter.open('subscription');
     await new Promise(r => setTimeout(r, 20));
-    assert.equal(modal.querySelectorAll('.ws-ac-tab').length, 3, 'tabs must be 3 standalone sections');
+    assert.equal(modal.querySelectorAll('.ws-ac-tab').length, 4, 'tabs must be 4 standalone sections including 策略大厅');
     assert.ok(modal.innerHTML.includes('订阅&付费方案'), 'subscription tab label must be 订阅&付费方案');
     assert.ok(modal.innerHTML.includes('wsAcTierComparisonBlock') && modal.innerHTML.includes('普通 / 精英 / 销冠 三级权益对比'), 'subscription tab must render 3-tier comparison table');
     assert.ok(modal.innerHTML.includes('仅看收藏') && modal.innerHTML.includes('wsAcSubscriptionBlock'), 'comparison must include favorites gate and subscription block');

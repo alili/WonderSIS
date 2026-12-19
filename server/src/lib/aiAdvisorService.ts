@@ -619,14 +619,14 @@ const BUILTIN_DEFAULT_PRODUCTS: AiProductRecord[] = [
     defaultAmount: 12000,
     planTiers: ['个人养老金税优计划'],
     paymentPeriods: ['6年', '8年', '10年', '12年', '15年', '18年', '20年'],
-    defaultPaymentPeriod: '10年',
+    defaultPaymentPeriod: '20年',
     defaultRiders: [],
     availableRiders: [],
-    coveragePeriods: ['至70周岁'],
-    defaultCoveragePeriod: '至70周岁',
+    coveragePeriods: ['至85周岁', '至70周岁', '至80周岁', '终身'],
+    defaultCoveragePeriod: '至85周岁',
     payoutAges: [55, 60, 65],
-    defaultPayoutAge: 60,
-    calcRuleNote: '输入年交保费（preniumEnable=Y，个人养老金默认12,000元上限），系统反算基本保额。',
+    defaultPayoutAge: 65,
+    calcRuleNote: '输入年交保费（preniumEnable=Y，个人养老金默认12,000元上限，优先20年交、65周岁起领至85周岁），系统反算基本保额。',
     featureSummary: '国家个人养老金税优产品（G_PPB），每年最高抵税额度12,000元，适合18-60岁工薪阶层。',
     sortOrder: 50,
     active: true,
@@ -794,12 +794,12 @@ const BUILTIN_DEFAULT_RULES: AiStrategyRuleRecord[] = [
   },
   {
     id: 'rule_tax_pension',
-    name: '个税抵扣个人养老金策略',
+    name: '个税抵扣个人养老金策略（利享年年20年65-85）',
     category: 'pension',
     priority: 40,
-    conditions: { minAge: 18, maxAge: 58, minBudget: 0, maxBudget: 0, goals: ['tax_saving'], hasSocialSecurity: 'any' },
-    recommendations: [{ productId: 'prod_pension_tax', planTier: '个人养老金税优计划', amountMode: 'premium', amountValue: 12000, paymentPeriod: '10年', coveragePeriod: '终身', payoutAge: 60, riders: [], reasonTemplate: '利用个人养老金每年12,000元税优上限进行节税与补充养老储备' }],
-    guidanceNote: '提到节税、抵税、个人养老金时推荐优享未来，默认年交12,000元。',
+    conditions: { minAge: 18, maxAge: 60, minBudget: 0, maxBudget: 0, goals: ['tax_saving'], hasSocialSecurity: 'any' },
+    recommendations: [{ productId: 'prod_pension_tax', planTier: '个人养老金税优计划', amountMode: 'premium', amountValue: 12000, paymentPeriod: '20年', coveragePeriod: '至85周岁', payoutAge: 65, riders: [], reasonTemplate: '个人养老金优先配置利享年年，20年交、65周岁起领至85周岁，兼顾每年12,000元个税抵扣与稳健养老现金流' }],
+    guidanceNote: '提到节税、抵税、个人养老金时优先推荐利享年年，默认20年交、65岁起领至85周岁、年交12,000元。',
     active: true,
     createdAt: 1700000000000,
     updatedAt: 1700000000000,
@@ -1982,18 +1982,454 @@ function normalizeLlmOutput(
   };
 }
 
+export interface ClientStrategyRuleInput {
+  demand?: string;
+  minAge?: number;
+  maxAge?: number;
+  minBudget?: number;
+  maxBudget?: number;
+  productId?: string;
+  productName?: string;
+  productCode?: string;
+  planTier?: string;
+  amountMode?: AiAmountMode;
+  amountValue?: number;
+  paymentPeriod?: string;
+  coveragePeriod?: string;
+  payoutAge?: number | null;
+  riders?: string[];
+  reason?: string;
+}
+
+export interface SharedStrategyRecord {
+  id: string;
+  shareCode: string;
+  name: string;
+  description: string;
+  authorUserId: string;
+  authorName: string;
+  tags: string[];
+  rules: ClientStrategyRuleInput[];
+  isOfficial: boolean;
+  isPublic: boolean;
+  useCount: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+const BUILTIN_SHARED_STRATEGIES: SharedStrategyRecord[] = [
+  {
+    id: 'strat_official_pension20',
+    shareCode: 'WS-PENSION20',
+    name: '个人养老金 · 利享年年20年65-85首选',
+    description: '针对18-60岁个税抵扣与退休现金流需求，优先推荐友邦利享年年2026，20年交、65周岁起领至85周岁、年交12,000元。',
+    authorUserId: '',
+    authorName: 'WonderSIS 官方',
+    tags: ['个人养老金', '利享年年', '20年交', '65-85'],
+    rules: [
+      {
+        demand: 'pension',
+        minAge: 18,
+        maxAge: 60,
+        minBudget: 0,
+        maxBudget: 0,
+        productId: 'prod_pension_tax',
+        productName: '友邦利享年年2026（个人养老金）',
+        productCode: 'G_PPB',
+        planTier: '个人养老金税优计划',
+        amountMode: 'premium',
+        amountValue: 12000,
+        paymentPeriod: '20年',
+        coveragePeriod: '至85周岁',
+        payoutAge: 65,
+        riders: [],
+        reason: '个人养老金优先配置利享年年，20年交、65周岁起领至85周岁，兼顾每年12,000元税优上限',
+      },
+    ],
+    isOfficial: true,
+    isPublic: true,
+    useCount: 128,
+    createdAt: 1766100000000,
+    updatedAt: 1766100000000,
+  },
+  {
+    id: 'strat_official_family_core',
+    shareCode: 'WS-FAMILY01',
+    name: '年轻家庭高性价比保障',
+    description: '适合20-45岁、年预算2万元以内人群：百万医疗兜底大额住院 + 友如意重疾50万20年交。',
+    authorUserId: '',
+    authorName: 'WonderSIS 官方',
+    tags: ['百万医疗', '重疾', '中低预算'],
+    rules: [
+      {
+        demand: 'medical',
+        minAge: 0,
+        maxAge: 60,
+        minBudget: 0,
+        maxBudget: 20000,
+        productId: 'prod_med_value',
+        productName: '智选康惠/惠享百万医疗',
+        productCode: '',
+        amountMode: 'plan',
+        amountValue: 4000000,
+        paymentPeriod: '1年',
+        coveragePeriod: '1年',
+        payoutAge: null,
+        riders: [],
+        reason: '预算2万元以内优先高性价比百万医疗兜底住院风险',
+      },
+      {
+        demand: 'critical_illness',
+        minAge: 18,
+        maxAge: 45,
+        minBudget: 0,
+        maxBudget: 20000,
+        productId: 'prod_ci_core',
+        productName: '友如意重疾保障计划',
+        productCode: '',
+        amountMode: 'coverage',
+        amountValue: 500000,
+        paymentPeriod: '20年',
+        coveragePeriod: '终身',
+        payoutAge: null,
+        riders: ['恶性肿瘤多次赔'],
+        reason: '核心收入补偿50万保额，20年交平衡保费压力',
+      },
+    ],
+    isOfficial: true,
+    isPublic: true,
+    useCount: 96,
+    createdAt: 1766100000000,
+    updatedAt: 1766100000000,
+  },
+  {
+    id: 'strat_official_highend_retire',
+    shareCode: 'WS-HIGHEND1',
+    name: '中高预算特需医疗 + 养老双配置',
+    description: '适合30-60岁、年预算3万元以上家庭：传世无忧特需医疗 + 个人养老金利享年年（20年交65-85）。',
+    authorUserId: '',
+    authorName: 'WonderSIS 官方',
+    tags: ['高端医疗', '个人养老金', '中高预算'],
+    rules: [
+      {
+        demand: 'medical',
+        minAge: 0,
+        maxAge: 65,
+        minBudget: 30000,
+        maxBudget: 0,
+        productId: 'prod_med_highend',
+        productName: '传世无忧高端医疗',
+        productCode: '',
+        amountMode: 'plan',
+        amountValue: 8000000,
+        paymentPeriod: '1年',
+        coveragePeriod: '1年',
+        payoutAge: null,
+        riders: [],
+        reason: '中高预算配置公立特需/国际部直付医疗',
+      },
+      {
+        demand: 'pension',
+        minAge: 18,
+        maxAge: 60,
+        minBudget: 12000,
+        maxBudget: 0,
+        productId: 'prod_pension_tax',
+        productName: '友邦利享年年2026（个人养老金）',
+        productCode: 'G_PPB',
+        amountMode: 'premium',
+        amountValue: 12000,
+        paymentPeriod: '20年',
+        coveragePeriod: '至85周岁',
+        payoutAge: 65,
+        riders: [],
+        reason: '优先用足每年12,000元个人养老金税优额度（20年交65-85）',
+      },
+    ],
+    isOfficial: true,
+    isPublic: true,
+    useCount: 74,
+    createdAt: 1766100000000,
+    updatedAt: 1766100000000,
+  },
+];
+
+function mapSharedStrategyRow(row: Record<string, unknown>): SharedStrategyRecord {
+  return {
+    id: String(row.id || ''),
+    shareCode: String(row.share_code || ''),
+    name: String(row.name || ''),
+    description: String(row.description || ''),
+    authorUserId: String(row.author_user_id || ''),
+    authorName: String(row.author_name || '顾问分享'),
+    tags: safeJsonParse<string[]>(row.tags_json, []),
+    rules: safeJsonParse<ClientStrategyRuleInput[]>(row.rules_json, []),
+    isOfficial: Number(row.is_official || 0) === 1,
+    isPublic: Number(row.is_public ?? 1) === 1,
+    useCount: Number(row.use_count || 0),
+    createdAt: Number(row.created_at || 0),
+    updatedAt: Number(row.updated_at || 0),
+  };
+}
+
+function generateShareCode(): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let out = 'WS-';
+  for (let i = 0; i < 6; i++) {
+    out += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return out;
+}
+
+export async function listSharedStrategies(
+  db: D1Database,
+  opts: { query?: string; onlyPublic?: boolean; authorUserId?: string } = {}
+): Promise<SharedStrategyRecord[]> {
+  const q = String(opts.query || '').trim().toLowerCase();
+  const { results } = await db
+    .prepare('SELECT * FROM ai_shared_strategies ORDER BY is_official DESC, use_count DESC, updated_at DESC LIMIT 100')
+    .all<Record<string, unknown>>()
+    .catch(() => ({ results: [] }));
+  let list = (results || []).map(mapSharedStrategyRow);
+  if (list.length === 0) {
+    list = BUILTIN_SHARED_STRATEGIES.slice();
+  }
+  if (opts.onlyPublic !== false) {
+    list = list.filter((s) => s.isPublic || (opts.authorUserId && s.authorUserId === opts.authorUserId));
+  }
+  if (q) {
+    list = list.filter((s) => {
+      const hay = `${s.name} ${s.description} ${s.shareCode} ${s.authorName} ${s.tags.join(' ')}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }
+  return list;
+}
+
+export async function getSharedStrategyByCode(db: D1Database, code: string): Promise<SharedStrategyRecord | null> {
+  const clean = String(code || '').trim().toUpperCase();
+  if (!clean) return null;
+  const row = await db
+    .prepare('SELECT * FROM ai_shared_strategies WHERE UPPER(share_code) = ? OR id = ?')
+    .bind(clean, String(code || '').trim())
+    .first<Record<string, unknown>>()
+    .catch(() => null);
+  if (row) return mapSharedStrategyRow(row);
+  return BUILTIN_SHARED_STRATEGIES.find((s) => s.shareCode.toUpperCase() === clean || s.id === code) || null;
+}
+
+export async function createSharedStrategy(
+  db: D1Database,
+  userId: string,
+  authorName: string,
+  payload: { name?: string; description?: string; tags?: string[]; rules?: ClientStrategyRuleInput[]; isPublic?: boolean }
+): Promise<SharedStrategyRecord> {
+  const name = String(payload?.name || '').trim();
+  if (!name) throw new Error('策略名称不能为空');
+  const rawRules = Array.isArray(payload?.rules) ? payload.rules : [];
+  if (rawRules.length === 0) throw new Error('请至少配置 1 条推荐规则');
+
+  const rules: ClientStrategyRuleInput[] = rawRules.slice(0, 20).map((r) => ({
+    demand: String(r.demand || 'pension').trim(),
+    minAge: clampInt(r.minAge, 0, 105, 0),
+    maxAge: clampInt(r.maxAge, 0, 105, 105),
+    minBudget: Math.max(0, Number(r.minBudget || 0)),
+    maxBudget: Math.max(0, Number(r.maxBudget || 0)),
+    productId: String(r.productId || '').trim(),
+    productName: String(r.productName || '').trim(),
+    productCode: String(r.productCode || '').trim(),
+    planTier: String(r.planTier || '').trim(),
+    amountMode: r.amountMode === 'premium' || r.amountMode === 'plan' || r.amountMode === 'unit' ? r.amountMode : 'coverage',
+    amountValue: Math.max(0, Number(r.amountValue || 0)),
+    paymentPeriod: String(r.paymentPeriod || '').trim(),
+    coveragePeriod: String(r.coveragePeriod || '').trim(),
+    payoutAge: r.payoutAge !== null && r.payoutAge !== undefined && r.payoutAge !== ('' as unknown) ? Number(r.payoutAge) : null,
+    riders: normalizeStringArray(r.riders),
+    reason: String(r.reason || '').trim(),
+  }));
+
+  const tags = normalizeStringArray(payload?.tags).slice(0, 8);
+  const now = Date.now();
+  const id = generateId('strat');
+  const shareCode = generateShareCode();
+  const desc = String(payload?.description || '').trim();
+  const isPublic = payload?.isPublic === false ? 0 : 1;
+
+  await db
+    .prepare(
+      `INSERT INTO ai_shared_strategies (
+        id, share_code, name, description, author_user_id, author_name,
+        tags_json, rules_json, is_official, is_public, use_count, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 1, ?, ?)`
+    )
+    .bind(
+      id,
+      shareCode,
+      name.slice(0, 60),
+      desc.slice(0, 240),
+      userId,
+      (authorName || '顾问分享').slice(0, 40),
+      JSON.stringify(tags),
+      JSON.stringify(rules),
+      isPublic,
+      now,
+      now
+    )
+    .run();
+
+  return {
+    id,
+    shareCode,
+    name: name.slice(0, 60),
+    description: desc.slice(0, 240),
+    authorUserId: userId,
+    authorName: (authorName || '顾问分享').slice(0, 40),
+    tags,
+    rules,
+    isOfficial: false,
+    isPublic: isPublic === 1,
+    useCount: 1,
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+export async function incrementSharedStrategyUse(db: D1Database, idOrCode: string): Promise<void> {
+  const clean = String(idOrCode || '').trim();
+  if (!clean) return;
+  await db
+    .prepare('UPDATE ai_shared_strategies SET use_count = use_count + 1, updated_at = ? WHERE id = ? OR UPPER(share_code) = ?')
+    .bind(Date.now(), clean, clean.toUpperCase())
+    .run()
+    .catch(() => {});
+}
+
+export async function deleteSharedStrategy(db: D1Database, id: string, userId: string): Promise<boolean> {
+  const res = await db
+    .prepare('DELETE FROM ai_shared_strategies WHERE id = ? AND author_user_id = ? AND is_official = 0')
+    .bind(id, userId)
+    .run();
+  return Boolean(res.meta?.changes && res.meta.changes > 0);
+}
+
+function mapDemandToGoals(demand: string): string[] {
+  const d = String(demand || '').toLowerCase();
+  if (d === 'pension') return ['tax_saving', 'pension'];
+  if (d === 'critical_illness') return ['critical_illness'];
+  if (d === 'medical') return ['medical'];
+  if (d === 'annuity') return ['annuity'];
+  if (d === 'whole_life') return ['whole_life', 'education', 'savings', 'legacy'];
+  return d ? [d] : [];
+}
+
+function convertClientRulesToStrategyRules(
+  customStrategy: { name?: string; rules?: ClientStrategyRuleInput[] } | undefined,
+  baseProducts: AiProductRecord[]
+): { customRules: AiStrategyRuleRecord[]; extraProducts: AiProductRecord[] } {
+  const rawRules = customStrategy && Array.isArray(customStrategy.rules) ? customStrategy.rules : [];
+  const customRules: AiStrategyRuleRecord[] = [];
+  const extraProducts: AiProductRecord[] = [];
+
+  rawRules.forEach((cr, idx) => {
+    if (!cr || (!cr.productName && !cr.productCode && !cr.productId)) return;
+    let prod = baseProducts.find(
+      (p) =>
+        (cr.productId && p.id === cr.productId) ||
+        (cr.productCode && p.productCode && p.productCode.toUpperCase() === cr.productCode.toUpperCase()) ||
+        (cr.productName && p.name.includes(cr.productName))
+    );
+    if (!prod) {
+      const customPid = `custom_prod_${idx}_${Date.now()}`;
+      const cat = (['medical', 'critical_illness', 'annuity', 'whole_life', 'pension', 'accident', 'term_life'].includes(
+        String(cr.demand || '')
+      )
+        ? cr.demand
+        : 'pension') as AiProductCategory;
+      prod = {
+        id: customPid,
+        name: String(cr.productName || cr.productCode || '自定义推荐产品'),
+        productCode: String(cr.productCode || ''),
+        category: cat,
+        matchKeywords: [String(cr.productName || ''), String(cr.productCode || '')].filter(Boolean),
+        tags: [cat],
+        minAge: Number(cr.minAge ?? 0),
+        maxAge: Number(cr.maxAge ?? 105),
+        minBudget: Number(cr.minBudget ?? 0),
+        maxBudget: Number(cr.maxBudget ?? 0),
+        amountMode: cr.amountMode || 'premium',
+        defaultAmount: Number(cr.amountValue || 12000),
+        planTiers: cr.planTier ? [cr.planTier] : [],
+        paymentPeriods: cr.paymentPeriod ? [cr.paymentPeriod] : ['20年'],
+        defaultPaymentPeriod: cr.paymentPeriod || '20年',
+        defaultRiders: Array.isArray(cr.riders) ? cr.riders : [],
+        availableRiders: [],
+        coveragePeriods: cr.coveragePeriod ? [cr.coveragePeriod] : ['至85周岁'],
+        defaultCoveragePeriod: cr.coveragePeriod || '至85周岁',
+        payoutAges: cr.payoutAge ? [Number(cr.payoutAge)] : [],
+        defaultPayoutAge: cr.payoutAge ? Number(cr.payoutAge) : null,
+        calcRuleNote: '',
+        featureSummary: cr.reason || '',
+        sortOrder: -100 + idx,
+        active: true,
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      };
+      extraProducts.push(prod);
+    }
+
+    const goals = mapDemandToGoals(cr.demand || prod.category);
+    customRules.push({
+      id: `client_rule_${idx}`,
+      name: `${customStrategy?.name || '端侧策略'} #${idx + 1}`,
+      category: prod.category,
+      priority: -100 + idx,
+      conditions: {
+        minAge: cr.minAge ?? 0,
+        maxAge: cr.maxAge ?? 105,
+        minBudget: cr.minBudget ?? 0,
+        maxBudget: cr.maxBudget ?? 0,
+        goals,
+        hasSocialSecurity: 'any',
+      },
+      recommendations: [
+        {
+          productId: prod.id,
+          planTier: cr.planTier || prod.planTiers[0] || '',
+          amountMode: cr.amountMode || prod.amountMode,
+          amountValue: Number(cr.amountValue || prod.defaultAmount || 12000),
+          paymentPeriod: cr.paymentPeriod || prod.defaultPaymentPeriod,
+          coveragePeriod: cr.coveragePeriod || prod.defaultCoveragePeriod,
+          payoutAge: cr.payoutAge !== undefined ? cr.payoutAge : prod.defaultPayoutAge,
+          riders: Array.isArray(cr.riders) ? cr.riders : prod.defaultRiders,
+          reasonTemplate: cr.reason || `按顾问端侧策略优先配置 ${prod.name}`,
+        },
+      ],
+      guidanceNote: cr.reason || `端侧自定义策略：优先推荐 ${prod.name}`,
+      active: true,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    });
+  });
+
+  return { customRules, extraProducts };
+}
+
 export async function analyzeCustomerProfile(
   db: D1Database,
   env: Partial<AppEnv>,
   inputText: string,
-  opts: { mode?: 'auto' | 'rules_only'; fetchImpl?: typeof fetch } = {}
+  opts: { mode?: 'auto' | 'rules_only'; fetchImpl?: typeof fetch; customStrategy?: { name?: string; rules?: ClientStrategyRuleInput[] } } = {}
 ): Promise<AiAnalysisResult> {
   const start = Date.now();
-  const [settings, products, rules] = await Promise.all([
+  const [settings, baseProducts, baseRules] = await Promise.all([
     getAiSettings(db, env),
     listAiProducts(db, true),
     listAiStrategyRules(db, true),
   ]);
+
+  const { customRules, extraProducts } = convertClientRulesToStrategyRules(opts.customStrategy, baseProducts);
+  const products = [...extraProducts, ...baseProducts];
+  const rules = [...customRules, ...baseRules];
 
   const heuristicProfile = extractProfileByHeuristics(inputText);
   const { matchedRules, recommendations: ruleRecs } = evaluateStrategyRules(heuristicProfile, products, rules);

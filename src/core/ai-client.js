@@ -4,9 +4,22 @@
   var AUTOFILL_PLAN_KEY = 'ws_ai_autofill_plan_v1';
   var PLAN_HISTORY_KEY = 'ws_ai_plan_history_v1';
   var ITERATION_RECORDS_KEY = 'ws_ai_iteration_records_v1';
+  var CLOUD_STRATEGY_KEY = 'ws_ai_cloud_strategy_v1';
+  var ACTIVE_STRATEGY_KEY = 'ws_ai_active_strategy_v1';
+  var MY_STRATEGIES_KEY = 'ws_ai_my_strategies_v1';
   var MAX_ITERATION_RECORDS = 200;
   var AUTOFILL_TTL_MS = 60 * 60 * 1000;
   var CONFIG_CACHE_TTL_MS = 60 * 1000;
+
+  var STRATEGY_DEMANDS = [
+    { id: 'pension', label: '个人养老金（税优）' },
+    { id: 'medical', label: '医疗险（百万/高端）' },
+    { id: 'critical_illness', label: '重疾险' },
+    { id: 'annuity', label: '养老年金' },
+    { id: 'whole_life', label: '增额终身寿 / 教育储蓄' },
+    { id: 'accident', label: '意外险' },
+    { id: 'term_life', label: '定期寿险' }
+  ];
 
   var cachedConfig = null;
   var cachedConfigAt = 0;
@@ -137,6 +150,9 @@
       }
       cachedConfig = res.data;
       cachedConfigAt = Date.now();
+      if (Array.isArray(cachedConfig.strategyRules)) {
+        saveCloudStrategyFromConfig(cachedConfig);
+      }
       return cachedConfig;
     });
   }
@@ -488,23 +504,23 @@
       });
     }
 
-    if (/个人养老金|税优|抵税|优享未来|G_PPB/i.test(sanitized)) {
+    if (/利享年年|个人养老金|税优|抵税|优享未来|优享年年|G_PPB/i.test(sanitized)) {
       goals.push('pension');
       recs.push({
         productId: 'prod_pension_tax',
         productCode: 'G_PPB',
-        productName: '友邦优享未来个人养老金',
+        productName: '友邦利享年年2026（个人养老金）',
         category: 'pension',
-        matchKeywords: ['优享未来', '个人养老金', 'G_PPB'],
+        matchKeywords: ['利享年年', '友邦利享年年', '优享未来', '个人养老金', 'G_PPB'],
         planTier: '个人养老金税优计划',
         amountMode: 'premium',
         amountValue: 12000,
         estimatedAnnualPremium: 12000,
-        paymentPeriod: payPeriod || '10年',
-        coveragePeriod: '终身',
-        payoutAge: payoutAge || 60,
+        paymentPeriod: payPeriod || '20年',
+        coveragePeriod: '至85周岁',
+        payoutAge: payoutAge || 65,
         riders: [],
-        reason: '国家个人养老金税优产品，年缴费上限 12,000 元',
+        reason: '个人养老金优先配置利享年年（20年交、65周岁起领至85周岁），兼顾每年 12,000 元个税抵扣上限',
         matchedRuleName: '本地规则匹配'
       });
     } else if (/养老年金|养老金|养老|年金|友自在|自在未来/.test(sanitized)) {
@@ -575,6 +591,21 @@
     var appOcc = inferOccupationMeta(appAge, sanitized);
     var insOcc = relation === 'self' ? appOcc : inferOccupationMeta(insAge, sanitized);
 
+    var activeStrat = getActiveStrategy();
+    var matchedStratNames = [];
+    if (activeStrat && Array.isArray(activeStrat.rules) && activeStrat.rules.length > 0) {
+      var stratApplied = applyStrategyRulesToRecommendations(recs, {
+        age: insAge,
+        annualBudget: annualBudget,
+        goals: goals,
+        payPeriod: payPeriod,
+        payoutAge: payoutAge,
+        riders: riders
+      }, activeStrat);
+      recs = stratApplied.recommendations;
+      matchedStratNames = stratApplied.matchedNames;
+    }
+
     var serverLike = {
       engineMode: 'local_fallback',
       model: 'local-rules',
@@ -582,7 +613,9 @@
       summary: '已从描述中识别：' + (relation === 'self' ? '本人投保' : (relation === 'child' ? '为子女投保' : (relation === 'spouse' ? '为配偶投保' : '为父母投保'))) +
         '（被保人 ' + insAge + ' 岁' + (insGender === 'F' ? '女' : '男') + '），匹配 ' + recs.length + ' 款产品。',
       warnings: ['云端 AI 暂不可用，已自动切换本地规则解析'],
-      matchedRules: [{ id: 'local_fallback', name: '本地规则解析', category: 'combo', guidanceNote: '离线兜底解析' }],
+      matchedRules: matchedStratNames.length > 0
+        ? matchedStratNames.map(function (n, idx) { return { id: 'strat_' + idx, name: n, category: 'combo', guidanceNote: '' }; })
+        : [{ id: 'local_fallback', name: '本地规则解析', category: 'combo', guidanceNote: '离线兜底解析' }],
       customer: {
         relation: relation,
         relationCode: relationCode,
@@ -635,9 +668,18 @@
       return Promise.reject(new Error('账号客户端未就绪'));
     }
 
+    var activeStrat = getActiveStrategy();
+    var payloadBody = { text: prep.sanitizedText };
+    if (activeStrat && activeStrat.source !== 'builtin' && Array.isArray(activeStrat.rules) && activeStrat.rules.length > 0) {
+      payloadBody.customStrategy = {
+        name: activeStrat.name || '端侧策略',
+        rules: activeStrat.rules
+      };
+    }
+
     var ensure = typeof ac.ensureSession === 'function' ? ac.ensureSession().catch(function () { return null; }) : Promise.resolve(null);
     return ensure.then(function () {
-      return ac.apiRequest('POST', '/api/v1/ai/analyze', { text: prep.sanitizedText }, { timeoutMs: 45000 });
+      return ac.apiRequest('POST', '/api/v1/ai/analyze', payloadBody, { timeoutMs: 45000 });
     }).then(function (res) {
       if (!res || !res.ok || !res.data || res.data.ok === false) {
         var err = new Error((res && res.data && res.data.error) || 'AI 分析失败');
@@ -1273,10 +1315,419 @@
     return '\uFEFF' + rows.join('\n');
   }
 
+  // =========================================================================
+  // 端侧推荐策略、Cloudflare 下发缓存、策略代码编解码与策略大厅 API
+  // =========================================================================
+
+  function storageWriteDual(key, val) {
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage) {
+        if (val === null || val === undefined) localStorage.removeItem(key);
+        else localStorage.setItem(key, JSON.stringify(val));
+      }
+    } catch (e) {}
+    try {
+      if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+        if (val === null || val === undefined && chrome.storage.local.remove) {
+          chrome.storage.local.remove(key);
+        } else if (chrome.storage.local.set) {
+          var obj = {};
+          obj[key] = val;
+          chrome.storage.local.set(obj);
+        }
+      }
+    } catch (e2) {}
+  }
+
+  function storageReadLocal(key) {
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage) {
+        return safeJsonParse(localStorage.getItem(key));
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  function normalizeStrategyRule(r) {
+    var obj = r && typeof r === 'object' ? r : {};
+    return {
+      demand: String(obj.demand || 'pension').trim(),
+      minAge: Number.isFinite(Number(obj.minAge)) ? Number(obj.minAge) : 0,
+      maxAge: Number.isFinite(Number(obj.maxAge)) ? Number(obj.maxAge) : 105,
+      minBudget: Math.max(0, Number(obj.minBudget || 0)),
+      maxBudget: Math.max(0, Number(obj.maxBudget || 0)),
+      productId: String(obj.productId || '').trim(),
+      productName: String(obj.productName || '').trim(),
+      productCode: String(obj.productCode || '').trim(),
+      planTier: String(obj.planTier || '').trim(),
+      amountMode: (obj.amountMode === 'premium' || obj.amountMode === 'plan' || obj.amountMode === 'unit') ? obj.amountMode : 'coverage',
+      amountValue: Math.max(0, Number(obj.amountValue || 0)),
+      paymentPeriod: String(obj.paymentPeriod || '').trim(),
+      coveragePeriod: String(obj.coveragePeriod || '').trim(),
+      payoutAge: (obj.payoutAge !== null && obj.payoutAge !== undefined && obj.payoutAge !== '') ? Number(obj.payoutAge) : null,
+      riders: Array.isArray(obj.riders)
+        ? obj.riders.map(function (x) { return String(x || '').trim(); }).filter(Boolean)
+        : String(obj.riders || '').split(/[,，、]+/).map(function (x) { return x.trim(); }).filter(Boolean),
+      reason: String(obj.reason || '').trim()
+    };
+  }
+
+  function normalizeStrategyPackage(raw, defaultSource) {
+    var s = raw && typeof raw === 'object' ? raw : {};
+    return {
+      id: String(s.id || ('strat_' + Date.now())),
+      shareCode: String(s.shareCode || '').trim(),
+      name: String(s.name || '我的推荐策略').trim(),
+      description: String(s.description || '').trim(),
+      authorName: String(s.authorName || '本地策略').trim(),
+      source: String(s.source || defaultSource || 'custom'),
+      isOfficial: Boolean(s.isOfficial),
+      rules: Array.isArray(s.rules) ? s.rules.map(normalizeStrategyRule) : [],
+      updatedAt: Number(s.updatedAt || Date.now())
+    };
+  }
+
+  function getBuiltinDefaultStrategy() {
+    return {
+      id: 'builtin_default_strategy',
+      shareCode: 'WS-PENSION20',
+      name: '默认策略 · 个人养老金利享年年20年65-85',
+      description: '个人养老金优先推荐友邦利享年年2026（20年交、65周岁起领至85周岁、12,000元/年）。',
+      authorName: 'WonderSIS 官方',
+      source: 'builtin',
+      isOfficial: true,
+      rules: [
+        normalizeStrategyRule({
+          demand: 'pension',
+          minAge: 18,
+          maxAge: 60,
+          minBudget: 0,
+          maxBudget: 0,
+          productId: 'prod_pension_tax',
+          productName: '友邦利享年年2026（个人养老金）',
+          productCode: 'G_PPB',
+          planTier: '个人养老金税优计划',
+          amountMode: 'premium',
+          amountValue: 12000,
+          paymentPeriod: '20年',
+          coveragePeriod: '至85周岁',
+          payoutAge: 65,
+          riders: [],
+          reason: '个人养老金优先配置利享年年，20年交、65周岁起领至85周岁，兼顾每年12,000元个税抵扣上限'
+        })
+      ],
+      updatedAt: 0
+    };
+  }
+
+  function saveCloudStrategyFromConfig(cfg) {
+    if (!cfg || !Array.isArray(cfg.strategyRules)) return null;
+    var prodMap = {};
+    (Array.isArray(cfg.products) ? cfg.products : []).forEach(function (p) {
+      if (p && p.id) prodMap[p.id] = p;
+    });
+    var rules = [];
+    cfg.strategyRules.forEach(function (r) {
+      var cond = r.conditions || {};
+      var goals = Array.isArray(cond.goals) ? cond.goals : [];
+      var demand = goals[0] || r.category || 'pension';
+      if (demand === 'tax_saving') demand = 'pension';
+      if (demand === 'education' || demand === 'savings' || demand === 'legacy') demand = 'whole_life';
+      (Array.isArray(r.recommendations) ? r.recommendations : []).forEach(function (rec) {
+        var prod = prodMap[rec.productId] || {};
+        rules.push(normalizeStrategyRule({
+          demand: demand,
+          minAge: cond.minAge ?? 0,
+          maxAge: cond.maxAge ?? 105,
+          minBudget: cond.minBudget ?? 0,
+          maxBudget: cond.maxBudget ?? 0,
+          productId: rec.productId || prod.id || '',
+          productName: prod.name || rec.productId || '',
+          productCode: prod.productCode || '',
+          planTier: rec.planTier || (prod.planTiers && prod.planTiers[0]) || '',
+          amountMode: rec.amountMode || prod.amountMode || 'premium',
+          amountValue: rec.amountValue || prod.defaultAmount || 12000,
+          paymentPeriod: rec.paymentPeriod || prod.defaultPaymentPeriod || '20年',
+          coveragePeriod: rec.coveragePeriod || prod.defaultCoveragePeriod || '至85周岁',
+          payoutAge: rec.payoutAge !== undefined ? rec.payoutAge : prod.defaultPayoutAge,
+          riders: rec.riders || prod.defaultRiders || [],
+          reason: rec.reasonTemplate || r.guidanceNote || ''
+        }));
+      });
+    });
+    var pkg = normalizeStrategyPackage({
+      id: 'cloud_default_strategy',
+      shareCode: 'CF-OFFICIAL',
+      name: 'Cloudflare 云端推荐偏好',
+      description: '由 Cloudflare 管理后台统一下发的需求推荐策略偏好',
+      authorName: 'Cloudflare Admin',
+      source: 'cloud',
+      isOfficial: true,
+      rules: rules,
+      updatedAt: Date.now()
+    }, 'cloud');
+    storageWriteDual(CLOUD_STRATEGY_KEY, pkg);
+    return pkg;
+  }
+
+  function getCloudDefaultStrategy() {
+    var cached = storageReadLocal(CLOUD_STRATEGY_KEY);
+    if (cached && Array.isArray(cached.rules) && cached.rules.length > 0) {
+      return normalizeStrategyPackage(cached, 'cloud');
+    }
+    return getBuiltinDefaultStrategy();
+  }
+
+  function getActiveStrategy() {
+    var saved = storageReadLocal(ACTIVE_STRATEGY_KEY);
+    if (saved && Array.isArray(saved.rules) && saved.rules.length > 0) {
+      return normalizeStrategyPackage(saved, saved.source || 'custom');
+    }
+    return getCloudDefaultStrategy();
+  }
+
+  function saveActiveStrategy(strategy) {
+    var pkg = normalizeStrategyPackage(strategy, (strategy && strategy.source) || 'custom');
+    pkg.updatedAt = Date.now();
+    storageWriteDual(ACTIVE_STRATEGY_KEY, pkg);
+    return pkg;
+  }
+
+  function resetActiveStrategyToCloud() {
+    storageWriteDual(ACTIVE_STRATEGY_KEY, null);
+    return getCloudDefaultStrategy();
+  }
+
+  function readMyStrategies() {
+    var arr = storageReadLocal(MY_STRATEGIES_KEY);
+    return Array.isArray(arr) ? arr.map(function (s) { return normalizeStrategyPackage(s, 'custom'); }) : [];
+  }
+
+  function saveMyStrategy(strategy) {
+    var pkg = normalizeStrategyPackage(strategy, 'custom');
+    pkg.updatedAt = Date.now();
+    var list = readMyStrategies().filter(function (x) { return x.id !== pkg.id; });
+    var next = [pkg].concat(list).slice(0, 30);
+    storageWriteDual(MY_STRATEGIES_KEY, next);
+    return pkg;
+  }
+
+  function deleteMyStrategy(id) {
+    var next = readMyStrategies().filter(function (x) { return x.id !== id; });
+    storageWriteDual(MY_STRATEGIES_KEY, next);
+    return next;
+  }
+
+  function encodeStrategyCode(strategy) {
+    var pkg = normalizeStrategyPackage(strategy, 'shared');
+    var compact = {
+      v: 1,
+      n: pkg.name,
+      d: pkg.description,
+      r: pkg.rules
+    };
+    var jsonStr = JSON.stringify(compact);
+    var b64 = '';
+    if (typeof TextEncoder !== 'undefined' && typeof btoa === 'function') {
+      var bytes = new TextEncoder().encode(jsonStr);
+      var bin = '';
+      for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      b64 = btoa(bin);
+    } else if (typeof Buffer !== 'undefined') {
+      b64 = Buffer.from(jsonStr, 'utf8').toString('base64');
+    }
+    return 'WSS1:' + b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  function decodeStrategyCode(codeText) {
+    var raw = String(codeText || '').trim();
+    if (!raw) throw new Error('请输入策略代码');
+    if (/^WS-[A-Z0-9]{4,16}$/i.test(raw)) {
+      return { kind: 'cloud_code', shareCode: raw.toUpperCase() };
+    }
+    var jsonStr = raw;
+    if (raw.indexOf('WSS1:') === 0) {
+      var b64 = raw.slice(5).replace(/-/g, '+').replace(/_/g, '/');
+      while (b64.length % 4) b64 += '=';
+      if (typeof TextDecoder !== 'undefined' && typeof atob === 'function') {
+        var bin = atob(b64);
+        var bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        jsonStr = new TextDecoder().decode(bytes);
+      } else if (typeof Buffer !== 'undefined') {
+        jsonStr = Buffer.from(b64, 'base64').toString('utf8');
+      }
+    }
+    var parsed = safeJsonParse(jsonStr);
+    if (!parsed || typeof parsed !== 'object') {
+      throw new Error('策略代码格式无效');
+    }
+    var rules = Array.isArray(parsed.r) ? parsed.r : (Array.isArray(parsed.rules) ? parsed.rules : []);
+    if (rules.length === 0) {
+      throw new Error('策略代码未包含有效推荐规则');
+    }
+    return {
+      kind: 'package',
+      strategy: normalizeStrategyPackage({
+        name: parsed.n || parsed.name || '导入的策略',
+        description: parsed.d || parsed.description || '',
+        source: 'imported',
+        rules: rules
+      }, 'imported')
+    };
+  }
+
+  function applyStrategyRulesToRecommendations(baseRecs, ctx, strategy) {
+    var recs = Array.isArray(baseRecs) ? baseRecs.slice() : [];
+    var matchedNames = [];
+    var rules = (strategy && Array.isArray(strategy.rules)) ? strategy.rules : [];
+    var age = Number(ctx && ctx.age);
+    var budget = Number(ctx && ctx.annualBudget || 0);
+    var goals = (ctx && Array.isArray(ctx.goals)) ? ctx.goals : [];
+
+    rules.forEach(function (rule, idx) {
+      if (!rule || !rule.productName) return;
+      if (rule.demand && goals.length > 0 && goals.indexOf(rule.demand) === -1) return;
+      if (Number.isFinite(age)) {
+        if (age < Number(rule.minAge || 0) || age > Number(rule.maxAge || 105)) return;
+      }
+      if (budget > 0) {
+        if (Number(rule.minBudget || 0) > 0 && budget < Number(rule.minBudget)) return;
+        if (Number(rule.maxBudget || 0) > 0 && budget > Number(rule.maxBudget)) return;
+      }
+
+      matchedNames.push((strategy.name || '自定义策略') + ' #' + (idx + 1));
+      var newRec = {
+        productId: rule.productId || ('strat_prod_' + idx),
+        productCode: rule.productCode || '',
+        productName: rule.productName,
+        category: rule.demand || 'pension',
+        matchKeywords: [rule.productName, rule.productCode].filter(Boolean),
+        planTier: rule.planTier || '',
+        amountMode: rule.amountMode || 'premium',
+        amountValue: Number(rule.amountValue || 12000),
+        estimatedAnnualPremium: rule.amountMode === 'premium' ? Number(rule.amountValue || 12000) : 0,
+        paymentPeriod: (ctx && ctx.payPeriod) || rule.paymentPeriod || '20年',
+        coveragePeriod: rule.coveragePeriod || '至85周岁',
+        payoutAge: (ctx && ctx.payoutAge) || rule.payoutAge || null,
+        riders: Array.isArray(rule.riders) && rule.riders.length > 0 ? rule.riders.slice() : ((ctx && ctx.riders) || []),
+        reason: rule.reason || ('按策略「' + (strategy.name || '自定义') + '」优先推荐'),
+        matchedRuleName: strategy.name || '端侧策略'
+      };
+
+      var replaced = false;
+      for (var i = 0; i < recs.length; i++) {
+        if (recs[i] && recs[i].category === newRec.category) {
+          recs[i] = newRec;
+          replaced = true;
+          break;
+        }
+      }
+      if (!replaced) recs.unshift(newRec);
+    });
+
+    return { recommendations: recs, matchedNames: matchedNames };
+  }
+
+  function fetchStrategyHall(query) {
+    var ac = getAccountClient();
+    var fallback = [getBuiltinDefaultStrategy()];
+    if (!ac || typeof ac.apiRequest !== 'function') {
+      return Promise.resolve(fallback);
+    }
+    var qs = query ? ('?q=' + encodeURIComponent(String(query))) : '';
+    var ensure = typeof ac.ensureSession === 'function' ? ac.ensureSession().catch(function () { return null; }) : Promise.resolve(null);
+    return ensure.then(function () {
+      return ac.apiRequest('GET', '/api/v1/ai/strategies' + qs, null, { timeoutMs: 10000 });
+    }).then(function (res) {
+      if (res && res.ok && res.data && Array.isArray(res.data.items)) {
+        return res.data.items.map(function (it) {
+          return Object.assign(normalizeStrategyPackage(it, it.isOfficial ? 'cloud' : 'hall'), {
+            useCount: Number(it.useCount || 0),
+            isMine: Boolean(it.isMine),
+            tags: Array.isArray(it.tags) ? it.tags : []
+          });
+        });
+      }
+      return fallback;
+    }).catch(function () {
+      return fallback;
+    });
+  }
+
+  function fetchStrategyByCode(code) {
+    var decoded = decodeStrategyCode(code);
+    if (decoded.kind === 'package') {
+      return Promise.resolve(decoded.strategy);
+    }
+    var ac = getAccountClient();
+    if (!ac || typeof ac.apiRequest !== 'function') {
+      if (decoded.shareCode === 'WS-PENSION20') {
+        return Promise.resolve(getBuiltinDefaultStrategy());
+      }
+      return Promise.reject(new Error('当前离线，仅支持导入 WSS1: 完整策略代码'));
+    }
+    return ac.apiRequest('GET', '/api/v1/ai/strategies/' + encodeURIComponent(decoded.shareCode), null, { timeoutMs: 10000 })
+      .then(function (res) {
+        if (!res || !res.ok || !res.data || !res.data.item) {
+          throw new Error((res && res.data && res.data.error) || '未找到该策略代码');
+        }
+        return normalizeStrategyPackage(res.data.item, 'hall');
+      });
+  }
+
+  function publishStrategyToHall(strategy) {
+    var ac = getAccountClient();
+    if (!ac || typeof ac.apiRequest !== 'function') {
+      return Promise.reject(new Error('账号客户端未就绪'));
+    }
+    var pkg = normalizeStrategyPackage(strategy, 'hall');
+    var ensure = typeof ac.ensureSession === 'function' ? ac.ensureSession().catch(function () { return null; }) : Promise.resolve(null);
+    return ensure.then(function () {
+      return ac.apiRequest('POST', '/api/v1/ai/strategies', {
+        name: pkg.name,
+        description: pkg.description,
+        tags: pkg.rules.map(function (r) { return r.demand; }),
+        rules: pkg.rules,
+        isPublic: true
+      }, { timeoutMs: 12000 });
+    }).then(function (res) {
+      if (!res || !res.ok || !res.data || !res.data.item) {
+        throw new Error((res && res.data && res.data.error) || '发布策略失败（请先登录）');
+      }
+      return normalizeStrategyPackage(res.data.item, 'hall');
+    });
+  }
+
+  function markStrategyUsed(idOrCode) {
+    var ac = getAccountClient();
+    if (!ac || typeof ac.apiRequest !== 'function' || !idOrCode) return Promise.resolve();
+    return ac.apiRequest('POST', '/api/v1/ai/strategies/' + encodeURIComponent(String(idOrCode)) + '/use', {}, { timeoutMs: 6000 })
+      .catch(function () {});
+  }
+
+  function deleteSharedStrategyFromHall(id) {
+    var ac = getAccountClient();
+    if (!ac || typeof ac.apiRequest !== 'function') {
+      return Promise.reject(new Error('账号客户端未就绪'));
+    }
+    return ac.apiRequest('DELETE', '/api/v1/ai/strategies/' + encodeURIComponent(String(id)), null, { timeoutMs: 8000 })
+      .then(function (res) {
+        if (!res || !res.ok) {
+          throw new Error((res && res.data && res.data.error) || '删除策略失败');
+        }
+        return true;
+      });
+  }
+
   var api = {
     AUTOFILL_PLAN_KEY: AUTOFILL_PLAN_KEY,
     PLAN_HISTORY_KEY: PLAN_HISTORY_KEY,
     ITERATION_RECORDS_KEY: ITERATION_RECORDS_KEY,
+    CLOUD_STRATEGY_KEY: CLOUD_STRATEGY_KEY,
+    ACTIVE_STRATEGY_KEY: ACTIVE_STRATEGY_KEY,
+    MY_STRATEGIES_KEY: MY_STRATEGIES_KEY,
+    STRATEGY_DEMANDS: STRATEGY_DEMANDS,
     OCCUPATION_CATALOG: OCCUPATION_CATALOG,
     matchOccupations: matchOccupations,
     inferOccupationMeta: inferOccupationMeta,
@@ -1304,7 +1755,24 @@
     clearIterationRecords: clearIterationRecords,
     buildExportPayload: buildExportPayload,
     exportIterationRecordsJson: exportIterationRecordsJson,
-    exportIterationRecordsCsv: exportIterationRecordsCsv
+    exportIterationRecordsCsv: exportIterationRecordsCsv,
+    getBuiltinDefaultStrategy: getBuiltinDefaultStrategy,
+    getCloudDefaultStrategy: getCloudDefaultStrategy,
+    saveCloudStrategyFromConfig: saveCloudStrategyFromConfig,
+    getActiveStrategy: getActiveStrategy,
+    saveActiveStrategy: saveActiveStrategy,
+    resetActiveStrategyToCloud: resetActiveStrategyToCloud,
+    readMyStrategies: readMyStrategies,
+    saveMyStrategy: saveMyStrategy,
+    deleteMyStrategy: deleteMyStrategy,
+    encodeStrategyCode: encodeStrategyCode,
+    decodeStrategyCode: decodeStrategyCode,
+    applyStrategyRulesToRecommendations: applyStrategyRulesToRecommendations,
+    fetchStrategyHall: fetchStrategyHall,
+    fetchStrategyByCode: fetchStrategyByCode,
+    publishStrategyToHall: publishStrategyToHall,
+    markStrategyUsed: markStrategyUsed,
+    deleteSharedStrategyFromHall: deleteSharedStrategyFromHall
   };
 
   if (typeof root !== 'undefined') {

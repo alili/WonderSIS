@@ -43,11 +43,16 @@ import { renderTermsPageHtml } from './termsHtml.ts';
 import {
   analyzeCustomerProfile,
   checkAiAccess,
+  createSharedStrategy,
   deleteAiProduct,
   deleteAiStrategyRule,
+  deleteSharedStrategy,
   getAiSettings,
+  getSharedStrategyByCode,
+  incrementSharedStrategyUse,
   listAiProducts,
   listAiStrategyRules,
+  listSharedStrategies,
   seedInitialAiProducts,
   testLlmConnection,
   toPublicAdminSettings,
@@ -55,6 +60,7 @@ import {
   updateAiSettings,
   upsertAiProduct,
   upsertAiStrategyRule,
+  type ClientStrategyRuleInput,
 } from './lib/aiAdvisorService.ts';
 
 type Variables = {
@@ -2701,10 +2707,11 @@ export function createApp() {
     if (!userId) return c.json({ ok: false, error: '未登录或会话已过期' }, 401);
 
     const now = Date.now();
-    const [snapshot, settings, products] = await Promise.all([
+    const [snapshot, settings, products, strategyRules] = await Promise.all([
       buildUserSnapshot(c.env.DB, userId, getOrigin(c.req.raw), c.env, now),
       getAiSettings(c.env.DB, c.env),
       listAiProducts(c.env.DB, true),
+      listAiStrategyRules(c.env.DB, true),
     ]);
     if (!snapshot) return c.json({ ok: false, error: '用户不存在' }, 404);
 
@@ -2732,8 +2739,21 @@ export function createApp() {
         planTiers: p.planTiers,
         paymentPeriods: p.paymentPeriods,
         defaultPaymentPeriod: p.defaultPaymentPeriod,
+        coveragePeriods: p.coveragePeriods,
+        defaultCoveragePeriod: p.defaultCoveragePeriod,
+        payoutAges: p.payoutAges,
+        defaultPayoutAge: p.defaultPayoutAge,
         defaultRiders: p.defaultRiders,
         featureSummary: p.featureSummary,
+      })),
+      strategyRules: strategyRules.map((r) => ({
+        id: r.id,
+        name: r.name,
+        category: r.category,
+        priority: r.priority,
+        conditions: r.conditions,
+        recommendations: r.recommendations,
+        guidanceNote: r.guidanceNote,
       })),
     });
   });
@@ -2742,7 +2762,10 @@ export function createApp() {
     const userId = await requireAuth(c);
     if (!userId) return c.json({ ok: false, error: '未登录或会话已过期' }, 401);
 
-    const body = (await c.req.json().catch(() => ({}))) as { text?: string };
+    const body = (await c.req.json().catch(() => ({}))) as {
+      text?: string;
+      customStrategy?: { name?: string; rules?: ClientStrategyRuleInput[] };
+    };
     const inputText = String(body.text || '').trim();
     if (!inputText) {
       return c.json({ ok: false, error: '请输入客户情况描述' }, 400);
@@ -2764,7 +2787,9 @@ export function createApp() {
       return c.json({ ok: false, error: access.denyReason, access }, code);
     }
 
-    const result = await analyzeCustomerProfile(c.env.DB, c.env, inputText);
+    const result = await analyzeCustomerProfile(c.env.DB, c.env, inputText, {
+      customStrategy: body.customStrategy,
+    });
     const todayDate = getShanghaiDateStr(now);
     await c.env.DB.prepare(
       `INSERT INTO ai_usage_logs (id, user_id, usage_date, mode, model, matched_rule_count, product_count, latency_ms, created_at)
@@ -2851,6 +2876,70 @@ export function createApp() {
 
     const text = await transcribeAudioWithAsr(settings, audioBytes, filename, mimeType);
     return c.json({ ok: true, text });
+  });
+
+  // 14.5 AI 推荐策略大厅（公开浏览 + 按码加载 + 顾问发布分享）
+  app.get('/api/v1/ai/strategies', async (c) => {
+    const userId = await requireAuth(c);
+    const query = String(c.req.query('q') || '').trim();
+    const items = await listSharedStrategies(c.env.DB, {
+      query,
+      onlyPublic: true,
+      authorUserId: userId || undefined,
+    });
+    return c.json({
+      ok: true,
+      items: items.map((item) => ({
+        ...item,
+        isMine: Boolean(userId && item.authorUserId && item.authorUserId === userId),
+      })),
+    });
+  });
+
+  app.get('/api/v1/ai/strategies/:code', async (c) => {
+    const code = String(c.req.param('code') || '').trim();
+    const item = await getSharedStrategyByCode(c.env.DB, code);
+    if (!item) return c.json({ ok: false, error: '策略代码不存在或已删除' }, 404);
+    return c.json({ ok: true, item });
+  });
+
+  app.post('/api/v1/ai/strategies', async (c) => {
+    const userId = await requireAuth(c);
+    if (!userId) return c.json({ ok: false, error: '请先登录后发布策略到大厅' }, 401);
+
+    const body = (await c.req.json().catch(() => ({}))) as {
+      name?: string;
+      description?: string;
+      tags?: string[];
+      rules?: ClientStrategyRuleInput[];
+      isPublic?: boolean;
+    };
+    const userRow = await c.env.DB
+      .prepare('SELECT display_name, agent_code FROM users WHERE id = ?')
+      .bind(userId)
+      .first<{ display_name?: string; agent_code?: string }>()
+      .catch(() => null);
+    const authorName = String(userRow?.display_name || userRow?.agent_code || '顾问分享').trim();
+    try {
+      const item = await createSharedStrategy(c.env.DB, userId, authorName, body);
+      return c.json({ ok: true, item: { ...item, isMine: true } });
+    } catch (err) {
+      return c.json({ ok: false, error: err instanceof Error ? err.message : '发布策略失败' }, 400);
+    }
+  });
+
+  app.post('/api/v1/ai/strategies/:id/use', async (c) => {
+    const idOrCode = String(c.req.param('id') || '').trim();
+    await incrementSharedStrategyUse(c.env.DB, idOrCode);
+    return c.json({ ok: true });
+  });
+
+  app.delete('/api/v1/ai/strategies/:id', async (c) => {
+    const userId = await requireAuth(c);
+    if (!userId) return c.json({ ok: false, error: '未登录或会话已过期' }, 401);
+    const deleted = await deleteSharedStrategy(c.env.DB, c.req.param('id'), userId);
+    if (!deleted) return c.json({ ok: false, error: '策略不存在或无权删除' }, 404);
+    return c.json({ ok: true });
   });
 
   // 15. AI 策略配置（Admin）

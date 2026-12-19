@@ -20,6 +20,8 @@ function createMockD1() {
   sqlite.exec(aiRidersSql);
   const claimsZeroSql = fs.readFileSync(path.join(SERVER_ROOT, 'migrations/0012_activity_claims_allow_zero_points.sql'), 'utf8');
   sqlite.exec(claimsZeroSql);
+  const aiStrategyHubSql = fs.readFileSync(path.join(SERVER_ROOT, 'migrations/0013_ai_strategy_hub.sql'), 'utf8');
+  sqlite.exec(aiStrategyHubSql);
 
   function makeStatement(sql, bound = []) {
     return {
@@ -1365,4 +1367,105 @@ test('AI Advisor: admin product/rule CRUD, settings masking, quota, rule stratif
   assert.equal(ciCore.amountMode, 'coverage');
   assert.ok(Array.isArray(ciCore.availableRiders) && ciCore.availableRiders.length >= 3);
   assert.ok(ciCore.calcRuleNote.includes('coverageEnable=Y'));
+});
+
+test('AI Strategy Hub: pension defaults (利享年年 20年 65-85), config strategyRules, customStrategy analyze, and share hall CRUD', async () => {
+  const { req, env } = createTestHarness();
+  const adminKey = env.ADMIN_API_KEY;
+  const s = await req('POST', '/api/v1/auth/session', {
+    body: { agentCode: 'CN88099', companyCode: '01' },
+  });
+  assert.equal(s.status, 200);
+  const token = s.data.token;
+
+  // 1. /api/v1/ai/config 下发 strategyRules
+  const cfg = await req('GET', '/api/v1/ai/config', { token });
+  assert.equal(cfg.status, 200);
+  assert.ok(Array.isArray(cfg.data.strategyRules));
+  const pensionProd = cfg.data.products.find((p) => p.id === 'prod_pension_tax');
+  assert.ok(pensionProd, 'prod_pension_tax must exist in config');
+  assert.ok(pensionProd.name.includes('利享年年'));
+  assert.equal(pensionProd.defaultPaymentPeriod, '20年');
+  assert.equal(pensionProd.defaultCoveragePeriod, '至85周岁');
+  assert.equal(pensionProd.defaultPayoutAge, 65);
+
+  // 2. 沙盒验证个人养老金默认推荐：利享年年 + 20年 + 65-85
+  const sbPension = await req('POST', '/api/v1/admin/ai/sandbox', {
+    adminKey,
+    body: { text: '35岁男，想配个人养老金', mode: 'rules_only' },
+  });
+  assert.equal(sbPension.status, 200);
+  const pRec = sbPension.data.result.recommendations.find((r) => r.productId === 'prod_pension_tax');
+  assert.ok(pRec, 'pension recommendation must be present');
+  assert.ok(pRec.productName.includes('利享年年'));
+  assert.equal(pRec.paymentPeriod, '20年');
+  assert.equal(pRec.coveragePeriod, '至85周岁');
+  assert.equal(pRec.payoutAge, 65);
+
+  // 3. 端侧 customStrategy 透传到 /api/v1/ai/analyze
+  const customRes = await req('POST', '/api/v1/ai/analyze', {
+    token,
+    body: {
+      text: '35岁男，想买重疾险',
+      customStrategy: {
+        name: '我的重疾定制策略',
+        rules: [{
+          demand: 'critical_illness',
+          minAge: 18,
+          maxAge: 50,
+          minBudget: 0,
+          maxBudget: 0,
+          productName: '定制重疾优选版',
+          productCode: 'CUSTOM_CI_99',
+          amountMode: 'coverage',
+          amountValue: 600000,
+          paymentPeriod: '30年',
+          coveragePeriod: '终身',
+          riders: ['恶性肿瘤多次赔']
+        }]
+      }
+    }
+  });
+  assert.equal(customRes.status, 200);
+  assert.equal(customRes.data.result.recommendations[0].productCode, 'CUSTOM_CI_99');
+  assert.equal(customRes.data.result.recommendations[0].amountValue, 600000);
+  assert.equal(customRes.data.result.recommendations[0].paymentPeriod, '30年');
+
+  // 4. 策略大厅：浏览官方预置 + 发布分享码 + 按码加载 + 计数 + 删除
+  const hall1 = await req('GET', '/api/v1/ai/strategies', { token });
+  assert.equal(hall1.status, 200);
+  assert.ok(hall1.data.items.some((x) => x.shareCode === 'WS-PENSION20'));
+
+  const pub = await req('POST', '/api/v1/ai/strategies', {
+    token,
+    body: {
+      name: '顾问分享：少儿重疾+教育',
+      description: '适合0-12岁儿童家庭',
+      rules: [{
+        demand: 'critical_illness',
+        minAge: 0,
+        maxAge: 12,
+        productName: '友如意少儿版',
+        productCode: 'G_CHILD_CI',
+        amountMode: 'coverage',
+        amountValue: 500000,
+        paymentPeriod: '20年',
+        coveragePeriod: '终身'
+      }]
+    }
+  });
+  assert.equal(pub.status, 200);
+  assert.ok(/^WS-[A-Z0-9]{6}$/.test(pub.data.item.shareCode));
+  const shareCode = pub.data.item.shareCode;
+  const stratId = pub.data.item.id;
+
+  const byCode = await req('GET', `/api/v1/ai/strategies/${shareCode}`, { token });
+  assert.equal(byCode.status, 200);
+  assert.equal(byCode.data.item.name, '顾问分享：少儿重疾+教育');
+
+  const used = await req('POST', `/api/v1/ai/strategies/${stratId}/use`, { token, body: {} });
+  assert.equal(used.status, 200);
+
+  const del = await req('DELETE', `/api/v1/ai/strategies/${stratId}`, { token });
+  assert.equal(del.status, 200);
 });
