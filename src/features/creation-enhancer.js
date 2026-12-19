@@ -8569,6 +8569,39 @@
     return fallbackIdx[relationKey] !== undefined ? fallbackIdx[relationKey] : 0;
   }
 
+  function applyOccupationQuickFill(role, jobName, jobCode) {
+    if (typeof document === 'undefined') return false;
+    var targetRole = role || 'both';
+    var nameStr = String(jobName || '').trim();
+    var codeStr = String(jobCode || '').trim();
+    if (!nameStr && !codeStr) return false;
+    var changed = false;
+
+    if (targetRole === 'applicant' || targetRole === 'both') {
+      var tNameEl = document.getElementById('jobId1');
+      var tCodeEl = document.getElementById('jobId');
+      if (tNameEl || tCodeEl) {
+        setOccupationFields(tNameEl, tCodeEl, nameStr, codeStr, '.careerName');
+        if (tNameEl) markAiFilledElement(tNameEl, 'AI 助手已填入投保人职业');
+        if (tCodeEl) markAiFilledElement(tCodeEl, 'AI 助手已填入投保人职业代码');
+        changed = true;
+      }
+    }
+
+    if (targetRole === 'insured' || targetRole === 'both') {
+      var bNameEl = document.getElementById('bbrjobId1');
+      var bCodeEl = document.getElementById('bbrjobId');
+      if (bNameEl || bCodeEl) {
+        setOccupationFields(bNameEl, bCodeEl, nameStr, codeStr, '.careerName1');
+        if (bNameEl) markAiFilledElement(bNameEl, 'AI 助手已填入被保人职业');
+        if (bCodeEl) markAiFilledElement(bCodeEl, 'AI 助手已填入被保人职业代码');
+        changed = true;
+      }
+    }
+
+    return changed;
+  }
+
   function applyAiPlanOnCustomer(plan) {
     if (!plan || !plan.customer) return false;
     var container = typeof document !== 'undefined' ? document.querySelector('.main_contain') : null;
@@ -8582,17 +8615,24 @@
     var active = getActiveAiItem(plan);
     var prodLabel = active && active.item ? (active.item.productName || 'AI配单') : 'AI配单';
 
+    var ac = root && root.WonderSIS && root.WonderSIS.AiClient ? root.WonderSIS.AiClient : null;
     var dp = root && root.WonderSIS && root.WonderSIS.AiaDirectProposal ? root.WonderSIS.AiaDirectProposal : null;
     var appAgeVal = Number.isFinite(Number(app.age)) ? Number(app.age) : 35;
     var insAgeVal = c.relation === 'self' ? appAgeVal : (Number.isFinite(Number(ins.age)) ? Number(ins.age) : 3);
-    var appOcc = (dp && dp.resolveOccupation)
-      ? dp.resolveOccupation(appAgeVal, app.occupationName || app.occupationKeyword, app.occupationType)
-      : { code: app.occupationCode || 'AA1', name: app.occupationName || '企业内勤人员(不从事危险工作)' };
+    var appOccHint = app.occupationCode || app.occupationName || app.occupationKeyword || '';
+    var insOccHint = ins.occupationCode || ins.occupationName || ins.occupationKeyword || '';
+    var appOcc = (ac && typeof ac.inferOccupationMeta === 'function' && (appOccHint || !dp))
+      ? ac.inferOccupationMeta(appAgeVal, appOccHint)
+      : ((dp && dp.resolveOccupation)
+        ? dp.resolveOccupation(appAgeVal, app.occupationName || app.occupationKeyword, app.occupationType)
+        : { code: app.occupationCode || 'AA1', name: app.occupationName || '企业内勤人员(不从事危险工作)' });
     var insOcc = c.relation === 'self'
       ? appOcc
-      : ((dp && dp.resolveOccupation)
-        ? dp.resolveOccupation(insAgeVal, ins.occupationName || ins.occupationKeyword, ins.occupationType)
-        : { code: ins.occupationCode || (insAgeVal <= 6 ? 'RE3' : (insAgeVal <= 17 ? 'NA1' : (insAgeVal >= 60 ? 'RE4' : 'AA1'))), name: ins.occupationName || (insAgeVal <= 6 ? '儿童' : (insAgeVal <= 17 ? '学生' : (insAgeVal >= 60 ? '退休人员' : '企业内勤人员(不从事危险工作)'))) });
+      : ((ac && typeof ac.inferOccupationMeta === 'function' && (insOccHint || !dp))
+        ? ac.inferOccupationMeta(insAgeVal, insOccHint)
+        : ((dp && dp.resolveOccupation)
+          ? dp.resolveOccupation(insAgeVal, ins.occupationName || ins.occupationKeyword, ins.occupationType)
+          : { code: ins.occupationCode || (insAgeVal <= 6 ? 'RE3' : (insAgeVal <= 17 ? 'NA1' : (insAgeVal >= 60 ? 'RE4' : 'AA1'))), name: ins.occupationName || (insAgeVal <= 6 ? '儿童' : (insAgeVal <= 17 ? '学生' : (insAgeVal >= 60 ? '退休人员' : '企业内勤人员(不从事危险工作)'))) }));
 
     var preset = {
       label: (app.name || '客户') + ' · AI配单',
@@ -8613,12 +8653,17 @@
     applyCustomerPreset(preset);
 
     if (typeof document !== 'undefined') {
-      ['tbrNameId', 'tbrAgeId', 'tbrBirthdayId', 'tbrJobNameId', 'bbrNameId', 'bbrAgeId', 'bbrBirthdayId', 'bbrJobNameId', 'bbrRemarkId'].forEach(function (fid) {
-        var fEl = document.getElementById(fid);
-        if (fEl && String(fEl.value || '').trim()) {
-          markAiFilledElement(fEl, 'AI 已自动填充');
-        }
-      });
+      var highlightCustomerFields = function () {
+        ['userNameId', 'userAgeId', 'test1', 'jobId1', 'jobId', 'bbrNameId', 'bbrAgeId', 'test2', 'bbrjobId1', 'bbrjobId', 'bbrRemarkId'].forEach(function (fid) {
+          var fEl = document.getElementById(fid);
+          if (fEl && String(fEl.value || '').trim()) {
+            markAiFilledElement(fEl, 'AI 已自动填充');
+          }
+        });
+      };
+      highlightCustomerFields();
+      setTimeout(highlightCustomerFields, 110);
+
       var ssVal = ins.hasSocialSecurity === false ? '无' : '有';
       var ssRadios = document.querySelectorAll('input[type="radio"][name*="social" i], input[type="radio"][id*="social" i], input[type="radio"][name*="shebao" i]');
       ssRadios.forEach(function (r) {
@@ -8630,8 +8675,12 @@
       });
 
       var snapshotActualCustomer = function () {
-        var tAgeInp = document.getElementById('tbrAgeId');
+        var tAgeInp = document.getElementById('userAgeId') || document.getElementById('tbrAgeId');
         var bAgeInp = document.getElementById('bbrAgeId');
+        var tJobNameEl = document.getElementById('jobId1');
+        var tJobCodeEl = document.getElementById('jobId');
+        var bJobNameEl = document.getElementById('bbrjobId1');
+        var bJobCodeEl = document.getElementById('bbrjobId');
         var relCurIdx = 0;
         var relRadios = document.querySelectorAll('#customerRelationId input[type="radio"]');
         relRadios.forEach(function (rr, rIdx) {
@@ -8639,10 +8688,10 @@
         });
         var relMap = ['self', 'spouse', 'child', 'parent'];
         var tGenderVal = 'M';
-        var tFem = document.querySelector('input[name*="tbrSex" i][value="F"], #tbrSexF');
+        var tFem = document.getElementById('t_f') || document.querySelector('input[name*="tbrSex" i][value="F"], #tbrSexF');
         if (tFem && tFem.checked) tGenderVal = 'F';
         var bGenderVal = tGenderVal;
-        var bFem = document.querySelector('input[name*="bbrSex" i][value="F"], #bbrSexF');
+        var bFem = document.getElementById('b_f') || document.querySelector('input[name*="bbrSex" i][value="F"], #bbrSexF');
         if (bFem && bFem.checked) bGenderVal = 'F';
         var actTage = tAgeInp && tAgeInp.value ? parseInt(tAgeInp.value, 10) : appAgeVal;
         var actBage = bAgeInp && bAgeInp.value ? parseInt(bAgeInp.value, 10) : insAgeVal;
@@ -8658,8 +8707,19 @@
         recordAiStepOutcome(plan, 'step-customer', 'customer_snapshot', '已记录客户信息', {
           customer: {
             relation: relMap[relCurIdx] || c.relation || 'self',
-            applicant: { age: actTage, gender: tGenderVal },
-            insured: { age: actBage, gender: bGenderVal, hasSocialSecurity: actSs }
+            applicant: {
+              age: actTage,
+              gender: tGenderVal,
+              occupationName: tJobNameEl ? String(tJobNameEl.value || '') : '',
+              occupationCode: tJobCodeEl ? String(tJobCodeEl.value || '') : ''
+            },
+            insured: {
+              age: actBage,
+              gender: bGenderVal,
+              hasSocialSecurity: actSs,
+              occupationName: bJobNameEl ? String(bJobNameEl.value || '') : '',
+              occupationCode: bJobCodeEl ? String(bJobCodeEl.value || '') : ''
+            }
           }
         });
       };
@@ -9319,7 +9379,8 @@
     _applyAiPlanOnPremium: applyAiPlanOnPremium,
     _mountAiAutofillDock: mountAiAutofillDock,
     _reapplyAiPlanOnPage: reapplyAiPlanOnPage,
-    _captureFinalCreatedProposal: captureFinalCreatedProposal
+    _captureFinalCreatedProposal: captureFinalCreatedProposal,
+    _applyOccupationQuickFill: applyOccupationQuickFill
   };
 
   if (typeof root !== 'undefined') {

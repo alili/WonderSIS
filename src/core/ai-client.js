@@ -173,16 +173,151 @@
     return fallbackAge;
   }
 
+  var OCCUPATION_CATALOG = [
+    {
+      type: 'adult_office',
+      code: 'AA1',
+      name: '企业内勤人员(不从事危险工作)',
+      shortLabel: '企业内勤',
+      keywords: ['内勤', '白领', '文员', '行政', '财务', '会计', 'IT', '程序员', '软件', '运营', 'HR', '人事', '公务员', '机关', '设计', '文职']
+    },
+    {
+      type: 'adult_office',
+      code: 'AA2',
+      name: '企业外勤人员(不从事危险工作)',
+      shortLabel: '企业外勤',
+      keywords: ['外勤', '销售', '业务员', '顾问', '商务', '市场', '推广', '中介', '代理人']
+    },
+    {
+      type: 'adult_office',
+      code: 'AA3',
+      name: '企业负责人/行政管理人员',
+      shortLabel: '企业管理',
+      keywords: ['老板', '企业主', '总经理', '法人', '高管', '总监', '董事长', '管理']
+    },
+    {
+      type: 'child',
+      code: 'RE3',
+      name: '儿童',
+      shortLabel: '学龄前儿童',
+      keywords: ['儿童', '幼儿', '宝宝', '婴儿', '学龄前', '少儿']
+    },
+    {
+      type: 'student',
+      code: 'NA1',
+      name: '学生',
+      shortLabel: '在校学生',
+      keywords: ['学生', '小学生', '中学生', '初中', '高中', '大学生', '研究生', '在校']
+    },
+    {
+      type: 'retired',
+      code: 'RE4',
+      name: '退休人员',
+      shortLabel: '退休人员',
+      keywords: ['退休', '离休', '退养']
+    },
+    {
+      type: 'adult_office',
+      code: 'HW1',
+      name: '家庭主妇',
+      shortLabel: '家庭主妇',
+      keywords: ['主妇', '全职妈妈', '全职太太', '家庭主妇', '宝妈']
+    },
+    {
+      type: 'adult_office',
+      code: 'ED1',
+      name: '教师',
+      shortLabel: '教师',
+      keywords: ['教师', '老师', '教授', '讲师', '幼师', '教育']
+    },
+    {
+      type: 'adult_office',
+      code: 'MD1',
+      name: '医生/医护人员',
+      shortLabel: '医生/医护',
+      keywords: ['医生', '医师', '大夫', '护士', '医护', '药师', '医院']
+    },
+    {
+      type: 'adult_office',
+      code: 'LW1',
+      name: '律师/法律工作者',
+      shortLabel: '律师/法务',
+      keywords: ['律师', '法务', '法官', '检察官', '法律']
+    },
+    {
+      type: 'adult_office',
+      code: 'FN1',
+      name: '金融/银行从业人员',
+      shortLabel: '金融/银行',
+      keywords: ['金融', '银行', '证券', '基金', '审计', '会计师', '投行']
+    },
+    {
+      type: 'adult_office',
+      code: 'FR1',
+      name: '自由职业者',
+      shortLabel: '自由职业',
+      keywords: ['自由职业', '自媒体', '博主', '个体', '网店', '电商']
+    }
+  ];
+
+  function matchOccupations(query) {
+    var q = String(query || '').trim().toLowerCase();
+    if (!q) {
+      return OCCUPATION_CATALOG.map(function (item) { return Object.assign({}, item); });
+    }
+    var scored = [];
+    OCCUPATION_CATALOG.forEach(function (item) {
+      var codeLow = item.code.toLowerCase();
+      var nameLow = item.name.toLowerCase();
+      var shortLow = item.shortLabel.toLowerCase();
+      var score = 0;
+      if (codeLow === q) score = 100;
+      else if (codeLow.indexOf(q) === 0) score = 80;
+      else if (nameLow.indexOf(q) !== -1 || shortLow.indexOf(q) !== -1) score = 65;
+      else if (item.keywords.some(function (kw) {
+        var kl = kw.toLowerCase();
+        return kl.indexOf(q) !== -1 || q.indexOf(kl) !== -1;
+      })) {
+        score = 60;
+      }
+      if (score > 0) {
+        scored.push({ item: Object.assign({}, item), score: score });
+      }
+    });
+    scored.sort(function (a, b) { return b.score - a.score; });
+    return scored.map(function (x) { return x.item; });
+  }
+
   function inferOccupationMeta(age, hintText) {
     var txt = String(hintText || '');
-    if (age <= 6 || /儿童|幼儿|宝宝|婴儿/.test(txt)) {
-      return { type: 'child', code: 'RE3', name: '儿童' };
+    var codeMatch = txt.match(/\b(AA1|AA2|AA3|RE3|RE4|NA1|HW1|ED1|MD1|LW1|FN1|FR1)\b/i);
+    if (codeMatch) {
+      var targetCode = codeMatch[1].toUpperCase();
+      for (var ci = 0; ci < OCCUPATION_CATALOG.length; ci++) {
+        if (OCCUPATION_CATALOG[ci].code === targetCode) {
+          return {
+            type: OCCUPATION_CATALOG[ci].type,
+            code: OCCUPATION_CATALOG[ci].code,
+            name: OCCUPATION_CATALOG[ci].name
+          };
+        }
+      }
     }
-    if ((age >= 7 && age <= 17) || /学生|小学|中学|大学/.test(txt)) {
-      return { type: 'student', code: 'NA1', name: '学生' };
+    if (txt.trim()) {
+      for (var i = 0; i < OCCUPATION_CATALOG.length; i++) {
+        var entry = OCCUPATION_CATALOG[i];
+        var matched = entry.keywords.some(function (kw) {
+          return txt.toLowerCase().indexOf(kw.toLowerCase()) !== -1;
+        });
+        if (matched) {
+          return { type: entry.type, code: entry.code, name: entry.name };
+        }
+      }
     }
-    if (age >= 60 || /退休|离休/.test(txt)) {
-      return { type: 'retired', code: 'RE4', name: '退休人员' };
+    if (typeof age === 'number' && Number.isFinite(age)) {
+      if (age <= 6) return { type: 'child', code: 'RE3', name: '儿童' };
+      if (age >= 7 && age <= 17) return { type: 'student', code: 'NA1', name: '学生' };
+      if (age >= 60) return { type: 'retired', code: 'RE4', name: '退休人员' };
     }
     return { type: 'adult_office', code: 'AA1', name: '企业内勤人员(不从事危险工作)' };
   }
@@ -1142,6 +1277,9 @@
     AUTOFILL_PLAN_KEY: AUTOFILL_PLAN_KEY,
     PLAN_HISTORY_KEY: PLAN_HISTORY_KEY,
     ITERATION_RECORDS_KEY: ITERATION_RECORDS_KEY,
+    OCCUPATION_CATALOG: OCCUPATION_CATALOG,
+    matchOccupations: matchOccupations,
+    inferOccupationMeta: inferOccupationMeta,
     sanitizeInputForCloud: sanitizeInputForCloud,
     hydratePlanWithLocalPii: hydratePlanWithLocalPii,
     parseCustomerTextLocally: parseCustomerTextLocally,

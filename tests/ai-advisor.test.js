@@ -637,7 +637,15 @@ test('AiAdvisor mounts homepage smart-create card and full-flow right side drawe
     const launcher = body.querySelector('#wsAiSideLauncher');
     assert.ok(drawer, 'side drawer must be mounted on step-product');
     assert.ok(launcher, 'side launcher must be mounted on step-product');
-    assert.equal(drawer.classList.contains('is-collapsed'), false, 'drawer defaults expanded when plan is active');
+    assert.equal(drawer.classList.contains('is-collapsed'), true, 'drawer defaults collapsed as floating bubble so main content is unobstructed');
+
+    AiAdvisor.updateDrawerState({ page: 'step-product', statusMsg: '已定位产品' });
+    const tip = body.querySelector('#wsAiBubbleTip');
+    assert.ok(tip, 'lightweight bubble tip must show when statusMsg arrives while collapsed');
+
+    launcher.click();
+    assert.equal(drawer.classList.contains('is-collapsed'), false, 'clicking bubble expands drawer');
+    assert.equal(body.querySelector('#wsAiBubbleTip'), null, 'expanding drawer dismisses bubble tip');
   } finally {
     AiAdvisor.destroy();
     globalThis.document = origDoc;
@@ -759,5 +767,57 @@ test('main.js enables AiAdvisor across creation flow pages and ignores drawer cl
   assert.ok(mainSrc.includes("'step-customer'") && mainSrc.includes("'proposal-view'"));
   assert.ok(mainSrc.includes('.ws-ai-drawer'));
   assert.ok(mainSrc.includes('.ws-ai-launcher'));
+  assert.ok(mainSrc.includes('.ws-ai-bubble-tip'));
   assert.ok(mainSrc.includes('_captureFinalCreatedProposal'));
+});
+
+test('AiClient occupation catalog matches keywords/codes and CreationEnhancer._applyOccupationQuickFill populates job fields safely', () => {
+  assert.equal(AiClient.inferOccupationMeta(30, '医院医生').code, 'MD1');
+  assert.equal(AiClient.inferOccupationMeta(30, 'AA2外勤').code, 'AA2');
+  assert.equal(AiClient.inferOccupationMeta(4, '').code, 'RE3');
+  assert.equal(AiClient.inferOccupationMeta(15, '').code, 'NA1');
+  assert.equal(AiClient.inferOccupationMeta(65, '').code, 'RE4');
+
+  const byCode = AiClient.matchOccupations('AA2');
+  assert.equal(byCode[0].code, 'AA2');
+  const byKw = AiClient.matchOccupations('老师');
+  assert.equal(byKw[0].code, 'ED1');
+
+  const origDoc = globalThis.document;
+  try {
+    const body = makeSimpleEl('body');
+    const jobId1 = makeSimpleEl('input', { id: 'jobId1' });
+    const jobId = makeSimpleEl('input', { id: 'jobId' });
+    const bbrjobId1 = makeSimpleEl('input', { id: 'bbrjobId1' });
+    const bbrjobId = makeSimpleEl('input', { id: 'bbrjobId' });
+    let inputEvents = 0;
+    jobId1.addEventListener('input', () => { inputEvents += 1; });
+    body.appendChild(jobId1);
+    body.appendChild(jobId);
+    body.appendChild(bbrjobId1);
+    body.appendChild(bbrjobId);
+
+    globalThis.document = {
+      body,
+      getElementById: (id) => body.querySelector('#' + id),
+      querySelectorAll: () => []
+    };
+
+    const ok = CreationEnhancer._applyOccupationQuickFill('both', '教师', 'ED1');
+    assert.equal(ok, true);
+    assert.equal(jobId1.value, '教师');
+    assert.equal(jobId.value, 'ED1');
+    assert.equal(bbrjobId1.value, '教师');
+    assert.equal(bbrjobId.value, 'ED1');
+    assert.equal(inputEvents, 0, 'must NOT dispatch input on #jobId1 to avoid AIA clearing #jobId');
+    assert.equal(jobId1.classList.contains('ws-ai-filled-input'), true);
+    assert.equal(bbrjobId.classList.contains('ws-ai-filled-input'), true);
+
+    const okAppOnly = CreationEnhancer._applyOccupationQuickFill('applicant', '医生/医护人员', 'MD1');
+    assert.equal(okAppOnly, true);
+    assert.equal(jobId.value, 'MD1');
+    assert.equal(bbrjobId.value, 'ED1', 'insured occupation remains unchanged when role is applicant');
+  } finally {
+    globalThis.document = origDoc;
+  }
 });

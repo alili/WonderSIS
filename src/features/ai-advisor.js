@@ -6,7 +6,9 @@
   var RECORDS_MODAL_ID = 'wsAiRecordsModalOverlay';
   var SIDE_DRAWER_ID = 'wsAiSideDrawer';
   var SIDE_LAUNCHER_ID = 'wsAiSideLauncher';
+  var BUBBLE_TIP_ID = 'wsAiBubbleTip';
   var DRAWER_COLLAPSED_KEY = 'ws_ai_drawer_collapsed_v1';
+  var BUBBLE_POS_KEY = 'ws_ai_bubble_pos_v1';
   var DRAWER_PAGES = [
     'step-customer',
     'step-product',
@@ -68,9 +70,13 @@
     recordSeconds: 0,
     activePlan: null,
     drawerTab: 'assist', // 'assist' | 'compose' | 'records'
-    drawerCollapsed: false,
+    drawerCollapsed: true,
     drawerStatusMsg: '',
     drawerStepMeta: null,
+    bubbleTipTimer: null,
+    bubbleTipDismissed: false,
+    occTargetRole: 'both', // 'both' | 'applicant' | 'insured'
+    occSearchQuery: '',
     exportMaskedOnly: true,
     expandedRecordId: ''
   };
@@ -92,6 +98,10 @@
   }
 
   function resolveOccLocal(age, hint, explicitType) {
+    var ac = getAiClient();
+    if (!explicitType && ac && typeof ac.inferOccupationMeta === 'function') {
+      return ac.inferOccupationMeta(Number(age), hint || '');
+    }
     var dp = getDirectProposalApi();
     if (dp && typeof dp.resolveOccupation === 'function') {
       return dp.resolveOccupation(age, hint, explicitType);
@@ -1313,6 +1323,237 @@
     } catch (e) {}
   }
 
+  function readBubblePos() {
+    try {
+      if (typeof sessionStorage !== 'undefined' && sessionStorage) {
+        var raw = sessionStorage.getItem(BUBBLE_POS_KEY);
+        if (raw) return JSON.parse(raw);
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  function writeBubblePos(pos) {
+    try {
+      if (typeof sessionStorage !== 'undefined' && sessionStorage && pos) {
+        sessionStorage.setItem(BUBBLE_POS_KEY, JSON.stringify(pos));
+      }
+    } catch (e) {}
+  }
+
+  function applyBubblePosition(launcher, tipEl, drawerEl) {
+    var pos = readBubblePos();
+    if (!pos || typeof pos.right !== 'number' || typeof pos.bottom !== 'number') return;
+    var winW = typeof window !== 'undefined' ? (window.innerWidth || 1280) : 1280;
+    var winH = typeof window !== 'undefined' ? (window.innerHeight || 800) : 800;
+    var r = Math.max(12, Math.min(winW - 140, pos.right));
+    var b = Math.max(16, Math.min(winH - 64, pos.bottom));
+    if (launcher && launcher.style) {
+      launcher.style.right = r + 'px';
+      launcher.style.bottom = b + 'px';
+    }
+    if (tipEl && tipEl.style) {
+      tipEl.style.right = (r + 124) + 'px';
+      tipEl.style.bottom = (b + 2) + 'px';
+    }
+    if (drawerEl && drawerEl.style) {
+      drawerEl.style.right = Math.max(12, Math.min(winW - 340, r)) + 'px';
+      drawerEl.style.bottom = Math.min(winH - 120, b + 56) + 'px';
+    }
+  }
+
+  function bindBubbleDrag(launcher) {
+    if (!launcher || (launcher.dataset && launcher.dataset.wsDragBound === '1') || typeof launcher.addEventListener !== 'function') return;
+    if (launcher.dataset) launcher.dataset.wsDragBound = '1';
+
+    var startX = 0;
+    var startY = 0;
+    var startRight = 20;
+    var startBottom = 24;
+    var moved = false;
+
+    launcher.addEventListener('pointerdown', function (e) {
+      if (e.button !== undefined && e.button !== 0) return;
+      startX = e.clientX || 0;
+      startY = e.clientY || 0;
+      moved = false;
+      var pos = readBubblePos();
+      startRight = (pos && typeof pos.right === 'number') ? pos.right : 20;
+      startBottom = (pos && typeof pos.bottom === 'number') ? pos.bottom : 24;
+      launcher.classList.add('is-dragging');
+
+      var onMove = function (ev) {
+        var dx = (ev.clientX || 0) - startX;
+        var dy = (ev.clientY || 0) - startY;
+        if (!moved && Math.abs(dx) + Math.abs(dy) > 5) {
+          moved = true;
+        }
+        if (!moved) return;
+        var nextPos = { right: startRight - dx, bottom: startBottom - dy };
+        writeBubblePos(nextPos);
+        applyBubblePosition(
+          launcher,
+          document.getElementById(BUBBLE_TIP_ID),
+          document.getElementById(SIDE_DRAWER_ID)
+        );
+      };
+
+      var onUp = function () {
+        launcher.classList.remove('is-dragging');
+        if (typeof document !== 'undefined' && document.removeEventListener) {
+          document.removeEventListener('pointermove', onMove);
+          document.removeEventListener('pointerup', onUp);
+        }
+        if (moved) {
+          launcher._wsSuppressNextClick = true;
+          setTimeout(function () { launcher._wsSuppressNextClick = false; }, 60);
+        }
+      };
+
+      if (typeof document !== 'undefined' && document.addEventListener) {
+        document.addEventListener('pointermove', onMove);
+        document.addEventListener('pointerup', onUp);
+      }
+    });
+  }
+
+  function dismissBubbleTip() {
+    uiState.bubbleTipDismissed = true;
+    if (uiState.bubbleTipTimer) {
+      clearTimeout(uiState.bubbleTipTimer);
+      uiState.bubbleTipTimer = null;
+    }
+    if (typeof document !== 'undefined') {
+      var tip = document.getElementById(BUBBLE_TIP_ID);
+      if (tip && tip.parentNode) tip.parentNode.removeChild(tip);
+    }
+  }
+
+  function syncBubbleTip(host, showTip) {
+    if (typeof document === 'undefined' || !host) return;
+    var existing = document.getElementById(BUBBLE_TIP_ID);
+    if (!showTip || !uiState.drawerStatusMsg || uiState.bubbleTipDismissed) {
+      if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+      return;
+    }
+    var tip = existing;
+    if (!tip) {
+      tip = document.createElement('div');
+      tip.id = BUBBLE_TIP_ID;
+      tip.className = 'ws-ai-bubble-tip';
+      host.appendChild(tip);
+    }
+    tip.innerHTML = '<span class="ws-ai-bubble-tip-text">' + esc(uiState.drawerStatusMsg) + '</span>' +
+      '<button type="button" class="ws-ai-bubble-tip-close" title="关闭提示">×</button>';
+    var closeBtn = tip.querySelector('.ws-ai-bubble-tip-close');
+    if (closeBtn) {
+      closeBtn.onclick = function (e) {
+        e.stopPropagation();
+        dismissBubbleTip();
+      };
+    }
+    tip.onclick = function () {
+      uiState.drawerCollapsed = false;
+      writeDrawerCollapsed(false);
+      dismissBubbleTip();
+      renderSideDrawer();
+    };
+    if (uiState.bubbleTipTimer) clearTimeout(uiState.bubbleTipTimer);
+    uiState.bubbleTipTimer = setTimeout(dismissBubbleTip, 6000);
+    if (uiState.bubbleTipTimer && typeof uiState.bubbleTipTimer.unref === 'function') {
+      uiState.bubbleTipTimer.unref();
+    }
+  }
+
+  function buildOccupationAssistantHtml(client) {
+    var list = (client && typeof client.matchOccupations === 'function')
+      ? client.matchOccupations(uiState.occSearchQuery)
+      : [];
+    var roles = [
+      { id: 'both', label: '同时填入' },
+      { id: 'applicant', label: '投保人' },
+      { id: 'insured', label: '被保人' }
+    ];
+    var roleBtns = roles.map(function (r) {
+      return '<button type="button" class="ws-ai-occ-role-btn' + (uiState.occTargetRole === r.id ? ' is-active' : '') + '" data-occ-role="' + r.id + '">' + r.label + '</button>';
+    }).join('');
+    var chips = list.slice(0, 8).map(function (occ) {
+      return '<button type="button" class="ws-ai-occ-chip" data-occ-name="' + esc(occ.name) + '" data-occ-code="' + esc(occ.code) + '" title="' + esc(occ.name + ' (' + occ.code + ')') + '">' +
+        '<b>' + esc(occ.code) + '</b> ' + esc(occ.shortLabel || occ.name) +
+      '</button>';
+    }).join('');
+    if (!chips) {
+      chips = '<span class="ws-ai-muted">未匹配到预设职业，可在下方手动输入名称与代码填入</span>';
+    }
+    return '<div class="ws-ai-occ-box">' +
+      '<div class="ws-ai-drawer-card-head"><span>职业与代码快填</span><div class="ws-ai-occ-roles">' + roleBtns + '</div></div>' +
+      '<input type="text" id="wsAiOccSearch" class="ws-ai-occ-search" value="' + esc(uiState.occSearchQuery) + '" placeholder="搜职业或代码（如：医生、外勤、AA2、RE3）..." />' +
+      '<div class="ws-ai-occ-chips">' + chips + '</div>' +
+      '<div class="ws-ai-occ-custom-row">' +
+        '<input type="text" id="wsAiOccCustomName" placeholder="职业名称" />' +
+        '<input type="text" id="wsAiOccCustomCode" placeholder="代码" />' +
+        '<button type="button" id="wsAiOccCustomApplyBtn" class="ws-ai-btn-ghost ws-ai-btn-xs">填入</button>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function bindOccupationAssistantEvents(drawer, client) {
+    if (!drawer) return;
+    var ce = root && root.WonderSIS && root.WonderSIS.CreationEnhancer;
+    drawer.querySelectorAll('.ws-ai-occ-role-btn').forEach(function (rb) {
+      rb.onclick = function () {
+        uiState.occTargetRole = rb.getAttribute('data-occ-role') || 'both';
+        renderSideDrawer();
+      };
+    });
+    var searchInp = drawer.querySelector('#wsAiOccSearch');
+    if (searchInp) {
+      searchInp.oninput = function () {
+        uiState.occSearchQuery = searchInp.value || '';
+        var chipsWrap = drawer.querySelector('.ws-ai-occ-chips');
+        if (chipsWrap && client && typeof client.matchOccupations === 'function') {
+          var nextList = client.matchOccupations(uiState.occSearchQuery).slice(0, 8);
+          chipsWrap.innerHTML = nextList.length > 0
+            ? nextList.map(function (occ) {
+                return '<button type="button" class="ws-ai-occ-chip" data-occ-name="' + esc(occ.name) + '" data-occ-code="' + esc(occ.code) + '">' +
+                  '<b>' + esc(occ.code) + '</b> ' + esc(occ.shortLabel || occ.name) +
+                '</button>';
+              }).join('')
+            : '<span class="ws-ai-muted">未匹配到预设职业，可在下方手动输入</span>';
+          chipsWrap.querySelectorAll('.ws-ai-occ-chip').forEach(bindChipClick);
+        }
+      };
+    }
+    function bindChipClick(chip) {
+      chip.onclick = function () {
+        var jName = chip.getAttribute('data-occ-name') || '';
+        var jCode = chip.getAttribute('data-occ-code') || '';
+        if (ce && typeof ce._applyOccupationQuickFill === 'function') {
+          var ok = ce._applyOccupationQuickFill(uiState.occTargetRole, jName, jCode);
+          if (ok) toast('已填入职业：' + jName + ' (' + jCode + ')', 'success');
+        }
+      };
+    }
+    drawer.querySelectorAll('.ws-ai-occ-chip').forEach(bindChipClick);
+    var customBtn = drawer.querySelector('#wsAiOccCustomApplyBtn');
+    if (customBtn) {
+      customBtn.onclick = function () {
+        var cName = drawer.querySelector('#wsAiOccCustomName');
+        var cCode = drawer.querySelector('#wsAiOccCustomCode');
+        var nameVal = cName ? String(cName.value || '').trim() : '';
+        var codeVal = cCode ? String(cCode.value || '').trim() : '';
+        if (!nameVal && !codeVal) {
+          toast('请输入职业名称或代码', 'info');
+          return;
+        }
+        if (ce && typeof ce._applyOccupationQuickFill === 'function') {
+          var ok = ce._applyOccupationQuickFill(uiState.occTargetRole, nameVal || codeVal, codeVal);
+          if (ok) toast('已填入自定义职业：' + (nameVal || codeVal) + (codeVal ? ' (' + codeVal + ')' : ''), 'success');
+        }
+      };
+    }
+  }
+
   function getActiveAutofillPlan() {
     var client = getAiClient();
     if (client && typeof client.readAutofillPlanSync === 'function') {
@@ -1328,9 +1569,8 @@
 
     var plan = getActiveAutofillPlan();
     var storedCollapsed = readDrawerCollapsed();
-    if (storedCollapsed === '1') uiState.drawerCollapsed = true;
-    else if (storedCollapsed === '0') uiState.drawerCollapsed = false;
-    else uiState.drawerCollapsed = !plan;
+    if (storedCollapsed === '0') uiState.drawerCollapsed = false;
+    else uiState.drawerCollapsed = true;
 
     var launcher = document.getElementById(SIDE_LAUNCHER_ID);
     if (!launcher) {
@@ -1338,19 +1578,27 @@
       launcher.type = 'button';
       launcher.id = SIDE_LAUNCHER_ID;
       launcher.className = 'ws-ai-launcher';
+      launcher.title = '点击展开 AI 助手（可拖拽移动位置）';
       launcher.addEventListener('click', function () {
-        uiState.drawerCollapsed = false;
-        writeDrawerCollapsed(false);
-        if (!getActiveAutofillPlan()) uiState.drawerTab = 'compose';
+        if (launcher._wsSuppressNextClick) return;
+        uiState.drawerCollapsed = !uiState.drawerCollapsed;
+        writeDrawerCollapsed(uiState.drawerCollapsed);
+        if (!uiState.drawerCollapsed) {
+          dismissBubbleTip();
+          if (!getActiveAutofillPlan() && uiState.page !== 'step-customer') {
+            uiState.drawerTab = 'compose';
+          }
+        }
         renderSideDrawer();
       });
+      bindBubbleDrag(launcher);
       host.appendChild(launcher);
     }
 
     var stepMeta = STEP_META_MAP[uiState.page] || { num: 'AI', label: '助手' };
-    launcher.classList.toggle('is-hidden', !uiState.drawerCollapsed);
+    launcher.classList.toggle('is-open', !uiState.drawerCollapsed);
     launcher.innerHTML = '<span class="ws-ai-launcher-dot' + (plan ? ' is-active' : '') + '"></span>' +
-      '<span>AI 助手' + (plan ? (' · ' + esc(stepMeta.num)) : '') + '</span>';
+      '<span>AI 助手' + (plan ? (' · ' + esc(stepMeta.num)) : (uiState.page === 'step-customer' ? ' · 职业' : '')) + '</span>';
 
     var drawer = document.getElementById(SIDE_DRAWER_ID);
     if (!drawer) {
@@ -1360,12 +1608,15 @@
       host.appendChild(drawer);
     }
 
+    syncBubbleTip(host, uiState.drawerCollapsed);
+    applyBubblePosition(launcher, document.getElementById(BUBBLE_TIP_ID), drawer);
+
     drawer.classList.toggle('is-collapsed', Boolean(uiState.drawerCollapsed));
     if (uiState.drawerCollapsed) {
       return true;
     }
 
-    if (!plan && uiState.drawerTab === 'assist') {
+    if (!plan && uiState.drawerTab === 'assist' && uiState.page !== 'step-customer') {
       uiState.drawerTab = 'compose';
     }
 
@@ -1386,6 +1637,7 @@
       '</div>'
     ].join('');
 
+    var occAssistHtml = uiState.page === 'step-customer' ? buildOccupationAssistantHtml(client) : '';
     var bodyHtml = '';
     if (uiState.drawerTab === 'assist' && plan) {
       var custLine = (targetPerson.name || '客户') + ' · ' + (targetPerson.age || '') + '岁' +
@@ -1429,6 +1681,7 @@
         : '';
 
       bodyHtml = [
+        occAssistHtml,
         (plan.rawInput ? '<div class="ws-ai-drawer-quote">“' + esc(plan.rawInput) + '”</div>' : ''),
         '<div class="ws-ai-drawer-card">',
           '<div class="ws-ai-drawer-card-head"><span>客户画像</span><button type="button" id="wsAiDrawerEditPlanBtn" class="ws-ai-link-btn">微调方案</button></div>',
@@ -1444,6 +1697,14 @@
         '<div class="ws-ai-drawer-actions">',
           '<button type="button" id="wsAiDrawerReapplyBtn" class="ws-ai-btn-primary ws-ai-btn-sm">重新填充本步</button>',
           '<button type="button" id="wsAiDrawerExitBtn" class="ws-ai-btn-ghost ws-ai-btn-sm">退出配单</button>',
+        '</div>'
+      ].join('');
+    } else if (uiState.drawerTab === 'assist' && uiState.page === 'step-customer') {
+      bodyHtml = [
+        occAssistHtml,
+        '<div class="ws-ai-drawer-card">',
+          '<div class="ws-ai-drawer-card-title">需要 AI 自动填表？</div>',
+          '<div class="ws-ai-muted">切换到「新建/改需求」可输入自然语言自动生成全套方案。</div>',
         '</div>'
       ].join('');
     } else if (uiState.drawerTab === 'compose') {
@@ -1501,8 +1762,12 @@
       };
     });
 
-    if (uiState.drawerTab === 'assist' && plan) {
-      var editBtn = drawer.querySelector('#wsAiDrawerEditPlanBtn');
+    if (uiState.drawerTab === 'assist') {
+      if (uiState.page === 'step-customer') {
+        bindOccupationAssistantEvents(drawer, client);
+      }
+      if (plan) {
+        var editBtn = drawer.querySelector('#wsAiDrawerEditPlanBtn');
       if (editBtn) editBtn.onclick = function () { openPlanEditor(plan); };
       drawer.querySelectorAll('.ws-ai-dock-pill').forEach(function (pill) {
         pill.onclick = function () {
@@ -1543,6 +1808,7 @@
           renderSideDrawer();
           toast('已退出 AI 自动配单模式', 'info');
         };
+      }
       }
     } else if (uiState.drawerTab === 'compose') {
       var dTa = drawer.querySelector('#wsAiDrawerInput');
@@ -1611,7 +1877,12 @@
   function updateDrawerState(patch) {
     if (patch && typeof patch === 'object') {
       if (patch.page) uiState.page = patch.page;
-      if (patch.statusMsg !== undefined) uiState.drawerStatusMsg = patch.statusMsg;
+      if (patch.statusMsg !== undefined) {
+        if (patch.statusMsg !== uiState.drawerStatusMsg) {
+          uiState.bubbleTipDismissed = false;
+        }
+        uiState.drawerStatusMsg = patch.statusMsg;
+      }
       if (patch.stepMeta !== undefined) uiState.drawerStepMeta = patch.stepMeta;
       if (patch.tab) uiState.drawerTab = patch.tab;
     }
@@ -1690,6 +1961,7 @@
     stopVoiceRecording(true);
     closePlanEditor();
     closeRecordsModal();
+    dismissBubbleTip();
     if (uiState.observer) {
       uiState.observer.disconnect();
       uiState.observer = null;
@@ -1701,6 +1973,8 @@
       if (drawer && drawer.parentNode) drawer.parentNode.removeChild(drawer);
       var launcher = document.getElementById(SIDE_LAUNCHER_ID);
       if (launcher && launcher.parentNode) launcher.parentNode.removeChild(launcher);
+      var tip = document.getElementById(BUBBLE_TIP_ID);
+      if (tip && tip.parentNode) tip.parentNode.removeChild(tip);
     }
   }
 

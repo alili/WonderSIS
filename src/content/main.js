@@ -129,7 +129,7 @@
 
   function isNavigationTrigger(target) {
     if (!target || typeof target.closest !== 'function') return false;
-    if (target.closest('.ws-analytics-suite, .ws-table-toolbar, .ws-modal-overlay, .ws-cust-modal-overlay, .ws-ac-overlay, .ws-account-rail-tab, .ws-policy-review-tab, .ws-home-poi-card, .ws-poi-workspace, .ws-ai-home-card, .ws-ai-modal-overlay, .ws-ai-dock, .ws-ai-drawer, .ws-ai-launcher, .ws-ai-records-overlay')) return false;
+    if (target.closest('.ws-analytics-suite, .ws-table-toolbar, .ws-modal-overlay, .ws-cust-modal-overlay, .ws-ac-overlay, .ws-account-rail-tab, .ws-policy-review-tab, .ws-home-poi-card, .ws-poi-workspace, .ws-ai-home-card, .ws-ai-modal-overlay, .ws-ai-dock, .ws-ai-drawer, .ws-ai-launcher, .ws-ai-bubble-tip, .ws-ai-records-overlay')) return false;
     var el = target.closest('a, button, .left_bar li, [onclick]');
     if (!el) return false;
     if (el.hasAttribute('download')) return false;
