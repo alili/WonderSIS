@@ -825,3 +825,74 @@ test('wondersis-theme.css points collapsed product card chevrons right and expan
   assert.ok(css.includes('transform: rotate(-90deg);'), 'collapsed card chevron must rotate right (-90deg)');
   assert.ok(css.includes('transform: rotate(0deg);'), 'active expanded card chevron must point down (0deg)');
 });
+
+test('CreationEnhancer skips stale default sub-list during pendingClick tab switch to avoid flicker', async () => {
+  const dom = createProductDom();
+  const prevDoc = global.document;
+  const prevMO = global.MutationObserver;
+  const prevLS = global.localStorage;
+  global.document = dom.doc;
+  global.MutationObserver = dom.MockMutationObserver;
+  global.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+
+  const mountedTexts = [];
+  const origInsertBefore = dom.doc.createElement('ul').insertBefore;
+  try {
+    CreationEnhancer.init('step-product');
+    for (let i = 0; i < 6; i++) {
+      await Promise.resolve();
+    }
+
+    const sectionsRoot = dom.doc.getElementById('wsProductSections');
+    const targetCard = sectionsRoot.querySelector('li[data-code="G_CSXX"]');
+    assert.ok(targetCard, 'G_CSXX card should exist');
+
+    // Track every sub-list ever mounted inside sectionsRoot
+    const sectionGrids = sectionsRoot.querySelectorAll('ul.ws-category-grid');
+    sectionGrids.forEach((grid) => {
+      const origGridInsert = grid.insertBefore.bind(grid);
+      grid.insertBefore = (node, ref) => {
+        if (node && node.classList && node.classList.contains('product_sub_list_tab')) {
+          mountedTexts.push((node.textContent || '').trim());
+        }
+        return origGridInsert(node, ref);
+      };
+      const origGridAppend = grid.appendChild.bind(grid);
+      grid.appendChild = (node) => {
+        if (node && node.classList && node.classList.contains('product_sub_list_tab')) {
+          mountedTexts.push((node.textContent || '').trim());
+        }
+        return origGridAppend(node);
+      };
+    });
+
+    // Inject a stale default sub-list on the wealth tab before nativeTarget.click() fires
+    const wealthTab = dom.tagsEl.querySelector('li[data-categorycode="CATEG_0009"]');
+    const origWealthClick = wealthTab.click.bind(wealthTab);
+    wealthTab.click = () => {
+      origWealthClick();
+      const staleSub = dom.doc.createElement('div');
+      staleSub.className = 'product_sub_list product_sub_list_tab';
+      const staleItem = dom.doc.createElement('div');
+      staleItem.className = 'product-item-info';
+      staleItem.textContent = '默认误展开子项';
+      staleSub.appendChild(staleItem);
+      dom.listsEl.appendChild(staleSub);
+    };
+
+    targetCard.click();
+    for (let i = 0; i < 10; i++) {
+      await Promise.resolve();
+    }
+
+    assert.equal(mountedTexts.some((t) => t.includes('默认误展开子项')), false, 'stale default sub-list must never be mounted during pendingClick switch');
+    const mounted = sectionsRoot.querySelector('.product_sub_list_tab');
+    assert.ok(mounted, 'target product sub-list must still mount after switch');
+    assert.equal(targetCard.classList.contains('active'), true, 'target card must remain active');
+  } finally {
+    void origInsertBefore;
+    global.document = prevDoc;
+    global.MutationObserver = prevMO;
+    global.localStorage = prevLS;
+  }
+});

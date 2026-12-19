@@ -4390,12 +4390,12 @@
       sectionsRoot.querySelectorAll('.product_sub_list_tab').forEach(function (el) {
         if (el.parentNode) el.parentNode.removeChild(el);
       });
-      sectionsRoot.querySelectorAll('ul.ws-category-grid > li[data-code]').forEach(function (li) {
-        li.classList.remove('active');
-        li.classList.remove('bg_gray');
-      });
 
       if (wasActive) {
+        sectionsRoot.querySelectorAll('ul.ws-category-grid > li[data-code]').forEach(function (li) {
+          li.classList.remove('active');
+          li.classList.remove('bg_gray');
+        });
         state.activeSectionCard = null;
         var currentNativeActive = listsEl.querySelector('li[data-code].active');
         if (currentNativeActive) currentNativeActive.click();
@@ -4407,9 +4407,14 @@
         productCode: productCode,
         cardLi: cardLi
       };
-      cardLi.classList.add('active');
       sectionsRoot.querySelectorAll('ul.ws-category-grid > li[data-code]').forEach(function (li) {
-        if (li !== cardLi) li.classList.add('bg_gray');
+        if (li === cardLi) {
+          li.classList.add('active');
+          li.classList.remove('bg_gray');
+        } else {
+          li.classList.remove('active');
+          li.classList.add('bg_gray');
+        }
       });
 
       var activeTab = tagsEl ? tagsEl.querySelector('li[data-categorycode].active') : null;
@@ -4432,7 +4437,10 @@
           clearTimeout(state.loadTimer);
           state.loadTimer = null;
         }
-        state.loadingCode = categoryCode;
+        var cachedSnap = state.categoryCache[categoryCode];
+        if (!cachedSnap || !cachedSnap.items || cachedSnap.items.length === 0) {
+          state.loadingCode = categoryCode;
+        }
         state.pendingClick = {
           categoryCode: categoryCode,
           productCode: productCode,
@@ -4601,6 +4609,20 @@
           return;
         }
 
+        function resolveLiveActiveCard() {
+          var activeCard = state.activeSectionCard;
+          if (!activeCard) return null;
+          if (activeCard.cardLi && activeCard.cardLi.parentNode) return activeCard.cardLi;
+          if (activeCard.productCode) {
+            var rebound = sectionsRoot.querySelector('ul.ws-category-grid > li[data-code="' + activeCard.productCode + '"]');
+            if (rebound) {
+              activeCard.cardLi = rebound;
+              return rebound;
+            }
+          }
+          return null;
+        }
+
         function tryMountSubList(subTab) {
           if (!subTab) return;
           pruneEmptySubListPlaceholders(subTab);
@@ -4624,11 +4646,16 @@
                 }
               }
             }
-            if (state.activeSectionCard && state.activeSectionCard.cardLi) {
-              var targetCard = state.activeSectionCard.cardLi;
+            var targetCard = resolveLiveActiveCard();
+            if (targetCard) {
+              var mountSeq = state._wsMountSeq = (state._wsMountSeq || 0) + 1;
               Promise.resolve().then(function () {
-                if (subTab.parentNode === listsEl) {
-                  mountSubListIntoSection(sectionsRoot, subTab, targetCard);
+                if (state._wsMountSeq !== mountSeq) return;
+                if (subTab.parentNode === listsEl && !state.pendingClick) {
+                  var liveCard = resolveLiveActiveCard();
+                  if (liveCard) {
+                    mountSubListIntoSection(sectionsRoot, subTab, liveCard);
+                  }
                 }
               });
             }
@@ -4646,7 +4673,9 @@
               if (hasSubListContent(subTab)) {
                 subObs.disconnect();
                 subTab._wsSubObserver = null;
-                tryMountSubList(subTab);
+                if (!state.pendingClick) {
+                  tryMountSubList(subTab);
+                }
               }
             });
             subTab._wsSubObserver = subObs;
@@ -4654,22 +4683,20 @@
           }
         }
 
-        var subTab = listsEl.querySelector('.product_sub_list_tab');
-        if (subTab) {
-          tryMountSubList(subTab);
-        }
-
+        var dispatchedPendingClick = false;
         if (listsEl.querySelector('li')) {
           var activeTab = tagsEl ? tagsEl.querySelector('li[data-categorycode].active') : null;
           var activeCode = activeTab ? (activeTab.getAttribute('data-categorycode') || '').trim() : '';
-          if (activeCode && (!state.categoryCache[activeCode] || state.loadingCode === activeCode)) {
+          var existingSnap = activeCode ? state.categoryCache[activeCode] : null;
+          var shouldCache = !existingSnap || (state.loadingCode === activeCode && (!existingSnap.items || existingSnap.items.length === 0));
+          if (activeCode && shouldCache) {
             state.categoryCache[activeCode] = snapshotProductList(listsEl);
-            if (state.loadingCode === activeCode) {
-              state.loadingCode = null;
-              if (state.loadTimer) {
-                clearTimeout(state.loadTimer);
-                state.loadTimer = null;
-              }
+          }
+          if (activeCode && state.loadingCode === activeCode) {
+            state.loadingCode = null;
+            if (state.loadTimer) {
+              clearTimeout(state.loadTimer);
+              state.loadTimer = null;
             }
           }
 
@@ -4678,8 +4705,27 @@
             var nativeTarget = listsEl.querySelector('li[data-code="' + pending.productCode + '"]');
             state.pendingClick = null;
             if (nativeTarget) {
+              var staleSubs = listsEl.querySelectorAll('.product_sub_list_tab');
+              for (var s = 0; s < staleSubs.length; s++) {
+                staleSubs[s]._wsStaleSub = true;
+              }
+              dispatchedPendingClick = true;
               nativeTarget.click();
             }
+          }
+        }
+
+        if (!state.pendingClick && !dispatchedPendingClick) {
+          var subTabs = listsEl.querySelectorAll('.product_sub_list_tab');
+          var freshSubTab = null;
+          for (var t = subTabs.length - 1; t >= 0; t--) {
+            if (!subTabs[t]._wsStaleSub) {
+              freshSubTab = subTabs[t];
+              break;
+            }
+          }
+          if (freshSubTab) {
+            tryMountSubList(freshSubTab);
           }
         }
 
