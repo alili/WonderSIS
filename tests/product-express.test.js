@@ -1214,6 +1214,18 @@ test('CreationEnhancer._safeClickElement dispatches MouseEvent instead of naviga
     assert.equal(dispatchedEvents.length, 1, 'must dispatch MouseEvent click');
     assert.equal(dispatchedEvents[0].type, 'click');
 
+    let jsFnNavClicks = 0;
+    let jsFnDispatched = [];
+    const jsFnAnchor = {
+      tagName: 'A',
+      getAttribute: (k) => (k === 'href' ? 'javascript:toggleGoodStart()' : null),
+      click: () => { jsFnNavClicks += 1; },
+      dispatchEvent: (ev) => { jsFnDispatched.push(ev); return true; }
+    };
+    CreationEnhancer._safeClickElement(jsFnAnchor);
+    assert.equal(jsFnNavClicks, 0, 'must NOT call native .click() on javascript:fn() anchor');
+    assert.equal(jsFnDispatched.length, 1, 'must dispatch MouseEvent click on javascript:fn() anchor');
+
     let normalClicks = 0;
     const normalBtn = {
       tagName: 'BUTTON',

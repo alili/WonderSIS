@@ -9,13 +9,15 @@
     if (!el) return;
     var tag = String(el.tagName || '').toUpperCase();
     var href = (typeof el.getAttribute === 'function' ? el.getAttribute('href') : '') || '';
-    var isJsPlaceholder = tag === 'A' && /^\s*javascript:\s*(?:void\s*\(\s*0\s*\)\s*;?|;)?\s*$/i.test(href);
-    if (isJsPlaceholder && typeof el.dispatchEvent === 'function' && typeof MouseEvent === 'function') {
-      el.dispatchEvent(new MouseEvent('click', {
-        bubbles: true,
-        cancelable: true,
-        view: typeof window !== 'undefined' ? window : undefined
-      }));
+    var isJsUrl = tag === 'A' && /^\s*javascript:/i.test(href);
+    if (isJsUrl) {
+      if (typeof el.dispatchEvent === 'function' && typeof MouseEvent === 'function') {
+        el.dispatchEvent(new MouseEvent('click', {
+          bubbles: true,
+          cancelable: true,
+          view: typeof window !== 'undefined' ? window : undefined
+        }));
+      }
       return;
     }
     if (typeof el.click === 'function') {
@@ -6653,10 +6655,10 @@
         if (interactiveTarget &&
             targetNode !== interactiveTarget &&
             !(typeof interactiveTarget.contains === 'function' && targetNode && interactiveTarget.contains(targetNode)) &&
-            typeof interactiveTarget.click === 'function') {
+            (typeof interactiveTarget.click === 'function' || typeof interactiveTarget.dispatchEvent === 'function')) {
           li._wsForwardingClick = true;
           try {
-            interactiveTarget.click();
+            safeClickElement(interactiveTarget);
           } finally {
             li._wsForwardingClick = false;
           }
@@ -6671,10 +6673,10 @@
             var curState = detectRailSwitchState(li);
             if (curState.signature === beforeSig && !!curState.on === !!beforeOn) {
               var fallbackChild = findFallbackClickableChild(li);
-              if (fallbackChild && typeof fallbackChild.click === 'function') {
+              if (fallbackChild && (typeof fallbackChild.click === 'function' || typeof fallbackChild.dispatchEvent === 'function')) {
                 li._wsForwardingClick = true;
                 try {
-                  fallbackChild.click();
+                  safeClickElement(fallbackChild);
                 } finally {
                   li._wsForwardingClick = false;
                 }
