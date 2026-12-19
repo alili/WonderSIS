@@ -1216,15 +1216,35 @@ test('CreationEnhancer._safeClickElement dispatches MouseEvent instead of naviga
 
     let jsFnNavClicks = 0;
     let jsFnDispatched = [];
+    const jsFnListeners = [];
+    let jsFnDefaultPrevented = false;
     const jsFnAnchor = {
       tagName: 'A',
       getAttribute: (k) => (k === 'href' ? 'javascript:toggleGoodStart()' : null),
       click: () => { jsFnNavClicks += 1; },
-      dispatchEvent: (ev) => { jsFnDispatched.push(ev); return true; }
+      addEventListener: (type, fn, capture) => {
+        if (type === 'click' && !capture) jsFnListeners.push(fn);
+      },
+      removeEventListener: (type, fn, capture) => {
+        if (type === 'click' && !capture) {
+          const idx = jsFnListeners.indexOf(fn);
+          if (idx !== -1) jsFnListeners.splice(idx, 1);
+        }
+      },
+      dispatchEvent: (ev) => {
+        ev.defaultPrevented = false;
+        ev.preventDefault = () => { ev.defaultPrevented = true; };
+        jsFnDispatched.push(ev);
+        jsFnListeners.slice().forEach((fn) => fn(ev));
+        jsFnDefaultPrevented = ev.defaultPrevented;
+        return !ev.defaultPrevented;
+      }
     };
     CreationEnhancer._safeClickElement(jsFnAnchor);
     assert.equal(jsFnNavClicks, 0, 'must NOT call native .click() on javascript:fn() anchor');
     assert.equal(jsFnDispatched.length, 1, 'must dispatch MouseEvent click on javascript:fn() anchor');
+    assert.equal(jsFnDefaultPrevented, true, 'must preventDefault() on javascript: anchor click to avoid MV3 CSP block');
+    assert.equal(jsFnListeners.length, 0, 'must clean up temporary preventDefault listener');
 
     let normalClicks = 0;
     const normalBtn = {

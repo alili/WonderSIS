@@ -12,11 +12,25 @@
     var isJsUrl = tag === 'A' && /^\s*javascript:/i.test(href);
     if (isJsUrl) {
       if (typeof el.dispatchEvent === 'function' && typeof MouseEvent === 'function') {
-        el.dispatchEvent(new MouseEvent('click', {
-          bubbles: true,
-          cancelable: true,
-          view: typeof window !== 'undefined' ? window : undefined
-        }));
+        var preventJsNav = function (ev) {
+          if (ev && typeof ev.preventDefault === 'function') {
+            ev.preventDefault();
+          }
+        };
+        if (typeof el.addEventListener === 'function') {
+          el.addEventListener('click', preventJsNav, false);
+        }
+        try {
+          el.dispatchEvent(new MouseEvent('click', {
+            bubbles: true,
+            cancelable: true,
+            view: typeof window !== 'undefined' ? window : undefined
+          }));
+        } finally {
+          if (typeof el.removeEventListener === 'function') {
+            el.removeEventListener('click', preventJsNav, false);
+          }
+        }
       }
       return;
     }
