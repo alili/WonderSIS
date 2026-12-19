@@ -3260,16 +3260,41 @@
     return hasText;
   }
 
+  function getSubListSignature(subListEl, cardLi) {
+    var code = cardLi ? (cardLi.getAttribute('data-code') || '').trim() : '';
+    var txt = (subListEl && subListEl.textContent || '').replace(/\s+/g, ' ').trim();
+    return code + '::' + txt;
+  }
+
   function mountSubListIntoSection(sectionsRoot, subListEl, cardLi) {
     if (!sectionsRoot || !subListEl || !cardLi) return false;
     pruneEmptySubListPlaceholders(subListEl);
     if (!hasSubListContent(subListEl)) return false;
+
+    var grid = cardLi.closest('ul.ws-category-grid');
+    if (!grid) return false;
+
+    var subSig = getSubListSignature(subListEl, cardLi);
+    var existingMounted = sectionsRoot.querySelector('.product_sub_list_tab');
+    if (existingMounted && existingMounted !== subListEl && existingMounted.parentNode === grid && existingMounted._wsSubSig === subSig) {
+      subListEl._wsStaleSub = true;
+      sectionsRoot.querySelectorAll('ul.ws-category-grid > li[data-code]').forEach(function (li) {
+        if (li === cardLi) {
+          li.classList.add('active');
+          li.classList.remove('bg_gray');
+        } else {
+          li.classList.remove('active');
+          li.classList.add('bg_gray');
+        }
+      });
+      return true;
+    }
+
     sectionsRoot.querySelectorAll('.product_sub_list_tab').forEach(function (el) {
       if (el !== subListEl && el.parentNode) el.parentNode.removeChild(el);
     });
 
-    var grid = cardLi.closest('ul.ws-category-grid');
-    if (!grid) return false;
+    subListEl._wsSubSig = subSig;
 
     sectionsRoot.querySelectorAll('ul.ws-category-grid > li[data-code]').forEach(function (li) {
       if (li === cardLi) {
@@ -4422,7 +4447,14 @@
       var nativeLi = listsEl.querySelector('li[data-code="' + productCode + '"]');
 
       if (activeTabCode === categoryCode && nativeLi) {
-        var existingSub = listsEl.querySelector('.product_sub_list_tab');
+        var existingSubs = listsEl.querySelectorAll('.product_sub_list_tab');
+        var existingSub = null;
+        for (var e = existingSubs.length - 1; e >= 0; e--) {
+          if (!existingSubs[e]._wsStaleSub) {
+            existingSub = existingSubs[e];
+            break;
+          }
+        }
         if (nativeLi.classList.contains('active') && existingSub && hasSubListContent(existingSub)) {
           mountSubListIntoSection(sectionsRoot, existingSub, cardLi);
           return;
@@ -4623,8 +4655,19 @@
           return null;
         }
 
+        function isSubTabMatchingActiveCard() {
+          if (!state.activeSectionCard || !state.activeSectionCard.productCode) return true;
+          var curNativeActive = listsEl.querySelector('li[data-code].active');
+          var curNativeCode = curNativeActive ? (curNativeActive.getAttribute('data-code') || '').trim() : '';
+          if (curNativeCode && curNativeCode !== state.activeSectionCard.productCode) {
+            return false;
+          }
+          return true;
+        }
+
         function tryMountSubList(subTab) {
           if (!subTab) return;
+          if (!isSubTabMatchingActiveCard()) return;
           pruneEmptySubListPlaceholders(subTab);
           if (hasSubListContent(subTab)) {
             if (!state.activeSectionCard || !state.activeSectionCard.cardLi) {
@@ -4651,7 +4694,7 @@
               var mountSeq = state._wsMountSeq = (state._wsMountSeq || 0) + 1;
               Promise.resolve().then(function () {
                 if (state._wsMountSeq !== mountSeq) return;
-                if (subTab.parentNode === listsEl && !state.pendingClick) {
+                if (subTab.parentNode === listsEl && !state.pendingClick && isSubTabMatchingActiveCard()) {
                   var liveCard = resolveLiveActiveCard();
                   if (liveCard) {
                     mountSubListIntoSection(sectionsRoot, subTab, liveCard);

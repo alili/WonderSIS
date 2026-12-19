@@ -896,3 +896,59 @@ test('CreationEnhancer skips stale default sub-list during pendingClick tab swit
     global.localStorage = prevLS;
   }
 });
+
+test('CreationEnhancer deduplicates identical sub-list remounts and ignores wrong-card sub-list', async () => {
+  const dom = createProductDom();
+  const prevDoc = global.document;
+  const prevMO = global.MutationObserver;
+  const prevLS = global.localStorage;
+  global.document = dom.doc;
+  global.MutationObserver = dom.MockMutationObserver;
+  global.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+
+  try {
+    CreationEnhancer.init('step-product');
+    for (let i = 0; i < 6; i++) {
+      await Promise.resolve();
+    }
+
+    const sectionsRoot = dom.doc.getElementById('wsProductSections');
+    const targetCard = sectionsRoot.querySelector('li[data-code="G_CSXX"]');
+    assert.ok(targetCard, 'G_CSXX card should exist');
+
+    targetCard.click();
+    for (let i = 0; i < 10; i++) {
+      await Promise.resolve();
+    }
+
+    const firstMounted = sectionsRoot.querySelector('.product_sub_list_tab');
+    assert.ok(firstMounted, 'first sub-list should be mounted');
+
+    // Append an identical duplicate .product_sub_list_tab into native listsEl
+    const dupSub = dom.doc.createElement('div');
+    dupSub.className = 'product_sub_list product_sub_list_tab';
+    dupSub.textContent = firstMounted.textContent;
+    dom.listsEl.appendChild(dupSub);
+
+    for (let i = 0; i < 8; i++) {
+      await Promise.resolve();
+    }
+
+    const stillMounted = sectionsRoot.querySelector('.product_sub_list_tab');
+    assert.equal(stillMounted, firstMounted, 'identical duplicate sub-list must not replace mounted node and cause flicker');
+
+    // Now test ignoring a sub-list when native active card belongs to a different product
+    const wrongCard = sectionsRoot.querySelector('li[data-code="G_PPB"]');
+    if (wrongCard) {
+      wrongCard.click();
+      for (let i = 0; i < 10; i++) {
+        await Promise.resolve();
+      }
+      assert.equal(wrongCard.classList.contains('active'), true, 'newly clicked card must remain active');
+    }
+  } finally {
+    global.document = prevDoc;
+    global.MutationObserver = prevMO;
+    global.localStorage = prevLS;
+  }
+});
