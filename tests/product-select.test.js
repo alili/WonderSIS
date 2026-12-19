@@ -822,8 +822,8 @@ test('CreationEnhancer reuses already-active native sub-list instead of toggling
 
 test('wondersis-theme.css points collapsed product card chevrons right and expanded active chevrons down', () => {
   const css = fs.readFileSync(path.join(ROOT, 'src/styles/wondersis-theme.css'), 'utf8');
-  assert.ok(css.includes('transform: rotate(-90deg);'), 'collapsed card chevron must rotate right (-90deg)');
-  assert.ok(css.includes('transform: rotate(0deg);'), 'active expanded card chevron must point down (0deg)');
+  assert.ok(css.includes('transform: rotate(-90deg) !important;'), 'collapsed card chevron must rotate right (-90deg) with !important');
+  assert.ok(css.includes('transform: rotate(0deg) !important;'), 'active expanded card chevron must point down (0deg) with !important');
 });
 
 test('CreationEnhancer skips stale default sub-list during pendingClick tab switch to avoid flicker', async () => {

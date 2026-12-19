@@ -4410,6 +4410,11 @@
     }
 
     function handleExpandedCardClick(categoryCode, productCode, cardLi) {
+      if (state.pendingClick &&
+          state.pendingClick.categoryCode === categoryCode &&
+          state.pendingClick.productCode === productCode) {
+        return;
+      }
       var hasMountedSub = Boolean(sectionsRoot.querySelector('.product_sub_list_tab'));
       var wasActive = cardLi.classList.contains('active') && hasMountedSub;
       sectionsRoot.querySelectorAll('.product_sub_list_tab').forEach(function (el) {

@@ -5213,8 +5213,8 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.ws-category-grid > l
   margin: 0 !important;
   object-fit: contain !important;
   opacity: 0.45;
-  transform: rotate(-90deg);
-  transition: transform 0.16s ease, opacity 0.16s ease;
+  transform: rotate(-90deg) !important;
+  transition: transform 0.14s ease, opacity 0.14s ease !important;
 }
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.product_lists > li[data-code]:hover > img,
@@ -5224,7 +5224,7 @@ html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.ws-category-grid > l
 
 html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.product_lists > li[data-code].active > img,
 html.ws-enabled.ws-theme-on[data-ws-page="step-product"] ul.ws-category-grid > li[data-code].active > img {
-  transform: rotate(0deg);
+  transform: rotate(0deg) !important;
   opacity: 1;
 }
 
