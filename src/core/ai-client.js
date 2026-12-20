@@ -606,6 +606,10 @@
       matchedStratNames = stratApplied.matchedNames;
     }
 
+    if (goals.indexOf('pension') !== -1 && !payPeriod) {
+      payPeriod = '20年';
+    }
+
     var serverLike = {
       engineMode: 'local_fallback',
       model: 'local-rules',
@@ -766,6 +770,9 @@
     var prep = sanitizeInputForCloud(text);
     var parsed = parseCustomerTextLocally(text);
     var cust = (parsed && parsed.result && parsed.result.customer) || {};
+    if (Array.isArray(cust.goals) && cust.goals.indexOf('pension') !== -1 && !cust.preferredPaymentPeriod) {
+      cust.preferredPaymentPeriod = '20年';
+    }
     var optimizedText = buildOptimizedTextFromExtracted(cust) || text;
     return {
       result: {

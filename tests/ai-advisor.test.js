@@ -1116,3 +1116,16 @@ test('AiAdvisor removes avatar badge, iteration records UI, and compose tab, and
   assert.equal(advisorSrc.includes('ws-ai-drawer-tabs'), false, 'drawer tab bar must be removed');
   assert.ok(cssSrc.includes('max-height: min(760px, calc(100vh - 96px))'), 'drawer max-height must be increased');
 });
+
+test('personal pension defaults recommended payment period to 20年 when omitted', async () => {
+  const parsed = AiClient.parseCustomerTextLocally('35岁男，有社保，想配个人养老金');
+  assert.equal(parsed.result.customer.preferredPaymentPeriod, '20年');
+  assert.equal(parsed.result.recommendations[0].paymentPeriod, '20年');
+
+  const opt = await AiClient.optimizeRequirementText('35岁男，有社保，想配个人养老金', { allowLocalFallback: true });
+  assert.equal(opt.result.extracted.preferredPaymentPeriod, '20年');
+  assert.ok(opt.result.optimizedText.includes('期望交费期20年'));
+
+  const serverSrc = fs.readFileSync(path.join(ROOT, 'server/src/lib/aiAdvisorService.ts'), 'utf8');
+  assert.ok(serverSrc.includes("extractPaymentPeriod(text) || (goals.includes('tax_saving') ? '20年' : '')"));
+});

@@ -9062,7 +9062,10 @@
 
     var desiredTokens = [];
     if (item.planTier) desiredTokens.push({ label: '档次', val: item.planTier });
-    if (item.paymentPeriod) desiredTokens.push({ label: '交费期', val: item.paymentPeriod });
+    var isPensionItem = item.category === 'pension' ||
+      /个人养老金|优享未来|优享年年|利享年年|G_PPB/i.test(String(item.productName || '') + ' ' + String(item.productCode || ''));
+    var desiredPayPeriod = item.paymentPeriod || (isPensionItem ? '20年' : '');
+    if (desiredPayPeriod) desiredTokens.push({ label: '交费期', val: desiredPayPeriod });
     if (item.coveragePeriod) desiredTokens.push({ label: '保障期', val: item.coveragePeriod });
     if (item.payoutAge) desiredTokens.push({ label: '领取年龄', val: String(item.payoutAge) + '岁' });
     desiredTokens.push({ label: '社保', val: ins.hasSocialSecurity === false ? '无社保' : '有社保' });

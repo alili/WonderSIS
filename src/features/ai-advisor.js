@@ -1155,8 +1155,14 @@
           var gId = btn.getAttribute('data-opt-goal') || '';
           var list = Array.isArray(state.extracted.goals) ? state.extracted.goals.slice() : [];
           var idx = list.indexOf(gId);
-          if (idx === -1) list.push(gId);
-          else list.splice(idx, 1);
+          if (idx === -1) {
+            list.push(gId);
+            if (gId === 'pension' && !state.extracted.preferredPaymentPeriod) {
+              state.extracted.preferredPaymentPeriod = '20年';
+            }
+          } else {
+            list.splice(idx, 1);
+          }
           state.extracted.goals = list;
           syncAfterQuickEdit();
         };

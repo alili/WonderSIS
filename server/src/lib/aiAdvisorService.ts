@@ -1531,7 +1531,8 @@ export function extractProfileByHeuristics(rawText: string, nowYear = new Date()
   else if (relation === 'child' && insuredAge <= 6) occupationKeyword = '学龄前儿童';
   else if (relation === 'child' && insuredAge <= 18) occupationKeyword = '学生';
 
-  const preferredPaymentPeriod = extractPaymentPeriod(text);
+  const preferredPaymentPeriod =
+    extractPaymentPeriod(text) || (goals.includes('tax_saving') ? '20年' : '');
 
   function resolveOccupation(age: number, isApplicantForChild: boolean): {
     occupationKeyword: string;
@@ -2694,7 +2695,11 @@ export async function optimizeRequirementDescription(
         Number.isFinite(Number(custIn.annualBudget)) && Number(custIn.annualBudget) > 0
           ? Number(custIn.annualBudget)
           : heuristic.annualBudget,
-      preferredPaymentPeriod: String(custIn.preferredPaymentPeriod || heuristic.preferredPaymentPeriod || '').trim(),
+      preferredPaymentPeriod:
+        String(custIn.preferredPaymentPeriod || heuristic.preferredPaymentPeriod || '').trim() ||
+        ((Array.isArray(custIn.goals) && (custIn.goals.includes('pension') || custIn.goals.includes('tax_saving')))
+          ? '20年'
+          : ''),
       goals: Array.isArray(custIn.goals) && custIn.goals.length > 0
         ? custIn.goals.map((g) => String(g || '').trim()).filter(Boolean)
         : heuristic.goals,
