@@ -655,6 +655,7 @@ html.ws-enabled.ws-theme-on .left_bar {
   flex-direction: row;
   z-index: 160 !important;
   box-sizing: border-box !important;
+  overflow-x: hidden !important;
 }
 
 html.ws-enabled.ws-theme-on .left_bar:has(.left_bar_rig),
@@ -682,6 +683,7 @@ html.ws-enabled.ws-theme-on .left_bar .left_bar_lef.headUl {
   float: none !important;
   border-right: 1px solid rgba(255, 255, 255, 0.06);
   box-sizing: border-box !important;
+  overflow-x: hidden !important;
 }
 
 html.ws-enabled.ws-theme-on ul.left-header {
@@ -696,6 +698,7 @@ html.ws-enabled.ws-theme-on ul.left-header {
   height: auto !important;
   min-height: 0 !important;
   box-sizing: border-box !important;
+  overflow-x: hidden !important;
   overflow-y: auto !important;
 }
 
@@ -710,6 +713,9 @@ html.ws-enabled.ws-theme-on ul.left-header > li {
   border: none !important;
   margin: 0 !important;
   padding: 10px 4px !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
   color: #94A3B8 !important;
   background: transparent !important;
   flex-direction: column !important;
@@ -1083,6 +1089,7 @@ html.ws-enabled.ws-theme-on .left_bar_rig {
   border-right: 1px solid var(--ws-border) !important;
   padding: 12px 10px 16px !important;
   box-sizing: border-box !important;
+  overflow-x: hidden !important;
   overflow-y: auto !important;
 }
 
