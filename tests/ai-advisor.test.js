@@ -1104,3 +1104,15 @@ test('AiAdvisor replaces 预览微调 with 需求优化 and uses bottom-right fl
     globalThis.WonderSIS = origWS;
   }
 });
+
+test('AiAdvisor removes avatar badge, iteration records UI, and compose tab, and raises drawer height', () => {
+  const advisorSrc = fs.readFileSync(path.join(ROOT, 'src/features/ai-advisor.js'), 'utf8');
+  const cssSrc = fs.readFileSync(path.join(ROOT, 'src/styles/wondersis-components.css'), 'utf8');
+
+  assert.equal(advisorSrc.includes('ws-ai-spark'), false, 'AI avatar badge must be removed from AiAdvisor');
+  assert.equal(advisorSrc.includes('id="wsAiRecordsBtn"'), false, 'iteration records button must be removed from home card');
+  assert.equal(advisorSrc.includes('data-tab="records"'), false, 'iteration records tab must be removed from drawer');
+  assert.equal(advisorSrc.includes('data-tab="compose"'), false, 'compose tab must be removed from drawer');
+  assert.equal(advisorSrc.includes('ws-ai-drawer-tabs'), false, 'drawer tab bar must be removed');
+  assert.ok(cssSrc.includes('max-height: min(760px, calc(100vh - 96px))'), 'drawer max-height must be increased');
+});

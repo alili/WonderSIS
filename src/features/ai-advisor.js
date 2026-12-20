@@ -1070,7 +1070,6 @@
       pop.innerHTML = [
         '<div class="ws-ai-drawer-head">',
           '<div class="ws-ai-drawer-title-wrap">',
-            '<span class="ws-ai-spark">AI</span>',
             '<div><strong>需求优化结果</strong><span>' + esc(engineLabel) + ' · 点击页面空白处收起</span></div>',
           '</div>',
           '<button type="button" id="wsAiOptCloseBtn" class="ws-ai-modal-close" title="收起">×</button>',
@@ -1554,7 +1553,6 @@
     card.innerHTML = [
       '<div class="ws-ai-card-head">',
         '<div class="ws-ai-card-title-wrap">',
-          '<span class="ws-ai-spark">AI</span>',
           '<div>',
             '<h3>AI 智能创建助手</h3>',
             '<p>输入投保人/被保人信息、保费/保额与产品需求，点击智能创建即自动填表 · 当前策略：' + esc(stratName) + '</p>',
@@ -1564,7 +1562,6 @@
           '<span class="ws-ai-privacy-pill" title="姓名与电话仅留本地填表，不上传云端">🔒 本地脱敏</span>',
           '<span id="wsAiQuotaBadge" class="ws-ai-quota-pill">已开启隐私脱敏</span>',
           '<button type="button" id="wsAiStrategyHallBtn" class="ws-ai-history-btn">策略大厅</button>',
-          '<button type="button" id="wsAiRecordsBtn" class="ws-ai-history-btn">迭代记录</button>',
           '<button type="button" id="wsAiHistoryBtn" class="ws-ai-history-btn">最近方案</button>',
         '</div>',
       '</div>',
@@ -1617,8 +1614,6 @@
     if (previewBtn) previewBtn.addEventListener('click', handleOptimizeClick);
     var historyBtn = card.querySelector('#wsAiHistoryBtn');
     if (historyBtn) historyBtn.addEventListener('click', openHistoryPopover);
-    var recordsBtn = card.querySelector('#wsAiRecordsBtn');
-    if (recordsBtn) recordsBtn.addEventListener('click', openRecordsModal);
     var stratHallBtn = card.querySelector('#wsAiStrategyHallBtn');
     if (stratHallBtn) {
       stratHallBtn.addEventListener('click', function () {
@@ -1628,7 +1623,6 @@
     }
 
     updateHomeQuotaBadge();
-    updateHomeRecordsCount();
     return true;
   }
 
@@ -1915,9 +1909,6 @@
         writeDrawerCollapsed(uiState.drawerCollapsed);
         if (!uiState.drawerCollapsed) {
           dismissBubbleTip();
-          if (!getActiveAutofillPlan() && uiState.page !== 'step-customer') {
-            uiState.drawerTab = 'compose';
-          }
         }
         renderSideDrawer();
       });
@@ -1946,12 +1937,7 @@
       return true;
     }
 
-    if (!plan && uiState.drawerTab === 'assist' && uiState.page !== 'step-customer') {
-      uiState.drawerTab = 'compose';
-    }
-
     var client = getAiClient();
-    var records = client && typeof client.readIterationRecords === 'function' ? client.readIterationRecords() : [];
     var activeIdx = plan && typeof plan.activeIndex === 'number' ? plan.activeIndex : 0;
     var activeItem = (plan && Array.isArray(plan.items) && plan.items[activeIdx]) ? plan.items[activeIdx] : null;
     var c = (plan && plan.customer) || {};
@@ -1959,17 +1945,9 @@
     var ins = c.insured || {};
     var targetPerson = c.relation === 'self' ? app : ins;
 
-    var tabHtml = [
-      '<div class="ws-ai-drawer-tabs">',
-        '<button type="button" class="ws-ai-drawer-tab' + (uiState.drawerTab === 'assist' ? ' is-active' : '') + '" data-tab="assist">智能辅助</button>',
-        '<button type="button" class="ws-ai-drawer-tab' + (uiState.drawerTab === 'compose' ? ' is-active' : '') + '" data-tab="compose">新建/改需求</button>',
-        '<button type="button" class="ws-ai-drawer-tab' + (uiState.drawerTab === 'records' ? ' is-active' : '') + '" data-tab="records">迭代记录 (' + records.length + ')</button>',
-      '</div>'
-    ].join('');
-
     var occAssistHtml = uiState.page === 'step-customer' ? buildOccupationAssistantHtml(client) : '';
     var bodyHtml = '';
-    if (uiState.drawerTab === 'assist' && plan) {
+    if (plan) {
       var custLine = (targetPerson.name || '客户') + ' · ' + (targetPerson.age || '') + '岁' +
         (targetPerson.gender === 'F' ? '女' : '男') +
         (ins.hasSocialSecurity === false ? ' · 无社保' : ' · 有社保') +
@@ -2033,51 +2011,28 @@
           '<button type="button" id="wsAiDrawerExitBtn" class="ws-ai-btn-ghost ws-ai-btn-sm">退出配单</button>',
         '</div>'
       ].join('');
-    } else if (uiState.drawerTab === 'assist' && uiState.page === 'step-customer') {
-      bodyHtml = [
-        occAssistHtml,
-        '<div class="ws-ai-drawer-card">',
-          '<div class="ws-ai-drawer-card-title">需要 AI 自动填表？</div>',
-          '<div class="ws-ai-muted">切换到「新建/改需求」可输入自然语言自动生成全套方案。</div>',
-        '</div>'
-      ].join('');
-    } else if (uiState.drawerTab === 'compose') {
-      var composeChips = SAMPLES.map(function (s, idx) {
-        return '<button type="button" class="ws-ai-sample-chip" data-sample-idx="' + idx + '">' + esc(s.label) + '</button>';
-      }).join('');
-      bodyHtml = [
-        '<div class="ws-ai-drawer-card">',
-          '<div class="ws-ai-drawer-card-title">输入新需求或补充说明</div>',
-          '<textarea id="wsAiDrawerInput" class="ws-ai-drawer-textarea" rows="4" placeholder="例如：35岁女，有社保，预算3万，想配重疾50万加恶性肿瘤多次赔...">' + esc(uiState.inputText || (plan && plan.rawInput) || '') + '</textarea>',
-          '<div class="ws-ai-samples" style="margin-top:6px;">' + composeChips + '</div>',
-          '<div class="ws-ai-drawer-actions" style="margin-top:10px;">',
-            '<button type="button" id="wsAiDrawerApplyNewBtn" class="ws-ai-btn-primary ws-ai-btn-sm">✨ 解析并应用本页</button>',
-            '<button type="button" id="wsAiDrawerRestartBtn" class="ws-ai-btn-ghost ws-ai-btn-sm">从 Step 1 重填</button>',
-          '</div>',
-        '</div>'
-      ].join('');
+    } else if (uiState.page === 'step-customer') {
+      bodyHtml = occAssistHtml;
     } else {
       bodyHtml = [
-        '<div class="ws-ai-records-toolbar is-compact">',
-          '<label class="ws-ai-mask-toggle"><input type="checkbox" id="wsAiDrawerMaskCb"' + (uiState.exportMaskedOnly ? ' checked' : '') + ' /> 脱敏导出</label>',
-          '<div class="ws-ai-records-btns">',
-            '<button type="button" id="wsAiDrawerExpJsonBtn" class="ws-ai-btn-ghost ws-ai-btn-xs">JSON</button>',
-            '<button type="button" id="wsAiDrawerExpCsvBtn" class="ws-ai-btn-ghost ws-ai-btn-xs">CSV</button>',
-          '</div>',
+        '<div class="ws-ai-drawer-card">',
+          '<div class="ws-ai-drawer-card-head"><span>推荐策略</span><button type="button" id="wsAiDrawerStratHallBtn" class="ws-ai-link-btn">打开策略大厅 ›</button></div>',
+          '<div class="ws-ai-muted">' + esc((client && typeof client.getActiveStrategy === 'function' && client.getActiveStrategy().name) || '默认策略') + '</div>',
         '</div>',
-        '<div class="ws-ai-records-list is-drawer">' + buildRecordsListHtml(records) + '</div>'
+        '<div class="ws-ai-drawer-card">',
+          '<div class="ws-ai-drawer-card-title">当前暂无 AI 配单方案</div>',
+          '<div class="ws-ai-muted">如需使用 AI 自动填表，请回到首页「AI 智能创建助手」输入需求发起智能创建。</div>',
+        '</div>'
       ].join('');
     }
 
     drawer.innerHTML = [
       '<div class="ws-ai-drawer-head">',
         '<div class="ws-ai-drawer-title-wrap">',
-          '<span class="ws-ai-spark">AI</span>',
           '<div><strong>AI 创建助手</strong><span>' + esc(stepMeta.num + ' · ' + stepMeta.label) + '</span></div>',
         '</div>',
         '<button type="button" id="wsAiDrawerCollapseBtn" class="ws-ai-drawer-collapse" title="收起侧边浮窗">收起 ›</button>',
       '</div>',
-      tabHtml,
       '<div class="ws-ai-drawer-body">' + bodyHtml + '</div>'
     ].join('');
 
@@ -2089,26 +2044,19 @@
         renderSideDrawer();
       };
     }
-    drawer.querySelectorAll('.ws-ai-drawer-tab').forEach(function (tabBtn) {
-      tabBtn.onclick = function () {
-        uiState.drawerTab = tabBtn.getAttribute('data-tab') || 'assist';
-        renderSideDrawer();
-      };
-    });
 
-    if (uiState.drawerTab === 'assist') {
-      if (uiState.page === 'step-customer') {
-        bindOccupationAssistantEvents(drawer, client);
-      }
-      var drawerStratBtn = drawer.querySelector('#wsAiDrawerStratHallBtn');
-      if (drawerStratBtn) {
-        drawerStratBtn.onclick = function () {
-          var ac = getAccountCenter();
-          if (ac && typeof ac.open === 'function') ac.open('strategy');
-        };
-      }
-      if (plan) {
-        var editBtn = drawer.querySelector('#wsAiDrawerEditPlanBtn');
+    if (uiState.page === 'step-customer') {
+      bindOccupationAssistantEvents(drawer, client);
+    }
+    var drawerStratBtn = drawer.querySelector('#wsAiDrawerStratHallBtn');
+    if (drawerStratBtn) {
+      drawerStratBtn.onclick = function () {
+        var ac = getAccountCenter();
+        if (ac && typeof ac.open === 'function') ac.open('strategy');
+      };
+    }
+    if (plan) {
+      var editBtn = drawer.querySelector('#wsAiDrawerEditPlanBtn');
       if (editBtn) editBtn.onclick = function () { openPlanEditor(plan); };
       drawer.querySelectorAll('.ws-ai-dock-pill').forEach(function (pill) {
         pill.onclick = function () {
@@ -2145,71 +2093,10 @@
           }
           if (client && typeof client.clearAutofillPlan === 'function') client.clearAutofillPlan();
           uiState.drawerStatusMsg = '';
-          uiState.drawerTab = 'compose';
           renderSideDrawer();
           toast('已退出 AI 自动配单模式', 'info');
         };
       }
-      }
-    } else if (uiState.drawerTab === 'compose') {
-      var dTa = drawer.querySelector('#wsAiDrawerInput');
-      if (dTa) dTa.oninput = function () { uiState.inputText = dTa.value; };
-      drawer.querySelectorAll('.ws-ai-sample-chip').forEach(function (btn) {
-        btn.onclick = function () {
-          var s = SAMPLES[Number(btn.getAttribute('data-sample-idx'))];
-          if (!s || !dTa) return;
-          dTa.value = s.text;
-          uiState.inputText = s.text;
-        };
-      });
-      var runCompose = function (shouldRestart) {
-        var txt = dTa ? String(dTa.value || '').trim() : '';
-        if (!txt) {
-          toast('请输入客户情况描述', 'info');
-          return;
-        }
-        if (!client) return;
-        client.analyzeCustomerText(txt).then(function (resp) {
-          var nextPlan = buildEditablePlanFromAnalysis(resp.result, txt);
-          var inputMeta = { rawText: resp.rawText || txt, sanitizedText: resp.sanitizedText || '', maskedCount: resp.maskedCount || 0 };
-          launchSmartCreation(nextPlan, inputMeta, { navigate: shouldRestart });
-          if (!shouldRestart) {
-            uiState.drawerTab = 'assist';
-            uiState.drawerStatusMsg = '已更新需求并重新应用本页';
-            renderSideDrawer();
-            var ce = root && root.WonderSIS && root.WonderSIS.CreationEnhancer;
-            if (ce && typeof ce._reapplyAiPlanOnPage === 'function') {
-              ce._reapplyAiPlanOnPage(uiState.page);
-            }
-          }
-        }).catch(function (err) {
-          toast((err && err.message) || 'AI 解析失败', 'error');
-        });
-      };
-      var applyNewBtn = drawer.querySelector('#wsAiDrawerApplyNewBtn');
-      if (applyNewBtn) applyNewBtn.onclick = function () { runCompose(false); };
-      var restartBtn = drawer.querySelector('#wsAiDrawerRestartBtn');
-      if (restartBtn) restartBtn.onclick = function () { runCompose(true); };
-    } else if (uiState.drawerTab === 'records') {
-      var maskCb = drawer.querySelector('#wsAiDrawerMaskCb');
-      if (maskCb) maskCb.onchange = function (e) { uiState.exportMaskedOnly = Boolean(e.target.checked); };
-      var expJson = drawer.querySelector('#wsAiDrawerExpJsonBtn');
-      if (expJson) expJson.onclick = function () {
-        if (!client || typeof client.exportIterationRecordsJson !== 'function') return;
-        triggerDownloadText('wondersis-ai-iteration-' + Date.now() + '.json', client.exportIterationRecordsJson({ maskedOnly: uiState.exportMaskedOnly }), 'application/json;charset=utf-8');
-      };
-      var expCsv = drawer.querySelector('#wsAiDrawerExpCsvBtn');
-      if (expCsv) expCsv.onclick = function () {
-        if (!client || typeof client.exportIterationRecordsCsv !== 'function') return;
-        triggerDownloadText('wondersis-ai-iteration-' + Date.now() + '.csv', client.exportIterationRecordsCsv({ maskedOnly: uiState.exportMaskedOnly }), 'text/csv;charset=utf-8');
-      };
-      drawer.querySelectorAll('.ws-ai-record-card').forEach(function (card) {
-        card.onclick = function () {
-          var id = card.getAttribute('data-rec-id') || '';
-          uiState.expandedRecordId = uiState.expandedRecordId === id ? '' : id;
-          renderSideDrawer();
-        };
-      });
     }
 
     return true;
