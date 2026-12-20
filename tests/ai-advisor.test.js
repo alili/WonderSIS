@@ -983,3 +983,124 @@ test('AccountCenter renders Strategy Hall tab offline with custom rules, code im
     globalThis.localStorage = origLs;
   }
 });
+
+test('AiClient.optimizeRequirementText falls back locally and preserves extracted customer fields', async () => {
+  const origLs = globalThis.localStorage;
+  const origWS = globalThis.WonderSIS;
+  try {
+    globalThis.localStorage = createStorageMock();
+    globalThis.WonderSIS = {};
+    const resp = await AiClient.optimizeRequirementText('35岁女，有社保，预算3万，想配重疾和医疗，20年交');
+    assert.ok(resp && resp.result);
+    assert.ok(resp.result.optimizedText.includes('35岁女'));
+    assert.ok(resp.result.optimizedText.includes('3万元'));
+    assert.ok(resp.result.optimizedText.includes('20年'));
+    assert.equal(resp.result.extracted.insured.hasSocialSecurity, true);
+    assert.equal(resp.result.extracted.annualBudget, 30000);
+    assert.equal(resp.result.extracted.preferredPaymentPeriod, '20年');
+    assert.equal(resp.result.optimizedText.includes('回本'), false);
+  } finally {
+    globalThis.localStorage = origLs;
+    globalThis.WonderSIS = origWS;
+  }
+});
+
+test('AiAdvisor replaces 预览微调 with 需求优化 and uses bottom-right floating popover that closes on outside click', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'src/features/ai-advisor.js'), 'utf8');
+  assert.equal(src.includes('预览微调'), false, 'ai-advisor.js must not contain legacy 预览微调 label');
+  assert.ok(src.includes('>需求优化</button>'), 'homepage card must label the button 需求优化');
+  assert.ok(src.includes('wsAiOptimizePopover'), 'ai-advisor.js must render floating optimize popover');
+  assert.equal(
+    src.includes("if (mode === 'preview') {\n        openPlanEditor(editablePlan);"),
+    false,
+    'must no longer open full-screen secondary edit modal for optimize/preview'
+  );
+
+  // Verify popover open, quick edit sync, and outside click dismissal with lightweight DOM stub
+  const docListeners = {};
+  const elementsById = {};
+  let currentInput = { id: 'wsAiHomeInput', value: '35岁男，有社保，预算3万，想买重疾' };
+  elementsById.wsAiHomeInput = currentInput;
+
+  function makeChipList() { return []; }
+  const popEl = {
+    id: '',
+    className: '',
+    innerHTML: '',
+    parentNode: null,
+    _handlers: {},
+    contains(node) { return node === this || Boolean(node && node._inPop); },
+    querySelector(sel) {
+      if (!this._handlers[sel]) this._handlers[sel] = { onclick: null };
+      return this._handlers[sel];
+    },
+    querySelectorAll(sel) {
+      if (sel === '[data-opt-budget]') {
+        return [{ getAttribute: () => '50000', onclick: null }];
+      }
+      if (sel === '[data-opt-ss]') {
+        return [{ getAttribute: () => '0', onclick: null }];
+      }
+      return makeChipList();
+    }
+  };
+  const bodyEl = {
+    children: [],
+    appendChild(el) {
+      el.parentNode = this;
+      this.children.push(el);
+      if (el.id) elementsById[el.id] = el;
+    },
+    removeChild(el) {
+      this.children = this.children.filter((x) => x !== el);
+      if (el.id && elementsById[el.id] === el) delete elementsById[el.id];
+      el.parentNode = null;
+    }
+  };
+
+  const origDoc = globalThis.document;
+  const origWS = globalThis.WonderSIS;
+  try {
+    globalThis.WonderSIS = { AiClient };
+    globalThis.document = {
+      body: bodyEl,
+      getElementById(id) { return elementsById[id] || null; },
+      createElement() { return Object.assign({}, popEl, { _handlers: {} }); },
+      addEventListener(type, fn) { docListeners[type] = fn; },
+      removeEventListener(type, fn) { if (docListeners[type] === fn) delete docListeners[type]; }
+    };
+
+    AiAdvisor.openOptimizePopover({
+      rawText: '35岁男，有社保，预算3万，想买重疾',
+      optimizedText: '35岁男性，本人投保，有社保，年预算约3万元，核心需求：重疾保障。',
+      extracted: {
+        relation: 'self',
+        applicant: { gender: 'M', age: 35 },
+        insured: { gender: 'M', age: 35, hasSocialSecurity: true },
+        annualBudget: 30000,
+        preferredPaymentPeriod: '',
+        goals: ['critical_illness']
+      },
+      tips: ['可指定期望交费年限（如10年/20年）'],
+      engineMode: 'llm'
+    });
+
+    assert.ok(elementsById.wsAiOptimizePopover, 'optimize popover must be mounted');
+    assert.equal(elementsById.wsAiPlanModalOverlay, undefined, 'secondary edit modal must not be opened');
+    assert.ok(elementsById.wsAiOptimizePopover.innerHTML.includes('需求优化结果'));
+    assert.ok(elementsById.wsAiOptimizePopover.innerHTML.includes('AI 大模型优化'));
+    assert.ok(typeof docListeners.click === 'function', 'outside click listener must be registered');
+
+    // Click inside popover keeps it open
+    docListeners.click({ target: { _inPop: true } });
+    assert.ok(elementsById.wsAiOptimizePopover, 'clicking inside popover must keep it open');
+
+    // Click outside popover closes it immediately
+    docListeners.click({ target: { _inPop: false } });
+    assert.equal(elementsById.wsAiOptimizePopover, undefined, 'clicking outside popover must close it immediately');
+    assert.equal(docListeners.click, undefined, 'outside click listener must be removed after closing');
+  } finally {
+    globalThis.document = origDoc;
+    globalThis.WonderSIS = origWS;
+  }
+});

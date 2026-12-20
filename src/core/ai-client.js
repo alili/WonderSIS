@@ -705,6 +705,141 @@
     });
   }
 
+  var GOAL_LABELS_MAP = {
+    medical: '医疗保障',
+    critical_illness: '重疾保障',
+    annuity: '养老金/年金规划',
+    pension: '个人养老金税优规划',
+    whole_life: '稳健储蓄/教育金/传承',
+    accident: '意外保障',
+    term_life: '定期寿险保障'
+  };
+
+  function buildOptimizedTextFromExtracted(extracted) {
+    if (!extracted || typeof extracted !== 'object') return '';
+    var app = extracted.applicant || {};
+    var ins = extracted.insured || {};
+    var rel = extracted.relation || 'self';
+    var relLabel = rel === 'child' ? '为子女投保' : (rel === 'spouse' ? '为配偶投保' : (rel === 'parent' ? '为父母投保' : '本人投保'));
+    var appGender = app.gender === 'F' ? '女' : '男';
+    var insGender = ins.gender === 'F' ? '女' : '男';
+    var parts = [];
+    if (rel === 'self') {
+      parts.push((ins.age || 35) + '岁' + insGender + '性，' + relLabel);
+    } else {
+      parts.push((app.age || 35) + '岁' + appGender + '性投保人' + relLabel + '（被保人' + (ins.age || 0) + '岁' + insGender + '性）');
+    }
+    parts.push(ins.hasSocialSecurity === false ? '无社保' : '有社保');
+    var budget = Number(extracted.annualBudget || 0);
+    if (budget > 0) {
+      var bStr = (budget >= 10000 && budget % 10000 === 0) ? (budget / 10000) + '万元' : budget + '元';
+      parts.push('年预算约' + bStr);
+    }
+    if (extracted.preferredPaymentPeriod) {
+      parts.push('期望交费期' + extracted.preferredPaymentPeriod);
+    }
+    if (Array.isArray(extracted.goals) && extracted.goals.length > 0) {
+      var gLabels = extracted.goals.map(function (g) { return GOAL_LABELS_MAP[g] || g; }).filter(Boolean);
+      if (gLabels.length > 0) {
+        parts.push('核心需求：' + gLabels.join('、'));
+      }
+    }
+    return parts.join('，') + '。';
+  }
+
+  function buildOptimizeTipsLocal(extracted) {
+    var tips = [];
+    if (!extracted || !Number(extracted.annualBudget || 0)) {
+      tips.push('建议补充年交保费预算范围');
+    }
+    if (!extracted || !extracted.preferredPaymentPeriod) {
+      tips.push('可指定期望交费年限（如10年/20年）');
+    }
+    if (!extracted || !Array.isArray(extracted.goals) || extracted.goals.length === 0) {
+      tips.push('可补充重点保障方向（医疗/重疾/养老/教育金等）');
+    }
+    return tips;
+  }
+
+  function optimizeRequirementTextLocally(rawText) {
+    var text = String(rawText || '').trim();
+    var prep = sanitizeInputForCloud(text);
+    var parsed = parseCustomerTextLocally(text);
+    var cust = (parsed && parsed.result && parsed.result.customer) || {};
+    var optimizedText = buildOptimizedTextFromExtracted(cust) || text;
+    return {
+      result: {
+        optimizedText: optimizedText,
+        extracted: cust,
+        tips: buildOptimizeTipsLocal(cust),
+        engineMode: 'rules_fallback',
+        model: 'local-rule-v1'
+      },
+      quota: null,
+      maskedCount: prep.maskedCount,
+      rawText: text,
+      sanitizedText: prep.sanitizedText
+    };
+  }
+
+  function optimizeRequirementText(rawText, options) {
+    var opts = options || {};
+    var cleanRaw = String(rawText || '').trim();
+    var prep = sanitizeInputForCloud(cleanRaw);
+    if (!prep.sanitizedText) {
+      return Promise.reject(new Error('请输入客户需求描述'));
+    }
+
+    var ac = getAccountClient();
+    if (!ac || typeof ac.apiRequest !== 'function') {
+      if (opts.allowLocalFallback !== false) {
+        return Promise.resolve(optimizeRequirementTextLocally(cleanRaw));
+      }
+      return Promise.reject(new Error('账号客户端未就绪'));
+    }
+
+    var ensure = typeof ac.ensureSession === 'function' ? ac.ensureSession().catch(function () { return null; }) : Promise.resolve(null);
+    return ensure.then(function () {
+      return ac.apiRequest('POST', '/api/v1/ai/optimize', { text: prep.sanitizedText }, { timeoutMs: 35000 });
+    }).then(function (res) {
+      if (!res || !res.ok || !res.data || res.data.ok === false) {
+        var err = new Error((res && res.data && res.data.error) || '需求优化失败');
+        err.status = res && res.status;
+        err.access = res && res.data && res.data.access;
+        throw err;
+      }
+      cachedConfigAt = 0;
+      var serverRes = res.data.result || {};
+      var hydratedCust = hydratePlanWithLocalPii({ customer: serverRes.extracted || {} }, prep.localPii).customer;
+      var optText = String(serverRes.optimizedText || '').trim() || buildOptimizedTextFromExtracted(hydratedCust) || cleanRaw;
+      if (prep.localPii && prep.localPii.applicantName) {
+        optText = optText.replace(/投保人甲|客户甲/g, prep.localPii.applicantName);
+      }
+      if (prep.localPii && prep.localPii.insuredName) {
+        optText = optText.replace(/被保人乙|被保人甲/g, prep.localPii.insuredName);
+      }
+      return {
+        result: {
+          optimizedText: optText,
+          extracted: hydratedCust,
+          tips: Array.isArray(serverRes.tips) ? serverRes.tips : buildOptimizeTipsLocal(hydratedCust),
+          engineMode: serverRes.engineMode || 'llm',
+          model: serverRes.model || ''
+        },
+        quota: res.data.quota || null,
+        maskedCount: prep.maskedCount,
+        rawText: cleanRaw,
+        sanitizedText: prep.sanitizedText
+      };
+    }).catch(function (err) {
+      var status = err && err.status;
+      if (status === 403 || status === 429 || opts.allowLocalFallback === false) {
+        throw err;
+      }
+      return optimizeRequirementTextLocally(cleanRaw);
+    });
+  }
+
   function blobToBase64(blob) {
     return new Promise(function (resolve, reject) {
       if (typeof FileReader === 'undefined') {
@@ -1736,6 +1871,9 @@
     parseCustomerTextLocally: parseCustomerTextLocally,
     fetchAiConfig: fetchAiConfig,
     analyzeCustomerText: analyzeCustomerText,
+    optimizeRequirementText: optimizeRequirementText,
+    optimizeRequirementTextLocally: optimizeRequirementTextLocally,
+    buildOptimizedTextFromExtracted: buildOptimizedTextFromExtracted,
     transcribeAudioBlob: transcribeAudioBlob,
     isValidAutofillPlan: isValidAutofillPlan,
     saveAutofillPlan: saveAutofillPlan,

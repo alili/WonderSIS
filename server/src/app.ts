@@ -53,6 +53,7 @@ import {
   listAiProducts,
   listAiStrategyRules,
   listSharedStrategies,
+  optimizeRequirementDescription,
   seedInitialAiProducts,
   testLlmConnection,
   toPublicAdminSettings,
@@ -2803,6 +2804,63 @@ export function createApp() {
         result.model,
         result.matchedRules.length,
         result.recommendations.length,
+        result.latencyMs,
+        now
+      )
+      .run()
+      .catch(() => {});
+
+    return c.json({
+      ok: true,
+      result,
+      quota: {
+        dailyLimit: access.dailyLimit,
+        usedToday: access.usedToday + 1,
+        remainingToday: Math.max(0, access.remainingToday - 1),
+      },
+    });
+  });
+
+  app.post('/api/v1/ai/optimize', async (c) => {
+    const userId = await requireAuth(c);
+    if (!userId) return c.json({ ok: false, error: '未登录或会话已过期' }, 401);
+
+    const body = (await c.req.json().catch(() => ({}))) as { text?: string };
+    const inputText = String(body.text || '').trim();
+    if (!inputText) {
+      return c.json({ ok: false, error: '请输入客户需求描述' }, 400);
+    }
+    if (inputText.length > 2000) {
+      return c.json({ ok: false, error: '输入内容过长（最多 2000 字）' }, 400);
+    }
+
+    const now = Date.now();
+    const [snapshot, settings] = await Promise.all([
+      buildUserSnapshot(c.env.DB, userId, getOrigin(c.req.raw), c.env, now),
+      getAiSettings(c.env.DB, c.env),
+    ]);
+    if (!snapshot) return c.json({ ok: false, error: '用户不存在' }, 404);
+
+    const access = await checkAiAccess(c.env.DB, userId, snapshot, settings, now);
+    if (!access.allowed) {
+      const code = access.usedToday >= access.dailyLimit ? 429 : 403;
+      return c.json({ ok: false, error: access.denyReason, access }, code);
+    }
+
+    const result = await optimizeRequirementDescription(c.env.DB, c.env, inputText);
+    const todayDate = getShanghaiDateStr(now);
+    await c.env.DB.prepare(
+      `INSERT INTO ai_usage_logs (id, user_id, usage_date, mode, model, matched_rule_count, product_count, latency_ms, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+      .bind(
+        generateId('aiu'),
+        userId,
+        todayDate,
+        `optimize_${result.engineMode}`,
+        result.model,
+        0,
+        0,
         result.latencyMs,
         now
       )

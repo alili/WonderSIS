@@ -2553,6 +2553,176 @@ export async function analyzeCustomerProfile(
   }
 }
 
+export interface OptimizeRequirementResult {
+  optimizedText: string;
+  extracted: ExtractedCustomerProfile;
+  tips: string[];
+  engineMode: 'llm' | 'rules_fallback';
+  model: string;
+  latencyMs: number;
+}
+
+function buildOptimizedTextFromProfile(profile: ExtractedCustomerProfile): string {
+  const parts: string[] = [];
+  const relLabel =
+    profile.relation === 'child'
+      ? '为子女投保'
+      : profile.relation === 'spouse'
+        ? '为配偶投保'
+        : profile.relation === 'parent'
+          ? '为父母投保'
+          : '本人投保';
+  const appGender = profile.applicant.gender === 'F' ? '女' : '男';
+  const insGender = profile.insured.gender === 'F' ? '女' : '男';
+  if (profile.relation === 'self') {
+    parts.push(`${profile.insured.age}岁${insGender}性，${relLabel}`);
+  } else {
+    parts.push(`${profile.applicant.age}岁${appGender}性投保人${relLabel}（被保人${profile.insured.age}岁${insGender}性）`);
+  }
+  parts.push(profile.insured.hasSocialSecurity === false ? '无社保' : '有社保');
+  if (profile.annualBudget && profile.annualBudget > 0) {
+    const budgetStr =
+      profile.annualBudget >= 10000 && profile.annualBudget % 10000 === 0
+        ? `${profile.annualBudget / 10000}万元`
+        : `${profile.annualBudget}元`;
+    parts.push(`年预算约${budgetStr}`);
+  }
+  if (profile.preferredPaymentPeriod) {
+    parts.push(`期望交费期${profile.preferredPaymentPeriod}`);
+  }
+  const goalLabels: Record<string, string> = {
+    medical: '医疗保障',
+    critical_illness: '重疾保障',
+    annuity: '养老金/年金规划',
+    pension: '个人养老金税优规划',
+    whole_life: '稳健储蓄/教育金/传承',
+    accident: '意外保障',
+    term_life: '定期寿险保障',
+  };
+  if (Array.isArray(profile.goals) && profile.goals.length > 0) {
+    const mapped = profile.goals.map((g) => goalLabels[g] || g).filter(Boolean);
+    if (mapped.length > 0) {
+      parts.push(`核心需求：${mapped.join('、')}`);
+    }
+  }
+  return parts.join('，') + '。';
+}
+
+function buildOptimizeTips(profile: ExtractedCustomerProfile): string[] {
+  const tips: string[] = [];
+  if (!profile.annualBudget || profile.annualBudget <= 0) {
+    tips.push('建议补充年交保费预算范围');
+  }
+  if (!profile.preferredPaymentPeriod) {
+    tips.push('可指定期望交费年限（如10年/20年）');
+  }
+  if (!Array.isArray(profile.goals) || profile.goals.length === 0) {
+    tips.push('可补充重点保障方向（医疗/重疾/养老/教育金等）');
+  }
+  return tips;
+}
+
+export async function optimizeRequirementDescription(
+  db: D1Database,
+  env: AppEnv,
+  rawText: string,
+  fetchImpl: typeof fetch = fetch
+): Promise<OptimizeRequirementResult> {
+  const start = Date.now();
+  const cleanText = String(rawText || '').trim();
+  const settings = await getAiSettings(db, env);
+  const heuristic = extractProfileByHeuristics(cleanText);
+  const fallbackOptimized = buildOptimizedTextFromProfile(heuristic);
+  const fallbackTips = buildOptimizeTips(heuristic);
+
+  if (!settings.llmBaseUrl) {
+    return {
+      optimizedText: fallbackOptimized,
+      extracted: heuristic,
+      tips: fallbackTips,
+      engineMode: 'rules_fallback',
+      model: 'rule-engine-v1',
+      latencyMs: Date.now() - start,
+    };
+  }
+
+  const systemPrompt = [
+    '你是友邦保险规划需求整理助手。请将顾问输入的口语化、零散的客户需求描述，优化为清晰、专业、简洁且便于后续智能配单的一句话/两句话中文需求描述。',
+    '要求：',
+    '1. 忠实保留原文明确提到的信息（投被保人关系、性别、年龄、职业、社保状态、年预算、保额/保费偏好、交费期、关注险种或产品名），绝不凭空编造未提供的隐私信息或保证收益承诺。',
+    '2. 去除口语冗余，让需求描述结构清晰、信息准确。',
+    '3. 若原文缺少关键信息（如年预算、交费期、核心目标），在 tips 中给出简短补充建议（最多 3 条）。',
+    '4. 必须严格输出合法 JSON 对象，结构如下：',
+    '{ "optimizedText": "优化后的需求描述", "customer": { "relation": "self|child|spouse|parent", "applicant": { "gender": "M|F", "age": 35, "occupationKeyword": "" }, "insured": { "gender": "M|F", "age": 35, "occupationKeyword": "", "hasSocialSecurity": true }, "annualBudget": 30000, "preferredPaymentPeriod": "20年", "goals": ["medical", "critical_illness"] }, "tips": ["补充建议1"] }',
+  ].join('\n');
+
+  try {
+    const llmRes = await callOpenAiCompatibleLlm(
+      settings,
+      [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: `原始需求描述：${cleanText}` },
+      ],
+      fetchImpl
+    );
+    const parsed = extractJsonObject(llmRes.content) || {};
+    const optimizedText = String(parsed.optimizedText || '').trim() || fallbackOptimized;
+    const custIn = (parsed.customer && typeof parsed.customer === 'object' ? parsed.customer : {}) as Record<string, unknown>;
+    const appIn = (custIn.applicant && typeof custIn.applicant === 'object' ? custIn.applicant : {}) as Record<string, unknown>;
+    const insIn = (custIn.insured && typeof custIn.insured === 'object' ? custIn.insured : {}) as Record<string, unknown>;
+    const relRaw = String(custIn.relation || heuristic.relation).trim();
+    const relation: ExtractedCustomerProfile['relation'] =
+      relRaw === 'child' || relRaw === 'spouse' || relRaw === 'parent' || relRaw === 'self'
+        ? relRaw
+        : heuristic.relation;
+    const extracted: ExtractedCustomerProfile = {
+      relation,
+      relationCode: relation === 'child' ? '25' : relation === 'spouse' ? '21' : relation === 'parent' ? '23' : '20',
+      applicant: {
+        gender: appIn.gender === 'F' ? 'F' : appIn.gender === 'M' ? 'M' : heuristic.applicant.gender,
+        age: Number.isFinite(Number(appIn.age)) && Number(appIn.age) > 0 ? Number(appIn.age) : heuristic.applicant.age,
+        occupationKeyword: String(appIn.occupationKeyword || heuristic.applicant.occupationKeyword || '').trim(),
+      },
+      insured: {
+        gender: insIn.gender === 'F' ? 'F' : insIn.gender === 'M' ? 'M' : heuristic.insured.gender,
+        age: Number.isFinite(Number(insIn.age)) && Number(insIn.age) >= 0 ? Number(insIn.age) : heuristic.insured.age,
+        occupationKeyword: String(insIn.occupationKeyword || heuristic.insured.occupationKeyword || '').trim(),
+        hasSocialSecurity:
+          typeof insIn.hasSocialSecurity === 'boolean' ? insIn.hasSocialSecurity : heuristic.insured.hasSocialSecurity,
+      },
+      annualBudget:
+        Number.isFinite(Number(custIn.annualBudget)) && Number(custIn.annualBudget) > 0
+          ? Number(custIn.annualBudget)
+          : heuristic.annualBudget,
+      preferredPaymentPeriod: String(custIn.preferredPaymentPeriod || heuristic.preferredPaymentPeriod || '').trim(),
+      goals: Array.isArray(custIn.goals) && custIn.goals.length > 0
+        ? custIn.goals.map((g) => String(g || '').trim()).filter(Boolean)
+        : heuristic.goals,
+    };
+    const tips = Array.isArray(parsed.tips) && parsed.tips.length > 0
+      ? (parsed.tips as unknown[]).map((t) => String(t || '').trim()).filter(Boolean).slice(0, 3)
+      : buildOptimizeTips(extracted);
+
+    return {
+      optimizedText,
+      extracted,
+      tips,
+      engineMode: 'llm',
+      model: llmRes.model,
+      latencyMs: Date.now() - start,
+    };
+  } catch {
+    return {
+      optimizedText: fallbackOptimized,
+      extracted: heuristic,
+      tips: fallbackTips,
+      engineMode: 'rules_fallback',
+      model: 'rule-engine-v1',
+      latencyMs: Date.now() - start,
+    };
+  }
+}
+
 export async function testLlmConnection(
   settings: AiSettingsRecord,
   fetchImpl: typeof fetch = fetch

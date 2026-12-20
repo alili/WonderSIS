@@ -3,6 +3,7 @@
 
   var HOME_CARD_ID = 'wsHomeAiCard';
   var MODAL_OVERLAY_ID = 'wsAiPlanModalOverlay';
+  var OPTIMIZE_POPOVER_ID = 'wsAiOptimizePopover';
   var RECORDS_MODAL_ID = 'wsAiRecordsModalOverlay';
   var SIDE_DRAWER_ID = 'wsAiSideDrawer';
   var SIDE_LAUNCHER_ID = 'wsAiSideLauncher';
@@ -60,6 +61,9 @@
     config: null,
     inputText: '',
     analyzing: false,
+    optimizing: false,
+    optimizeState: null,
+    optimizeOutsideHandler: null,
     recording: false,
     recordMode: '', // 'speech' | 'media'
     recognition: null,
@@ -915,8 +919,7 @@
     }
     var payload = buildAutofillPayloadFromPlan(plan);
     if (!payload) {
-      toast('未识别到有效产品方案，请补充需求或预览微调', 'info');
-      openPlanEditor(plan);
+      toast('未识别到有效产品方案，请补充需求或点击「需求优化」', 'info');
       return null;
     }
     if (client) {
@@ -944,9 +947,328 @@
     return payload;
   }
 
-  function handleAnalyzeClick(mode) {
-    if (uiState.analyzing) return;
+  function closeOptimizePopover() {
+    if (uiState.optimizeOutsideHandler && typeof document !== 'undefined' && document.removeEventListener) {
+      document.removeEventListener('click', uiState.optimizeOutsideHandler, false);
+      uiState.optimizeOutsideHandler = null;
+    }
+    if (typeof document === 'undefined') return;
+    var pop = document.getElementById(OPTIMIZE_POPOVER_ID);
+    if (pop && pop.parentNode) pop.parentNode.removeChild(pop);
+  }
+
+  function applyHomeInputText(nextText) {
+    var val = String(nextText || '').trim();
+    uiState.inputText = val;
+    if (typeof document !== 'undefined') {
+      var ta = document.getElementById('wsAiHomeInput');
+      if (ta) ta.value = val;
+    }
+  }
+
+  function rebuildOptimizedTextFromState(state) {
+    if (!state || !state.extracted) return '';
+    var client = getAiClient();
+    if (client && typeof client.buildOptimizedTextFromExtracted === 'function') {
+      return client.buildOptimizedTextFromExtracted(state.extracted);
+    }
+    var ex = state.extracted;
+    var ins = ex.insured || {};
+    var relLabel = ex.relation === 'child' ? '为子女投保' : (ex.relation === 'spouse' ? '为配偶投保' : (ex.relation === 'parent' ? '为父母投保' : '本人投保'));
+    var parts = [(ins.age || 35) + '岁' + (ins.gender === 'F' ? '女' : '男') + '性，' + relLabel, ins.hasSocialSecurity === false ? '无社保' : '有社保'];
+    if (ex.annualBudget > 0) parts.push('年预算约' + (ex.annualBudget >= 10000 ? (ex.annualBudget / 10000) + '万元' : ex.annualBudget + '元'));
+    if (ex.preferredPaymentPeriod) parts.push('期望交费期' + ex.preferredPaymentPeriod);
+    return parts.join('，') + '。';
+  }
+
+  function openOptimizePopover(optData) {
+    if (typeof document === 'undefined' || !document.body) return;
+    closeOptimizePopover();
+    closePlanEditor();
+
+    var extracted = optData && optData.extracted ? JSON.parse(JSON.stringify(optData.extracted)) : {
+      relation: 'self',
+      relationCode: '20',
+      applicant: { gender: 'M', age: 35 },
+      insured: { gender: 'M', age: 35, hasSocialSecurity: true },
+      annualBudget: 0,
+      preferredPaymentPeriod: '',
+      goals: []
+    };
+    if (!extracted.applicant) extracted.applicant = { gender: 'M', age: 35 };
+    if (!extracted.insured) extracted.insured = { gender: 'M', age: 35, hasSocialSecurity: true };
+    if (!Array.isArray(extracted.goals)) extracted.goals = [];
+
+    var state = {
+      rawText: (optData && optData.rawText) || '',
+      optimizedText: (optData && optData.optimizedText) || rebuildOptimizedTextFromState({ extracted: extracted }),
+      extracted: extracted,
+      tips: Array.isArray(optData && optData.tips) ? optData.tips.slice(0, 3) : [],
+      engineMode: (optData && optData.engineMode) || 'rules_fallback'
+    };
+    uiState.optimizeState = state;
+
+    var pop = document.createElement('aside');
+    pop.id = OPTIMIZE_POPOVER_ID;
+    pop.className = 'ws-ai-opt-popover';
+    document.body.appendChild(pop);
+
+    var RELATION_OPTS = [
+      { id: 'self', label: '本人' },
+      { id: 'child', label: '为子女' },
+      { id: 'spouse', label: '为配偶' },
+      { id: 'parent', label: '为父母' }
+    ];
+    var BUDGET_OPTS = [10000, 30000, 50000, 100000];
+    var PAY_OPTS = ['10年', '15年', '20年', '30年'];
+    var GOAL_OPTS = [
+      { id: 'medical', label: '医疗' },
+      { id: 'critical_illness', label: '重疾' },
+      { id: 'annuity', label: '养老' },
+      { id: 'whole_life', label: '教育金/储蓄' },
+      { id: 'pension', label: '个人养老金' },
+      { id: 'accident', label: '意外' }
+    ];
+
+    function syncAfterQuickEdit() {
+      state.optimizedText = rebuildOptimizedTextFromState(state);
+      applyHomeInputText(state.optimizedText);
+      render();
+    }
+
+    function render() {
+      var ex = state.extracted;
+      var app = ex.applicant || {};
+      var ins = ex.insured || {};
+      var relText = ex.relation === 'child' ? '为子女投保' : (ex.relation === 'spouse' ? '为配偶投保' : (ex.relation === 'parent' ? '为父母投保' : '本人投保'));
+      var budgetNum = Number(ex.annualBudget || 0);
+      var budgetStr = budgetNum > 0
+        ? (budgetNum >= 10000 && budgetNum % 10000 === 0 ? (budgetNum / 10000) + '万' : budgetNum + '元')
+        : '未指定';
+      var engineLabel = state.engineMode === 'llm' ? 'AI 大模型优化' : '规则智能整理';
+      var personLine = ex.relation === 'self'
+        ? ((ins.age || 35) + '岁' + (ins.gender === 'F' ? '女' : '男'))
+        : ('投保人' + (app.age || 35) + '岁' + (app.gender === 'F' ? '女' : '男') + ' / 被保人' + (ins.age || 0) + '岁' + (ins.gender === 'F' ? '女' : '男'));
+
+      var relBtns = RELATION_OPTS.map(function (o) {
+        return '<button type="button" class="ws-ai-opt-chip' + (ex.relation === o.id ? ' is-active' : '') + '" data-opt-rel="' + o.id + '">' + o.label + '</button>';
+      }).join('');
+      var budgetBtns = BUDGET_OPTS.map(function (b) {
+        return '<button type="button" class="ws-ai-opt-chip' + (budgetNum === b ? ' is-active' : '') + '" data-opt-budget="' + b + '">' + (b / 10000) + '万</button>';
+      }).join('');
+      var payBtns = PAY_OPTS.map(function (p) {
+        return '<button type="button" class="ws-ai-opt-chip' + (ex.preferredPaymentPeriod === p ? ' is-active' : '') + '" data-opt-pay="' + esc(p) + '">' + esc(p) + '</button>';
+      }).join('');
+      var goalBtns = GOAL_OPTS.map(function (g) {
+        var active = Array.isArray(ex.goals) && ex.goals.indexOf(g.id) !== -1;
+        return '<button type="button" class="ws-ai-opt-chip' + (active ? ' is-active' : '') + '" data-opt-goal="' + g.id + '">' + esc(g.label) + '</button>';
+      }).join('');
+      var tipsHtml = state.tips.length > 0
+        ? '<div class="ws-ai-opt-tips">💡 ' + esc(state.tips.join('；')) + '</div>'
+        : '';
+
+      pop.innerHTML = [
+        '<div class="ws-ai-drawer-head">',
+          '<div class="ws-ai-drawer-title-wrap">',
+            '<span class="ws-ai-spark">AI</span>',
+            '<div><strong>需求优化结果</strong><span>' + esc(engineLabel) + ' · 点击页面空白处收起</span></div>',
+          '</div>',
+          '<button type="button" id="wsAiOptCloseBtn" class="ws-ai-modal-close" title="收起">×</button>',
+        '</div>',
+        '<div class="ws-ai-opt-body">',
+          '<div class="ws-ai-opt-text" id="wsAiOptTextPreview">' + esc(state.optimizedText) + '</div>',
+          '<div class="ws-ai-opt-meta">',
+            '<span><b>关系：</b>' + esc(relText) + '</span>',
+            '<span><b>画像：</b>' + esc(personLine) + '</span>',
+            '<span><b>社保：</b>' + (ins.hasSocialSecurity === false ? '无社保' : '有社保') + '</span>',
+            '<span><b>预算：</b>' + esc(budgetStr) + '</span>',
+            (ex.preferredPaymentPeriod ? '<span><b>交费期：</b>' + esc(ex.preferredPaymentPeriod) + '</span>' : ''),
+          '</div>',
+          tipsHtml,
+          '<div class="ws-ai-opt-quick">',
+            '<div class="ws-ai-opt-row"><span class="ws-ai-opt-lbl">关系</span><div class="ws-ai-opt-chips">' + relBtns + '</div></div>',
+            '<div class="ws-ai-opt-row"><span class="ws-ai-opt-lbl">社保</span><div class="ws-ai-opt-chips">' +
+              '<button type="button" class="ws-ai-opt-chip' + (ins.hasSocialSecurity !== false ? ' is-active' : '') + '" data-opt-ss="1">有社保</button>' +
+              '<button type="button" class="ws-ai-opt-chip' + (ins.hasSocialSecurity === false ? ' is-active' : '') + '" data-opt-ss="0">无社保</button>' +
+            '</div></div>',
+            '<div class="ws-ai-opt-row"><span class="ws-ai-opt-lbl">预算</span><div class="ws-ai-opt-chips">' + budgetBtns + '</div></div>',
+            '<div class="ws-ai-opt-row"><span class="ws-ai-opt-lbl">交费</span><div class="ws-ai-opt-chips">' + payBtns + '</div></div>',
+            '<div class="ws-ai-opt-row"><span class="ws-ai-opt-lbl">需求</span><div class="ws-ai-opt-chips">' + goalBtns + '</div></div>',
+          '</div>',
+        '</div>',
+        '<div class="ws-ai-opt-foot">',
+          '<button type="button" id="wsAiOptRestoreBtn" class="ws-ai-btn-ghost ws-ai-btn-sm">还原原文</button>',
+          '<button type="button" id="wsAiOptCreateBtn" class="ws-ai-btn-primary ws-ai-btn-sm">✨ 立即智能创建</button>',
+        '</div>'
+      ].join('');
+
+      var closeBtn = pop.querySelector('#wsAiOptCloseBtn');
+      if (closeBtn) closeBtn.onclick = closeOptimizePopover;
+
+      var restoreBtn = pop.querySelector('#wsAiOptRestoreBtn');
+      if (restoreBtn) {
+        restoreBtn.onclick = function () {
+          if (state.rawText) {
+            applyHomeInputText(state.rawText);
+            toast('已还原为原始描述', 'info');
+          }
+          closeOptimizePopover();
+        };
+      }
+
+      var createBtn = pop.querySelector('#wsAiOptCreateBtn');
+      if (createBtn) {
+        createBtn.onclick = function () {
+          closeOptimizePopover();
+          handleAnalyzeClick('create');
+        };
+      }
+
+      pop.querySelectorAll('[data-opt-rel]').forEach(function (btn) {
+        btn.onclick = function () {
+          var rel = btn.getAttribute('data-opt-rel') || 'self';
+          state.extracted.relation = rel;
+          state.extracted.relationCode = rel === 'child' ? '25' : (rel === 'spouse' ? '21' : (rel === 'parent' ? '23' : '20'));
+          syncAfterQuickEdit();
+        };
+      });
+      pop.querySelectorAll('[data-opt-ss]').forEach(function (btn) {
+        btn.onclick = function () {
+          state.extracted.insured.hasSocialSecurity = btn.getAttribute('data-opt-ss') === '1';
+          syncAfterQuickEdit();
+        };
+      });
+      pop.querySelectorAll('[data-opt-budget]').forEach(function (btn) {
+        btn.onclick = function () {
+          state.extracted.annualBudget = Number(btn.getAttribute('data-opt-budget') || 0);
+          syncAfterQuickEdit();
+        };
+      });
+      pop.querySelectorAll('[data-opt-pay]').forEach(function (btn) {
+        btn.onclick = function () {
+          var pVal = btn.getAttribute('data-opt-pay') || '';
+          state.extracted.preferredPaymentPeriod = state.extracted.preferredPaymentPeriod === pVal ? '' : pVal;
+          syncAfterQuickEdit();
+        };
+      });
+      pop.querySelectorAll('[data-opt-goal]').forEach(function (btn) {
+        btn.onclick = function () {
+          var gId = btn.getAttribute('data-opt-goal') || '';
+          var list = Array.isArray(state.extracted.goals) ? state.extracted.goals.slice() : [];
+          var idx = list.indexOf(gId);
+          if (idx === -1) list.push(gId);
+          else list.splice(idx, 1);
+          state.extracted.goals = list;
+          syncAfterQuickEdit();
+        };
+      });
+    }
+
+    render();
+
+    var onOutsideClick = function (e) {
+      var target = e && e.target;
+      if (!target) {
+        closeOptimizePopover();
+        return;
+      }
+      if (pop === target || (typeof pop.contains === 'function' && pop.contains(target))) return;
+      var triggerBtn = document.getElementById('wsAiPreviewBtn');
+      if (triggerBtn && (triggerBtn === target || (typeof triggerBtn.contains === 'function' && triggerBtn.contains(target)))) return;
+      closeOptimizePopover();
+    };
+    uiState.optimizeOutsideHandler = onOutsideClick;
+    if (typeof document.addEventListener === 'function') {
+      document.addEventListener('click', onOutsideClick, false);
+    }
+  }
+
+  function handleOptimizeClick() {
+    if (uiState.optimizing || uiState.analyzing) return;
     if (uiState.recording) stopVoiceRecording(false);
+
+    var ta = typeof document !== 'undefined' ? document.getElementById('wsAiHomeInput') : null;
+    var text = ta ? String(ta.value || '').trim() : String(uiState.inputText || '').trim();
+    uiState.inputText = text;
+    if (!text) {
+      toast('请先输入客户需求描述，再点击「需求优化」', 'info');
+      if (ta && typeof ta.focus === 'function') ta.focus();
+      return;
+    }
+
+    if (uiState.config && uiState.config.allowed === false) {
+      toast(uiState.config.denyReason || '当前账号暂无 AI 配单权限，请先开通会员', 'info');
+      var ac = getAccountCenter();
+      if (ac && typeof ac.open === 'function') ac.open('subscription');
+      return;
+    }
+
+    var client = getAiClient();
+    if (!client) {
+      toast('AI 客户端尚未就绪，请刷新重试', 'error');
+      return;
+    }
+
+    uiState.optimizing = true;
+    syncAnalyzeButtonUi();
+
+    var optFn = typeof client.optimizeRequirementText === 'function'
+      ? client.optimizeRequirementText(text)
+      : Promise.resolve().then(function () {
+          return client.parseCustomerTextLocally(text);
+        }).then(function (parsed) {
+          var cust = (parsed && parsed.result && parsed.result.customer) || {};
+          return {
+            result: {
+              optimizedText: text,
+              extracted: cust,
+              tips: [],
+              engineMode: 'rules_fallback'
+            },
+            quota: null,
+            rawText: text
+          };
+        });
+
+    optFn.then(function (resp) {
+      uiState.optimizing = false;
+      syncAnalyzeButtonUi();
+      if (resp && resp.quota && uiState.config) {
+        uiState.config.remainingToday = resp.quota.remainingToday;
+        uiState.config.usedToday = resp.quota.usedToday;
+        updateHomeQuotaBadge();
+      }
+      var res = (resp && resp.result) || {};
+      var optimizedText = String(res.optimizedText || '').trim() || text;
+      applyHomeInputText(optimizedText);
+      openOptimizePopover({
+        rawText: (resp && resp.rawText) || text,
+        optimizedText: optimizedText,
+        extracted: res.extracted || {},
+        tips: res.tips || [],
+        engineMode: res.engineMode || 'rules_fallback'
+      });
+    }).catch(function (err) {
+      uiState.optimizing = false;
+      syncAnalyzeButtonUi();
+      if (err && err.status === 403) {
+        toast(err.message || '请开通会员后使用', 'info');
+        var ac = getAccountCenter();
+        if (ac && typeof ac.open === 'function') ac.open('subscription');
+        return;
+      }
+      toast((err && err.message) || '需求优化失败，请稍后重试', 'error');
+    });
+  }
+
+  function handleAnalyzeClick(mode) {
+    if (mode === 'optimize' || mode === 'preview') {
+      handleOptimizeClick();
+      return;
+    }
+    if (uiState.analyzing || uiState.optimizing) return;
+    if (uiState.recording) stopVoiceRecording(false);
+    closeOptimizePopover();
 
     var ta = typeof document !== 'undefined' ? document.getElementById('wsAiHomeInput') : null;
     var text = ta ? String(ta.value || '').trim() : String(uiState.inputText || '').trim();
@@ -987,11 +1309,7 @@
         sanitizedText: resp.sanitizedText || '',
         maskedCount: resp.maskedCount || 0
       };
-      if (mode === 'preview') {
-        openPlanEditor(editablePlan);
-      } else {
-        launchSmartCreation(editablePlan, inputMeta, { navigate: true });
-      }
+      launchSmartCreation(editablePlan, inputMeta, { navigate: true });
     }).catch(function (err) {
       uiState.analyzing = false;
       syncAnalyzeButtonUi();
@@ -1010,11 +1328,12 @@
     var btn = document.getElementById('wsAiAnalyzeBtn');
     var prevBtn = document.getElementById('wsAiPreviewBtn');
     if (btn) {
-      btn.disabled = Boolean(uiState.analyzing);
+      btn.disabled = Boolean(uiState.analyzing || uiState.optimizing);
       btn.textContent = uiState.analyzing ? 'AI 正在解析...' : '✨ 智能创建';
     }
     if (prevBtn) {
-      prevBtn.disabled = Boolean(uiState.analyzing);
+      prevBtn.disabled = Boolean(uiState.analyzing || uiState.optimizing);
+      prevBtn.textContent = uiState.optimizing ? 'AI 正在优化...' : '需求优化';
     }
   }
 
@@ -1256,7 +1575,7 @@
         '<div class="ws-ai-samples">' + sampleChips + '<span id="wsAiVoiceStatus" class="ws-ai-voice-status" style="display:none;"></span></div>',
         '<div class="ws-ai-actions">',
           '<button type="button" id="wsAiVoiceBtn" class="ws-ai-voice-btn">🎤 语音输入</button>',
-          '<button type="button" id="wsAiPreviewBtn" class="ws-ai-history-btn">预览微调</button>',
+          '<button type="button" id="wsAiPreviewBtn" class="ws-ai-history-btn">需求优化</button>',
           '<button type="button" id="wsAiAnalyzeBtn" class="ws-ai-analyze-btn">✨ 智能创建</button>',
         '</div>',
       '</div>'
@@ -1295,7 +1614,7 @@
     var analyzeBtn = card.querySelector('#wsAiAnalyzeBtn');
     if (analyzeBtn) analyzeBtn.addEventListener('click', function () { handleAnalyzeClick('create'); });
     var previewBtn = card.querySelector('#wsAiPreviewBtn');
-    if (previewBtn) previewBtn.addEventListener('click', function () { handleAnalyzeClick('preview'); });
+    if (previewBtn) previewBtn.addEventListener('click', handleOptimizeClick);
     var historyBtn = card.querySelector('#wsAiHistoryBtn');
     if (historyBtn) historyBtn.addEventListener('click', openHistoryPopover);
     var recordsBtn = card.querySelector('#wsAiRecordsBtn');
@@ -1982,6 +2301,7 @@
   function destroy() {
     stopVoiceRecording(true);
     closePlanEditor();
+    closeOptimizePopover();
     closeRecordsModal();
     dismissBubbleTip();
     if (uiState.observer) {
@@ -2005,6 +2325,9 @@
     destroy: destroy,
     openPlanEditor: openPlanEditor,
     closePlanEditor: closePlanEditor,
+    openOptimizePopover: openOptimizePopover,
+    closeOptimizePopover: closeOptimizePopover,
+    handleOptimizeClick: handleOptimizeClick,
     openRecordsModal: openRecordsModal,
     closeRecordsModal: closeRecordsModal,
     updateDrawerState: updateDrawerState,
