@@ -975,7 +975,9 @@ test('AccountCenter renders Strategy Hall tab offline with custom rules, code im
     const html = AccountCenter._renderStrategyHallTab(null);
     assert.ok(html.includes('当前生效策略'));
     assert.ok(html.includes('端侧自定义推荐策略配置'));
-    assert.ok(html.includes('策略大厅（官方精选 & 顾问分享）'));
+    assert.ok(html.includes('前往公共策略大厅（Star / Fork）↗'));
+    assert.ok(html.includes('我的策略与 Fork 微调'));
+    assert.ok(html.includes('wsAcStratNarrative'));
     assert.ok(html.includes('WS-PENSION20'));
     assert.equal(html.includes('回本'), false, 'AccountCenter strategy hall must not contain forbidden text');
   } finally {

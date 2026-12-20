@@ -2007,15 +2007,83 @@ export interface SharedStrategyRecord {
   shareCode: string;
   name: string;
   description: string;
+  narrative: string;
   authorUserId: string;
   authorName: string;
   tags: string[];
   rules: ClientStrategyRuleInput[];
+  parentId: string;
+  parentShareCode: string;
+  starCount: number;
+  forkCount: number;
+  version: number;
   isOfficial: boolean;
   isPublic: boolean;
   useCount: number;
   createdAt: number;
   updatedAt: number;
+}
+
+export interface StrategyPrRecord {
+  id: string;
+  targetStrategyId: string;
+  targetStrategyName?: string;
+  targetShareCode?: string;
+  sourceStrategyId: string;
+  authorUserId: string;
+  authorName: string;
+  title: string;
+  message: string;
+  proposedNarrative: string;
+  proposedRules: ClientStrategyRuleInput[];
+  status: 'open' | 'merged' | 'closed';
+  createdAt: number;
+  updatedAt: number;
+  resolvedAt: number;
+}
+
+const DEMAND_LABEL_CN: Record<string, string> = {
+  medical: '医疗保障',
+  critical_illness: '重疾保障',
+  annuity: '养老年金',
+  pension: '个人养老金（税优）',
+  whole_life: '教育金/增额终身寿',
+  accident: '意外保障',
+  term_life: '定期寿险',
+};
+
+export function buildNarrativeFromRules(rules: ClientStrategyRuleInput[], fallbackDesc = ''): string {
+  if (!Array.isArray(rules) || rules.length === 0) return String(fallbackDesc || '').trim();
+  const lines = rules.map((r) => {
+    const demandLabel = DEMAND_LABEL_CN[r.demand || ''] || r.demand || '综合保障';
+    const ageRange =
+      (r.minAge || 0) > 0 || ((r.maxAge || 0) > 0 && (r.maxAge || 105) < 105)
+        ? `${r.minAge || 0}-${r.maxAge || 105}岁`
+        : '全年龄段';
+    let budgetPart = '';
+    if ((r.minBudget || 0) > 0 && (r.maxBudget || 0) > 0) {
+      budgetPart = `年预算${Math.round(Number(r.minBudget) / 10000)}-${Math.round(Number(r.maxBudget) / 10000)}万`;
+    } else if ((r.minBudget || 0) > 0) {
+      budgetPart = `年预算≥${Math.round(Number(r.minBudget) / 10000)}万`;
+    } else if ((r.maxBudget || 0) > 0) {
+      budgetPart = `年预算≤${Math.round(Number(r.maxBudget) / 10000)}万`;
+    }
+    const amtPart =
+      Number(r.amountValue || 0) > 0
+        ? r.amountMode === 'premium'
+          ? `年交¥${Number(r.amountValue).toLocaleString()}`
+          : r.amountMode === 'unit'
+            ? `${r.amountValue}份`
+            : `保额${Number(r.amountValue) >= 10000 ? Number(r.amountValue) / 10000 + '万' : r.amountValue}`
+        : '';
+    const terms = [amtPart, r.paymentPeriod ? `${r.paymentPeriod}交` : '', r.coveragePeriod || '', r.payoutAge ? `${r.payoutAge}岁起领` : '']
+      .filter(Boolean)
+      .join('、');
+    const cond = [ageRange, budgetPart, demandLabel].filter(Boolean).join(' / ');
+    const reason = r.reason ? `（${r.reason}）` : '';
+    return `• ${cond}：推荐「${r.productName || r.productCode || '待定产品'}」${terms ? `，${terms}` : ''}${reason}。`;
+  });
+  return lines.join('\n');
 }
 
 const BUILTIN_SHARED_STRATEGIES: SharedStrategyRecord[] = [
@@ -2024,6 +2092,7 @@ const BUILTIN_SHARED_STRATEGIES: SharedStrategyRecord[] = [
     shareCode: 'WS-PENSION20',
     name: '个人养老金 · 利享年年20年65-85首选',
     description: '针对18-60岁个税抵扣与退休现金流需求，优先推荐友邦利享年年2026，20年交、65周岁起领至85周岁、年交12,000元。',
+    narrative: '• 18-60岁有税优/节税需求人群：优先用足每年12,000元个人养老金抵扣额度，主配「友邦利享年年2026」，20年交、65周岁起领至85周岁，兼顾长期确定现金流与税优规划。\n• 预算仍充足时：可叠加百万医疗兜底大额住院风险，或补充重疾保障完善健康防线。',
     authorUserId: '',
     authorName: 'WonderSIS 官方',
     tags: ['个人养老金', '利享年年', '20年交', '65-85'],
@@ -2049,6 +2118,11 @@ const BUILTIN_SHARED_STRATEGIES: SharedStrategyRecord[] = [
     ],
     isOfficial: true,
     isPublic: true,
+    parentId: '',
+    parentShareCode: '',
+    starCount: 36,
+    forkCount: 12,
+    version: 1,
     useCount: 128,
     createdAt: 1766100000000,
     updatedAt: 1766100000000,
@@ -2058,6 +2132,7 @@ const BUILTIN_SHARED_STRATEGIES: SharedStrategyRecord[] = [
     shareCode: 'WS-FAMILY01',
     name: '年轻家庭高性价比保障',
     description: '适合20-45岁、年预算2万元以内人群：百万医疗兜底大额住院 + 友如意重疾50万20年交。',
+    narrative: '• 20-45岁年轻工薪/刚需家庭（年预算2万元以内）：优先用高性价比百万医疗（智选康惠/惠享）兜底大额住院费用。\n• 收入责任较重人群：搭配「友如意重疾保障计划」50万保额、20年交平衡缴费压力。\n• 给学龄前儿童配置：可先做医疗+少儿重疾基础保障，预算有余再规划教育金储蓄。',
     authorUserId: '',
     authorName: 'WonderSIS 官方',
     tags: ['百万医疗', '重疾', '中低预算'],
@@ -2099,6 +2174,11 @@ const BUILTIN_SHARED_STRATEGIES: SharedStrategyRecord[] = [
     ],
     isOfficial: true,
     isPublic: true,
+    parentId: '',
+    parentShareCode: '',
+    starCount: 29,
+    forkCount: 9,
+    version: 1,
     useCount: 96,
     createdAt: 1766100000000,
     updatedAt: 1766100000000,
@@ -2108,6 +2188,7 @@ const BUILTIN_SHARED_STRATEGIES: SharedStrategyRecord[] = [
     shareCode: 'WS-HIGHEND1',
     name: '中高预算特需医疗 + 养老双配置',
     description: '适合30-60岁、年预算3万元以上家庭：传世无忧特需医疗 + 个人养老金利享年年（20年交65-85）。',
+    narrative: '• 30-60岁中高预算家庭（年预算3万元以上）：医疗层升级为「传世无忧高端医疗」，覆盖公立特需/国际部直付资源。\n• 税优与退休规划：优先配置「友邦利享年年2026（个人养老金）」年交12,000元、20年交、65周岁起领至85周岁。\n• 结余预算：根据家庭结构补充养老年金或稳健增额终身寿，兼顾退休现金流与长期资产安排。',
     authorUserId: '',
     authorName: 'WonderSIS 官方',
     tags: ['高端医疗', '个人养老金', '中高预算'],
@@ -2149,6 +2230,11 @@ const BUILTIN_SHARED_STRATEGIES: SharedStrategyRecord[] = [
     ],
     isOfficial: true,
     isPublic: true,
+    parentId: '',
+    parentShareCode: '',
+    starCount: 24,
+    forkCount: 7,
+    version: 1,
     useCount: 74,
     createdAt: 1766100000000,
     updatedAt: 1766100000000,
@@ -2156,21 +2242,206 @@ const BUILTIN_SHARED_STRATEGIES: SharedStrategyRecord[] = [
 ];
 
 function mapSharedStrategyRow(row: Record<string, unknown>): SharedStrategyRecord {
+  const rules = safeJsonParse<ClientStrategyRuleInput[]>(row.rules_json, []);
+  const desc = String(row.description || '');
+  const rawNarrative = String(row.narrative || '').trim();
   return {
     id: String(row.id || ''),
     shareCode: String(row.share_code || ''),
     name: String(row.name || ''),
-    description: String(row.description || ''),
+    description: desc,
+    narrative: rawNarrative || buildNarrativeFromRules(rules, desc),
     authorUserId: String(row.author_user_id || ''),
     authorName: String(row.author_name || '顾问分享'),
     tags: safeJsonParse<string[]>(row.tags_json, []),
-    rules: safeJsonParse<ClientStrategyRuleInput[]>(row.rules_json, []),
+    rules,
+    parentId: String(row.parent_id || ''),
+    parentShareCode: String(row.parent_share_code || ''),
+    starCount: Number(row.star_count || 0),
+    forkCount: Number(row.fork_count || 0),
+    version: Math.max(1, Number(row.version || 1)),
     isOfficial: Number(row.is_official || 0) === 1,
     isPublic: Number(row.is_public ?? 1) === 1,
     useCount: Number(row.use_count || 0),
     createdAt: Number(row.created_at || 0),
     updatedAt: Number(row.updated_at || 0),
   };
+}
+
+function mapStrategyPrRow(row: Record<string, unknown>): StrategyPrRecord {
+  const statusRaw = String(row.status || 'open');
+  const status: StrategyPrRecord['status'] =
+    statusRaw === 'merged' || statusRaw === 'closed' ? statusRaw : 'open';
+  return {
+    id: String(row.id || ''),
+    targetStrategyId: String(row.target_strategy_id || ''),
+    targetStrategyName: row.target_name ? String(row.target_name) : undefined,
+    targetShareCode: row.target_share_code ? String(row.target_share_code) : undefined,
+    sourceStrategyId: String(row.source_strategy_id || ''),
+    authorUserId: String(row.author_user_id || ''),
+    authorName: String(row.author_name || '顾问贡献'),
+    title: String(row.title || ''),
+    message: String(row.message || ''),
+    proposedNarrative: String(row.proposed_narrative || ''),
+    proposedRules: safeJsonParse<ClientStrategyRuleInput[]>(row.proposed_rules_json, []),
+    status,
+    createdAt: Number(row.created_at || 0),
+    updatedAt: Number(row.updated_at || 0),
+    resolvedAt: Number(row.resolved_at || 0),
+  };
+}
+
+function normalizeRulesList(rawRules: unknown): ClientStrategyRuleInput[] {
+  const list = Array.isArray(rawRules) ? rawRules : [];
+  return list.slice(0, 20).map((r: Record<string, unknown>) => ({
+    demand: String(r?.demand || 'pension').trim(),
+    minAge: clampInt(r?.minAge, 0, 105, 0),
+    maxAge: clampInt(r?.maxAge, 0, 105, 105),
+    minBudget: Math.max(0, Number(r?.minBudget || 0)),
+    maxBudget: Math.max(0, Number(r?.maxBudget || 0)),
+    productId: String(r?.productId || '').trim(),
+    productName: String(r?.productName || '').trim(),
+    productCode: String(r?.productCode || '').trim(),
+    planTier: String(r?.planTier || '').trim(),
+    amountMode: r?.amountMode === 'premium' || r?.amountMode === 'plan' || r?.amountMode === 'unit' ? r.amountMode : 'coverage',
+    amountValue: Math.max(0, Number(r?.amountValue || 0)),
+    paymentPeriod: String(r?.paymentPeriod || '').trim(),
+    coveragePeriod: String(r?.coveragePeriod || '').trim(),
+    payoutAge: r?.payoutAge !== null && r?.payoutAge !== undefined && r?.payoutAge !== '' ? Number(r.payoutAge) : null,
+    riders: normalizeStringArray(r?.riders),
+    reason: String(r?.reason || '').trim(),
+  }));
+}
+
+export function parseNarrativeToRulesHeuristic(narrative: string): ClientStrategyRuleInput[] {
+  const text = String(narrative || '').trim();
+  if (!text) return [];
+  const rules: ClientStrategyRuleInput[] = [];
+  const lines = text
+    .split(/[\n；;。]+/)
+    .map((l) => l.replace(/^[•\-\*\d\.、\s]+/, '').trim())
+    .filter((l) => l.length >= 4);
+
+  for (const line of lines) {
+    let demand = '';
+    if (/个人养老金|税优|抵税|节税|利享年年|优享年年/.test(line)) demand = 'pension';
+    else if (/养老|年金|退休金/.test(line)) demand = 'annuity';
+    else if (/重疾|友如意/.test(line)) demand = 'critical_illness';
+    else if (/高端医疗|特需|传世无忧|医疗/.test(line)) demand = 'medical';
+    else if (/教育金|增额|终身寿|储蓄|传承/.test(line)) demand = 'whole_life';
+    else if (/意外/.test(line)) demand = 'accident';
+    else if (/定期寿险|定寿/.test(line)) demand = 'term_life';
+    if (!demand) continue;
+
+    const ageM = line.match(/(\d{1,2})\s*[-~至到]\s*(\d{1,3})\s*岁/);
+    const minAge = ageM ? clampInt(ageM[1], 0, 105, 0) : demand === 'pension' ? 18 : 0;
+    const maxAge = ageM ? clampInt(ageM[2], 0, 105, 105) : demand === 'pension' ? 60 : 65;
+
+    let minBudget = 0;
+    let maxBudget = 0;
+    const budRangeM = line.match(/预算[约大概]?\s*(\d+(?:\.\d+)?)\s*[-~至到]\s*(\d+(?:\.\d+)?)\s*万/);
+    const budLowM = line.match(/预算[约大概]?\s*(?:≤|<=|以内|不超过|以下)?\s*(\d+(?:\.\d+)?)\s*万\s*(?:以内|以下)?/);
+    const budHighM = line.match(/预算[约大概]?\s*(?:≥|>=|以上|超过)\s*(\d+(?:\.\d+)?)\s*万|(\d+(?:\.\d+)?)\s*万\s*以上/);
+    if (budRangeM) {
+      minBudget = Math.round(Number(budRangeM[1]) * 10000);
+      maxBudget = Math.round(Number(budRangeM[2]) * 10000);
+    } else if (budHighM) {
+      minBudget = Math.round(Number(budHighM[1] || budHighM[2]) * 10000);
+    } else if (budLowM && /以内|以下|≤|<=|不超过/.test(line)) {
+      maxBudget = Math.round(Number(budLowM[1]) * 10000);
+    }
+
+    const payM = line.match(/(\d{1,2})\s*年交|交\s*(\d{1,2})\s*年/);
+    const paymentPeriod = payM ? `${payM[1] || payM[2]}年` : demand === 'pension' ? '20年' : demand === 'medical' ? '1年' : '20年';
+    const payoutM = line.match(/(\d{2})\s*(?:周?岁)?起领|(\d{2})\s*[-~至]\s*(\d{2})/);
+    const payoutAge = payoutM ? Number(payoutM[1] || payoutM[2]) : demand === 'pension' ? 65 : null;
+    const covM = line.match(/至\s*(\d{2,3})\s*周?岁/);
+    const coveragePeriod = covM ? `至${covM[1]}周岁` : demand === 'pension' ? '至85周岁' : demand === 'medical' ? '1年' : '终身';
+
+    let productName = '';
+    let productCode = '';
+    const quoteM = line.match(/[「《“"]([^」》”"]{2,24})[」》”"]/);
+    if (quoteM) {
+      productName = quoteM[1].trim();
+    } else if (demand === 'pension') {
+      productName = '友邦利享年年2026（个人养老金）';
+      productCode = 'G_PPB';
+    } else if (demand === 'medical') {
+      productName = /高端|特需|传世无忧/.test(line) ? '传世无忧高端医疗' : '智选康惠/惠享百万医疗';
+    } else if (demand === 'critical_illness') {
+      productName = '友如意重疾保障计划';
+    }
+
+    const amtM = line.match(/(\d+(?:\.\d+)?)\s*万(?:保额|重疾)?/);
+    const premM = line.match(/年交\s*([0-9,]+)\s*元?/);
+    const amountMode: ClientStrategyRuleInput['amountMode'] =
+      demand === 'pension' || demand === 'annuity' || demand === 'whole_life' || premM ? 'premium' : demand === 'medical' ? 'plan' : 'coverage';
+    const amountValue = premM
+      ? Number(premM[1].replace(/,/g, ''))
+      : amtM
+        ? Math.round(Number(amtM[1]) * 10000)
+        : demand === 'pension'
+          ? 12000
+          : demand === 'medical'
+            ? 4000000
+            : 500000;
+
+    rules.push({
+      demand,
+      minAge,
+      maxAge,
+      minBudget,
+      maxBudget,
+      productName,
+      productCode,
+      amountMode,
+      amountValue,
+      paymentPeriod,
+      coveragePeriod,
+      payoutAge,
+      riders: /恶性肿瘤/.test(line) ? ['恶性肿瘤多次赔'] : [],
+      reason: line.slice(0, 120),
+    });
+  }
+  return rules.slice(0, 20);
+}
+
+export async function parseStrategyNarrative(
+  db: D1Database,
+  env: AppEnv,
+  narrative: string,
+  fetchImpl: typeof fetch = fetch
+): Promise<{ rules: ClientStrategyRuleInput[]; engineMode: 'llm' | 'rules_fallback'; model: string }> {
+  const clean = String(narrative || '').trim();
+  const fallbackRules = parseNarrativeToRulesHeuristic(clean);
+  const settings = await getAiSettings(db, env);
+  if (!settings.llmBaseUrl) {
+    return { rules: fallbackRules, engineMode: 'rules_fallback', model: 'rule-engine-v1' };
+  }
+  const sysPrompt = [
+    '你是保险策略结构化助手。请将代理人撰写的多场景策略文字描述，整理为结构化 JSON 规则数组。',
+    '每条规则描述一类人群/预算/需求对应的配置思路，字段如下：',
+    '{ "rules": [{ "demand": "medical|critical_illness|annuity|pension|whole_life|accident|term_life", "minAge": 0, "maxAge": 65, "minBudget": 0, "maxBudget": 0, "productName": "产品名称", "productCode": "", "amountMode": "coverage|premium|plan|unit", "amountValue": 500000, "paymentPeriod": "20年", "coveragePeriod": "终身", "payoutAge": null, "riders": [], "reason": "配置思路说明" }] }',
+    '严格只输出合法 JSON 对象。',
+  ].join('\n');
+  try {
+    const res = await callOpenAiCompatibleLlm(
+      settings,
+      [
+        { role: 'system', content: sysPrompt },
+        { role: 'user', content: clean },
+      ],
+      fetchImpl
+    );
+    const parsed = extractJsonObject(res.content);
+    const rules = parsed && Array.isArray(parsed.rules) ? normalizeRulesList(parsed.rules) : [];
+    if (rules.length > 0) {
+      return { rules, engineMode: 'llm', model: res.model };
+    }
+  } catch {
+    // 降级规则解析
+  }
+  return { rules: fallbackRules, engineMode: 'rules_fallback', model: 'rule-engine-v1' };
 }
 
 function generateShareCode(): string {
@@ -2182,25 +2453,43 @@ function generateShareCode(): string {
   return out;
 }
 
+export async function listUserStarredStrategyIds(db: D1Database, userId: string): Promise<Set<string>> {
+  const clean = String(userId || '').trim();
+  if (!clean) return new Set();
+  const { results } = await db
+    .prepare('SELECT strategy_id FROM ai_strategy_stars WHERE user_id = ?')
+    .bind(clean)
+    .all<{ strategy_id?: string }>()
+    .catch(() => ({ results: [] }));
+  return new Set((results || []).map((r) => String(r.strategy_id || '')).filter(Boolean));
+}
+
 export async function listSharedStrategies(
   db: D1Database,
-  opts: { query?: string; onlyPublic?: boolean; authorUserId?: string } = {}
+  opts: { query?: string; onlyPublic?: boolean; authorUserId?: string; scope?: 'public' | 'mine' | 'starred'; viewerUserId?: string } = {}
 ): Promise<SharedStrategyRecord[]> {
   const q = String(opts.query || '').trim().toLowerCase();
   const { results } = await db
-    .prepare('SELECT * FROM ai_shared_strategies ORDER BY is_official DESC, use_count DESC, updated_at DESC LIMIT 100')
+    .prepare('SELECT * FROM ai_shared_strategies ORDER BY is_official DESC, star_count DESC, use_count DESC, updated_at DESC LIMIT 100')
     .all<Record<string, unknown>>()
     .catch(() => ({ results: [] }));
   let list = (results || []).map(mapSharedStrategyRow);
   if (list.length === 0) {
     list = BUILTIN_SHARED_STRATEGIES.slice();
   }
-  if (opts.onlyPublic !== false) {
-    list = list.filter((s) => s.isPublic || (opts.authorUserId && s.authorUserId === opts.authorUserId));
+  const scope = opts.scope || 'public';
+  const viewerId = opts.viewerUserId || opts.authorUserId || '';
+  if (scope === 'mine') {
+    list = viewerId ? list.filter((s) => s.authorUserId === viewerId) : [];
+  } else if (scope === 'starred') {
+    const starredIds = await listUserStarredStrategyIds(db, viewerId);
+    list = list.filter((s) => starredIds.has(s.id));
+  } else if (opts.onlyPublic !== false) {
+    list = list.filter((s) => s.isPublic || (viewerId && s.authorUserId === viewerId));
   }
   if (q) {
     list = list.filter((s) => {
-      const hay = `${s.name} ${s.description} ${s.shareCode} ${s.authorName} ${s.tags.join(' ')}`.toLowerCase();
+      const hay = `${s.name} ${s.description} ${s.narrative} ${s.shareCode} ${s.authorName} ${s.tags.join(' ')}`.toLowerCase();
       return hay.includes(q);
     });
   }
@@ -2223,55 +2512,60 @@ export async function createSharedStrategy(
   db: D1Database,
   userId: string,
   authorName: string,
-  payload: { name?: string; description?: string; tags?: string[]; rules?: ClientStrategyRuleInput[]; isPublic?: boolean }
+  payload: {
+    name?: string;
+    description?: string;
+    narrative?: string;
+    tags?: string[];
+    rules?: ClientStrategyRuleInput[];
+    isPublic?: boolean;
+    parentId?: string;
+    parentShareCode?: string;
+  }
 ): Promise<SharedStrategyRecord> {
   const name = String(payload?.name || '').trim();
   if (!name) throw new Error('策略名称不能为空');
-  const rawRules = Array.isArray(payload?.rules) ? payload.rules : [];
-  if (rawRules.length === 0) throw new Error('请至少配置 1 条推荐规则');
-
-  const rules: ClientStrategyRuleInput[] = rawRules.slice(0, 20).map((r) => ({
-    demand: String(r.demand || 'pension').trim(),
-    minAge: clampInt(r.minAge, 0, 105, 0),
-    maxAge: clampInt(r.maxAge, 0, 105, 105),
-    minBudget: Math.max(0, Number(r.minBudget || 0)),
-    maxBudget: Math.max(0, Number(r.maxBudget || 0)),
-    productId: String(r.productId || '').trim(),
-    productName: String(r.productName || '').trim(),
-    productCode: String(r.productCode || '').trim(),
-    planTier: String(r.planTier || '').trim(),
-    amountMode: r.amountMode === 'premium' || r.amountMode === 'plan' || r.amountMode === 'unit' ? r.amountMode : 'coverage',
-    amountValue: Math.max(0, Number(r.amountValue || 0)),
-    paymentPeriod: String(r.paymentPeriod || '').trim(),
-    coveragePeriod: String(r.coveragePeriod || '').trim(),
-    payoutAge: r.payoutAge !== null && r.payoutAge !== undefined && r.payoutAge !== ('' as unknown) ? Number(r.payoutAge) : null,
-    riders: normalizeStringArray(r.riders),
-    reason: String(r.reason || '').trim(),
-  }));
+  let rules = normalizeRulesList(payload?.rules);
+  let narrative = String(payload?.narrative || '').trim();
+  if (rules.length === 0 && narrative) {
+    rules = parseNarrativeToRulesHeuristic(narrative);
+  }
+  if (!narrative && rules.length > 0) {
+    narrative = buildNarrativeFromRules(rules, payload?.description || '');
+  }
+  if (rules.length === 0 && !narrative) {
+    throw new Error('请填写策略文字描述或至少配置 1 条结构化规则');
+  }
 
   const tags = normalizeStringArray(payload?.tags).slice(0, 8);
   const now = Date.now();
   const id = generateId('strat');
   const shareCode = generateShareCode();
-  const desc = String(payload?.description || '').trim();
+  const desc = String(payload?.description || '').trim() || narrative.split('\n')[0].replace(/^[•\-\s]+/, '').slice(0, 120);
   const isPublic = payload?.isPublic === false ? 0 : 1;
+  const parentId = String(payload?.parentId || '').trim();
+  const parentShareCode = String(payload?.parentShareCode || '').trim();
 
   await db
     .prepare(
       `INSERT INTO ai_shared_strategies (
-        id, share_code, name, description, author_user_id, author_name,
-        tags_json, rules_json, is_official, is_public, use_count, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 1, ?, ?)`
+        id, share_code, name, description, narrative, author_user_id, author_name,
+        tags_json, rules_json, parent_id, parent_share_code, star_count, fork_count, version,
+        is_official, is_public, use_count, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 1, 0, ?, 1, ?, ?)`
     )
     .bind(
       id,
       shareCode,
       name.slice(0, 60),
       desc.slice(0, 240),
+      narrative.slice(0, 4000),
       userId,
       (authorName || '顾问分享').slice(0, 40),
       JSON.stringify(tags),
       JSON.stringify(rules),
+      parentId,
+      parentShareCode,
       isPublic,
       now,
       now
@@ -2283,16 +2577,337 @@ export async function createSharedStrategy(
     shareCode,
     name: name.slice(0, 60),
     description: desc.slice(0, 240),
+    narrative: narrative.slice(0, 4000),
     authorUserId: userId,
     authorName: (authorName || '顾问分享').slice(0, 40),
     tags,
     rules,
+    parentId,
+    parentShareCode,
+    starCount: 0,
+    forkCount: 0,
+    version: 1,
     isOfficial: false,
     isPublic: isPublic === 1,
     useCount: 1,
     createdAt: now,
     updatedAt: now,
   };
+}
+
+export async function updateSharedStrategy(
+  db: D1Database,
+  id: string,
+  userId: string,
+  patch: {
+    name?: string;
+    description?: string;
+    narrative?: string;
+    tags?: string[];
+    rules?: ClientStrategyRuleInput[];
+    isPublic?: boolean;
+  }
+): Promise<SharedStrategyRecord | null> {
+  const existing = await getSharedStrategyByCode(db, id);
+  if (!existing || existing.isOfficial || existing.authorUserId !== userId) return null;
+
+  const name = patch.name !== undefined ? String(patch.name).trim().slice(0, 60) || existing.name : existing.name;
+  let rules = patch.rules !== undefined ? normalizeRulesList(patch.rules) : existing.rules;
+  let narrative = patch.narrative !== undefined ? String(patch.narrative).trim().slice(0, 4000) : existing.narrative;
+  if (patch.narrative !== undefined && patch.rules === undefined && narrative) {
+    const parsed = parseNarrativeToRulesHeuristic(narrative);
+    if (parsed.length > 0) rules = parsed;
+  }
+  if (!narrative && rules.length > 0) narrative = buildNarrativeFromRules(rules, existing.description);
+  const desc = patch.description !== undefined
+    ? String(patch.description).trim().slice(0, 240)
+    : existing.description || narrative.split('\n')[0].replace(/^[•\-\s]+/, '').slice(0, 120);
+  const tags = patch.tags !== undefined ? normalizeStringArray(patch.tags).slice(0, 8) : existing.tags;
+  const isPublic = patch.isPublic !== undefined ? (patch.isPublic ? 1 : 0) : existing.isPublic ? 1 : 0;
+  const now = Date.now();
+  const nextVersion = existing.version + 1;
+
+  await db
+    .prepare(
+      `UPDATE ai_shared_strategies
+       SET name = ?, description = ?, narrative = ?, tags_json = ?, rules_json = ?,
+           is_public = ?, version = ?, updated_at = ?
+       WHERE id = ? AND author_user_id = ? AND is_official = 0`
+    )
+    .bind(name, desc, narrative, JSON.stringify(tags), JSON.stringify(rules), isPublic, nextVersion, now, existing.id, userId)
+    .run();
+
+  return {
+    ...existing,
+    name,
+    description: desc,
+    narrative,
+    tags,
+    rules,
+    isPublic: isPublic === 1,
+    version: nextVersion,
+    updatedAt: now,
+  };
+}
+
+export async function toggleStrategyStar(
+  db: D1Database,
+  strategyIdOrCode: string,
+  userId: string
+): Promise<{ starred: boolean; starCount: number } | null> {
+  const target = await getSharedStrategyByCode(db, strategyIdOrCode);
+  if (!target) return null;
+
+  const existing = await db
+    .prepare('SELECT 1 AS ok FROM ai_strategy_stars WHERE strategy_id = ? AND user_id = ?')
+    .bind(target.id, userId)
+    .first<{ ok: number }>()
+    .catch(() => null);
+  const now = Date.now();
+  if (existing) {
+    await db
+      .prepare('DELETE FROM ai_strategy_stars WHERE strategy_id = ? AND user_id = ?')
+      .bind(target.id, userId)
+      .run();
+    await db
+      .prepare('UPDATE ai_shared_strategies SET star_count = MAX(0, star_count - 1), updated_at = ? WHERE id = ?')
+      .bind(now, target.id)
+      .run();
+    return { starred: false, starCount: Math.max(0, target.starCount - 1) };
+  }
+  await db
+    .prepare('INSERT OR IGNORE INTO ai_strategy_stars (strategy_id, user_id, created_at) VALUES (?, ?, ?)')
+    .bind(target.id, userId, now)
+    .run();
+  await db
+    .prepare('UPDATE ai_shared_strategies SET star_count = star_count + 1, updated_at = ? WHERE id = ?')
+    .bind(now, target.id)
+    .run();
+  return { starred: true, starCount: target.starCount + 1 };
+}
+
+export async function forkSharedStrategy(
+  db: D1Database,
+  sourceIdOrCode: string,
+  userId: string,
+  authorName: string
+): Promise<SharedStrategyRecord | null> {
+  const source = await getSharedStrategyByCode(db, sourceIdOrCode);
+  if (!source) return null;
+
+  const forked = await createSharedStrategy(db, userId, authorName, {
+    name: `${source.name}（我的微调）`.slice(0, 60),
+    description: source.description,
+    narrative: source.narrative || buildNarrativeFromRules(source.rules, source.description),
+    tags: source.tags,
+    rules: source.rules,
+    isPublic: false,
+    parentId: source.id,
+    parentShareCode: source.shareCode,
+  });
+
+  await db
+    .prepare('UPDATE ai_shared_strategies SET fork_count = fork_count + 1, use_count = use_count + 1, updated_at = ? WHERE id = ?')
+    .bind(Date.now(), source.id)
+    .run()
+    .catch(() => {});
+
+  return forked;
+}
+
+export async function submitStrategyPr(
+  db: D1Database,
+  targetIdOrCode: string,
+  userId: string,
+  authorName: string,
+  payload: {
+    sourceStrategyId?: string;
+    title?: string;
+    message?: string;
+    proposedNarrative?: string;
+    proposedRules?: ClientStrategyRuleInput[];
+  }
+): Promise<StrategyPrRecord> {
+  const target = await getSharedStrategyByCode(db, targetIdOrCode);
+  if (!target) throw new Error('目标策略不存在');
+
+  let proposedNarrative = String(payload?.proposedNarrative || '').trim();
+  let proposedRules = normalizeRulesList(payload?.proposedRules);
+  if (payload?.sourceStrategyId) {
+    const src = await getSharedStrategyByCode(db, payload.sourceStrategyId);
+    if (src) {
+      if (!proposedNarrative) proposedNarrative = src.narrative;
+      if (proposedRules.length === 0) proposedRules = src.rules;
+    }
+  }
+  if (proposedRules.length === 0 && proposedNarrative) {
+    proposedRules = parseNarrativeToRulesHeuristic(proposedNarrative);
+  }
+  if (!proposedNarrative && proposedRules.length > 0) {
+    proposedNarrative = buildNarrativeFromRules(proposedRules, target.description);
+  }
+  if (!proposedNarrative && proposedRules.length === 0) {
+    throw new Error('请填写提交合并的策略文字描述或规则内容');
+  }
+
+  const id = generateId('pr');
+  const now = Date.now();
+  const title = String(payload?.title || '').trim().slice(0, 80) || `优化「${target.name}」配置思路`;
+  const message = String(payload?.message || '').trim().slice(0, 500);
+  const sourceStrategyId = String(payload?.sourceStrategyId || '').trim();
+
+  await db
+    .prepare(
+      `INSERT INTO ai_strategy_prs (
+        id, target_strategy_id, source_strategy_id, author_user_id, author_name,
+        title, message, proposed_narrative, proposed_rules_json, status, created_at, updated_at, resolved_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, 0)`
+    )
+    .bind(
+      id,
+      target.id,
+      sourceStrategyId,
+      userId,
+      (authorName || '顾问贡献').slice(0, 40),
+      title,
+      message,
+      proposedNarrative.slice(0, 4000),
+      JSON.stringify(proposedRules),
+      now,
+      now
+    )
+    .run();
+
+  return {
+    id,
+    targetStrategyId: target.id,
+    targetStrategyName: target.name,
+    targetShareCode: target.shareCode,
+    sourceStrategyId,
+    authorUserId: userId,
+    authorName: (authorName || '顾问贡献').slice(0, 40),
+    title,
+    message,
+    proposedNarrative: proposedNarrative.slice(0, 4000),
+    proposedRules,
+    status: 'open',
+    createdAt: now,
+    updatedAt: now,
+    resolvedAt: 0,
+  };
+}
+
+export async function listMyStrategyPrs(
+  db: D1Database,
+  userId: string
+): Promise<{ incoming: StrategyPrRecord[]; outgoing: StrategyPrRecord[] }> {
+  const incomingRows = await db
+    .prepare(
+      `SELECT p.*, s.name AS target_name, s.share_code AS target_share_code
+       FROM ai_strategy_prs p
+       INNER JOIN ai_shared_strategies s ON s.id = p.target_strategy_id
+       WHERE s.author_user_id = ?
+       ORDER BY p.status = 'open' DESC, p.created_at DESC LIMIT 50`
+    )
+    .bind(userId)
+    .all<Record<string, unknown>>()
+    .catch(() => ({ results: [] }));
+
+  const outgoingRows = await db
+    .prepare(
+      `SELECT p.*, s.name AS target_name, s.share_code AS target_share_code
+       FROM ai_strategy_prs p
+       LEFT JOIN ai_shared_strategies s ON s.id = p.target_strategy_id
+       WHERE p.author_user_id = ?
+       ORDER BY p.created_at DESC LIMIT 50`
+    )
+    .bind(userId)
+    .all<Record<string, unknown>>()
+    .catch(() => ({ results: [] }));
+
+  return {
+    incoming: (incomingRows.results || []).map(mapStrategyPrRow),
+    outgoing: (outgoingRows.results || []).map(mapStrategyPrRow),
+  };
+}
+
+export async function mergeStrategyPr(
+  db: D1Database,
+  prId: string,
+  userId: string
+): Promise<{ pr: StrategyPrRecord; strategy: SharedStrategyRecord } | null> {
+  const row = await db
+    .prepare('SELECT * FROM ai_strategy_prs WHERE id = ?')
+    .bind(prId)
+    .first<Record<string, unknown>>()
+    .catch(() => null);
+  if (!row) return null;
+  const pr = mapStrategyPrRow(row);
+  if (pr.status !== 'open') {
+    throw new Error('该合并请求已处理');
+  }
+
+  const target = await getSharedStrategyByCode(db, pr.targetStrategyId);
+  if (!target || target.isOfficial || target.authorUserId !== userId) {
+    return null;
+  }
+
+  const now = Date.now();
+  const nextVersion = target.version + 1;
+  const nextNarrative = pr.proposedNarrative || target.narrative;
+  const nextRules = pr.proposedRules.length > 0 ? pr.proposedRules : target.rules;
+
+  await db
+    .prepare(
+      `UPDATE ai_shared_strategies
+       SET narrative = ?, rules_json = ?, version = ?, updated_at = ?
+       WHERE id = ?`
+    )
+    .bind(nextNarrative, JSON.stringify(nextRules), nextVersion, now, target.id)
+    .run();
+
+  await db
+    .prepare(
+      `UPDATE ai_strategy_prs
+       SET status = 'merged', updated_at = ?, resolved_at = ?
+       WHERE id = ?`
+    )
+    .bind(now, now, pr.id)
+    .run();
+
+  return {
+    pr: { ...pr, status: 'merged', updatedAt: now, resolvedAt: now },
+    strategy: { ...target, narrative: nextNarrative, rules: nextRules, version: nextVersion, updatedAt: now },
+  };
+}
+
+export async function closeStrategyPr(
+  db: D1Database,
+  prId: string,
+  userId: string
+): Promise<StrategyPrRecord | null> {
+  const row = await db
+    .prepare(
+      `SELECT p.*, s.author_user_id AS target_owner_id
+       FROM ai_strategy_prs p
+       LEFT JOIN ai_shared_strategies s ON s.id = p.target_strategy_id
+       WHERE p.id = ?`
+    )
+    .bind(prId)
+    .first<Record<string, unknown>>()
+    .catch(() => null);
+  if (!row) return null;
+  const ownerId = String(row.target_owner_id || '');
+  const prAuthorId = String(row.author_user_id || '');
+  if (userId !== ownerId && userId !== prAuthorId) return null;
+
+  const now = Date.now();
+  await db
+    .prepare(`UPDATE ai_strategy_prs SET status = 'closed', updated_at = ?, resolved_at = ? WHERE id = ?`)
+    .bind(now, now, prId)
+    .run();
+  const pr = mapStrategyPrRow(row);
+  return { ...pr, status: 'closed', updatedAt: now, resolvedAt: now };
 }
 
 export async function incrementSharedStrategyUse(db: D1Database, idOrCode: string): Promise<void> {

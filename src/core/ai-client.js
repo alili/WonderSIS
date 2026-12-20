@@ -1771,13 +1771,16 @@
     return { recommendations: recs, matchedNames: matchedNames };
   }
 
-  function fetchStrategyHall(query) {
+  function fetchStrategyHall(query, scope) {
     var ac = getAccountClient();
     var fallback = [getBuiltinDefaultStrategy()];
     if (!ac || typeof ac.apiRequest !== 'function') {
       return Promise.resolve(fallback);
     }
-    var qs = query ? ('?q=' + encodeURIComponent(String(query))) : '';
+    var params = [];
+    if (query) params.push('q=' + encodeURIComponent(String(query)));
+    if (scope) params.push('scope=' + encodeURIComponent(String(scope)));
+    var qs = params.length ? ('?' + params.join('&')) : '';
     var ensure = typeof ac.ensureSession === 'function' ? ac.ensureSession().catch(function () { return null; }) : Promise.resolve(null);
     return ensure.then(function () {
       return ac.apiRequest('GET', '/api/v1/ai/strategies' + qs, null, { timeoutMs: 10000 });
@@ -1785,6 +1788,13 @@
       if (res && res.ok && res.data && Array.isArray(res.data.items)) {
         return res.data.items.map(function (it) {
           return Object.assign(normalizeStrategyPackage(it, it.isOfficial ? 'cloud' : 'hall'), {
+            narrative: String(it.narrative || ''),
+            parentId: String(it.parentId || ''),
+            parentShareCode: String(it.parentShareCode || ''),
+            starCount: Number(it.starCount || 0),
+            forkCount: Number(it.forkCount || 0),
+            version: Math.max(1, Number(it.version || 1)),
+            starredByMe: Boolean(it.starredByMe),
             useCount: Number(it.useCount || 0),
             isMine: Boolean(it.isMine),
             tags: Array.isArray(it.tags) ? it.tags : []
@@ -1795,6 +1805,126 @@
     }).catch(function () {
       return fallback;
     });
+  }
+
+  function buildNarrativeFromRules(rules, fallbackDesc) {
+    if (!Array.isArray(rules) || rules.length === 0) return String(fallbackDesc || '').trim();
+    var demandNames = {
+      medical: '医疗保障',
+      critical_illness: '重疾保障',
+      annuity: '养老年金',
+      pension: '个人养老金（税优）',
+      whole_life: '教育金/增额终身寿',
+      accident: '意外保障',
+      term_life: '定期寿险'
+    };
+    return rules.map(function (r) {
+      var dLabel = demandNames[r.demand] || r.demand || '综合保障';
+      var age = ((r.minAge || 0) > 0 || ((r.maxAge || 0) > 0 && (r.maxAge || 105) < 105))
+        ? ((r.minAge || 0) + '-' + (r.maxAge || 105) + '岁')
+        : '全年龄段';
+      var budget = '';
+      if ((r.minBudget || 0) > 0 && (r.maxBudget || 0) > 0) budget = '年预算' + Math.round(r.minBudget / 10000) + '-' + Math.round(r.maxBudget / 10000) + '万';
+      else if ((r.minBudget || 0) > 0) budget = '年预算≥' + Math.round(r.minBudget / 10000) + '万';
+      else if ((r.maxBudget || 0) > 0) budget = '年预算≤' + Math.round(r.maxBudget / 10000) + '万';
+      var amt = Number(r.amountValue || 0) > 0
+        ? (r.amountMode === 'premium' ? ('年交¥' + Number(r.amountValue).toLocaleString()) : (r.amountMode === 'unit' ? (r.amountValue + '份') : ('保额' + (r.amountValue >= 10000 ? (r.amountValue / 10000) + '万' : r.amountValue))))
+        : '';
+      var terms = [amt, r.paymentPeriod ? (r.paymentPeriod + '交') : '', r.coveragePeriod || '', r.payoutAge ? (r.payoutAge + '岁起领') : ''].filter(Boolean).join('、');
+      var cond = [age, budget, dLabel].filter(Boolean).join(' / ');
+      return '• ' + cond + '：推荐「' + (r.productName || r.productCode || '待定产品') + '」' + (terms ? ('，' + terms) : '') + (r.reason ? ('（' + r.reason + '）') : '') + '。';
+    }).join('\n');
+  }
+
+  function updateSharedStrategy(id, patch) {
+    var ac = getAccountClient();
+    if (!ac || typeof ac.apiRequest !== 'function') return Promise.reject(new Error('账号客户端未就绪'));
+    return ac.apiRequest('PUT', '/api/v1/ai/strategies/' + encodeURIComponent(String(id)), patch || {}, { timeoutMs: 12000 })
+      .then(function (res) {
+        if (!res || !res.ok || !res.data || !res.data.item) {
+          throw new Error((res && res.data && res.data.error) || '更新策略失败');
+        }
+        return res.data.item;
+      });
+  }
+
+  function toggleStrategyStar(idOrCode) {
+    var ac = getAccountClient();
+    if (!ac || typeof ac.apiRequest !== 'function') return Promise.reject(new Error('账号客户端未就绪'));
+    return ac.apiRequest('POST', '/api/v1/ai/strategies/' + encodeURIComponent(String(idOrCode)) + '/star', {}, { timeoutMs: 8000 })
+      .then(function (res) {
+        if (!res || !res.ok) throw new Error((res && res.data && res.data.error) || '收藏操作失败');
+        return res.data;
+      });
+  }
+
+  function forkSharedStrategy(idOrCode) {
+    var ac = getAccountClient();
+    if (!ac || typeof ac.apiRequest !== 'function') return Promise.reject(new Error('账号客户端未就绪'));
+    return ac.apiRequest('POST', '/api/v1/ai/strategies/' + encodeURIComponent(String(idOrCode)) + '/fork', {}, { timeoutMs: 12000 })
+      .then(function (res) {
+        if (!res || !res.ok || !res.data || !res.data.item) {
+          throw new Error((res && res.data && res.data.error) || 'Fork 失败');
+        }
+        return res.data.item;
+      });
+  }
+
+  function parseStrategyNarrative(narrative) {
+    var ac = getAccountClient();
+    if (!ac || typeof ac.apiRequest !== 'function') return Promise.reject(new Error('账号客户端未就绪'));
+    return ac.apiRequest('POST', '/api/v1/ai/strategies/parse-narrative', { narrative: String(narrative || '') }, { timeoutMs: 30000 })
+      .then(function (res) {
+        if (!res || !res.ok) throw new Error((res && res.data && res.data.error) || '解析策略描述失败');
+        return res.data;
+      });
+  }
+
+  function submitStrategyPr(targetIdOrCode, payload) {
+    var ac = getAccountClient();
+    if (!ac || typeof ac.apiRequest !== 'function') return Promise.reject(new Error('账号客户端未就绪'));
+    return ac.apiRequest('POST', '/api/v1/ai/strategies/' + encodeURIComponent(String(targetIdOrCode)) + '/prs', payload || {}, { timeoutMs: 12000 })
+      .then(function (res) {
+        if (!res || !res.ok || !res.data || !res.data.pr) {
+          throw new Error((res && res.data && res.data.error) || '提交合并请求失败');
+        }
+        return res.data.pr;
+      });
+  }
+
+  function fetchMyStrategyPrs() {
+    var ac = getAccountClient();
+    if (!ac || typeof ac.apiRequest !== 'function') return Promise.resolve({ incoming: [], outgoing: [] });
+    return ac.apiRequest('GET', '/api/v1/ai/my-prs', null, { timeoutMs: 10000 })
+      .then(function (res) {
+        if (res && res.ok && res.data) {
+          return {
+            incoming: Array.isArray(res.data.incoming) ? res.data.incoming : [],
+            outgoing: Array.isArray(res.data.outgoing) ? res.data.outgoing : []
+          };
+        }
+        return { incoming: [], outgoing: [] };
+      }).catch(function () { return { incoming: [], outgoing: [] }; });
+  }
+
+  function mergeStrategyPr(prId) {
+    var ac = getAccountClient();
+    if (!ac || typeof ac.apiRequest !== 'function') return Promise.reject(new Error('账号客户端未就绪'));
+    return ac.apiRequest('POST', '/api/v1/ai/prs/' + encodeURIComponent(String(prId)) + '/merge', {}, { timeoutMs: 10000 })
+      .then(function (res) {
+        if (!res || !res.ok) throw new Error((res && res.data && res.data.error) || '合并失败');
+        return res.data;
+      });
+  }
+
+  function closeStrategyPr(prId) {
+    var ac = getAccountClient();
+    if (!ac || typeof ac.apiRequest !== 'function') return Promise.reject(new Error('账号客户端未就绪'));
+    return ac.apiRequest('POST', '/api/v1/ai/prs/' + encodeURIComponent(String(prId)) + '/close', {}, { timeoutMs: 10000 })
+      .then(function (res) {
+        if (!res || !res.ok) throw new Error((res && res.data && res.data.error) || '关闭失败');
+        return res.data;
+      });
   }
 
   function fetchStrategyByCode(code) {
@@ -1916,6 +2046,15 @@
     fetchStrategyHall: fetchStrategyHall,
     fetchStrategyByCode: fetchStrategyByCode,
     publishStrategyToHall: publishStrategyToHall,
+    updateSharedStrategy: updateSharedStrategy,
+    toggleStrategyStar: toggleStrategyStar,
+    forkSharedStrategy: forkSharedStrategy,
+    parseStrategyNarrative: parseStrategyNarrative,
+    buildNarrativeFromRules: buildNarrativeFromRules,
+    submitStrategyPr: submitStrategyPr,
+    fetchMyStrategyPrs: fetchMyStrategyPrs,
+    mergeStrategyPr: mergeStrategyPr,
+    closeStrategyPr: closeStrategyPr,
     markStrategyUsed: markStrategyUsed,
     deleteSharedStrategyFromHall: deleteSharedStrategyFromHall
   };

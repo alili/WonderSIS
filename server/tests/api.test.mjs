@@ -22,6 +22,8 @@ function createMockD1() {
   sqlite.exec(claimsZeroSql);
   const aiStrategyHubSql = fs.readFileSync(path.join(SERVER_ROOT, 'migrations/0013_ai_strategy_hub.sql'), 'utf8');
   sqlite.exec(aiStrategyHubSql);
+  const aiStrategyGitSql = fs.readFileSync(path.join(SERVER_ROOT, 'migrations/0014_strategy_git_workflow.sql'), 'utf8');
+  sqlite.exec(aiStrategyGitSql);
 
   function makeStatement(sql, bound = []) {
     return {
@@ -1468,4 +1470,66 @@ test('AI Strategy Hub: pension defaults (利享年年 20年 65-85), config strat
 
   const del = await req('DELETE', `/api/v1/ai/strategies/${stratId}`, { token });
   assert.equal(del.status, 200);
+});
+
+test('Strategy Git Workflow: public /strategies page, star, fork, narrative parse, PR submit, and author merge', async () => {
+  const { req } = createTestHarness();
+  const hallPage = await req('GET', '/strategies');
+  assert.equal(hallPage.status, 200);
+  assert.match(hallPage.headers.get('content-type') || '', /text\/html/);
+
+  const authorAuth = await req('POST', '/api/v1/auth/session', { body: { agentCode: 'CN77001', deviceId: 'dev-a' } });
+  const contribAuth = await req('POST', '/api/v1/auth/session', { body: { agentCode: 'CN77002', deviceId: 'dev-b' } });
+  const authorToken = authorAuth.data.token;
+  const contribToken = contribAuth.data.token;
+
+  const created = await req('POST', '/api/v1/ai/strategies', {
+    token: authorToken,
+    body: {
+      name: '全场景家庭配置方案',
+      narrative: '• 25-40岁预算2万以内：优先百万医疗兜底住院风险 + 友如意重疾50万20年交。\n• 18-60岁税优需求：个人养老金配置利享年年20年交、65岁起领至85周岁。',
+      tags: ['家庭', '养老']
+    }
+  });
+  assert.equal(created.status, 200);
+  const targetId = created.data.item.id;
+  assert.equal(created.data.item.version, 1);
+  assert.ok(created.data.item.rules.length >= 2);
+
+  const star = await req('POST', `/api/v1/ai/strategies/${targetId}/star`, { token: contribToken });
+  assert.equal(star.status, 200);
+  assert.equal(star.data.starred, true);
+  assert.equal(star.data.starCount, 1);
+
+  const forked = await req('POST', `/api/v1/ai/strategies/${targetId}/fork`, { token: contribToken });
+  assert.equal(forked.status, 200);
+  assert.equal(forked.data.item.parentId, targetId);
+  const forkId = forked.data.item.id;
+
+  const updatedFork = await req('PUT', `/api/v1/ai/strategies/${forkId}`, {
+    token: contribToken,
+    body: {
+      narrative: '• 25-40岁预算3万以内：高端医疗升级或百万医疗 + 友如意重疾50万20年交。\n• 18-60岁税优需求：个人养老金首选利享年年20年交65-85。'
+    }
+  });
+  assert.equal(updatedFork.status, 200);
+  assert.equal(updatedFork.data.item.version, 2);
+
+  const prRes = await req('POST', `/api/v1/ai/strategies/${targetId}/prs`, {
+    token: contribToken,
+    body: { sourceStrategyId: forkId, title: '补充预算3万场景', message: '增加中高预算过渡建议' }
+  });
+  assert.equal(prRes.status, 200);
+  const prId = prRes.data.pr.id;
+
+  const myPrs = await req('GET', '/api/v1/ai/my-prs', { token: authorToken });
+  assert.equal(myPrs.status, 200);
+  assert.equal(myPrs.data.incoming.length, 1);
+  assert.equal(myPrs.data.incoming[0].status, 'open');
+
+  const merged = await req('POST', `/api/v1/ai/prs/${prId}/merge`, { token: authorToken });
+  assert.equal(merged.status, 200);
+  assert.equal(merged.data.pr.status, 'merged');
+  assert.equal(merged.data.strategy.version, 2);
+  assert.ok(merged.data.strategy.narrative.includes('预算3万以内'));
 });

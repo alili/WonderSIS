@@ -40,25 +40,35 @@ import { renderAdminPageHtml } from './adminHtml.ts';
 import { renderHomePageHtml } from './homeHtml.ts';
 import { renderPrivacyPageHtml } from './privacyHtml.ts';
 import { renderTermsPageHtml } from './termsHtml.ts';
+import { renderStrategiesPageHtml } from './strategiesHtml.ts';
 import {
   analyzeCustomerProfile,
   checkAiAccess,
+  closeStrategyPr,
   createSharedStrategy,
   deleteAiProduct,
   deleteAiStrategyRule,
   deleteSharedStrategy,
+  forkSharedStrategy,
   getAiSettings,
   getSharedStrategyByCode,
   incrementSharedStrategyUse,
   listAiProducts,
   listAiStrategyRules,
+  listMyStrategyPrs,
   listSharedStrategies,
+  listUserStarredStrategyIds,
+  mergeStrategyPr,
   optimizeRequirementDescription,
+  parseStrategyNarrative,
   seedInitialAiProducts,
+  submitStrategyPr,
   testLlmConnection,
+  toggleStrategyStar,
   toPublicAdminSettings,
   transcribeAudioWithAsr,
   updateAiSettings,
+  updateSharedStrategy,
   upsertAiProduct,
   upsertAiStrategyRule,
   type ClientStrategyRuleInput,
@@ -198,6 +208,12 @@ export function createApp() {
   app.get('/', (c) => {
     return c.html(renderHomePageHtml(), 200, {
       'Cache-Control': 'public, max-age=300',
+    });
+  });
+
+  app.get('/strategies', (c) => {
+    return c.html(renderStrategiesPageHtml(), 200, {
+      'Cache-Control': 'public, max-age=60',
     });
   });
 
@@ -2936,41 +2952,75 @@ export function createApp() {
     return c.json({ ok: true, text });
   });
 
-  // 14.5 AI 推荐策略大厅（公开浏览 + 按码加载 + 顾问发布分享）
+  // 14.5 AI 推荐策略大厅（公共页面 API + 类 Git Star / Fork / PR Merge）
   app.get('/api/v1/ai/strategies', async (c) => {
     const userId = await requireAuth(c);
     const query = String(c.req.query('q') || '').trim();
-    const items = await listSharedStrategies(c.env.DB, {
-      query,
-      onlyPublic: true,
-      authorUserId: userId || undefined,
-    });
+    const scopeRaw = String(c.req.query('scope') || 'public').trim();
+    const scope: 'public' | 'mine' | 'starred' =
+      scopeRaw === 'mine' || scopeRaw === 'starred' ? scopeRaw : 'public';
+    if ((scope === 'mine' || scope === 'starred') && !userId) {
+      return c.json({ ok: false, error: '请先登录查看' }, 401);
+    }
+    const [items, starredIds] = await Promise.all([
+      listSharedStrategies(c.env.DB, {
+        query,
+        onlyPublic: scope === 'public',
+        authorUserId: userId || undefined,
+        viewerUserId: userId || undefined,
+        scope,
+      }),
+      userId ? listUserStarredStrategyIds(c.env.DB, userId) : Promise.resolve(new Set<string>()),
+    ]);
     return c.json({
       ok: true,
       items: items.map((item) => ({
         ...item,
         isMine: Boolean(userId && item.authorUserId && item.authorUserId === userId),
+        starredByMe: starredIds.has(item.id),
       })),
     });
   });
 
+  app.post('/api/v1/ai/strategies/parse-narrative', async (c) => {
+    const userId = await requireAuth(c);
+    if (!userId) return c.json({ ok: false, error: '请先登录后使用' }, 401);
+    const body = (await c.req.json().catch(() => ({}))) as { narrative?: string };
+    const narrative = String(body.narrative || '').trim();
+    if (!narrative) return c.json({ ok: false, error: '请输入策略文字描述' }, 400);
+    const result = await parseStrategyNarrative(c.env.DB, c.env, narrative);
+    return c.json({ ok: true, ...result });
+  });
+
   app.get('/api/v1/ai/strategies/:code', async (c) => {
+    const userId = await requireAuth(c);
     const code = String(c.req.param('code') || '').trim();
     const item = await getSharedStrategyByCode(c.env.DB, code);
     if (!item) return c.json({ ok: false, error: '策略代码不存在或已删除' }, 404);
-    return c.json({ ok: true, item });
+    const starredIds = userId ? await listUserStarredStrategyIds(c.env.DB, userId) : new Set<string>();
+    return c.json({
+      ok: true,
+      item: {
+        ...item,
+        isMine: Boolean(userId && item.authorUserId && item.authorUserId === userId),
+        starredByMe: starredIds.has(item.id),
+      },
+    });
   });
 
   app.post('/api/v1/ai/strategies', async (c) => {
     const userId = await requireAuth(c);
-    if (!userId) return c.json({ ok: false, error: '请先登录后发布策略到大厅' }, 401);
+    if (!userId) return c.json({ ok: false, error: '请先登录后发布策略' }, 401);
 
     const body = (await c.req.json().catch(() => ({}))) as {
       name?: string;
       description?: string;
+      narrative?: string;
       tags?: string[];
       rules?: ClientStrategyRuleInput[];
       isPublic?: boolean;
+      parentId?: string;
+      parentShareCode?: string;
     };
     const userRow = await c.env.DB
       .prepare('SELECT display_name, agent_code FROM users WHERE id = ?')
@@ -2980,10 +3030,99 @@ export function createApp() {
     const authorName = String(userRow?.display_name || userRow?.agent_code || '顾问分享').trim();
     try {
       const item = await createSharedStrategy(c.env.DB, userId, authorName, body);
-      return c.json({ ok: true, item: { ...item, isMine: true } });
+      return c.json({ ok: true, item: { ...item, isMine: true, starredByMe: false } });
     } catch (err) {
       return c.json({ ok: false, error: err instanceof Error ? err.message : '发布策略失败' }, 400);
     }
+  });
+
+  app.put('/api/v1/ai/strategies/:id', async (c) => {
+    const userId = await requireAuth(c);
+    if (!userId) return c.json({ ok: false, error: '未登录或会话已过期' }, 401);
+    const body = (await c.req.json().catch(() => ({}))) as {
+      name?: string;
+      description?: string;
+      narrative?: string;
+      tags?: string[];
+      rules?: ClientStrategyRuleInput[];
+      isPublic?: boolean;
+    };
+    const updated = await updateSharedStrategy(c.env.DB, c.req.param('id'), userId, body);
+    if (!updated) return c.json({ ok: false, error: '策略不存在或无权修改' }, 404);
+    return c.json({ ok: true, item: { ...updated, isMine: true } });
+  });
+
+  app.post('/api/v1/ai/strategies/:id/star', async (c) => {
+    const userId = await requireAuth(c);
+    if (!userId) return c.json({ ok: false, error: '请先登录后收藏策略' }, 401);
+    const res = await toggleStrategyStar(c.env.DB, c.req.param('id'), userId);
+    if (!res) return c.json({ ok: false, error: '策略不存在' }, 404);
+    return c.json({ ok: true, ...res });
+  });
+
+  app.post('/api/v1/ai/strategies/:id/fork', async (c) => {
+    const userId = await requireAuth(c);
+    if (!userId) return c.json({ ok: false, error: '请先登录后 Fork 策略' }, 401);
+    const userRow = await c.env.DB
+      .prepare('SELECT display_name, agent_code FROM users WHERE id = ?')
+      .bind(userId)
+      .first<{ display_name?: string; agent_code?: string }>()
+      .catch(() => null);
+    const authorName = String(userRow?.display_name || userRow?.agent_code || '顾问分享').trim();
+    const item = await forkSharedStrategy(c.env.DB, c.req.param('id'), userId, authorName);
+    if (!item) return c.json({ ok: false, error: '源策略不存在' }, 404);
+    return c.json({ ok: true, item: { ...item, isMine: true, starredByMe: false } });
+  });
+
+  app.post('/api/v1/ai/strategies/:id/prs', async (c) => {
+    const userId = await requireAuth(c);
+    if (!userId) return c.json({ ok: false, error: '请先登录后提交合并请求' }, 401);
+    const body = (await c.req.json().catch(() => ({}))) as {
+      sourceStrategyId?: string;
+      title?: string;
+      message?: string;
+      proposedNarrative?: string;
+      proposedRules?: ClientStrategyRuleInput[];
+    };
+    const userRow = await c.env.DB
+      .prepare('SELECT display_name, agent_code FROM users WHERE id = ?')
+      .bind(userId)
+      .first<{ display_name?: string; agent_code?: string }>()
+      .catch(() => null);
+    const authorName = String(userRow?.display_name || userRow?.agent_code || '顾问贡献').trim();
+    try {
+      const pr = await submitStrategyPr(c.env.DB, c.req.param('id'), userId, authorName, body);
+      return c.json({ ok: true, pr });
+    } catch (err) {
+      return c.json({ ok: false, error: err instanceof Error ? err.message : '提交合并请求失败' }, 400);
+    }
+  });
+
+  app.get('/api/v1/ai/my-prs', async (c) => {
+    const userId = await requireAuth(c);
+    if (!userId) return c.json({ ok: false, error: '未登录或会话已过期' }, 401);
+    const data = await listMyStrategyPrs(c.env.DB, userId);
+    return c.json({ ok: true, ...data });
+  });
+
+  app.post('/api/v1/ai/prs/:prId/merge', async (c) => {
+    const userId = await requireAuth(c);
+    if (!userId) return c.json({ ok: false, error: '未登录或会话已过期' }, 401);
+    try {
+      const res = await mergeStrategyPr(c.env.DB, c.req.param('prId'), userId);
+      if (!res) return c.json({ ok: false, error: '合并请求不存在或无权操作' }, 404);
+      return c.json({ ok: true, ...res });
+    } catch (err) {
+      return c.json({ ok: false, error: err instanceof Error ? err.message : '合并失败' }, 409);
+    }
+  });
+
+  app.post('/api/v1/ai/prs/:prId/close', async (c) => {
+    const userId = await requireAuth(c);
+    if (!userId) return c.json({ ok: false, error: '未登录或会话已过期' }, 401);
+    const pr = await closeStrategyPr(c.env.DB, c.req.param('prId'), userId);
+    if (!pr) return c.json({ ok: false, error: '合并请求不存在或无权操作' }, 404);
+    return c.json({ ok: true, pr });
   });
 
   app.post('/api/v1/ai/strategies/:id/use', async (c) => {

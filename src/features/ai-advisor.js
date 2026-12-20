@@ -1623,8 +1623,13 @@
     var stratHallBtn = card.querySelector('#wsAiStrategyHallBtn');
     if (stratHallBtn) {
       stratHallBtn.addEventListener('click', function () {
-        var ac = getAccountCenter();
-        if (ac && typeof ac.open === 'function') ac.open('strategy');
+        var url = 'https://wonder-sis.defu.wang/strategies';
+        if (typeof window !== 'undefined' && typeof window.open === 'function') {
+          window.open(url, '_blank', 'noopener,noreferrer');
+        } else {
+          var ac = getAccountCenter();
+          if (ac && typeof ac.open === 'function') ac.open('strategy');
+        }
       });
     }
 

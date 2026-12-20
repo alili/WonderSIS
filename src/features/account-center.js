@@ -1645,25 +1645,37 @@
       var ruleTags = (st.rules || []).slice(0, 3).map(function (rr) {
         return '<span class="ws-ac-preview-title-pill">' + esc((rr.productName || rr.demand) + (rr.paymentPeriod ? ' · ' + rr.paymentPeriod : '')) + '</span>';
       }).join(' ');
+      var narrativeText = st.narrative || (ai && typeof ai.buildNarrativeFromRules === 'function' ? ai.buildNarrativeFromRules(st.rules, st.description) : (st.description || ''));
+      var forkBadge = st.parentShareCode ? (' · Fork 自 ' + esc(st.parentShareCode)) : '';
       return '<div class="ws-ac-strat-hall-card' + (st.isOfficial ? ' is-official' : '') + '" data-hall-idx="' + hIdx + '">' +
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">' +
           '<strong style="font-size:13.5px;color:#0f172a;">' + esc(st.name) + '</strong>' +
-          (st.shareCode ? '<span class="ws-ac-strat-code">' + esc(st.shareCode) + '</span>' : '') +
+          '<div style="display:flex;gap:4px;align-items:center;">' +
+            (st.shareCode ? '<span class="ws-ac-strat-code">' + esc(st.shareCode) + '</span>' : '') +
+            '<span class="ws-ac-strat-code">v' + Number(st.version || 1) + '</span>' +
+          '</div>' +
         '</div>' +
-        '<div class="ws-ac-muted">' + esc(st.authorName || '顾问分享') + ' · 加载 ' + Number(st.useCount || 0) + ' 次</div>' +
-        (st.description ? '<div style="font-size:12px;color:#334155;">' + esc(st.description) + '</div>' : '') +
+        '<div class="ws-ac-muted">' + esc(st.authorName || '顾问分享') + forkBadge + ' · ★' + Number(st.starCount || 0) + ' · ⑂' + Number(st.forkCount || 0) + '</div>' +
+        (narrativeText ? '<div style="font-size:12px;color:#1e293b;background:#fff8f9;border-left:3px solid #d31145;border-radius:6px;padding:6px 8px;white-space:pre-wrap;">' + esc(narrativeText) + '</div>' : '') +
         '<div style="display:flex;flex-wrap:wrap;gap:4px;">' + ruleTags + '</div>' +
         '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:4px;">' +
           '<button type="button" class="ws-ac-btn ws-ac-btn-primary ws-ac-btn-xs js-ac-hall-load" data-hall-idx="' + hIdx + '">加载启用</button>' +
+          '<button type="button" class="ws-ac-btn ws-ac-btn-ghost ws-ac-btn-xs js-ac-hall-fork" data-hall-idx="' + hIdx + '">Fork 微调</button>' +
+          (st.parentId ? '<button type="button" class="ws-ac-btn ws-ac-btn-ghost ws-ac-btn-xs js-ac-hall-pr" data-hall-idx="' + hIdx + '">提交给作者 Merge</button>' : '') +
           '<button type="button" class="ws-ac-btn ws-ac-btn-ghost ws-ac-btn-xs js-ac-hall-copy" data-hall-idx="' + hIdx + '">复制策略码</button>' +
           (st.isMine ? '<button type="button" class="ws-ac-btn ws-ac-btn-ghost ws-ac-btn-xs js-ac-hall-del" data-hall-id="' + esc(st.id) + '">删除</button>' : '') +
         '</div>' +
       '</div>';
     }).join('');
 
+    var draftNarrative = draft.narrative || (ai && typeof ai.buildNarrativeFromRules === 'function' ? ai.buildNarrativeFromRules(draft.rules, draft.description) : (draft.description || ''));
+
     return [
       '<div class="ws-ac-card">',
-        '<div class="ws-ac-card-title">当前生效策略 & 策略代码导入</div>',
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">',
+          '<div class="ws-ac-card-title" style="margin:0;">当前生效策略 & 策略代码导入</div>',
+          '<button type="button" class="ws-ac-btn ws-ac-btn-ghost ws-ac-btn-xs js-ac-open-public-hall">前往公共策略大厅（Star / Fork）↗</button>',
+        '</div>',
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">',
           '<div>',
             '<div style="font-size:14px;font-weight:800;color:#0f172a;">' + esc((active && active.name) || '默认策略') + ' <span class="ws-ac-preview-title-pill">' + esc(activeSourceText) + '</span></div>',
@@ -1681,25 +1693,30 @@
         '</div>',
       '</div>',
       '<div class="ws-ac-card">',
-        '<div class="ws-ac-card-title">端侧自定义推荐策略配置</div>',
-        '<div class="ws-ac-strat-grid" style="margin-bottom:10px;">',
-          '<div class="ws-ac-strat-field"><label>策略名称</label><input type="text" id="wsAcStratName" value="' + esc(draft.name || '') + '" placeholder="如：我的高净值养老策略" /></div>',
-          '<div class="ws-ac-strat-field"><label>策略说明</label><input type="text" id="wsAcStratDesc" value="' + esc(draft.description || '') + '" placeholder="适用客群与配置思路" /></div>',
+        '<div class="ws-ac-card-title">端侧自定义推荐策略配置（文字描述 → 结构化 JSON）</div>',
+        '<div class="ws-ac-strat-grid" style="margin-bottom:8px;">',
+          '<div class="ws-ac-strat-field"><label>策略名称</label><input type="text" id="wsAcStratName" value="' + esc(draft.name || '') + '" placeholder="如：我的高净值家庭配置策略" /></div>',
+          '<div class="ws-ac-strat-field"><label>一句话摘要</label><input type="text" id="wsAcStratDesc" value="' + esc(draft.description || '') + '" placeholder="适用客群与整体思路" /></div>',
+        '</div>',
+        '<div class="ws-ac-strat-field" style="margin-bottom:10px;">',
+          '<label>策略文字描述（面向不同人群/预算/需求的配置思路，支持整理为背后 JSON）</label>',
+          '<textarea id="wsAcStratNarrative" rows="4" style="width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;font-size:12.5px;line-height:1.55;" placeholder="例如：&#10;• 20-35岁年轻低预算人群：优先百万医疗兜底大额住院 + 友如意重疾50万20年交&#10;• 18-60岁个税抵扣人群：个人养老金首选利享年年20年交、65岁起领至85周岁">' + esc(draftNarrative) + '</textarea>',
         '</div>',
         '<div id="wsAcStratRulesWrap">' + rulesHtml + '</div>',
         '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">',
+          '<button type="button" id="wsAcParseNarrativeBtn" class="ws-ac-btn ws-ac-btn-ghost">整理文字为 JSON 规则</button>',
           '<button type="button" id="wsAcAddRuleBtn" class="ws-ac-btn ws-ac-btn-ghost">+ 添加规则</button>',
           '<button type="button" id="wsAcSaveStratBtn" class="ws-ac-btn ws-ac-btn-primary">保存并启用此策略</button>',
           '<button type="button" id="wsAcCopyDraftCodeBtn" class="ws-ac-btn ws-ac-btn-ghost">复制分享代码</button>',
-          '<button type="button" id="wsAcPublishHallBtn" class="ws-ac-btn ws-ac-btn-ghost">发布到策略大厅</button>',
+          '<button type="button" id="wsAcPublishHallBtn" class="ws-ac-btn ws-ac-btn-ghost">发布到公共策略大厅</button>',
         '</div>',
       '</div>',
       '<div class="ws-ac-card">',
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">',
-          '<div class="ws-ac-card-title" style="margin:0;">策略大厅（官方精选 & 顾问分享）</div>',
+          '<div class="ws-ac-card-title" style="margin:0;">我的策略与 Fork 微调（可向原作者提交 Merge）</div>',
           '<div style="display:flex;gap:6px;">',
             '<input type="text" id="wsAcHallSearchInput" value="' + esc(uiState.strategyHallQuery || '') + '" placeholder="搜索策略/代码/标签..." style="border:1px solid #cbd5e1;border-radius:8px;padding:5px 9px;font-size:12px;" />',
-            '<button type="button" id="wsAcHallRefreshBtn" class="ws-ac-btn ws-ac-btn-ghost">刷新大厅</button>',
+            '<button type="button" id="wsAcHallRefreshBtn" class="ws-ac-btn ws-ac-btn-ghost">刷新</button>',
           '</div>',
         '</div>',
         '<div class="ws-ac-strat-hall-grid">' + hallCardsHtml + '</div>',
@@ -1720,7 +1737,7 @@
       { id: 'profile', label: '用户信息' },
       { id: 'subscription', label: '订阅&付费方案' },
       { id: 'activities', label: '积分与活动' },
-      { id: 'strategy', label: '策略大厅' }
+      { id: 'strategy', label: '我的策略' }
     ];
 
     var bodyHtml = '';
@@ -2371,8 +2388,10 @@
     var draft = ensureStrategyDraft();
     var nameInp = overlay.querySelector('#wsAcStratName');
     var descInp = overlay.querySelector('#wsAcStratDesc');
+    var narInp = overlay.querySelector('#wsAcStratNarrative');
     if (nameInp) draft.name = String(nameInp.value || '').trim() || '我的推荐策略';
     if (descInp) draft.description = String(descInp.value || '').trim();
+    if (narInp) draft.narrative = String(narInp.value || '').trim();
     var rows = overlay.querySelectorAll('.ws-ac-strat-row');
     var nextRules = [];
     rows.forEach(function (row) {
@@ -2520,6 +2539,90 @@
         copyStrategyText(code, '离线分享策略码');
       };
     }
+
+    overlay.querySelectorAll('.js-ac-open-public-hall').forEach(function (btn) {
+      btn.onclick = function () {
+        if (typeof window !== 'undefined' && typeof window.open === 'function') {
+          window.open('https://wonder-sis.defu.wang/strategies', '_blank', 'noopener,noreferrer');
+        }
+      };
+    });
+
+    var parseNarrativeBtn = overlay.querySelector('#wsAcParseNarrativeBtn');
+    if (parseNarrativeBtn) {
+      parseNarrativeBtn.onclick = function () {
+        var narEl = overlay.querySelector('#wsAcStratNarrative');
+        var narText = narEl ? String(narEl.value || '').trim() : '';
+        if (!narText) {
+          toast('请先填写策略文字描述', 'info');
+          return;
+        }
+        parseNarrativeBtn.disabled = true;
+        parseNarrativeBtn.textContent = '整理中...';
+        ai.parseStrategyNarrative(narText).then(function (res) {
+          var draft = collectDraftFromOverlay(overlay);
+          draft.narrative = narText;
+          if (res && Array.isArray(res.rules) && res.rules.length > 0) {
+            draft.rules = res.rules;
+            uiState.strategyDraft = draft;
+            toast('已整理为 ' + res.rules.length + ' 条结构化 JSON 规则', 'success');
+          } else {
+            toast('未识别出明确规则，请补充人群/预算/产品关键词', 'info');
+          }
+          renderView();
+        }).catch(function (err) {
+          parseNarrativeBtn.disabled = false;
+          parseNarrativeBtn.textContent = '整理文字为 JSON 规则';
+          toast((err && err.message) || '整理失败', 'error');
+        });
+      };
+    }
+
+    overlay.querySelectorAll('.js-ac-hall-fork').forEach(function (btn) {
+      btn.onclick = function () {
+        var idx = Number(btn.getAttribute('data-hall-idx'));
+        var list = Array.isArray(uiState.strategyHallList) && uiState.strategyHallList.length > 0
+          ? uiState.strategyHallList
+          : [ai.getBuiltinDefaultStrategy()];
+        var st = list[idx];
+        if (!st) return;
+        btn.disabled = true;
+        ai.forkSharedStrategy(st.id || st.shareCode).then(function (forked) {
+          uiState.strategyDraft = JSON.parse(JSON.stringify(forked));
+          toast('已 Fork 副本到你的策略库：' + forked.name, 'success');
+          return ai.fetchStrategyHall(uiState.strategyHallQuery);
+        }).then(function (list2) {
+          uiState.strategyHallList = list2;
+          renderView();
+        }).catch(function (err) {
+          btn.disabled = false;
+          toast((err && err.message) || 'Fork 失败（请先登录）', 'error');
+        });
+      };
+    });
+
+    overlay.querySelectorAll('.js-ac-hall-pr').forEach(function (btn) {
+      btn.onclick = function () {
+        var idx = Number(btn.getAttribute('data-hall-idx'));
+        var list = Array.isArray(uiState.strategyHallList) ? uiState.strategyHallList : [];
+        var st = list[idx];
+        if (!st || !st.parentId) return;
+        btn.disabled = true;
+        ai.submitStrategyPr(st.parentId, {
+          sourceStrategyId: st.id,
+          title: '优化「' + st.name.replace(/（我的微调）$/, '') + '」配置思路',
+          message: '基于 Fork 副本微调，提交原作者确认合并。',
+          proposedNarrative: st.narrative || '',
+          proposedRules: st.rules || []
+        }).then(function () {
+          toast('已提交 Merge 请求给原作者确认', 'success');
+          btn.disabled = false;
+        }).catch(function (err) {
+          btn.disabled = false;
+          toast((err && err.message) || '提交合并请求失败', 'error');
+        });
+      };
+    });
 
     var publishBtn = overlay.querySelector('#wsAcPublishHallBtn');
     if (publishBtn) {
