@@ -9,7 +9,7 @@ BUILD_DIR="$DIST_DIR/build"
 
 BUNDLE_ID="${BUNDLE_ID:-com.alili.WonderSIS}"
 APP_NAME="${APP_NAME:-WonderSIS}"
-DEVELOPMENT_TEAM="${DEVELOPMENT_TEAM:-}"
+DEVELOPMENT_TEAM="${DEVELOPMENT_TEAM:-PM966LBL55}"
 
 VERSION="$(node -e "const m = require('$ROOT_DIR/manifest.json'); console.log(m.version);")"
 
