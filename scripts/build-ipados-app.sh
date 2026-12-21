@@ -7,7 +7,7 @@ WORK_DIR="$DIST_DIR/work"
 BUILD_DIR="$DIST_DIR/build"
 
 APP_NAME="${APP_NAME:-WonderSIS}"
-DEVELOPMENT_TEAM="${DEVELOPMENT_TEAM:-}"
+DEVELOPMENT_TEAM="${DEVELOPMENT_TEAM:-PM966LBL55}"
 VERSION="$(node -e "const m = require('$ROOT_DIR/manifest.json'); console.log(m.version);")"
 
 echo "==> Preparing iPadOS standalone app workspace for WonderSIS v$VERSION"
