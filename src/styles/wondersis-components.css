@@ -2802,35 +2802,10 @@ html[data-ws-page="home"] #wsPolicyReviewWorkspace.ws-poi-workspace {
   color: #d31145;
   background: #fff1f2;
 }
-.ws-ai-voice-status {
-  font-size: 12px;
-  color: #d31145;
-  font-weight: 700;
-}
 .ws-ai-actions {
   display: flex;
   align-items: center;
   gap: 8px;
-}
-.ws-ai-voice-btn {
-  border: 1px solid #cbd5e1;
-  background: #fff;
-  color: #1e293b;
-  border-radius: 10px;
-  padding: 8px 14px;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-}
-.ws-ai-voice-btn.is-recording {
-  border-color: #dc2626;
-  background: #fef2f2;
-  color: #dc2626;
-  animation: wsAiPulse 1.2s ease-in-out infinite;
-}
-@keyframes wsAiPulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.28); }
-  50% { box-shadow: 0 0 0 6px rgba(220, 38, 38, 0); }
 }
 .ws-ai-analyze-btn {
   border: none;

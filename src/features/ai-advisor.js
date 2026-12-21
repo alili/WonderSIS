@@ -147,178 +147,6 @@
     return '/NewSIS/SIS/web/createRecommendation/createRecommendationIndex.html';
   }
 
-  function stopVoiceRecording(cancelOnly) {
-    if (uiState.recordTimer) {
-      clearInterval(uiState.recordTimer);
-      uiState.recordTimer = null;
-    }
-    if (uiState.recognition) {
-      try {
-        if (cancelOnly && typeof uiState.recognition.abort === 'function') uiState.recognition.abort();
-        else if (typeof uiState.recognition.stop === 'function') uiState.recognition.stop();
-      } catch (e) {}
-      uiState.recognition = null;
-    }
-    if (uiState.mediaRecorder) {
-      try {
-        if (uiState.mediaRecorder.state !== 'inactive') {
-          uiState.mediaRecorder.stop();
-        }
-      } catch (e2) {}
-      if (cancelOnly) uiState.mediaRecorder = null;
-    }
-    if (cancelOnly && uiState.mediaStream) {
-      try {
-        uiState.mediaStream.getTracks().forEach(function (t) { t.stop(); });
-      } catch (e3) {}
-      uiState.mediaStream = null;
-    }
-    uiState.recording = false;
-    uiState.recordMode = '';
-    uiState.recordSeconds = 0;
-    syncVoiceButtonUi();
-  }
-
-  function syncVoiceButtonUi() {
-    if (typeof document === 'undefined') return;
-    var btn = document.getElementById('wsAiVoiceBtn');
-    var statusEl = document.getElementById('wsAiVoiceStatus');
-    if (btn) {
-      btn.classList.toggle('is-recording', Boolean(uiState.recording));
-      btn.textContent = uiState.recording ? ('⏹ 停止录音 (' + uiState.recordSeconds + 's)') : '🎤 语音输入';
-    }
-    if (statusEl) {
-      statusEl.textContent = uiState.recording ? '正在聆听客户需求，请清晰说出年龄、预算与险种...' : '';
-      statusEl.style.display = uiState.recording ? 'inline-flex' : 'none';
-    }
-  }
-
-  function appendRecognizedText(chunk) {
-    var clean = String(chunk || '').trim();
-    if (!clean) return;
-    var ta = typeof document !== 'undefined' ? document.getElementById('wsAiHomeInput') : null;
-    var prev = ta ? String(ta.value || '').trim() : String(uiState.inputText || '').trim();
-    var next = prev ? (prev + '，' + clean) : clean;
-    uiState.inputText = next;
-    if (ta) {
-      ta.value = next;
-      ta.focus();
-    }
-  }
-
-  function startVoiceInput() {
-    if (uiState.recording) {
-      stopVoiceRecording(false);
-      return;
-    }
-
-    var SpeechRec = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
-    if (SpeechRec) {
-      try {
-        var rec = new SpeechRec();
-        rec.lang = 'zh-CN';
-        rec.continuous = true;
-        rec.interimResults = true;
-        var baseText = (document.getElementById('wsAiHomeInput') && document.getElementById('wsAiHomeInput').value || '').trim();
-        var finalSeg = '';
-
-        rec.onresult = function (evt) {
-          var interim = '';
-          for (var i = evt.resultIndex; i < evt.results.length; i++) {
-            var transcript = evt.results[i][0] ? evt.results[i][0].transcript : '';
-            if (evt.results[i].isFinal) finalSeg += transcript;
-            else interim += transcript;
-          }
-          var merged = [baseText, finalSeg, interim].filter(Boolean).join('，');
-          uiState.inputText = merged;
-          var ta = document.getElementById('wsAiHomeInput');
-          if (ta) ta.value = merged;
-        };
-        rec.onerror = function (ev) {
-          var code = ev && ev.error ? String(ev.error) : '';
-          stopVoiceRecording(true);
-          if (code === 'not-allowed' || code === 'service-not-allowed') {
-            toast('麦克风权限未开启，请允许访问麦克风或改用文字输入', 'info');
-          } else if (code && code !== 'aborted') {
-            toast('语音识别未完成，请尝试靠近麦克风或直接打字', 'info');
-          }
-        };
-        rec.onend = function () {
-          if (uiState.recording && uiState.recordMode === 'speech') {
-            stopVoiceRecording(false);
-          }
-        };
-
-        uiState.recognition = rec;
-        uiState.recording = true;
-        uiState.recordMode = 'speech';
-        uiState.recordSeconds = 0;
-        uiState.recordTimer = setInterval(function () {
-          uiState.recordSeconds += 1;
-          syncVoiceButtonUi();
-          if (uiState.recordSeconds >= 60) stopVoiceRecording(false);
-        }, 1000);
-        syncVoiceButtonUi();
-        rec.start();
-        return;
-      } catch (e) {
-        stopVoiceRecording(true);
-      }
-    }
-
-    // 降级：若配置了服务端 ASR 且环境支持 MediaRecorder
-    var hasAsr = Boolean(uiState.config && uiState.config.asrConfigured);
-    var canMedia = typeof navigator !== 'undefined' && navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function' && typeof MediaRecorder !== 'undefined';
-    if (hasAsr && canMedia) {
-      navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
-        var chunks = [];
-        var mr = new MediaRecorder(stream);
-        uiState.mediaStream = stream;
-        uiState.mediaRecorder = mr;
-        uiState.mediaChunks = chunks;
-        uiState.recording = true;
-        uiState.recordMode = 'media';
-        uiState.recordSeconds = 0;
-        uiState.recordTimer = setInterval(function () {
-          uiState.recordSeconds += 1;
-          syncVoiceButtonUi();
-          if (uiState.recordSeconds >= 60) stopVoiceRecording(false);
-        }, 1000);
-        syncVoiceButtonUi();
-
-        mr.ondataavailable = function (e) {
-          if (e.data && e.data.size > 0) chunks.push(e.data);
-        };
-        mr.onstop = function () {
-          try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
-          uiState.mediaStream = null;
-          uiState.mediaRecorder = null;
-          if (chunks.length === 0) return;
-          var blob = new Blob(chunks, { type: mr.mimeType || 'audio/webm' });
-          var client = getAiClient();
-          if (!client) return;
-          toast('正在将语音转为文字...', 'info');
-          client.transcribeAudioBlob(blob).then(function (txt) {
-            if (txt) {
-              appendRecognizedText(txt);
-              toast('语音转写完成', 'success');
-            } else {
-              toast('未识别到清晰语音，请重试或改用打字', 'info');
-            }
-          }).catch(function (err) {
-            toast(err.message || '语音转文字失败', 'error');
-          });
-        };
-        mr.start();
-      }).catch(function () {
-        toast('无法访问麦克风，请检查浏览器或系统麦克风权限', 'info');
-      });
-      return;
-    }
-
-    toast('当前浏览器不支持原生语音识别，可直接使用系统键盘听写或文字输入', 'info');
-  }
-
   function buildEditablePlanFromAnalysis(analysis, rawText) {
     var cust = (analysis && analysis.customer) || {};
     var app = cust.applicant || {};
@@ -1190,7 +1018,6 @@
 
   function handleOptimizeClick() {
     if (uiState.optimizing || uiState.analyzing) return;
-    if (uiState.recording) stopVoiceRecording(false);
 
     var ta = typeof document !== 'undefined' ? document.getElementById('wsAiHomeInput') : null;
     var text = ta ? String(ta.value || '').trim() : String(uiState.inputText || '').trim();
@@ -1272,14 +1099,13 @@
       return;
     }
     if (uiState.analyzing || uiState.optimizing) return;
-    if (uiState.recording) stopVoiceRecording(false);
     closeOptimizePopover();
 
     var ta = typeof document !== 'undefined' ? document.getElementById('wsAiHomeInput') : null;
     var text = ta ? String(ta.value || '').trim() : String(uiState.inputText || '').trim();
     uiState.inputText = text;
     if (!text) {
-      toast('请先语音或文字输入客户情况（如年龄、预算、保额与产品需求）', 'info');
+      toast('请先输入客户情况（如年龄、预算、保额与产品需求）', 'info');
       if (ta && typeof ta.focus === 'function') ta.focus();
       return;
     }
@@ -1575,9 +1401,8 @@
         '<textarea id="wsAiHomeInput" rows="2" placeholder="例如：35岁妈妈给4岁儿子投保，有社保，年预算3万，想配友如意重疾50万加恶性肿瘤多次赔，20年交...">' + esc(uiState.inputText) + '</textarea>',
       '</div>',
       '<div class="ws-ai-card-foot">',
-        '<div class="ws-ai-samples">' + sampleChips + '<span id="wsAiVoiceStatus" class="ws-ai-voice-status" style="display:none;"></span></div>',
+        '<div class="ws-ai-samples">' + sampleChips + '</div>',
         '<div class="ws-ai-actions">',
-          '<button type="button" id="wsAiVoiceBtn" class="ws-ai-voice-btn">🎤 语音输入</button>',
           '<button type="button" id="wsAiPreviewBtn" class="ws-ai-history-btn">需求优化</button>',
           '<button type="button" id="wsAiAnalyzeBtn" class="ws-ai-analyze-btn">✨ 智能创建</button>',
         '</div>',
@@ -1612,8 +1437,6 @@
       });
     });
 
-    var voiceBtn = card.querySelector('#wsAiVoiceBtn');
-    if (voiceBtn) voiceBtn.addEventListener('click', startVoiceInput);
     var analyzeBtn = card.querySelector('#wsAiAnalyzeBtn');
     if (analyzeBtn) analyzeBtn.addEventListener('click', function () { handleAnalyzeClick('create'); });
     var previewBtn = card.querySelector('#wsAiPreviewBtn');
@@ -2197,7 +2020,6 @@
   }
 
   function destroy() {
-    stopVoiceRecording(true);
     closePlanEditor();
     closeOptimizePopover();
     closeRecordsModal();

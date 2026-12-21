@@ -1131,3 +1131,16 @@ test('personal pension defaults recommended payment period to 20年 when omitted
   const serverSrc = fs.readFileSync(path.join(ROOT, 'server/src/lib/aiAdvisorService.ts'), 'utf8');
   assert.ok(serverSrc.includes("extractPaymentPeriod(text) || (goals.includes('tax_saving') ? '20年' : '')"));
 });
+
+test('voice input is removed and AiAdvisor is hidden for release', () => {
+  const advisorSrc = fs.readFileSync(path.join(ROOT, 'src/features/ai-advisor.js'), 'utf8');
+  const mainSrc = fs.readFileSync(path.join(ROOT, 'src/content/main.js'), 'utf8');
+  const settingsSrc = fs.readFileSync(path.join(ROOT, 'src/core/settings.js'), 'utf8');
+  const infoPlist = fs.readFileSync(path.join(ROOT, 'ios-app/WonderSISApp/Info.plist'), 'utf8');
+
+  assert.equal(advisorSrc.includes('wsAiVoiceBtn'), false, 'voice button must be removed');
+  assert.equal(advisorSrc.includes('startVoiceInput'), false, 'voice handler must be removed');
+  assert.equal(infoPlist.includes('NSMicrophoneUsageDescription'), false, 'microphone usage description must be removed');
+  assert.ok(settingsSrc.includes('aiAdvisor: false'), 'aiAdvisor must default to false');
+  assert.ok(mainSrc.includes('AI_ADVISOR_HIDDEN = true'), 'AI advisor must be hidden in main.js');
+});
