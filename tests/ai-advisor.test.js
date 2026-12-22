@@ -1007,104 +1007,14 @@ test('AiClient.optimizeRequirementText falls back locally and preserves extracte
   }
 });
 
-test('AiAdvisor replaces 预览微调 with 需求优化 and uses bottom-right floating popover that closes on outside click', () => {
+test('AiAdvisor removes 需求优化 button from home card and shows 需求整理 before confirming', () => {
   const src = fs.readFileSync(path.join(ROOT, 'src/features/ai-advisor.js'), 'utf8');
   assert.equal(src.includes('预览微调'), false, 'ai-advisor.js must not contain legacy 预览微调 label');
-  assert.ok(src.includes('>需求优化</button>'), 'homepage card must label the button 需求优化');
-  assert.ok(src.includes('wsAiOptimizePopover'), 'ai-advisor.js must render floating optimize popover');
-  assert.equal(
-    src.includes("if (mode === 'preview') {\n        openPlanEditor(editablePlan);"),
-    false,
-    'must no longer open full-screen secondary edit modal for optimize/preview'
-  );
-
-  // Verify popover open, quick edit sync, and outside click dismissal with lightweight DOM stub
-  const docListeners = {};
-  const elementsById = {};
-  let currentInput = { id: 'wsAiHomeInput', value: '35岁男，有社保，预算3万，想买重疾' };
-  elementsById.wsAiHomeInput = currentInput;
-
-  function makeChipList() { return []; }
-  const popEl = {
-    id: '',
-    className: '',
-    innerHTML: '',
-    parentNode: null,
-    _handlers: {},
-    contains(node) { return node === this || Boolean(node && node._inPop); },
-    querySelector(sel) {
-      if (!this._handlers[sel]) this._handlers[sel] = { onclick: null };
-      return this._handlers[sel];
-    },
-    querySelectorAll(sel) {
-      if (sel === '[data-opt-budget]') {
-        return [{ getAttribute: () => '50000', onclick: null }];
-      }
-      if (sel === '[data-opt-ss]') {
-        return [{ getAttribute: () => '0', onclick: null }];
-      }
-      return makeChipList();
-    }
-  };
-  const bodyEl = {
-    children: [],
-    appendChild(el) {
-      el.parentNode = this;
-      this.children.push(el);
-      if (el.id) elementsById[el.id] = el;
-    },
-    removeChild(el) {
-      this.children = this.children.filter((x) => x !== el);
-      if (el.id && elementsById[el.id] === el) delete elementsById[el.id];
-      el.parentNode = null;
-    }
-  };
-
-  const origDoc = globalThis.document;
-  const origWS = globalThis.WonderSIS;
-  try {
-    globalThis.WonderSIS = { AiClient };
-    globalThis.document = {
-      body: bodyEl,
-      getElementById(id) { return elementsById[id] || null; },
-      createElement() { return Object.assign({}, popEl, { _handlers: {} }); },
-      addEventListener(type, fn) { docListeners[type] = fn; },
-      removeEventListener(type, fn) { if (docListeners[type] === fn) delete docListeners[type]; }
-    };
-
-    AiAdvisor.openOptimizePopover({
-      rawText: '35岁男，有社保，预算3万，想买重疾',
-      optimizedText: '35岁男性，本人投保，有社保，年预算约3万元，核心需求：重疾保障。',
-      extracted: {
-        relation: 'self',
-        applicant: { gender: 'M', age: 35 },
-        insured: { gender: 'M', age: 35, hasSocialSecurity: true },
-        annualBudget: 30000,
-        preferredPaymentPeriod: '',
-        goals: ['critical_illness']
-      },
-      tips: ['可指定期望交费年限（如10年/20年）'],
-      engineMode: 'llm'
-    });
-
-    assert.ok(elementsById.wsAiOptimizePopover, 'optimize popover must be mounted');
-    assert.equal(elementsById.wsAiPlanModalOverlay, undefined, 'secondary edit modal must not be opened');
-    assert.ok(elementsById.wsAiOptimizePopover.innerHTML.includes('需求优化结果'));
-    assert.ok(elementsById.wsAiOptimizePopover.innerHTML.includes('AI 大模型优化'));
-    assert.ok(typeof docListeners.click === 'function', 'outside click listener must be registered');
-
-    // Click inside popover keeps it open
-    docListeners.click({ target: { _inPop: true } });
-    assert.ok(elementsById.wsAiOptimizePopover, 'clicking inside popover must keep it open');
-
-    // Click outside popover closes it immediately
-    docListeners.click({ target: { _inPop: false } });
-    assert.equal(elementsById.wsAiOptimizePopover, undefined, 'clicking outside popover must close it immediately');
-    assert.equal(docListeners.click, undefined, 'outside click listener must be removed after closing');
-  } finally {
-    globalThis.document = origDoc;
-    globalThis.WonderSIS = origWS;
-  }
+  assert.equal(src.includes('>需求优化</button>'), false, 'homepage card must remove 需求优化 button');
+  assert.equal(src.includes('id="wsAiPreviewBtn"'), false, 'homepage card must remove wsAiPreviewBtn');
+  assert.ok(src.includes('id="wsAiOrganizeBtn"'), 'homepage card must render 需求整理 button');
+  assert.ok(src.includes('id="wsAiAnalyzeBtn" class="ws-ai-analyze-btn" hidden style="display:none;"'), '智能创建 button must be hidden until 需求整理 is confirmed');
+  assert.ok(src.includes('id="wsAiOrganizeConfirmBtn"'), 'organize panel must render 确认整理 button');
 });
 
 test('AiAdvisor removes avatar badge, iteration records UI, and compose tab, and raises drawer height', () => {
@@ -1179,11 +1089,11 @@ test('AiAdvisor home card renders 需求整理 button, active strategy bar, and 
         this._handlers[type] = fn;
       },
       querySelector(sel) {
-        if (sel === '#wsAiOrgCreateBtn' || sel === '#wsAiOrganizeCreateBtn') {
-          if (!elementsById.wsAiOrganizeCreateBtn) {
-            elementsById.wsAiOrganizeCreateBtn = makeEl('wsAiOrganizeCreateBtn');
+        if (sel === '#wsAiOrganizeConfirmBtn') {
+          if (!elementsById.wsAiOrganizeConfirmBtn) {
+            elementsById.wsAiOrganizeConfirmBtn = makeEl('wsAiOrganizeConfirmBtn');
           }
-          return elementsById.wsAiOrganizeCreateBtn;
+          return elementsById.wsAiOrganizeConfirmBtn;
         }
         if (sel === '#wsAiOrgCloseBtn') {
           if (!elementsById.wsAiOrgCloseBtn) elementsById.wsAiOrgCloseBtn = makeEl('wsAiOrgCloseBtn');
@@ -1237,6 +1147,12 @@ test('AiAdvisor home card renders 需求整理 button, active strategy bar, and 
 
   const cardEl = makeEl('wsHomeAiCard');
   elementsById.wsHomeAiCard = cardEl;
+  const analyzeBtnEl = makeEl('wsAiAnalyzeBtn');
+  analyzeBtnEl.hidden = true;
+  analyzeBtnEl.style = { display: 'none' };
+  elementsById.wsAiAnalyzeBtn = analyzeBtnEl;
+  const organizeBtnEl = makeEl('wsAiOrganizeBtn');
+  elementsById.wsAiOrganizeBtn = organizeBtnEl;
 
   let savedPlan = null;
   const mockAiClient = {
@@ -1276,17 +1192,25 @@ test('AiAdvisor home card renders 需求整理 button, active strategy bar, and 
     assert.ok(panel.innerHTML.includes('data-org-item="productName"'), 'panel must contain product name field');
     assert.ok(panel.innerHTML.includes('data-org-item="amountMode"'), 'panel must contain premium/coverage mode field');
     assert.ok(panel.innerHTML.includes('data-org-item="amountValue"'), 'panel must contain amount field');
-    assert.ok(panel.innerHTML.includes('wsAiOrganizeCreateBtn'), 'panel must contain create button');
+    assert.ok(panel.innerHTML.includes('wsAiOrganizeConfirmBtn'), 'panel must contain confirm button');
 
-    // Simulate user editing fields and clicking Create
+    // Simulate user editing fields and clicking Confirm
     listenersByKey.insGender.fn();
     listenersByKey.insAge.fn();
     listenersByKey.productName.fn();
     listenersByKey.amountMode.fn();
     listenersByKey.amountValue.fn();
-    elementsById.wsAiOrganizeCreateBtn.onclick();
+    elementsById.wsAiOrganizeConfirmBtn.onclick();
 
-    assert.ok(savedPlan, 'clicking create must launch smart creation and save autofill plan');
+    assert.equal(elementsById.wsAiOrganizePanel, undefined, 'confirming must close the organize panel');
+    assert.equal(analyzeBtnEl.hidden, false, 'confirming must reveal 智能创建 button');
+    assert.equal(analyzeBtnEl.style.display, '', 'confirming must make 智能创建 button visible');
+    assert.equal(savedPlan, null, 'confirming alone must not navigate or save plan yet');
+
+    // Now click 智能创建 to launch creation with the confirmed edited plan
+    AiAdvisor.handleAnalyzeClick();
+
+    assert.ok(savedPlan, 'clicking 智能创建 after confirmation must launch smart creation and save autofill plan');
     assert.equal(savedPlan.customer.insured.gender, 'F', 'edited gender must be persisted');
     assert.equal(savedPlan.customer.insured.age, 40, 'edited age must be persisted');
     assert.equal(savedPlan.items[0].productName, '友如意星享版', 'edited product name must be persisted');

@@ -65,9 +65,9 @@
     organizing: false,
     organizePlan: null,
     organizeMeta: null,
-    optimizing: false,
-    optimizeState: null,
-    optimizeOutsideHandler: null,
+    organizeConfirmed: false,
+    confirmedPlan: null,
+    confirmedMeta: null,
     recording: false,
     recordMode: '', // 'speech' | 'media'
     recognition: null,
@@ -751,7 +751,7 @@
     }
     var payload = buildAutofillPayloadFromPlan(plan);
     if (!payload) {
-      toast('未识别到有效产品方案，请补充需求或点击「需求优化」', 'info');
+      toast('未识别到有效产品方案，请补充需求或点击「需求整理」', 'info');
       return null;
     }
     if (client) {
@@ -831,6 +831,49 @@
     if (typeof document === 'undefined') return;
     var panel = document.getElementById(ORGANIZE_PANEL_ID);
     if (panel && panel.parentNode) panel.parentNode.removeChild(panel);
+  }
+
+  function resetOrganizeConfirmation() {
+    uiState.organizeConfirmed = false;
+    uiState.confirmedPlan = null;
+    uiState.confirmedMeta = null;
+    syncAnalyzeButtonUi();
+  }
+
+  function finalizeWorkingPlan(workingPlan) {
+    workingPlan.customer.applicant.age = Number(workingPlan.customer.applicant.age || 35);
+    workingPlan.customer.insured.age = Number(workingPlan.customer.insured.age || 0);
+    var appOcc = resolveOccLocal(workingPlan.customer.applicant.age, workingPlan.customer.applicant.occupationName || workingPlan.rawInput, workingPlan.customer.applicant.occupationType);
+    workingPlan.customer.applicant.occupationCode = appOcc.code;
+    workingPlan.customer.applicant.occupationName = appOcc.name;
+    workingPlan.customer.applicant.occupationType = appOcc.type;
+    var insOcc = workingPlan.customer.relation === 'self'
+      ? appOcc
+      : resolveOccLocal(workingPlan.customer.insured.age, workingPlan.customer.insured.occupationName || workingPlan.rawInput, workingPlan.customer.insured.occupationType);
+    workingPlan.customer.insured.occupationCode = insOcc.code;
+    workingPlan.customer.insured.occupationName = insOcc.name;
+    workingPlan.customer.insured.occupationType = insOcc.type;
+
+    workingPlan.items = workingPlan.items.map(function (it) {
+      var nextName = String(it.productName || '').trim();
+      var nextAmount = Number(it.amountValue || 0);
+      var copy = JSON.parse(JSON.stringify(it));
+      copy.enabled = true;
+      copy.productName = nextName;
+      if (nextName) {
+        if (!Array.isArray(copy.matchKeywords)) copy.matchKeywords = [];
+        if (copy.matchKeywords.indexOf(nextName) === -1) copy.matchKeywords.unshift(nextName);
+      }
+      copy.amountMode = copy.amountMode === 'premium' ? 'premium' : 'coverage';
+      copy.amountValue = Number.isFinite(nextAmount) && nextAmount > 0 ? nextAmount : 0;
+      if (copy.amountMode === 'premium') {
+        copy.estimatedAnnualPremium = copy.amountValue;
+      }
+      return copy;
+    }).filter(function (it) {
+      return Boolean(it.productName || it.productCode || it.category);
+    });
+    return workingPlan;
   }
 
   function ensureOrganizeItem(plan) {
@@ -1052,9 +1095,9 @@
         '<div class="ws-ai-org-foot">',
           '<div class="ws-ai-org-foot-left">',
             '<button type="button" id="wsAiOrgReparseBtn" class="ws-ai-history-btn">重新提取</button>',
-            '<span class="ws-ai-org-tip">确认或修改后点击创建，将直接带入投保流程</span>',
+            '<span class="ws-ai-org-tip">确认或修改后，右下角将显示「智能创建」按钮</span>',
           '</div>',
-          '<button type="button" id="wsAiOrganizeCreateBtn" class="ws-ai-analyze-btn">✨ 创建并进入投保流程</button>',
+          '<button type="button" id="wsAiOrganizeConfirmBtn" class="ws-ai-analyze-btn">✓ 确认整理</button>',
         '</div>'
       ].join('');
 
@@ -1096,44 +1139,23 @@
         };
       }
 
-      var createBtn = panel.querySelector('#wsAiOrganizeCreateBtn');
-      if (createBtn) {
-        createBtn.onclick = function () {
+      var confirmBtn = panel.querySelector('#wsAiOrganizeConfirmBtn');
+      if (confirmBtn) {
+        confirmBtn.onclick = function () {
           syncRelationFields();
-          workingPlan.customer.applicant.age = Number(workingPlan.customer.applicant.age || 35);
-          workingPlan.customer.insured.age = Number(workingPlan.customer.insured.age || 0);
-          var appOcc = resolveOccLocal(workingPlan.customer.applicant.age, workingPlan.customer.applicant.occupationName || workingPlan.rawInput, workingPlan.customer.applicant.occupationType);
-          workingPlan.customer.applicant.occupationCode = appOcc.code;
-          workingPlan.customer.applicant.occupationName = appOcc.name;
-          workingPlan.customer.applicant.occupationType = appOcc.type;
-          var insOcc = workingPlan.customer.relation === 'self'
-            ? appOcc
-            : resolveOccLocal(workingPlan.customer.insured.age, workingPlan.customer.insured.occupationName || workingPlan.rawInput, workingPlan.customer.insured.occupationType);
-          workingPlan.customer.insured.occupationCode = insOcc.code;
-          workingPlan.customer.insured.occupationName = insOcc.name;
-          workingPlan.customer.insured.occupationType = insOcc.type;
-
-          workingPlan.items = workingPlan.items.map(function (it) {
-            var nextName = String(it.productName || '').trim();
-            var nextAmount = Number(it.amountValue || 0);
-            var copy = JSON.parse(JSON.stringify(it));
-            copy.enabled = true;
-            copy.productName = nextName;
-            if (nextName) {
-              if (!Array.isArray(copy.matchKeywords)) copy.matchKeywords = [];
-              if (copy.matchKeywords.indexOf(nextName) === -1) copy.matchKeywords.unshift(nextName);
-            }
-            copy.amountMode = copy.amountMode === 'premium' ? 'premium' : 'coverage';
-            copy.amountValue = Number.isFinite(nextAmount) && nextAmount > 0 ? nextAmount : 0;
-            if (copy.amountMode === 'premium') {
-              copy.estimatedAnnualPremium = copy.amountValue;
-            }
-            return copy;
-          }).filter(function (it) {
-            return Boolean(it.productName || it.productCode || it.category);
+          finalizeWorkingPlan(workingPlan);
+          if (!workingPlan.items.length) {
+            toast('请至少保留一个有效的产品方案', 'info');
+            return;
+          }
+          uiState.organizeConfirmed = true;
+          uiState.confirmedPlan = JSON.parse(JSON.stringify(workingPlan));
+          uiState.confirmedMeta = Object.assign({}, uiState.organizeMeta || {}, {
+            rawText: uiState.inputText || workingPlan.rawInput || (uiState.organizeMeta && uiState.organizeMeta.rawText) || ''
           });
-
-          launchSmartCreation(workingPlan, uiState.organizeMeta, { navigate: true });
+          closeOrganizePanel();
+          syncAnalyzeButtonUi();
+          toast('需求整理已确认，请点击右下角「智能创建」进入投保流程', 'success');
         };
       }
 
@@ -1206,7 +1228,7 @@
   }
 
   function handleOrganizeClick() {
-    if (uiState.organizing || uiState.analyzing || uiState.optimizing) return;
+    if (uiState.organizing || uiState.analyzing) return;
 
     var ta = typeof document !== 'undefined' ? document.getElementById('wsAiHomeInput') : null;
     var text = ta ? String(ta.value || '').trim() : String(uiState.inputText || '').trim();
@@ -1230,6 +1252,7 @@
       return;
     }
 
+    resetOrganizeConfirmation();
     uiState.organizing = true;
     syncAnalyzeButtonUi();
 
@@ -1592,84 +1615,34 @@
     });
   }
 
-  function handleAnalyzeClick(mode) {
-    if (mode === 'optimize' || mode === 'preview') {
-      handleOptimizeClick();
-      return;
-    }
-    if (uiState.analyzing || uiState.optimizing) return;
+  function handleAnalyzeClick() {
+    if (uiState.analyzing || uiState.organizing) return;
     closeOptimizePopover();
 
-    var ta = typeof document !== 'undefined' ? document.getElementById('wsAiHomeInput') : null;
-    var text = ta ? String(ta.value || '').trim() : String(uiState.inputText || '').trim();
-    uiState.inputText = text;
-    if (!text) {
-      toast('请先输入客户情况（如年龄、预算、保额与产品需求）', 'info');
-      if (ta && typeof ta.focus === 'function') ta.focus();
+    if (!uiState.organizeConfirmed || !uiState.confirmedPlan) {
+      toast('请先点击「需求整理」并确认后再发起智能创建', 'info');
       return;
     }
 
-    if (uiState.config && uiState.config.allowed === false) {
-      toast(uiState.config.denyReason || '当前账号暂无 AI 配单权限，请先开通会员', 'info');
-      var ac = getAccountCenter();
-      if (ac && typeof ac.open === 'function') ac.open('subscription');
-      return;
-    }
-
-    var client = getAiClient();
-    if (!client) {
-      toast('AI 客户端尚未就绪，请刷新重试', 'error');
-      return;
-    }
-
-    uiState.analyzing = true;
-    syncAnalyzeButtonUi();
-
-    client.analyzeCustomerText(text).then(function (resp) {
-      uiState.analyzing = false;
-      syncAnalyzeButtonUi();
-      if (resp.quota && uiState.config) {
-        uiState.config.remainingToday = resp.quota.remainingToday;
-        uiState.config.usedToday = resp.quota.usedToday;
-        updateHomeQuotaBadge();
-      }
-      var editablePlan = buildEditablePlanFromAnalysis(resp.result, text);
-      var inputMeta = {
-        rawText: resp.rawText || text,
-        sanitizedText: resp.sanitizedText || '',
-        maskedCount: resp.maskedCount || 0
-      };
-      launchSmartCreation(editablePlan, inputMeta, { navigate: true });
-    }).catch(function (err) {
-      uiState.analyzing = false;
-      syncAnalyzeButtonUi();
-      if (err && err.status === 403) {
-        toast(err.message || '请开通会员后使用', 'info');
-        var ac = getAccountCenter();
-        if (ac && typeof ac.open === 'function') ac.open('subscription');
-        return;
-      }
-      toast((err && err.message) || 'AI 分析失败，请稍后重试', 'error');
-    });
+    launchSmartCreation(uiState.confirmedPlan, uiState.confirmedMeta, { navigate: true });
   }
 
   function syncAnalyzeButtonUi() {
     if (typeof document === 'undefined') return;
     var btn = document.getElementById('wsAiAnalyzeBtn');
     var orgBtn = document.getElementById('wsAiOrganizeBtn');
-    var prevBtn = document.getElementById('wsAiPreviewBtn');
-    var busy = Boolean(uiState.analyzing || uiState.optimizing || uiState.organizing);
+    var busy = Boolean(uiState.analyzing || uiState.organizing);
+    var confirmed = Boolean(uiState.organizeConfirmed && uiState.confirmedPlan);
     if (btn) {
       btn.disabled = busy;
+      btn.hidden = !confirmed;
+      if (btn.style) btn.style.display = confirmed ? '' : 'none';
       btn.textContent = uiState.analyzing ? 'AI 正在解析...' : '✨ 智能创建';
     }
     if (orgBtn) {
       orgBtn.disabled = busy;
       orgBtn.textContent = uiState.organizing ? 'AI 正在整理...' : '需求整理';
-    }
-    if (prevBtn) {
-      prevBtn.disabled = busy;
-      prevBtn.textContent = uiState.optimizing ? 'AI 正在优化...' : '需求优化';
+      orgBtn.className = confirmed ? 'ws-ai-organize-btn' : 'ws-ai-analyze-btn';
     }
   }
 
@@ -1890,7 +1863,7 @@
         '<div class="ws-ai-card-title-wrap">',
           '<div>',
             '<h3>AI 智能创建助手</h3>',
-            '<p>输入客户需求后，可点击「需求整理」提取关键字段核对修改，或直接点击「智能创建」进入投保流程</p>',
+            '<p>输入客户需求后，点击「需求整理」提取并核对关键字段，确认后再显示「智能创建」进入投保流程</p>',
           '</div>',
         '</div>',
         '<div class="ws-ai-card-badges">',
@@ -1914,9 +1887,8 @@
       '<div class="ws-ai-card-foot">',
         '<div class="ws-ai-samples">' + sampleChips + '</div>',
         '<div class="ws-ai-actions">',
-          '<button type="button" id="wsAiOrganizeBtn" class="ws-ai-organize-btn">需求整理</button>',
-          '<button type="button" id="wsAiPreviewBtn" class="ws-ai-history-btn">需求优化</button>',
-          '<button type="button" id="wsAiAnalyzeBtn" class="ws-ai-analyze-btn">✨ 智能创建</button>',
+          '<button type="button" id="wsAiOrganizeBtn" class="ws-ai-analyze-btn">需求整理</button>',
+          '<button type="button" id="wsAiAnalyzeBtn" class="ws-ai-analyze-btn" hidden style="display:none;">✨ 智能创建</button>',
         '</div>',
       '</div>'
     ].join('');
@@ -1927,11 +1899,21 @@
     if (ta) {
       ta.addEventListener('input', function () {
         uiState.inputText = ta.value;
+        if (uiState.organizeConfirmed) {
+          var confirmedRaw = (uiState.confirmedMeta && uiState.confirmedMeta.rawText) || '';
+          if (String(ta.value || '').trim() !== String(confirmedRaw || '').trim()) {
+            resetOrganizeConfirmation();
+          }
+        }
       });
       ta.addEventListener('keydown', function (e) {
         if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
           e.preventDefault();
-          handleAnalyzeClick('create');
+          if (uiState.organizeConfirmed && uiState.confirmedPlan) {
+            handleAnalyzeClick();
+          } else {
+            handleOrganizeClick();
+          }
         }
       });
     }
@@ -1942,6 +1924,8 @@
         var sample = SAMPLES[idx];
         if (!sample) return;
         uiState.inputText = sample.text;
+        resetOrganizeConfirmation();
+        closeOrganizePanel();
         if (ta) {
           ta.value = sample.text;
           ta.focus();
@@ -1950,11 +1934,19 @@
     });
 
     var analyzeBtn = card.querySelector('#wsAiAnalyzeBtn');
-    if (analyzeBtn) analyzeBtn.addEventListener('click', function () { handleAnalyzeClick('create'); });
+    if (analyzeBtn) analyzeBtn.addEventListener('click', function () { handleAnalyzeClick(); });
     var organizeBtn = card.querySelector('#wsAiOrganizeBtn');
-    if (organizeBtn) organizeBtn.addEventListener('click', handleOrganizeClick);
-    var previewBtn = card.querySelector('#wsAiPreviewBtn');
-    if (previewBtn) previewBtn.addEventListener('click', handleOptimizeClick);
+    if (organizeBtn) {
+      organizeBtn.addEventListener('click', function () {
+        var curText = ta ? String(ta.value || '').trim() : String(uiState.inputText || '').trim();
+        var confirmedRaw = (uiState.confirmedMeta && uiState.confirmedMeta.rawText) || '';
+        if (uiState.organizeConfirmed && uiState.confirmedPlan && curText === String(confirmedRaw || '').trim()) {
+          openOrganizePanel(uiState.confirmedPlan, uiState.confirmedMeta);
+          return;
+        }
+        handleOrganizeClick();
+      });
+    }
     var historyBtn = card.querySelector('#wsAiHistoryBtn');
     if (historyBtn) historyBtn.addEventListener('click', openHistoryPopover);
     var switchStratBtn = card.querySelector('#wsAiSwitchStratBtn');
@@ -1963,6 +1955,7 @@
     if (stratHallBtn) stratHallBtn.addEventListener('click', openStrategyHall);
 
     updateHomeQuotaBadge();
+    syncAnalyzeButtonUi();
     return true;
   }
 
@@ -2557,6 +2550,7 @@
     openOrganizePanel: openOrganizePanel,
     closeOrganizePanel: closeOrganizePanel,
     handleOrganizeClick: handleOrganizeClick,
+    handleAnalyzeClick: handleAnalyzeClick,
     handleOptimizeClick: handleOptimizeClick,
     openRecordsModal: openRecordsModal,
     closeRecordsModal: closeRecordsModal,
