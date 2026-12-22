@@ -2,6 +2,8 @@
   'use strict';
 
   var PREFS_KEY = 'ws_login_prefs';
+  var LAST_CITY_KEY = 'ws_login_last_city';
+  var DEFAULT_CITY_KEYWORD = '北京';
   var CREDS_STORAGE_KEY = 'ws_login_credentials_v1';
   var VAULT_KEY_STORAGE_KEY = 'ws_login_vault_key_v1';
   var RUNTIME_STORAGE_KEY = 'ws_login_runtime_v1';
@@ -684,6 +686,29 @@
     }
   }
 
+  function loadLastCity() {
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage) {
+        return String(localStorage.getItem(LAST_CITY_KEY) || '').trim();
+      }
+    } catch (e) {
+      // ignore
+    }
+    return '';
+  }
+
+  function saveLastCity(companyCode) {
+    var code = String(companyCode || '').trim();
+    if (!code) return;
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage) {
+        localStorage.setItem(LAST_CITY_KEY, code);
+      }
+    } catch (e) {
+      // ignore
+    }
+  }
+
   function hasCompanyOption(compSelect, companyCode) {
     if (!compSelect || !companyCode) return false;
     var options = compSelect.options
@@ -695,6 +720,37 @@
       }
     }
     return false;
+  }
+
+  function findCompanyOptionByKeyword(compSelect, keyword) {
+    if (!compSelect || !keyword) return '';
+    var options = compSelect.options
+      ? Array.prototype.slice.call(compSelect.options)
+      : compSelect.querySelectorAll('option');
+    for (var i = 0; i < options.length; i++) {
+      var val = String(options[i].value || '').trim();
+      var txt = String(options[i].textContent || options[i].label || '').trim();
+      if (val && txt.indexOf(keyword) !== -1) {
+        return val;
+      }
+    }
+    return '';
+  }
+
+  function applyPreferredOrDefaultCity(compSelect, preferredCode) {
+    if (!compSelect) return '';
+    if (preferredCode && hasCompanyOption(compSelect, preferredCode)) {
+      if (String(compSelect.value || '') !== String(preferredCode)) {
+        setInputValueProgrammatically(compSelect, preferredCode, 'change');
+      }
+      return String(preferredCode);
+    }
+    var defaultCode = findCompanyOptionByKeyword(compSelect, DEFAULT_CITY_KEYWORD);
+    if (defaultCode && !String(compSelect.value || '').trim()) {
+      setInputValueProgrammatically(compSelect, defaultCode, 'change');
+      return defaultCode;
+    }
+    return '';
   }
 
   function getOptionCount(compSelect) {
@@ -1063,6 +1119,48 @@
     });
   }
 
+  function waitForAnyCompanyOptions(compSelect, timeoutMs) {
+    if (!compSelect) {
+      return Promise.resolve({ ready: false, waited: false });
+    }
+    if (getOptionCount(compSelect) > 1) {
+      return Promise.resolve({ ready: true, waited: false });
+    }
+    if (typeof MutationObserver !== 'function') {
+      return Promise.resolve({ ready: false, waited: false });
+    }
+
+    return new Promise(function (resolve) {
+      var settled = false;
+      function finish(result) {
+        if (settled) return;
+        settled = true;
+        disconnectOptionWaiters();
+        resolve(result);
+      }
+
+      activeState.optionObserver = new MutationObserver(function () {
+        if (activeState.optionSettleTimer) {
+          clearTimeout(activeState.optionSettleTimer);
+        }
+        activeState.optionSettleTimer = setTimeout(function () {
+          finish({ ready: getOptionCount(compSelect) > 1, waited: true });
+        }, 60);
+      });
+
+      try {
+        activeState.optionObserver.observe(compSelect, { childList: true });
+      } catch (e) {
+        finish({ ready: getOptionCount(compSelect) > 1, waited: false });
+        return;
+      }
+
+      activeState.optionTimeoutTimer = setTimeout(function () {
+        finish({ ready: getOptionCount(compSelect) > 1, waited: true });
+      }, typeof timeoutMs === 'number' ? timeoutMs : COMPANY_WAIT_TIMEOUT_MS);
+    });
+  }
+
   function observeLoginFailure(fingerprint, isAutoAttempt) {
     disconnectFailureObserver();
     if (typeof document === 'undefined' || !document.body) return;
@@ -1380,6 +1478,10 @@
       var passwordVal = String(passInput.value || '');
       var shouldRemember = rememberCb ? rememberCb.checked : true;
 
+      if (companyVal) {
+        saveLastCity(companyVal);
+      }
+
       if (shouldRemember) {
         savePrefs({
           remember: true,
@@ -1427,6 +1529,9 @@
       if (activeState.countdownTimer) cancelPendingAutoLogin();
     });
     compSelect.addEventListener('change', function () {
+      if (!activeState.programmaticFill && compSelect.value) {
+        saveLastCity(compSelect.value);
+      }
       persistCurrentPrefs();
       handleUserInterruption();
     });
@@ -1518,11 +1623,12 @@
       // ignore
     }
 
+    var lastCity = loadLastCity();
+    var initialCity = (prefs.remember && prefs.company) ? prefs.company : lastCity;
+    applyPreferredOrDefaultCity(compSelect, initialCity);
+
     // Immediate non-sensitive prefill if remember is on
     if (prefs.remember) {
-      if (prefs.company && hasCompanyOption(compSelect, prefs.company)) {
-        setInputValueProgrammatically(compSelect, prefs.company, 'change');
-      }
       if (prefs.username && !userInput.value) {
         setInputValueProgrammatically(userInput, prefs.username, 'input');
       }
@@ -1543,18 +1649,25 @@
         }
       }
 
-      var waitPromise = (prefs.remember && creds.company)
-        ? waitForCompanyOption(compSelect, creds.company, COMPANY_WAIT_TIMEOUT_MS)
-        : Promise.resolve({ ready: false, waited: false });
+      var rememberedCompany = (prefs.remember && creds.company) ? creds.company : '';
+      var preferredCompany = rememberedCompany || loadLastCity() || '';
+      var waitPromise = preferredCompany
+        ? waitForCompanyOption(compSelect, preferredCompany, COMPANY_WAIT_TIMEOUT_MS)
+        : waitForAnyCompanyOptions(compSelect, COMPANY_WAIT_TIMEOUT_MS);
 
       return waitPromise.then(function (waitRes) {
         var currentRemember = rememberCb ? rememberCb.checked : prefs.remember;
         var currentSettings = activeState.latestSettings || effectiveSettings;
 
-        if (currentRemember && !activeState.userEdited) {
-          if (waitRes.ready && creds.company) {
-            setInputValueProgrammatically(compSelect, creds.company, 'change');
+        if (!activeState.userEdited) {
+          if (currentRemember && rememberedCompany && hasCompanyOption(compSelect, rememberedCompany)) {
+            setInputValueProgrammatically(compSelect, rememberedCompany, 'change');
+          } else {
+            applyPreferredOrDefaultCity(compSelect, preferredCompany);
           }
+        }
+
+        if (currentRemember && !activeState.userEdited) {
           if (creds.username) {
             setInputValueProgrammatically(userInput, creds.username, 'input');
           }
@@ -1564,7 +1677,7 @@
           }
         }
 
-        if (Settings && waitRes.ready && creds.company && currentRemember && document.body && !document.body.dataset.wsBranchToast) {
+        if (Settings && waitRes.ready && rememberedCompany && currentRemember && document.body && !document.body.dataset.wsBranchToast) {
           document.body.dataset.wsBranchToast = '1';
           var selectedOpt = compSelect.options && compSelect.options[compSelect.selectedIndex];
           if (selectedOpt && selectedOpt.value) {

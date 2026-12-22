@@ -881,3 +881,45 @@ test('Extension version and autoRelogin defaults are consistent across manifest,
   assert.ok(swSrc.includes('autoRelogin: true'));
   assert.ok(ServiceWorker);
 });
+
+test('Login defaults to 北京 on first visit and remembers last selected city even without remember password', async () => {
+  // 1. First visit with async options: selects 北京 by default even when 上海 appears first
+  await withSandbox(async ({ dom, mockLocal }) => {
+    const ui = buildLoginFixture(dom, { deferCompanyOptions: true });
+    LoginEnhancer.init({ enabled: true, loginEnhance: true, autoRelogin: true });
+
+    setTimeout(() => {
+      ui.compSelect.appendChild(dom.createEl('option', { value: '0986', textContent: '上海' }));
+      ui.compSelect.appendChild(dom.createEl('option', { value: '1186', textContent: '北京' }));
+      ui.compSelect.appendChild(dom.createEl('option', { value: '0982', textContent: '广东' }));
+    }, 30);
+
+    await waitMs(180);
+    assert.equal(ui.compSelect.value, '1186', 'first visit must default to 北京');
+
+    // User manually selects 上海
+    ui.compSelect.value = '0986';
+    ui.compSelect.dispatchEvent({ type: 'change', target: ui.compSelect });
+    assert.equal(mockLocal.getItem('ws_login_last_city'), '0986', 'manual city change must persist last city');
+  });
+
+  // 2. Next visit with remember=false still restores last selected city (0986)
+  await withSandbox(async ({ dom, mockLocal }) => {
+    mockLocal.setItem(LoginEnhancer._constants.PREFS_KEY, JSON.stringify({
+      remember: false,
+      company: '',
+      username: ''
+    }));
+    mockLocal.setItem('ws_login_last_city', '0986');
+    const ui = buildLoginFixture(dom, { deferCompanyOptions: true });
+    LoginEnhancer.init({ enabled: true, loginEnhance: true, autoRelogin: true });
+
+    setTimeout(() => {
+      ui.compSelect.appendChild(dom.createEl('option', { value: '1186', textContent: '北京' }));
+      ui.compSelect.appendChild(dom.createEl('option', { value: '0986', textContent: '上海' }));
+    }, 30);
+
+    await waitMs(180);
+    assert.equal(ui.compSelect.value, '0986', 'subsequent visit must restore last selected city');
+  });
+});

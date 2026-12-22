@@ -1,10 +1,10 @@
 {
-  "version": "1.3.28",
+  "version": "1.3.29",
   "minNativeVersion": "1.2.76",
-  "latestNativeVersion": "1.3.28",
+  "latestNativeVersion": "1.3.29",
   "nativeInstallUrl": "",
-  "releaseNotes": "WonderSIS v1.3.28 资源更新",
-  "generatedAt": "2026-12-21T14:28:26.581Z",
+  "releaseNotes": "WonderSIS v1.3.29 资源更新",
+  "generatedAt": "2026-12-22T01:58:06.352Z",
   "fileCount": 211,
   "files": [
     {
@@ -54,8 +54,8 @@
     },
     {
       "path": "src/content/main.js",
-      "sha256": "b686d32a1ad01675e82a6e60e5dac0b50a4df429420bfd33df09c2ca710da5dc",
-      "size": 10617
+      "sha256": "400241023cededde4f31adf6db584e407d80529a00cb6c62e83a6629844a374c",
+      "size": 10562
     },
     {
       "path": "src/content/my-proposals-bridge.js",
@@ -94,8 +94,8 @@
     },
     {
       "path": "src/core/settings.js",
-      "sha256": "05b19280b191cd8cdc07893739c6d6299436680151edf4cf887ea82269630fae",
-      "size": 10070
+      "sha256": "fe785f91a97afcc0dd57678e8ff2aebd06aeb49b54476abcc143086a75d444b1",
+      "size": 10069
     },
     {
       "path": "src/core/table-parser.js",
@@ -124,8 +124,8 @@
     },
     {
       "path": "src/features/login-enhancer.js",
-      "sha256": "92f6ab92c8695bf66e5e048b42e3a9c164ef0809cd0ddc61a05881d3bdca1436",
-      "size": 59123
+      "sha256": "78c853e52de0e1bdcc04b95151b9d87454c70ccb4ed35ebd9933067b53cc75e1",
+      "size": 62862
     },
     {
       "path": "src/features/policy-review-enhancer.js",

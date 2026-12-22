@@ -82,7 +82,6 @@
       AccountCenter.init(page, settings);
     }
 
-    var AI_ADVISOR_HIDDEN = true;
     var aiPages = [
       'home',
       'step-customer',
@@ -94,7 +93,7 @@
       'proposal-view'
     ];
     if (AiAdvisor) {
-      if (!AI_ADVISOR_HIDDEN && settings.aiAdvisor === true && aiPages.indexOf(page) !== -1) {
+      if (settings.aiAdvisor !== false && aiPages.indexOf(page) !== -1) {
         AiAdvisor.init(page, settings);
       } else if (typeof AiAdvisor.destroy === 'function') {
         AiAdvisor.destroy();

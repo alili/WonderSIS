@@ -11,7 +11,7 @@
     tableAnalytics: true,
     injectTableIrrCols: true,
     assetCache: true,
-    aiAdvisor: false
+    aiAdvisor: true
   };
 
   var STORAGE_KEY = 'ws_settings';

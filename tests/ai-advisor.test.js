@@ -1132,15 +1132,20 @@ test('personal pension defaults recommended payment period to 20年 when omitted
   assert.ok(serverSrc.includes("extractPaymentPeriod(text) || (goals.includes('tax_saving') ? '20年' : '')"));
 });
 
-test('voice input is removed and AiAdvisor is hidden for release', () => {
+test('voice input remains removed while AiAdvisor is restored and enabled by default', () => {
   const advisorSrc = fs.readFileSync(path.join(ROOT, 'src/features/ai-advisor.js'), 'utf8');
   const mainSrc = fs.readFileSync(path.join(ROOT, 'src/content/main.js'), 'utf8');
   const settingsSrc = fs.readFileSync(path.join(ROOT, 'src/core/settings.js'), 'utf8');
+  const popupJs = fs.readFileSync(path.join(ROOT, 'popup/popup.js'), 'utf8');
+  const popupHtml = fs.readFileSync(path.join(ROOT, 'popup/popup.html'), 'utf8');
   const infoPlist = fs.readFileSync(path.join(ROOT, 'ios-app/WonderSISApp/Info.plist'), 'utf8');
 
-  assert.equal(advisorSrc.includes('wsAiVoiceBtn'), false, 'voice button must be removed');
-  assert.equal(advisorSrc.includes('startVoiceInput'), false, 'voice handler must be removed');
-  assert.equal(infoPlist.includes('NSMicrophoneUsageDescription'), false, 'microphone usage description must be removed');
-  assert.ok(settingsSrc.includes('aiAdvisor: false'), 'aiAdvisor must default to false');
-  assert.ok(mainSrc.includes('AI_ADVISOR_HIDDEN = true'), 'AI advisor must be hidden in main.js');
+  assert.equal(advisorSrc.includes('wsAiVoiceBtn'), false, 'voice button must remain removed');
+  assert.equal(advisorSrc.includes('startVoiceInput'), false, 'voice handler must remain removed');
+  assert.equal(infoPlist.includes('NSMicrophoneUsageDescription'), false, 'microphone usage description must remain removed');
+  assert.ok(settingsSrc.includes('aiAdvisor: true'), 'aiAdvisor must default to true in settings.js');
+  assert.ok(popupJs.includes('aiAdvisor: true'), 'aiAdvisor must default to true in popup.js');
+  assert.equal(mainSrc.includes('AI_ADVISOR_HIDDEN = true'), false, 'AI advisor must not be hidden in main.js');
+  assert.ok(mainSrc.includes('settings.aiAdvisor !== false'), 'main.js must respect aiAdvisor setting');
+  assert.equal(popupHtml.includes('style="display:none;"'), false, 'AI advisor toggle must be visible in popup.html');
 });
