@@ -504,9 +504,15 @@
 
   function makeHomeBadgeDataUri() {
     var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">' +
-      '<circle cx="32" cy="32" r="30" fill="#141821"/>' +
-      '<path d="M32 16l13 5v10c0 9.5-5.6 15.6-13 18.5C24.6 46.6 19 40.5 19 31V21l13-5z" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linejoin="round"/>' +
-      '<polyline points="26 32 30.5 36.5 38.5 27.5" fill="none" stroke="#C8102E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<defs>' +
+        '<linearGradient id="wsPoiBadgeGrad" x1="0%" y1="0%" x2="100%" y2="100%">' +
+          '<stop offset="0%" stop-color="#10B981"/>' +
+          '<stop offset="100%" stop-color="#047857"/>' +
+        '</linearGradient>' +
+      '</defs>' +
+      '<circle cx="32" cy="32" r="30" fill="url(#wsPoiBadgeGrad)"/>' +
+      '<path d="M32 15.5l13.5 5.2v10.2c0 9.6-5.8 15.8-13.5 18.7C24.3 46.7 18.5 40.5 18.5 30.9V20.7L32 15.5z" fill="#FFFFFF" fill-opacity="0.18" stroke="#FFFFFF" stroke-width="2.6" stroke-linejoin="round"/>' +
+      '<polyline points="25.5 32 30.3 36.8 39 27" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>' +
       '</svg>';
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   }
