@@ -129,7 +129,7 @@ export function renderStrategiesPageHtml(): string {
 
   <main class="wrap" style="padding: 0 16px;">
     <div class="toolbar">
-      <input id="searchInput" type="search" placeholder="搜索策略名称、人群场景、预算、标签、作者或分享码（如 WS-PENSION20）..." />
+      <input id="searchInput" type="search" placeholder="搜索策略名称、人群场景、预算、标签、作者或分享码（如 WS-DEFAULT）..." />
       <button type="button" class="btn btn-primary" id="searchBtn">搜索</button>
       <button type="button" class="btn" id="refreshBtn">刷新</button>
     </div>

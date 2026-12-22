@@ -24,6 +24,8 @@ function createMockD1() {
   sqlite.exec(aiStrategyHubSql);
   const aiStrategyGitSql = fs.readFileSync(path.join(SERVER_ROOT, 'migrations/0014_strategy_git_workflow.sql'), 'utf8');
   sqlite.exec(aiStrategyGitSql);
+  const consolidateStrategySql = fs.readFileSync(path.join(SERVER_ROOT, 'migrations/0015_consolidate_official_strategy.sql'), 'utf8');
+  sqlite.exec(consolidateStrategySql);
 
   function makeStatement(sql, bound = []) {
     return {
@@ -1433,10 +1435,13 @@ test('AI Strategy Hub: pension defaults (利享年年 20年 65-85), config strat
   assert.equal(customRes.data.result.recommendations[0].amountValue, 600000);
   assert.equal(customRes.data.result.recommendations[0].paymentPeriod, '30年');
 
-  // 4. 策略大厅：浏览官方预置 + 发布分享码 + 按码加载 + 计数 + 删除
+  // 4. 策略大厅：浏览官方预置（已整合为 1 份全年龄全预算综合策略） + 发布分享码 + 按码加载 + 计数 + 删除
   const hall1 = await req('GET', '/api/v1/ai/strategies', { token });
   assert.equal(hall1.status, 200);
-  assert.ok(hall1.data.items.some((x) => x.shareCode === 'WS-PENSION20'));
+  const officialItems = hall1.data.items.filter((x) => x.isOfficial);
+  assert.equal(officialItems.length, 1);
+  assert.equal(officialItems[0].shareCode, 'WS-DEFAULT');
+  assert.ok(officialItems[0].rules.length >= 5);
 
   const pub = await req('POST', '/api/v1/ai/strategies', {
     token,
