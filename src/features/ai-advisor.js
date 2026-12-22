@@ -4,6 +4,7 @@
   var HOME_CARD_ID = 'wsHomeAiCard';
   var MODAL_OVERLAY_ID = 'wsAiPlanModalOverlay';
   var OPTIMIZE_POPOVER_ID = 'wsAiOptimizePopover';
+  var ORGANIZE_PANEL_ID = 'wsAiOrganizePanel';
   var RECORDS_MODAL_ID = 'wsAiRecordsModalOverlay';
   var SIDE_DRAWER_ID = 'wsAiSideDrawer';
   var SIDE_LAUNCHER_ID = 'wsAiSideLauncher';
@@ -61,6 +62,9 @@
     config: null,
     inputText: '',
     analyzing: false,
+    organizing: false,
+    organizePlan: null,
+    organizeMeta: null,
     optimizing: false,
     optimizeState: null,
     optimizeOutsideHandler: null,
@@ -775,6 +779,501 @@
     return payload;
   }
 
+  function getStrategySummary() {
+    var client = getAiClient();
+    var strat = (client && typeof client.getActiveStrategy === 'function') ? client.getActiveStrategy() : null;
+    if (!strat) {
+      return {
+        name: '个人养老金利享年年20年65-85',
+        sourceLabel: '内置默认',
+        description: '',
+        ruleCount: 0
+      };
+    }
+    var srcMap = {
+      cloud: '云端默认',
+      builtin: '内置默认',
+      shared: '分享策略',
+      custom: '自定义策略',
+      hall: '策略大厅'
+    };
+    return {
+      name: strat.name || '默认策略',
+      sourceLabel: srcMap[strat.source] || '当前挂载',
+      description: strat.description || '',
+      ruleCount: Array.isArray(strat.rules) ? strat.rules.length : 0
+    };
+  }
+
+  function formatMoneyHint(val) {
+    var n = Number(val || 0);
+    if (!Number.isFinite(n) || n <= 0) return '';
+    if (n >= 10000) {
+      var w = n / 10000;
+      return (Math.round(w * 100) / 100) + '万';
+    }
+    return n + '元';
+  }
+
+  function openStrategyHall() {
+    var url = 'https://wonder-sis.defu.wang/strategies';
+    if (typeof window !== 'undefined' && typeof window.open === 'function') {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    } else {
+      var ac = getAccountCenter();
+      if (ac && typeof ac.open === 'function') ac.open('strategy');
+    }
+  }
+
+  function closeOrganizePanel() {
+    uiState.organizePlan = null;
+    uiState.organizeMeta = null;
+    if (typeof document === 'undefined') return;
+    var panel = document.getElementById(ORGANIZE_PANEL_ID);
+    if (panel && panel.parentNode) panel.parentNode.removeChild(panel);
+  }
+
+  function ensureOrganizeItem(plan) {
+    if (!plan.items || !plan.items.length) {
+      plan.items = [{
+        uid: 'item_0_' + Date.now(),
+        enabled: true,
+        status: 'pending',
+        productId: '',
+        productCode: '',
+        productName: '',
+        category: 'critical_illness',
+        matchKeywords: [],
+        planTier: '',
+        amountMode: 'coverage',
+        amountValue: 500000,
+        estimatedAnnualPremium: 0,
+        paymentPeriod: '20年',
+        coveragePeriod: '终身',
+        payoutAge: null,
+        riders: [],
+        availableRiders: [],
+        calcRuleNote: '',
+        reason: '',
+        matchedRuleName: ''
+      }];
+    }
+    return plan.items;
+  }
+
+  function openOrganizePanel(plan, inputMeta) {
+    if (typeof document === 'undefined') return null;
+    var card = document.getElementById(HOME_CARD_ID);
+    if (!card) return null;
+
+    closeOptimizePopover();
+    closePlanEditor();
+
+    var workingPlan = JSON.parse(JSON.stringify(plan || buildEditablePlanFromAnalysis({}, uiState.inputText)));
+    if (!workingPlan.customer) {
+      workingPlan.customer = {
+        relation: 'self',
+        relationCode: '20',
+        applicant: { name: '张先生', gender: 'M', age: 35 },
+        insured: { name: '张先生', gender: 'M', age: 35, hasSocialSecurity: true },
+        annualBudget: 0,
+        goals: []
+      };
+    }
+    if (!workingPlan.customer.applicant) workingPlan.customer.applicant = { name: '张先生', gender: 'M', age: 35 };
+    if (!workingPlan.customer.insured) workingPlan.customer.insured = { name: '被保人', gender: 'M', age: 35, hasSocialSecurity: true };
+    ensureOrganizeItem(workingPlan);
+
+    uiState.organizePlan = workingPlan;
+    uiState.organizeMeta = inputMeta || { rawText: workingPlan.rawInput || uiState.inputText || '' };
+
+    var panel = document.getElementById(ORGANIZE_PANEL_ID);
+    if (!panel) {
+      panel = document.createElement('div');
+      panel.id = ORGANIZE_PANEL_ID;
+      panel.className = 'ws-ai-org-panel';
+      if (typeof card.appendChild === 'function') {
+        card.appendChild(panel);
+      }
+    }
+
+    var PAY_OPTIONS = ['', '趸交', '3年', '5年', '10年', '15年', '20年', '30年'];
+
+    function syncRelationFields() {
+      var rel = workingPlan.customer.relation || 'self';
+      workingPlan.customer.relationCode = rel === 'child' ? '25' : (rel === 'spouse' ? '21' : (rel === 'parent' ? '23' : '20'));
+      if (rel === 'self') {
+        workingPlan.customer.applicant.gender = workingPlan.customer.insured.gender === 'F' ? 'F' : 'M';
+        workingPlan.customer.applicant.age = Number(workingPlan.customer.insured.age || 35);
+      }
+    }
+
+    function renderPanel() {
+      var cust = workingPlan.customer;
+      var app = cust.applicant || {};
+      var ins = cust.insured || {};
+      var rel = cust.relation || 'self';
+      var strat = getStrategySummary();
+      var engineLabel = workingPlan.engineMode === 'llm' ? 'AI 大模型提取' : '本地规则提取';
+      var matchedRules = Array.isArray(workingPlan.matchedRules) ? workingPlan.matchedRules : [];
+      var rulesTagHtml = matchedRules.length > 0
+        ? '<span class="ws-ai-org-rule-chip">命中 ' + matchedRules.length + ' 条策略规则</span>'
+        : (strat.ruleCount > 0 ? '<span class="ws-ai-org-rule-chip">已挂载 ' + strat.ruleCount + ' 条规则</span>' : '');
+
+      var relOptsHtml = [
+        { id: 'self', label: '本人' },
+        { id: 'child', label: '为子女' },
+        { id: 'spouse', label: '为配偶' },
+        { id: 'parent', label: '为父母' }
+      ].map(function (o) {
+        return '<option value="' + o.id + '"' + (rel === o.id ? ' selected' : '') + '>' + o.label + '</option>';
+      }).join('');
+
+      var appFieldsHtml = rel !== 'self'
+        ? (
+          '<label class="ws-ai-org-field">' +
+            '<span>投保人性别</span>' +
+            '<select data-org-cust="appGender">' +
+              '<option value="M"' + (app.gender !== 'F' ? ' selected' : '') + '>男</option>' +
+              '<option value="F"' + (app.gender === 'F' ? ' selected' : '') + '>女</option>' +
+            '</select>' +
+          '</label>' +
+          '<label class="ws-ai-org-field">' +
+            '<span>投保人年龄</span>' +
+            '<input type="number" min="18" max="90" data-org-cust="appAge" value="' + esc(app.age !== undefined ? app.age : 35) + '">' +
+          '</label>'
+        )
+        : '';
+
+      var itemsHtml = workingPlan.items.map(function (item, idx) {
+        var catOpts = Object.keys(CATEGORY_LABELS).map(function (k) {
+          return '<option value="' + k + '"' + (item.category === k ? ' selected' : '') + '>' + esc(CATEGORY_LABELS[k]) + '</option>';
+        }).join('');
+        var payOpts = PAY_OPTIONS.map(function (p) {
+          return '<option value="' + esc(p) + '"' + ((item.paymentPeriod || '') === p ? ' selected' : '') + '>' + (p ? esc(p) : '自动/默认') + '</option>';
+        }).join('');
+        var moneyHint = formatMoneyHint(item.amountValue);
+        var modeLabel = item.amountMode === 'premium' ? '年交保费(元)' : '基本保额(元)';
+        var ruleNote = item.matchedRuleName
+          ? '<div class="ws-ai-org-item-rule">策略命中：' + esc(item.matchedRuleName) + (item.reason ? ' · ' + esc(item.reason) : '') + '</div>'
+          : (item.reason ? '<div class="ws-ai-org-item-rule">' + esc(item.reason) + '</div>' : '');
+
+        return [
+          '<div class="ws-ai-org-item" data-org-idx="' + idx + '">',
+            '<div class="ws-ai-org-item-grid">',
+              '<label class="ws-ai-org-field ws-ai-org-field-product">',
+                '<span>产品名称 / 关键词</span>',
+                '<input type="text" data-org-item="productName" data-idx="' + idx + '" value="' + esc(item.productName || (item.matchKeywords && item.matchKeywords[0]) || '') + '" placeholder="如：友如意重疾、利享年年">',
+              '</label>',
+              '<label class="ws-ai-org-field">',
+                '<span>险种</span>',
+                '<select data-org-item="category" data-idx="' + idx + '">' + catOpts + '</select>',
+              '</label>',
+              '<label class="ws-ai-org-field">',
+                '<span>保费/保额模式</span>',
+                '<select data-org-item="amountMode" data-idx="' + idx + '">',
+                  '<option value="coverage"' + (item.amountMode !== 'premium' ? ' selected' : '') + '>按保额</option>',
+                  '<option value="premium"' + (item.amountMode === 'premium' ? ' selected' : '') + '>按年交保费</option>',
+                '</select>',
+              '</label>',
+              '<label class="ws-ai-org-field">',
+                '<span>' + esc(modeLabel) + (moneyHint ? ' <em class="ws-ai-org-hint" data-org-hint="' + idx + '">' + esc(moneyHint) + '</em>' : ' <em class="ws-ai-org-hint" data-org-hint="' + idx + '"></em>') + '</span>',
+                '<input type="number" min="0" step="1000" data-org-item="amountValue" data-idx="' + idx + '" value="' + esc(item.amountValue || '') + '" placeholder="请输入金额">',
+              '</label>',
+              '<label class="ws-ai-org-field">',
+                '<span>交费期</span>',
+                '<select data-org-item="paymentPeriod" data-idx="' + idx + '">' + payOpts + '</select>',
+              '</label>',
+              '<div class="ws-ai-org-item-del-wrap">',
+                '<button type="button" class="ws-ai-org-del-btn" data-org-remove="' + idx + '" title="删除此产品"' + (workingPlan.items.length <= 1 ? ' disabled' : '') + '>删除</button>',
+              '</div>',
+            '</div>',
+            ruleNote,
+          '</div>'
+        ].join('');
+      }).join('');
+
+      panel.innerHTML = [
+        '<div class="ws-ai-org-head">',
+          '<div class="ws-ai-org-head-left">',
+            '<strong>📋 需求整理结果（可直接修改）</strong>',
+            '<span class="ws-ai-org-engine">' + esc(engineLabel) + '</span>',
+          '</div>',
+          '<button type="button" id="wsAiOrgCloseBtn" class="ws-ai-org-close" title="收起">收起 ▲</button>',
+        '</div>',
+        '<div class="ws-ai-org-strategy">',
+          '<div class="ws-ai-org-strategy-info">',
+            '<span class="ws-ai-org-strat-badge">' + esc(strat.sourceLabel) + '</span>',
+            '<b>当前挂载策略：</b>',
+            '<span class="ws-ai-org-strat-name">' + esc(strat.name) + '</span>',
+            rulesTagHtml,
+          '</div>',
+          '<button type="button" id="wsAiOrgStratBtn" class="ws-ai-link-btn">切换策略 / 策略大厅 ›</button>',
+        '</div>',
+        '<div class="ws-ai-org-section">',
+          '<div class="ws-ai-org-section-title">客户关键信息</div>',
+          '<div class="ws-ai-org-cust-grid">',
+            '<label class="ws-ai-org-field">',
+              '<span>投保关系</span>',
+              '<select data-org-cust="relation">' + relOptsHtml + '</select>',
+            '</label>',
+            '<label class="ws-ai-org-field">',
+              '<span>' + (rel === 'self' ? '性别' : '被保人性别') + '</span>',
+              '<select data-org-cust="insGender">',
+                '<option value="M"' + (ins.gender !== 'F' ? ' selected' : '') + '>男</option>' +
+                '<option value="F"' + (ins.gender === 'F' ? ' selected' : '') + '>女</option>' +
+              '</select>',
+            '</label>',
+            '<label class="ws-ai-org-field">',
+              '<span>' + (rel === 'self' ? '年龄' : '被保人年龄') + '</span>',
+              '<input type="number" min="0" max="105" data-org-cust="insAge" value="' + esc(ins.age !== undefined ? ins.age : 35) + '">',
+            '</label>',
+            appFieldsHtml,
+            '<label class="ws-ai-org-field">',
+              '<span>社保</span>',
+              '<select data-org-cust="hasSocialSecurity">',
+                '<option value="1"' + (ins.hasSocialSecurity !== false ? ' selected' : '') + '>有社保</option>' +
+                '<option value="0"' + (ins.hasSocialSecurity === false ? ' selected' : '') + '>无社保</option>' +
+              '</select>',
+            '</label>',
+            '<label class="ws-ai-org-field">',
+              '<span>年交预算(元)</span>',
+              '<input type="number" min="0" step="1000" data-org-cust="annualBudget" value="' + esc(cust.annualBudget || '') + '" placeholder="选填">',
+            '</label>',
+          '</div>',
+        '</div>',
+        '<div class="ws-ai-org-section">',
+          '<div class="ws-ai-org-section-head">',
+            '<span class="ws-ai-org-section-title">产品与保费 / 保额</span>',
+            '<button type="button" id="wsAiOrgAddItemBtn" class="ws-ai-org-add-btn">+ 添加产品</button>',
+          '</div>',
+          '<div class="ws-ai-org-items">' + itemsHtml + '</div>',
+        '</div>',
+        '<div class="ws-ai-org-foot">',
+          '<div class="ws-ai-org-foot-left">',
+            '<button type="button" id="wsAiOrgReparseBtn" class="ws-ai-history-btn">重新提取</button>',
+            '<span class="ws-ai-org-tip">确认或修改后点击创建，将直接带入投保流程</span>',
+          '</div>',
+          '<button type="button" id="wsAiOrganizeCreateBtn" class="ws-ai-analyze-btn">✨ 创建并进入投保流程</button>',
+        '</div>'
+      ].join('');
+
+      var closeBtn = panel.querySelector('#wsAiOrgCloseBtn');
+      if (closeBtn) closeBtn.onclick = closeOrganizePanel;
+
+      var stratBtn = panel.querySelector('#wsAiOrgStratBtn');
+      if (stratBtn) stratBtn.onclick = openStrategyHall;
+
+      var reparseBtn = panel.querySelector('#wsAiOrgReparseBtn');
+      if (reparseBtn) reparseBtn.onclick = handleOrganizeClick;
+
+      var addItemBtn = panel.querySelector('#wsAiOrgAddItemBtn');
+      if (addItemBtn) {
+        addItemBtn.onclick = function () {
+          workingPlan.items.push({
+            uid: 'item_' + workingPlan.items.length + '_' + Date.now(),
+            enabled: true,
+            status: 'pending',
+            productId: '',
+            productCode: '',
+            productName: '',
+            category: 'medical',
+            matchKeywords: [],
+            planTier: '',
+            amountMode: 'coverage',
+            amountValue: 0,
+            estimatedAnnualPremium: 0,
+            paymentPeriod: '20年',
+            coveragePeriod: '终身',
+            payoutAge: null,
+            riders: [],
+            availableRiders: [],
+            calcRuleNote: '',
+            reason: '',
+            matchedRuleName: ''
+          });
+          renderPanel();
+        };
+      }
+
+      var createBtn = panel.querySelector('#wsAiOrganizeCreateBtn');
+      if (createBtn) {
+        createBtn.onclick = function () {
+          syncRelationFields();
+          workingPlan.customer.applicant.age = Number(workingPlan.customer.applicant.age || 35);
+          workingPlan.customer.insured.age = Number(workingPlan.customer.insured.age || 0);
+          var appOcc = resolveOccLocal(workingPlan.customer.applicant.age, workingPlan.customer.applicant.occupationName || workingPlan.rawInput, workingPlan.customer.applicant.occupationType);
+          workingPlan.customer.applicant.occupationCode = appOcc.code;
+          workingPlan.customer.applicant.occupationName = appOcc.name;
+          workingPlan.customer.applicant.occupationType = appOcc.type;
+          var insOcc = workingPlan.customer.relation === 'self'
+            ? appOcc
+            : resolveOccLocal(workingPlan.customer.insured.age, workingPlan.customer.insured.occupationName || workingPlan.rawInput, workingPlan.customer.insured.occupationType);
+          workingPlan.customer.insured.occupationCode = insOcc.code;
+          workingPlan.customer.insured.occupationName = insOcc.name;
+          workingPlan.customer.insured.occupationType = insOcc.type;
+
+          workingPlan.items = workingPlan.items.map(function (it) {
+            var nextName = String(it.productName || '').trim();
+            var nextAmount = Number(it.amountValue || 0);
+            var copy = JSON.parse(JSON.stringify(it));
+            copy.enabled = true;
+            copy.productName = nextName;
+            if (nextName) {
+              if (!Array.isArray(copy.matchKeywords)) copy.matchKeywords = [];
+              if (copy.matchKeywords.indexOf(nextName) === -1) copy.matchKeywords.unshift(nextName);
+            }
+            copy.amountMode = copy.amountMode === 'premium' ? 'premium' : 'coverage';
+            copy.amountValue = Number.isFinite(nextAmount) && nextAmount > 0 ? nextAmount : 0;
+            if (copy.amountMode === 'premium') {
+              copy.estimatedAnnualPremium = copy.amountValue;
+            }
+            return copy;
+          }).filter(function (it) {
+            return Boolean(it.productName || it.productCode || it.category);
+          });
+
+          launchSmartCreation(workingPlan, uiState.organizeMeta, { navigate: true });
+        };
+      }
+
+      if (typeof panel.querySelectorAll === 'function') {
+        panel.querySelectorAll('[data-org-cust]').forEach(function (el) {
+          var key = el.getAttribute('data-org-cust');
+          var ev = el.tagName === 'SELECT' ? 'change' : 'input';
+          el.addEventListener(ev, function () {
+            if (key === 'relation') {
+              workingPlan.customer.relation = el.value || 'self';
+              syncRelationFields();
+              renderPanel();
+              return;
+            }
+            if (key === 'insGender') {
+              workingPlan.customer.insured.gender = el.value === 'F' ? 'F' : 'M';
+              syncRelationFields();
+            } else if (key === 'insAge') {
+              workingPlan.customer.insured.age = Number(el.value || 0);
+              syncRelationFields();
+            } else if (key === 'appGender') {
+              workingPlan.customer.applicant.gender = el.value === 'F' ? 'F' : 'M';
+            } else if (key === 'appAge') {
+              workingPlan.customer.applicant.age = Number(el.value || 0);
+            } else if (key === 'hasSocialSecurity') {
+              workingPlan.customer.insured.hasSocialSecurity = el.value === '1';
+            } else if (key === 'annualBudget') {
+              workingPlan.customer.annualBudget = Number(el.value || 0);
+            }
+          });
+        });
+
+        panel.querySelectorAll('[data-org-item]').forEach(function (el) {
+          var field = el.getAttribute('data-org-item');
+          var idx = Number(el.getAttribute('data-idx'));
+          var ev = el.tagName === 'SELECT' ? 'change' : 'input';
+          el.addEventListener(ev, function () {
+            var item = workingPlan.items[idx];
+            if (!item) return;
+            if (field === 'productName') {
+              item.productName = el.value;
+            } else if (field === 'category') {
+              item.category = el.value;
+            } else if (field === 'amountMode') {
+              item.amountMode = el.value === 'premium' ? 'premium' : 'coverage';
+              renderPanel();
+            } else if (field === 'amountValue') {
+              item.amountValue = Number(el.value || 0);
+              var hintEl = panel.querySelector ? panel.querySelector('[data-org-hint="' + idx + '"]') : null;
+              if (hintEl) hintEl.textContent = formatMoneyHint(item.amountValue);
+            } else if (field === 'paymentPeriod') {
+              item.paymentPeriod = el.value;
+            }
+          });
+        });
+
+        panel.querySelectorAll('[data-org-remove]').forEach(function (btn) {
+          btn.onclick = function () {
+            if (workingPlan.items.length <= 1) return;
+            var idx = Number(btn.getAttribute('data-org-remove'));
+            workingPlan.items.splice(idx, 1);
+            renderPanel();
+          };
+        });
+      }
+    }
+
+    renderPanel();
+    return panel;
+  }
+
+  function handleOrganizeClick() {
+    if (uiState.organizing || uiState.analyzing || uiState.optimizing) return;
+
+    var ta = typeof document !== 'undefined' ? document.getElementById('wsAiHomeInput') : null;
+    var text = ta ? String(ta.value || '').trim() : String(uiState.inputText || '').trim();
+    uiState.inputText = text;
+    if (!text) {
+      toast('请先输入客户需求描述，再点击「需求整理」', 'info');
+      if (ta && typeof ta.focus === 'function') ta.focus();
+      return;
+    }
+
+    if (uiState.config && uiState.config.allowed === false) {
+      toast(uiState.config.denyReason || '当前账号暂无 AI 配单权限，请先开通会员', 'info');
+      var ac = getAccountCenter();
+      if (ac && typeof ac.open === 'function') ac.open('subscription');
+      return;
+    }
+
+    var client = getAiClient();
+    if (!client) {
+      toast('AI 客户端尚未就绪，请刷新重试', 'error');
+      return;
+    }
+
+    uiState.organizing = true;
+    syncAnalyzeButtonUi();
+
+    var analyzeFn = typeof client.analyzeCustomerText === 'function'
+      ? client.analyzeCustomerText(text)
+      : Promise.resolve().then(function () { return client.parseCustomerTextLocally(text); });
+
+    return analyzeFn.then(function (resp) {
+      uiState.organizing = false;
+      syncAnalyzeButtonUi();
+      if (resp && resp.quota && uiState.config) {
+        uiState.config.remainingToday = resp.quota.remainingToday;
+        uiState.config.usedToday = resp.quota.usedToday;
+        updateHomeQuotaBadge();
+      }
+      var editablePlan = buildEditablePlanFromAnalysis(resp && resp.result, text);
+      var inputMeta = {
+        rawText: (resp && resp.rawText) || text,
+        sanitizedText: (resp && resp.sanitizedText) || '',
+        maskedCount: (resp && resp.maskedCount) || 0
+      };
+      openOrganizePanel(editablePlan, inputMeta);
+    }).catch(function (err) {
+      uiState.organizing = false;
+      syncAnalyzeButtonUi();
+      if (err && err.status === 403) {
+        toast(err.message || '请开通会员后使用', 'info');
+        var ac = getAccountCenter();
+        if (ac && typeof ac.open === 'function') ac.open('subscription');
+        return;
+      }
+      if (typeof client.parseCustomerTextLocally === 'function') {
+        try {
+          var fallback = client.parseCustomerTextLocally(text);
+          var fallbackPlan = buildEditablePlanFromAnalysis(fallback && fallback.result, text);
+          openOrganizePanel(fallbackPlan, { rawText: text, sanitizedText: '', maskedCount: 0 });
+          toast('云端分析暂不可用，已使用本地规则提取关键字段', 'info');
+          return;
+        } catch (e2) {}
+      }
+      toast((err && err.message) || '需求整理失败，请稍后重试', 'error');
+    });
+  }
+
   function closeOptimizePopover() {
     if (uiState.optimizeOutsideHandler && typeof document !== 'undefined' && document.removeEventListener) {
       document.removeEventListener('click', uiState.optimizeOutsideHandler, false);
@@ -1157,13 +1656,19 @@
   function syncAnalyzeButtonUi() {
     if (typeof document === 'undefined') return;
     var btn = document.getElementById('wsAiAnalyzeBtn');
+    var orgBtn = document.getElementById('wsAiOrganizeBtn');
     var prevBtn = document.getElementById('wsAiPreviewBtn');
+    var busy = Boolean(uiState.analyzing || uiState.optimizing || uiState.organizing);
     if (btn) {
-      btn.disabled = Boolean(uiState.analyzing || uiState.optimizing);
+      btn.disabled = busy;
       btn.textContent = uiState.analyzing ? 'AI 正在解析...' : '✨ 智能创建';
     }
+    if (orgBtn) {
+      orgBtn.disabled = busy;
+      orgBtn.textContent = uiState.organizing ? 'AI 正在整理...' : '需求整理';
+    }
     if (prevBtn) {
-      prevBtn.disabled = Boolean(uiState.analyzing || uiState.optimizing);
+      prevBtn.disabled = busy;
       prevBtn.textContent = uiState.optimizing ? 'AI 正在优化...' : '需求优化';
     }
   }
@@ -1378,16 +1883,14 @@
     var sampleChips = SAMPLES.map(function (s, idx) {
       return '<button type="button" class="ws-ai-sample-chip" data-sample-idx="' + idx + '">' + esc(s.label) + '</button>';
     }).join('');
-    var client = getAiClient();
-    var activeStrat = (client && typeof client.getActiveStrategy === 'function') ? client.getActiveStrategy() : null;
-    var stratName = (activeStrat && activeStrat.name) ? activeStrat.name : '个人养老金利享年年20年65-85';
+    var stratInfo = getStrategySummary();
 
     card.innerHTML = [
       '<div class="ws-ai-card-head">',
         '<div class="ws-ai-card-title-wrap">',
           '<div>',
             '<h3>AI 智能创建助手</h3>',
-            '<p>输入投保人/被保人信息、保费/保额与产品需求，点击智能创建即自动填表 · 当前策略：' + esc(stratName) + '</p>',
+            '<p>输入客户需求后，可点击「需求整理」提取关键字段核对修改，或直接点击「智能创建」进入投保流程</p>',
           '</div>',
         '</div>',
         '<div class="ws-ai-card-badges">',
@@ -1397,12 +1900,21 @@
           '<button type="button" id="wsAiHistoryBtn" class="ws-ai-history-btn">最近方案</button>',
         '</div>',
       '</div>',
+      '<div class="ws-ai-active-strat-bar" id="wsAiActiveStratBar">',
+        '<div class="ws-ai-active-strat-left">',
+          '<span class="ws-ai-org-strat-badge">' + esc(stratInfo.sourceLabel) + '</span>',
+          '<span class="ws-ai-active-strat-text">当前挂载策略：<strong>' + esc(stratInfo.name) + '</strong></span>',
+          (stratInfo.ruleCount > 0 ? '<span class="ws-ai-org-rule-chip">' + stratInfo.ruleCount + ' 条规则</span>' : ''),
+        '</div>',
+        '<button type="button" id="wsAiSwitchStratBtn" class="ws-ai-link-btn">切换策略 ›</button>',
+      '</div>',
       '<div class="ws-ai-input-wrap">',
         '<textarea id="wsAiHomeInput" rows="2" placeholder="例如：35岁妈妈给4岁儿子投保，有社保，年预算3万，想配友如意重疾50万加恶性肿瘤多次赔，20年交...">' + esc(uiState.inputText) + '</textarea>',
       '</div>',
       '<div class="ws-ai-card-foot">',
         '<div class="ws-ai-samples">' + sampleChips + '</div>',
         '<div class="ws-ai-actions">',
+          '<button type="button" id="wsAiOrganizeBtn" class="ws-ai-organize-btn">需求整理</button>',
           '<button type="button" id="wsAiPreviewBtn" class="ws-ai-history-btn">需求优化</button>',
           '<button type="button" id="wsAiAnalyzeBtn" class="ws-ai-analyze-btn">✨ 智能创建</button>',
         '</div>',
@@ -1439,22 +1951,16 @@
 
     var analyzeBtn = card.querySelector('#wsAiAnalyzeBtn');
     if (analyzeBtn) analyzeBtn.addEventListener('click', function () { handleAnalyzeClick('create'); });
+    var organizeBtn = card.querySelector('#wsAiOrganizeBtn');
+    if (organizeBtn) organizeBtn.addEventListener('click', handleOrganizeClick);
     var previewBtn = card.querySelector('#wsAiPreviewBtn');
     if (previewBtn) previewBtn.addEventListener('click', handleOptimizeClick);
     var historyBtn = card.querySelector('#wsAiHistoryBtn');
     if (historyBtn) historyBtn.addEventListener('click', openHistoryPopover);
+    var switchStratBtn = card.querySelector('#wsAiSwitchStratBtn');
+    if (switchStratBtn) switchStratBtn.addEventListener('click', openStrategyHall);
     var stratHallBtn = card.querySelector('#wsAiStrategyHallBtn');
-    if (stratHallBtn) {
-      stratHallBtn.addEventListener('click', function () {
-        var url = 'https://wonder-sis.defu.wang/strategies';
-        if (typeof window !== 'undefined' && typeof window.open === 'function') {
-          window.open(url, '_blank', 'noopener,noreferrer');
-        } else {
-          var ac = getAccountCenter();
-          if (ac && typeof ac.open === 'function') ac.open('strategy');
-        }
-      });
-    }
+    if (stratHallBtn) stratHallBtn.addEventListener('click', openStrategyHall);
 
     updateHomeQuotaBadge();
     return true;
@@ -2022,6 +2528,7 @@
   function destroy() {
     closePlanEditor();
     closeOptimizePopover();
+    closeOrganizePanel();
     closeRecordsModal();
     dismissBubbleTip();
     if (uiState.observer) {
@@ -2047,6 +2554,9 @@
     closePlanEditor: closePlanEditor,
     openOptimizePopover: openOptimizePopover,
     closeOptimizePopover: closeOptimizePopover,
+    openOrganizePanel: openOrganizePanel,
+    closeOrganizePanel: closeOrganizePanel,
+    handleOrganizeClick: handleOrganizeClick,
     handleOptimizeClick: handleOptimizeClick,
     openRecordsModal: openRecordsModal,
     closeRecordsModal: closeRecordsModal,

@@ -1149,3 +1149,157 @@ test('voice input remains removed while AiAdvisor is restored and enabled by def
   assert.ok(mainSrc.includes('settings.aiAdvisor !== false'), 'main.js must respect aiAdvisor setting');
   assert.equal(popupHtml.includes('style="display:none;"'), false, 'AI advisor toggle must be visible in popup.html');
 });
+
+test('AiAdvisor home card renders 需求整理 button, active strategy bar, and inline editable organize panel', () => {
+  const elementsById = {};
+  const listenersByKey = {};
+
+  function makeEl(id) {
+    return {
+      id: id || '',
+      className: '',
+      innerHTML: '',
+      value: '',
+      disabled: false,
+      textContent: '',
+      children: [],
+      parentNode: null,
+      _handlers: {},
+      appendChild(child) {
+        child.parentNode = this;
+        this.children.push(child);
+        if (child.id) elementsById[child.id] = child;
+      },
+      removeChild(child) {
+        this.children = this.children.filter((x) => x !== child);
+        if (child.id && elementsById[child.id] === child) delete elementsById[child.id];
+        child.parentNode = null;
+      },
+      addEventListener(type, fn) {
+        this._handlers[type] = fn;
+      },
+      querySelector(sel) {
+        if (sel === '#wsAiOrgCreateBtn' || sel === '#wsAiOrganizeCreateBtn') {
+          if (!elementsById.wsAiOrganizeCreateBtn) {
+            elementsById.wsAiOrganizeCreateBtn = makeEl('wsAiOrganizeCreateBtn');
+          }
+          return elementsById.wsAiOrganizeCreateBtn;
+        }
+        if (sel === '#wsAiOrgCloseBtn') {
+          if (!elementsById.wsAiOrgCloseBtn) elementsById.wsAiOrgCloseBtn = makeEl('wsAiOrgCloseBtn');
+          return elementsById.wsAiOrgCloseBtn;
+        }
+        return null;
+      },
+      querySelectorAll(sel) {
+        if (sel === '[data-org-cust]') {
+          return [
+            {
+              tagName: 'SELECT',
+              value: 'F',
+              getAttribute: () => 'insGender',
+              addEventListener: (ev, fn) => { listenersByKey.insGender = { ev, fn }; }
+            },
+            {
+              tagName: 'INPUT',
+              value: '40',
+              getAttribute: () => 'insAge',
+              addEventListener: (ev, fn) => { listenersByKey.insAge = { ev, fn }; }
+            }
+          ];
+        }
+        if (sel === '[data-org-item]') {
+          return [
+            {
+              tagName: 'INPUT',
+              value: '友如意星享版',
+              getAttribute: (k) => (k === 'data-org-item' ? 'productName' : '0'),
+              addEventListener: (ev, fn) => { listenersByKey.productName = { ev, fn }; }
+            },
+            {
+              tagName: 'SELECT',
+              value: 'premium',
+              getAttribute: (k) => (k === 'data-org-item' ? 'amountMode' : '0'),
+              addEventListener: (ev, fn) => { listenersByKey.amountMode = { ev, fn }; }
+            },
+            {
+              tagName: 'INPUT',
+              value: '18000',
+              getAttribute: (k) => (k === 'data-org-item' ? 'amountValue' : '0'),
+              addEventListener: (ev, fn) => { listenersByKey.amountValue = { ev, fn }; }
+            }
+          ];
+        }
+        return [];
+      }
+    };
+  }
+
+  const cardEl = makeEl('wsHomeAiCard');
+  elementsById.wsHomeAiCard = cardEl;
+
+  let savedPlan = null;
+  const mockAiClient = {
+    getActiveStrategy: () => ({
+      id: 'strat_test',
+      name: '家庭保障黄金策略',
+      source: 'custom',
+      description: '优先重疾与医疗',
+      rules: [{ id: 'r1', name: '重疾优先' }]
+    }),
+    saveAutofillPlan: (p) => { savedPlan = p; return p; },
+    createIterationRecord: () => null
+  };
+
+  const origDoc = globalThis.document;
+  const origWin = globalThis.window;
+  const origWS = globalThis.WonderSIS;
+  try {
+    globalThis.WonderSIS = { AiClient: mockAiClient };
+    globalThis.window = { location: { pathname: '/NewSIS/SIS/web/home/home.html', href: '' } };
+    globalThis.document = {
+      body: makeEl('body'),
+      getElementById: (id) => elementsById[id] || null,
+      createElement: () => makeEl('')
+    };
+
+    const parsed = AiClient.parseCustomerTextLocally('35岁男，有社保，年预算3万，想配友如意重疾50万，20年交');
+    const plan = AiAdvisor._buildEditablePlanFromAnalysis(parsed.result, '35岁男，有社保，年预算3万，想配友如意重疾50万，20年交');
+    const panel = AiAdvisor.openOrganizePanel(plan, { rawText: plan.rawInput });
+
+    assert.ok(panel, 'organize panel must be mounted inside home card');
+    assert.ok(panel.innerHTML.includes('当前挂载策略：'), 'panel must display active strategy');
+    assert.ok(panel.innerHTML.includes('家庭保障黄金策略'), 'panel must show active strategy name');
+    assert.ok(panel.innerHTML.includes('需求整理结果（可直接修改）'), 'panel must show editable heading');
+    assert.ok(panel.innerHTML.includes('data-org-cust="insGender"'), 'panel must contain gender field');
+    assert.ok(panel.innerHTML.includes('data-org-cust="insAge"'), 'panel must contain age field');
+    assert.ok(panel.innerHTML.includes('data-org-item="productName"'), 'panel must contain product name field');
+    assert.ok(panel.innerHTML.includes('data-org-item="amountMode"'), 'panel must contain premium/coverage mode field');
+    assert.ok(panel.innerHTML.includes('data-org-item="amountValue"'), 'panel must contain amount field');
+    assert.ok(panel.innerHTML.includes('wsAiOrganizeCreateBtn'), 'panel must contain create button');
+
+    // Simulate user editing fields and clicking Create
+    listenersByKey.insGender.fn();
+    listenersByKey.insAge.fn();
+    listenersByKey.productName.fn();
+    listenersByKey.amountMode.fn();
+    listenersByKey.amountValue.fn();
+    elementsById.wsAiOrganizeCreateBtn.onclick();
+
+    assert.ok(savedPlan, 'clicking create must launch smart creation and save autofill plan');
+    assert.equal(savedPlan.customer.insured.gender, 'F', 'edited gender must be persisted');
+    assert.equal(savedPlan.customer.insured.age, 40, 'edited age must be persisted');
+    assert.equal(savedPlan.items[0].productName, '友如意星享版', 'edited product name must be persisted');
+    assert.equal(savedPlan.items[0].amountMode, 'premium', 'edited amountMode must be persisted');
+    assert.equal(savedPlan.items[0].amountValue, 18000, 'edited amountValue must be persisted');
+    assert.ok(globalThis.window.location.href.includes('createRecommendationIndex.html'), 'must navigate to step 1 proposal flow');
+
+    const advisorSrc = fs.readFileSync(path.join(ROOT, 'src/features/ai-advisor.js'), 'utf8');
+    assert.ok(advisorSrc.includes('id="wsAiOrganizeBtn"'), 'home card must render 需求整理 button');
+    assert.ok(advisorSrc.includes('id="wsAiActiveStratBar"'), 'home card must display active strategy bar');
+  } finally {
+    globalThis.document = origDoc;
+    globalThis.window = origWin;
+    globalThis.WonderSIS = origWS;
+  }
+});
