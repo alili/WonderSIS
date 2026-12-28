@@ -528,8 +528,230 @@
     }
   }
 
+  var FORMULA_POPOVER_ID = 'wsMetricFormulaPopover';
+  var METRIC_FORMULA_INFO = {
+    irr: {
+      title: 'IRR（内部收益率）',
+      formula: '∑ [ CFₜ / (1 + r)ᵗ ] = 0',
+      notes: [
+        'CFₜ 为第 t 年现金流：交费为负，领取年金及末期现金价值为正',
+        '默认期初交费（t = 年度 - 1），切换期末交费时 t = 年度',
+        '计入年金流时末期现价 = 生存总利益 - 累计领取年金（避免重复计算）',
+        '计算结果为负值时，表内统一显示为 -'
+      ]
+    },
+    simpleRate: {
+      title: '折合单利（资金加权等价单利）',
+      formula: '净收益 ÷ ∑(第 i 年保费 × 持有年数ᵢ)',
+      notes: [
+        '净收益 = 生存总利益 - 累计保费',
+        '持有年数ᵢ = 目标年度 - 交费年度 + (期初 1 / 期末 0)',
+        '未拆分逐年保费时，按 累计保费 × 目标年度 兜底估算',
+        '计算结果为负值时，表内统一显示为 -'
+      ]
+    }
+  };
+  var formulaPopoverAnchor = null;
+  var formulaPopoverPinned = false;
+  var formulaHideTimer = null;
+  var formulaListenersBound = false;
+
+  function clearFormulaHideTimer() {
+    if (formulaHideTimer) {
+      clearTimeout(formulaHideTimer);
+      formulaHideTimer = null;
+    }
+  }
+
+  function hideFormulaPopover() {
+    clearFormulaHideTimer();
+    formulaPopoverAnchor = null;
+    formulaPopoverPinned = false;
+    if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
+    var pop = document.getElementById(FORMULA_POPOVER_ID);
+    if (pop && pop.parentNode) pop.parentNode.removeChild(pop);
+  }
+
+  function positionFormulaPopover(pop, anchorEl) {
+    if (!pop || !anchorEl || typeof anchorEl.getBoundingClientRect !== 'function' || typeof window === 'undefined') return;
+    var rect = anchorEl.getBoundingClientRect();
+    var vw = window.innerWidth || 1280;
+    var vh = window.innerHeight || 720;
+    var popRect = typeof pop.getBoundingClientRect === 'function' ? pop.getBoundingClientRect() : { width: 310, height: 150 };
+    var pw = popRect.width || 310;
+    var ph = popRect.height || 150;
+    var gap = 8;
+
+    var left = rect.left + rect.width / 2 - pw / 2;
+    left = Math.max(12, Math.min(vw - pw - 12, left));
+
+    var placeBelow = rect.top < ph + gap + 12;
+    var top = placeBelow ? (rect.bottom + gap) : (rect.top - ph - gap);
+    if (top + ph > vh - 12) top = Math.max(12, vh - ph - 12);
+    if (top < 12) top = Math.min(vh - ph - 12, rect.bottom + gap);
+
+    pop.classList.toggle('is-below', placeBelow);
+    pop.style.left = Math.round(left) + 'px';
+    pop.style.top = Math.round(top) + 'px';
+  }
+
+  function showFormulaPopover(anchorEl, metricKey, options) {
+    if (typeof document === 'undefined' || !document.body || !anchorEl) return;
+    var info = METRIC_FORMULA_INFO[metricKey];
+    if (!info) return;
+    var opts = options || {};
+
+    clearFormulaHideTimer();
+    var pop = typeof document.getElementById === 'function' ? document.getElementById(FORMULA_POPOVER_ID) : null;
+    if (!pop) {
+      pop = createEl('div', {
+        id: FORMULA_POPOVER_ID,
+        className: 'ws-formula-popover',
+        role: 'tooltip'
+      });
+      pop.id = FORMULA_POPOVER_ID;
+      document.body.appendChild(pop);
+    }
+
+    var notesHtml = info.notes.map(function (line) {
+      return '<li>' + line + '</li>';
+    }).join('');
+    pop.innerHTML = [
+      '<div class="ws-formula-popover-head">',
+        '<span class="ws-formula-popover-title">' + info.title + '</span>',
+        '<button type="button" class="ws-formula-popover-close" aria-label="关闭">×</button>',
+      '</div>',
+      '<div class="ws-formula-popover-eq">' + info.formula + '</div>',
+      '<ul class="ws-formula-popover-notes">' + notesHtml + '</ul>'
+    ].join('');
+
+    var closeBtn = pop.querySelector ? pop.querySelector('.ws-formula-popover-close') : null;
+    if (closeBtn) {
+      closeBtn.onclick = function (e) {
+        if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+        hideFormulaPopover();
+      };
+    }
+
+    formulaPopoverAnchor = anchorEl;
+    formulaPopoverPinned = Boolean(opts.pinned);
+    positionFormulaPopover(pop, anchorEl);
+  }
+
+  function scheduleHideFormulaPopover() {
+    clearFormulaHideTimer();
+    formulaHideTimer = setTimeout(function () {
+      if (!formulaPopoverPinned) hideFormulaPopover();
+    }, 120);
+  }
+
+  function findMetricHeaderTarget(target) {
+    if (!target || typeof target.closest !== 'function') return null;
+    return target.closest('th.ws-injected-col[data-ws-metric]');
+  }
+
+  function bindFormulaPopoverEvents() {
+    if (formulaListenersBound || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
+    formulaListenersBound = true;
+
+    var hasPointerEvents = typeof window !== 'undefined' && 'PointerEvent' in window;
+    if (hasPointerEvents) {
+      document.addEventListener('pointerover', function (e) {
+        if (e && e.pointerType && e.pointerType !== 'mouse') return;
+        var th = findMetricHeaderTarget(e && e.target);
+        if (!th) return;
+        if (formulaPopoverPinned && formulaPopoverAnchor && formulaPopoverAnchor !== th) return;
+        showFormulaPopover(th, th.dataset.wsMetric, { pinned: formulaPopoverPinned && formulaPopoverAnchor === th });
+      }, true);
+      document.addEventListener('pointerout', function (e) {
+        if (e && e.pointerType && e.pointerType !== 'mouse') return;
+        if (formulaPopoverPinned) return;
+        var th = findMetricHeaderTarget(e && e.target);
+        if (!th) return;
+        var related = e && e.relatedTarget;
+        var pop = document.getElementById(FORMULA_POPOVER_ID);
+        if (related && ((pop && pop.contains && pop.contains(related)) || (th.contains && th.contains(related)))) return;
+        scheduleHideFormulaPopover();
+      }, true);
+    } else {
+      document.addEventListener('mouseover', function (e) {
+        var th = findMetricHeaderTarget(e && e.target);
+        if (!th) return;
+        if (formulaPopoverPinned && formulaPopoverAnchor && formulaPopoverAnchor !== th) return;
+        showFormulaPopover(th, th.dataset.wsMetric, { pinned: formulaPopoverPinned && formulaPopoverAnchor === th });
+      }, true);
+      document.addEventListener('mouseout', function (e) {
+        if (formulaPopoverPinned) return;
+        var th = findMetricHeaderTarget(e && e.target);
+        if (!th) return;
+        scheduleHideFormulaPopover();
+      }, true);
+    }
+
+    document.addEventListener('click', function (e) {
+      var target = e && e.target;
+      var pop = document.getElementById(FORMULA_POPOVER_ID);
+      if (pop && pop.contains && pop.contains(target)) return;
+      var th = findMetricHeaderTarget(target);
+      if (th) {
+        if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+        if (formulaPopoverPinned && formulaPopoverAnchor === th) {
+          hideFormulaPopover();
+        } else {
+          showFormulaPopover(th, th.dataset.wsMetric, { pinned: true });
+        }
+        return;
+      }
+      if (formulaPopoverAnchor) hideFormulaPopover();
+    }, true);
+
+    document.addEventListener('keydown', function (e) {
+      if (e && e.key === 'Escape' && formulaPopoverAnchor) {
+        hideFormulaPopover();
+      } else if (e && (e.key === 'Enter' || e.key === ' ')) {
+        var th = findMetricHeaderTarget(e.target);
+        if (th) {
+          e.preventDefault();
+          if (formulaPopoverPinned && formulaPopoverAnchor === th) {
+            hideFormulaPopover();
+          } else {
+            showFormulaPopover(th, th.dataset.wsMetric, { pinned: true });
+          }
+        }
+      }
+    }, true);
+
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      var reposition = function () {
+        if (!formulaPopoverAnchor) return;
+        var pop = document.getElementById(FORMULA_POPOVER_ID);
+        if (!pop || (document.body && typeof document.body.contains === 'function' && !document.body.contains(formulaPopoverAnchor))) {
+          hideFormulaPopover();
+          return;
+        }
+        positionFormulaPopover(pop, formulaPopoverAnchor);
+      };
+      window.addEventListener('scroll', reposition, true);
+      window.addEventListener('resize', reposition);
+    }
+  }
+
+  function createInjectedMetricHeader(c, scenario) {
+    var th = createEl('th', {
+      className: 'ws-injected-col ws-metric-th',
+      textContent: c.label,
+      tabindex: '0',
+      role: 'button',
+      'aria-label': c.label + '（悬停或点击查看计算公式）'
+    });
+    th.dataset.wsScenario = scenario;
+    th.dataset.wsMetric = c.field;
+    return th;
+  }
+
   function clearInjectedCols(tableEl) {
     if (!tableEl) return;
+    hideFormulaPopover();
     var injected = tableEl.querySelectorAll('.ws-injected-col');
     injected.forEach(function (el) {
       if (el.parentNode) el.parentNode.removeChild(el);
@@ -646,11 +868,7 @@
           var leafTargetRow = hRows[hRows.length - 1];
           colGroups.forEach(function (group) {
             group.cols.forEach(function (c) {
-              var th = createEl('th', {
-                className: 'ws-injected-col',
-                textContent: c.label
-              });
-              th.dataset.wsScenario = group.scenario;
+              var th = createInjectedMetricHeader(c, group.scenario);
               leafTargetRow.appendChild(th);
             });
           });
@@ -662,12 +880,8 @@
               var leafRs = Math.max(1, parseInt(anchorTh.rowSpan || anchorTh.getAttribute('rowspan') || 1, 10) || 1);
               var refTh = anchorTh;
               group.cols.forEach(function (c) {
-                var th = createEl('th', {
-                  className: 'ws-injected-col',
-                  textContent: c.label
-                });
+                var th = createInjectedMetricHeader(c, group.scenario);
                 if (leafRs > 1) th.rowSpan = leafRs;
-                th.dataset.wsScenario = group.scenario;
                 th.dataset.wsAnchorCol = String(group.anchorCol);
                 th.dataset.wsHdrRow = String(anchorHdrRow);
                 insertAfterNode(th, refTh);
@@ -685,11 +899,7 @@
               });
             } else if (hRows.length === 1) {
               group.cols.forEach(function (c) {
-                var th = createEl('th', {
-                  className: 'ws-injected-col',
-                  textContent: c.label
-                });
-                th.dataset.wsScenario = group.scenario;
+                var th = createInjectedMetricHeader(c, group.scenario);
                 hRows[0].appendChild(th);
               });
             } else {
@@ -703,16 +913,13 @@
               hRows[0].appendChild(groupTh);
               var lastHdr = hRows[hRows.length - 1];
               group.cols.forEach(function (c) {
-                var th = createEl('th', {
-                  className: 'ws-injected-col',
-                  textContent: c.label
-                });
-                th.dataset.wsScenario = group.scenario;
+                var th = createInjectedMetricHeader(c, group.scenario);
                 lastHdr.appendChild(th);
               });
             }
           });
         }
+        bindFormulaPopoverEvents();
       }
 
       var beG = analysis.breakeven && analysis.breakeven.guaranteed ? analysis.breakeven.guaranteed.rowIndex : -1;
@@ -1957,6 +2164,7 @@
   }
 
   function destroyAllSuites() {
+    hideFormulaPopover();
     activeSuiteInstances.forEach(function (inst) { inst.destroy(); });
     activeSuiteInstances = [];
     if (typeof document !== 'undefined') {
@@ -2823,7 +3031,10 @@
     _syncMultiTableTabs: syncMultiTableTabs,
     _extractBlockTitle: extractBlockTitle,
     _enhanceMultiPlanOverview: enhanceMultiPlanOverview,
-    _syncTopTabsActiveState: syncTopTabsActiveState
+    _syncTopTabsActiveState: syncTopTabsActiveState,
+    _showFormulaPopover: showFormulaPopover,
+    _hideFormulaPopover: hideFormulaPopover,
+    _METRIC_FORMULA_INFO: METRIC_FORMULA_INFO
   };
 
   if (typeof root !== 'undefined') {

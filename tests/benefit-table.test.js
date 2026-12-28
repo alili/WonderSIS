@@ -1434,3 +1434,58 @@ test('BenefitTableEnhancer hides native age query bar across entire document inc
   assert.ok(enhancerSrc.includes("setProperty('display', 'none', 'important')"), 'must force display:none on native age query bar');
   assert.ok(css.includes('#lyysTableId .ws-native-age-search-hidden'), 'CSS must override ID-scoped display rules');
 });
+
+test('BenefitTableEnhancer adds hover/click formula popover metadata to IRR and 折合单利 headers', function () {
+  setupMockDocument();
+  var tableEl = buildDomTable(fixtures.FIXTURE_A_HTML);
+  var parsed = TableParser.parseTable(tableEl);
+  var analysis = Finance.analyzeIllustration(parsed, { premiumTiming: 'start', includeAnnuityFlow: true, realizationRate: 1.0 });
+
+  var bodyEl = {
+    children: [],
+    appendChild: function (child) {
+      child.parentNode = this;
+      this.children.push(child);
+    },
+    removeChild: function (child) {
+      this.children = this.children.filter(function (c) { return c !== child; });
+      child.parentNode = null;
+    },
+    contains: function (node) { return this.children.indexOf(node) !== -1; }
+  };
+  var origBody = global.document.body;
+  var origGetById = global.document.getElementById;
+  global.document.body = bodyEl;
+  global.document.getElementById = function (id) {
+    return bodyEl.children.find(function (c) { return c.id === id; }) || null;
+  };
+
+  try {
+    BenefitTableEnhancer._annotateTableCells(tableEl);
+    BenefitTableEnhancer._syncInjectedTableColumns(tableEl, parsed, analysis, true);
+
+    var metricThs = tableEl.tHead.querySelectorAll('th.ws-metric-th');
+    assert.equal(metricThs.length, 4, 'must tag all 4 injected IRR/单利 headers with ws-metric-th');
+    assert.equal(metricThs[0].dataset.wsMetric, 'irr');
+    assert.equal(metricThs[1].dataset.wsMetric, 'simpleRate');
+    assert.equal(metricThs[0].textContent, '红利IRR');
+    assert.equal(metricThs[1].textContent, '红利单利');
+
+    metricThs[0].getBoundingClientRect = function () { return { top: 200, bottom: 230, left: 300, right: 380, width: 80, height: 30 }; };
+    BenefitTableEnhancer._showFormulaPopover(metricThs[0], 'irr', { pinned: true });
+    var pop = global.document.getElementById('wsMetricFormulaPopover');
+    assert.ok(pop, 'formula popover must be mounted on document.body');
+    assert.ok(pop.innerHTML.includes('IRR（内部收益率）'));
+    assert.ok(pop.innerHTML.includes('∑ [ CFₜ / (1 + r)ᵗ ] = 0'));
+
+    BenefitTableEnhancer._showFormulaPopover(metricThs[1], 'simpleRate', { pinned: true });
+    assert.ok(pop.innerHTML.includes('折合单利（资金加权等价单利）'));
+    assert.ok(pop.innerHTML.includes('净收益 ÷ ∑(第 i 年保费 × 持有年数ᵢ)'));
+
+    BenefitTableEnhancer._clearInjectedCols(tableEl);
+    assert.equal(global.document.getElementById('wsMetricFormulaPopover'), null, 'clearing injected cols must remove popover');
+  } finally {
+    global.document.body = origBody;
+    global.document.getElementById = origGetById;
+  }
+});
