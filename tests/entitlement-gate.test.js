@@ -1644,3 +1644,458 @@ test('AccountCenter in Apple IAP mode includes legal links and account deletion 
   assert.ok(code.includes('wsAcDeleteAccountBtn'));
   assert.ok(code.includes("pending.kind === 'delete_account'"));
 });
+
+test('AccountCenter._computeHeaderAnimationPlan covers points gain/spend, membership purchase, prorated elite-to-champion upgrade, renewal, and POI gain', () => {
+  delete require.cache[require.resolve('../src/features/account-center')];
+  const AccountCenter = require('../src/features/account-center');
+  const DAY_MS = 86400000;
+  const now = Date.now();
+
+  const mExpired = AccountCenter._extractHeaderMetrics({
+    user: { agentCode: 'CN1', pointsBalance: 8000 },
+    entitlements: { subscriptionTier: null, trialActive: false, trialDaysLeft: 0 },
+    poiQuota: { total: 3 },
+  });
+  const mPointsGain = AccountCenter._extractHeaderMetrics({
+    user: { agentCode: 'CN1', pointsBalance: 8200 },
+    entitlements: { subscriptionTier: null, trialActive: false, trialDaysLeft: 0 },
+    poiQuota: { total: 3 },
+  });
+  const planPoints = AccountCenter._computeHeaderAnimationPlan(mExpired, mPointsGain);
+  assert.equal(planPoints.points.direction, 'gain');
+  assert.equal(planPoints.points.from, 8000);
+  assert.equal(planPoints.points.to, 8200);
+  assert.equal(planPoints.points.badgeText, '+200 积分');
+  assert.equal(planPoints.membership, null);
+
+  const mBasic30 = AccountCenter._extractHeaderMetrics({
+    user: { agentCode: 'CN1', pointsBalance: 8000 },
+    entitlements: { subscriptionTier: 'basic', subscriptionExpiresAt: now + 30 * DAY_MS - 1000, trialActive: false },
+    poiQuota: { total: 3 },
+  });
+  const planBuyBasic = AccountCenter._computeHeaderAnimationPlan(mExpired, mBasic30);
+  assert.equal(planBuyBasic.membership.upgraded, true);
+  assert.equal(planBuyBasic.membership.fromDays, 0);
+  assert.equal(planBuyBasic.membership.toDays, 30);
+  assert.equal(planBuyBasic.membership.badgeText, '✦ 开通精英 +30 天');
+
+  const mTrial7 = AccountCenter._extractHeaderMetrics({
+    user: { agentCode: 'CN1', pointsBalance: 8000 },
+    entitlements: { subscriptionTier: null, trialActive: true, trialDaysLeft: 7 },
+    poiQuota: { total: 3 },
+  });
+  const mPro37 = AccountCenter._extractHeaderMetrics({
+    user: { agentCode: 'CN1', pointsBalance: 8000 },
+    entitlements: { subscriptionTier: 'pro', subscriptionExpiresAt: now + 37 * DAY_MS - 1000, trialActive: false },
+    poiQuota: { total: 15 },
+  });
+  const planTrialToPro = AccountCenter._computeHeaderAnimationPlan(mTrial7, mPro37);
+  assert.equal(planTrialToPro.membership.upgraded, true);
+  assert.equal(planTrialToPro.membership.fromDays, 7);
+  assert.equal(planTrialToPro.membership.toDays, 37);
+  assert.equal(planTrialToPro.membership.badgeText, '👑 开通销冠 +30 天');
+  assert.equal(planTrialToPro.poi.badgeText, '+12 次');
+
+  const mBasic360 = AccountCenter._extractHeaderMetrics({
+    user: { agentCode: 'CN1', pointsBalance: 10000 },
+    entitlements: { subscriptionTier: 'basic', subscriptionExpiresAt: now + 360 * DAY_MS - 1000, trialActive: false },
+    poiQuota: { total: 3 },
+  });
+  const mPro30 = AccountCenter._extractHeaderMetrics({
+    user: { agentCode: 'CN1', pointsBalance: 10000 },
+    entitlements: { subscriptionTier: 'pro', subscriptionExpiresAt: now + 30 * DAY_MS - 1000, trialActive: false },
+    poiQuota: { total: 15 },
+  });
+  const planProratedUpgrade = AccountCenter._computeHeaderAnimationPlan(mBasic360, mPro30);
+  assert.equal(planProratedUpgrade.membership.upgraded, true);
+  assert.equal(planProratedUpgrade.membership.fromDays, 0);
+  assert.equal(planProratedUpgrade.membership.toDays, 30);
+  assert.equal(planProratedUpgrade.membership.badgeText, '👑 升级销冠 +30 天');
+
+  const mPro18 = AccountCenter._extractHeaderMetrics({
+    user: { agentCode: 'CN1', pointsBalance: 8000 },
+    entitlements: { subscriptionTier: 'pro', subscriptionExpiresAt: now + 18 * DAY_MS - 1000, trialActive: false },
+    poiQuota: { total: 15 },
+  });
+  const mPro48 = AccountCenter._extractHeaderMetrics({
+    user: { agentCode: 'CN1', pointsBalance: 8000 },
+    entitlements: { subscriptionTier: 'pro', subscriptionExpiresAt: now + 48 * DAY_MS - 1000, trialActive: false },
+    poiQuota: { total: 27 },
+  });
+  const planRenewPro = AccountCenter._computeHeaderAnimationPlan(mPro18, mPro48);
+  assert.equal(planRenewPro.membership.upgraded, false);
+  assert.equal(planRenewPro.membership.fromDays, 18);
+  assert.equal(planRenewPro.membership.toDays, 48);
+  assert.equal(planRenewPro.membership.badgeText, '+30 天');
+
+  assert.equal(AccountCenter._computeHeaderAnimationPlan(mPro18, mPro18), null);
+});
+
+function createAnimMockDom() {
+  const makeEl = (tag, opts = {}) => {
+    const cls = new Set();
+    const attrs = {};
+    const listeners = {};
+    let _innerHTML = '';
+    const el = {
+      tagName: String(tag || 'DIV').toUpperCase(),
+      id: opts.id || '',
+      style: {},
+      dataset: {},
+      children: [],
+      parentNode: null,
+      value: '',
+      disabled: false,
+      textContent: '',
+      get innerHTML() { return _innerHTML; },
+      set innerHTML(v) {
+        _innerHTML = String(v || '');
+        el.children = [];
+        const stack = [el];
+        const tagRe = /<\/?([a-zA-Z0-9-]+)([^>]*)>|([^<]+)/g;
+        let m;
+        while ((m = tagRe.exec(_innerHTML))) {
+          if (m[3]) {
+            const parent = stack[stack.length - 1];
+            if (parent && !parent._hasElementChild) parent.textContent = (parent.textContent || '') + m[3];
+            continue;
+          }
+          const isClose = m[0].startsWith('</');
+          const tName = m[1].toUpperCase();
+          if (isClose) {
+            if (stack.length > 1) stack.pop();
+            continue;
+          }
+          const attrStr = m[2] || '';
+          const selfClose = attrStr.endsWith('/') || tName === 'INPUT' || tName === 'IMG' || tName === 'BR';
+          const child = makeEl(tName);
+          const idM = attrStr.match(/\bid="([^"]*)"/);
+          if (idM) child.id = idM[1];
+          const clsM = attrStr.match(/\bclass="([^"]*)"/);
+          if (clsM) clsM[1].split(/\s+/).filter(Boolean).forEach(c => child.classList.add(c));
+          const valM = attrStr.match(/\bvalue="([^"]*)"/);
+          if (valM) child.value = valM[1];
+          if (/\bdisabled\b/.test(attrStr)) child.disabled = true;
+          const attrRe = /\b(data-[a-z0-9-]+|type)="([^"]*)"/gi;
+          let am;
+          while ((am = attrRe.exec(attrStr))) child.setAttribute(am[1], am[2]);
+          const parent = stack[stack.length - 1];
+          parent._hasElementChild = true;
+          parent.appendChild(child);
+          if (!selfClose) stack.push(child);
+        }
+      },
+      get className() { return Array.from(cls).join(' '); },
+      set className(v) { cls.clear(); String(v || '').split(/\s+/).filter(Boolean).forEach(c => cls.add(c)); },
+      contains(target) {
+        if (target === el) return true;
+        return el.children.some(c => c.contains(target));
+      },
+      classList: {
+        add: (...c) => c.forEach(x => cls.add(x)),
+        remove: (...c) => c.forEach(x => cls.delete(x)),
+        contains: (c) => cls.has(c),
+        toggle: (c, f) => (f === undefined ? (cls.has(c) ? (cls.delete(c), false) : (cls.add(c), true)) : (f ? (cls.add(c), true) : (cls.delete(c), false))),
+      },
+      getAttribute: (k) => (k in attrs ? attrs[k] : null),
+      setAttribute: (k, v) => { attrs[k] = String(v); },
+      getBoundingClientRect: () => ({ left: 100, top: 200, width: 80, height: 30 }),
+      appendChild: (c) => { c.parentNode = el; el.children.push(c); return c; },
+      removeChild: (c) => { const idx = el.children.indexOf(c); if (idx >= 0) el.children.splice(idx, 1); },
+      addEventListener: (ev, fn) => { listeners[ev] = listeners[ev] || []; listeners[ev].push(fn); },
+      click: () => { (listeners.click || []).forEach(fn => fn({ preventDefault() {}, stopPropagation() {}, target: el })); },
+      querySelectorAll: (sel) => {
+        const res = [];
+        const matchSel = (n, s) => {
+          const parts = s.split(',').map(x => x.trim());
+          return parts.some((p) => {
+            const attrM = p.match(/^([a-z0-9.*#-]+)\[([a-z0-9-]+)="([^"]*)"\]$/i);
+            if (attrM) return matchSel(n, attrM[1]) && n.getAttribute(attrM[2]) === attrM[3];
+            if (p.startsWith('#')) return n.id === p.slice(1);
+            if (p.startsWith('.')) {
+              const segs = p.slice(1).split('.');
+              return segs.every(c => n.classList.contains(c));
+            }
+            return n.tagName === p.toUpperCase();
+          });
+        };
+        const walk = (n) => { for (const c of n.children || []) { if (matchSel(c, sel)) res.push(c); walk(c); } };
+        walk(el);
+        return res;
+      },
+      querySelector: (sel) => el.querySelectorAll(sel)[0] || null,
+    };
+    return el;
+  };
+
+  const doc = {
+    head: makeEl('head'),
+    body: makeEl('body'),
+    activeElement: null,
+    createElement: (tag) => makeEl(tag),
+    getElementById: (id) => doc.body.querySelector('#' + id) || doc.head.querySelector('#' + id),
+    querySelectorAll: (sel) => doc.body.querySelectorAll(sel),
+    querySelector: (sel) => doc.body.querySelector(sel),
+  };
+  return { doc, makeEl };
+}
+
+test('AccountCenter animates #wsAcHeaderPointsBadge with count-up and delta badge when claiming activity points', async () => {
+  delete require.cache[require.resolve('../src/features/account-center')];
+  const AccountCenter = require('../src/features/account-center');
+  const { doc, makeEl } = createAnimMockDom();
+
+  const rafQueue = [];
+  let rafIdSeq = 1;
+  const prevDoc = global.document;
+  const prevWin = global.window;
+  const prevWS = global.WonderSIS;
+  const prevRaf = global.requestAnimationFrame;
+  const prevCaf = global.cancelAnimationFrame;
+
+  global.document = doc;
+  global.window = doc;
+  global.requestAnimationFrame = (cb) => {
+    const id = rafIdSeq++;
+    rafQueue.push({ id, cb });
+    return id;
+  };
+  global.cancelAnimationFrame = (id) => {
+    const idx = rafQueue.findIndex(x => x.id === id);
+    if (idx >= 0) rafQueue.splice(idx, 1);
+  };
+
+  let curSnap = {
+    user: { agentCode: 'CN99001', pointsBalance: 8000 },
+    checkin: { checkedInToday: false, rewardPoints: 50, streakDays: 2, streakBonusPoints: 150, streakCycleDays: 7 },
+    entitlements: { trialActive: true, trialDaysLeft: 7, proposalProActive: true },
+    poiQuota: { total: 3 },
+  };
+  const activitiesState = {
+    tasks: [
+      { code: 'profile_complete', group: 'onboarding', title: '完善顾问名片', description: '填写并保存名片', points: 200, progress: 1, target: 1, completed: true, claimed: false, claimable: true },
+    ],
+    claimableCount: 1,
+    totalClaimablePoints: 200,
+  };
+  global.WonderSIS = {
+    AccountClient: {
+      PRIVACY_NOTICE_TEXT: PRIVACY_TEXT,
+      getCachedSnapshot: () => curSnap,
+      getCachedSessionSync: () => ({ agentCode: 'CN99001', token: 'tok', snapshot: curSnap }),
+      loadSession: () => Promise.resolve({ agentCode: 'CN99001', token: 'tok', snapshot: curSnap }),
+      getCatalog: () => Promise.resolve({ items: [] }),
+      refreshMe: () => Promise.resolve({ token: 'tok', snapshot: curSnap }),
+      getPointsLedger: () => Promise.resolve({ items: [] }),
+      getActivities: () => Promise.resolve(activitiesState),
+      claimActivity: (taskCode) => {
+        activitiesState.tasks[0].claimed = true;
+        activitiesState.tasks[0].claimable = false;
+        curSnap = Object.assign({}, curSnap, { user: { agentCode: 'CN99001', pointsBalance: 8200 } });
+        return Promise.resolve({ ok: true, taskCode, pointsAdded: 200, activities: activitiesState, snapshot: curSnap });
+      },
+    },
+  };
+
+  try {
+    const rootEl = makeEl('div', { id: 'wsAccountPageRoot' });
+    doc.body.appendChild(rootEl);
+    AccountCenter.mountPage(rootEl, 'activities');
+    await new Promise(r => setTimeout(r, 20));
+
+    const claimBtn = rootEl.querySelector('.ws-ac-claim-activity');
+    assert.ok(claimBtn, 'claimable activity button must exist');
+    claimBtn.click();
+    await new Promise(r => setTimeout(r, 20));
+
+    const ptsBadge = rootEl.querySelector('#wsAcHeaderPointsBadge');
+    assert.ok(ptsBadge && ptsBadge.classList.contains('is-anim-gain'), 'points badge must get is-anim-gain class');
+    const deltaEl = ptsBadge.querySelector('.ws-ac-stat-delta.is-points-gain');
+    assert.ok(deltaEl && deltaEl.textContent === '+200 积分', 'points badge must show +200 积分 delta pill');
+
+    const ptsValEl = ptsBadge.querySelector('.ws-ac-header-stat-v');
+    // 驱动动画帧：start(0) -> midpoint(360ms) -> end(1000ms)
+    const runBatch = (ts) => {
+      const batch = rafQueue.splice(0, rafQueue.length);
+      batch.forEach(item => item.cb(ts));
+    };
+    runBatch(0);
+    assert.equal(ptsValEl.textContent, '8,000', 'animation must start from previous points balance');
+    runBatch(360);
+    const midVal = Number(String(ptsValEl.textContent).replace(/,/g, ''));
+    assert.ok(midVal > 8000 && midVal < 8200, `midpoint points (${midVal}) must interpolate between 8000 and 8200`);
+    runBatch(1000);
+    assert.equal(ptsValEl.textContent, '8,200', 'animation must land on 8,200');
+
+    const styleEl = doc.getElementById('wsAccountCenterStyles');
+    assert.ok(styleEl && styleEl.textContent.includes('@keyframes wsAcStatGainPop'), 'CSS must define wsAcStatGainPop');
+    assert.ok(styleEl.textContent.includes('@keyframes wsAcDeltaFloat'), 'CSS must define wsAcDeltaFloat');
+    assert.ok(styleEl.textContent.includes('.ws-ac-fly-particle'), 'CSS must define flying particle class');
+    assert.ok(styleEl.textContent.includes('prefers-reduced-motion'), 'CSS must respect prefers-reduced-motion');
+  } finally {
+    AccountCenter.close();
+    global.document = prevDoc;
+    global.window = prevWin;
+    global.WonderSIS = prevWS;
+    global.requestAnimationFrame = prevRaf;
+    global.cancelAnimationFrame = prevCaf;
+  }
+});
+
+test('AccountCenter animates #wsAcHeaderPlanBadge days count-up on membership upgrade and sandbox renewal', async () => {
+  delete require.cache[require.resolve('../src/features/account-center')];
+  const AccountCenter = require('../src/features/account-center');
+  const { doc, makeEl } = createAnimMockDom();
+
+  const rafQueue = [];
+  let rafIdSeq = 1;
+  const prevDoc = global.document;
+  const prevWin = global.window;
+  const prevWS = global.WonderSIS;
+  const prevRaf = global.requestAnimationFrame;
+  const prevCaf = global.cancelAnimationFrame;
+
+  global.document = doc;
+  global.window = doc;
+  global.requestAnimationFrame = (cb) => {
+    const id = rafIdSeq++;
+    rafQueue.push({ id, cb });
+    return id;
+  };
+  global.cancelAnimationFrame = (id) => {
+    const idx = rafQueue.findIndex(x => x.id === id);
+    if (idx >= 0) rafQueue.splice(idx, 1);
+  };
+
+  const DAY_MS = 86400000;
+  const now = Date.now();
+  let curSnap = {
+    user: { agentCode: 'CN99001', pointsBalance: 10000 },
+    checkin: { checkedInToday: true, rewardPoints: 50, streakDays: 1, streakBonusPoints: 150, streakCycleDays: 7 },
+    entitlements: { subscriptionTier: 'basic', subscriptionExpiresAt: now + 15 * DAY_MS - 1000, trialActive: false },
+    poiQuota: { total: 3 },
+  };
+  const catalog = {
+    items: [
+      { code: 'basic_monthly', category: 'subscription', name: '精英会员（月付）', description: '月付精英', amountFen: 2900, pointsPrice: 3500, durationDays: 30, tier: 'basic' },
+      { code: 'pro_monthly', category: 'subscription', name: '销冠会员（月付）', description: '月付销冠', amountFen: 5900, pointsPrice: 8000, durationDays: 30, poiCredits: 12, tier: 'pro' },
+    ],
+  };
+
+  global.WonderSIS = {
+    AccountClient: {
+      PRIVACY_NOTICE_TEXT: PRIVACY_TEXT,
+      getCachedSnapshot: () => curSnap,
+      getCachedSessionSync: () => ({ agentCode: 'CN99001', token: 'tok', snapshot: curSnap }),
+      loadSession: () => Promise.resolve({ agentCode: 'CN99001', token: 'tok', snapshot: curSnap }),
+      getCatalog: () => Promise.resolve(catalog),
+      refreshMe: () => Promise.resolve({ token: 'tok', snapshot: curSnap }),
+      renderQrSvg: () => '<svg></svg>',
+      getUpgradeQuote: () => Promise.resolve({
+        planCode: 'pro_monthly',
+        isCashUpgrade: true,
+        isPointsUpgrade: true,
+        finalAmountFen: 4500,
+        discountFen: 1400,
+        finalPointsPrice: 5000,
+        discountPoints: 3000,
+        remainingDays: 15,
+      }),
+      getMyPacks: () => Promise.resolve({ owned: [], joined: [] }),
+      purchaseSubscription: () => {
+        curSnap = {
+          user: { agentCode: 'CN99001', pointsBalance: 5000 },
+          checkin: curSnap.checkin,
+          entitlements: { subscriptionTier: 'pro', subscriptionExpiresAt: now + 30 * DAY_MS - 1000, trialActive: false },
+          poiQuota: { total: 15 },
+        };
+        return Promise.resolve({ ok: true, snapshot: curSnap });
+      },
+      createWechatOrder: () => Promise.resolve({
+        outTradeNo: 'WS_ORD_1',
+        codeUrl: 'sandbox://pay',
+        mode: 'sandbox',
+        amountFen: 5900,
+        packageId: 'pro_monthly',
+        packageName: '销冠会员（月付）',
+      }),
+      confirmSandboxOrder: () => {
+        curSnap = {
+          user: { agentCode: 'CN99001', pointsBalance: 5000 },
+          checkin: curSnap.checkin,
+          entitlements: { subscriptionTier: 'pro', subscriptionExpiresAt: now + 60 * DAY_MS - 1000, trialActive: false },
+          poiQuota: { total: 27 },
+        };
+        return Promise.resolve({ ok: true, snapshot: curSnap });
+      },
+    },
+  };
+
+  const runBatch = (ts) => {
+    const batch = rafQueue.splice(0, rafQueue.length);
+    batch.forEach(item => item.cb(ts));
+  };
+
+  try {
+    const rootEl = makeEl('div', { id: 'wsAccountPageRoot' });
+    doc.body.appendChild(rootEl);
+    AccountCenter.mountPage(rootEl, 'subscription');
+    await new Promise(r => setTimeout(r, 25));
+
+    // 1. 积分补差价升级：精英 15 天 -> 销冠 30 天
+    const buyProBtn = rootEl.querySelector('.ws-ac-buy-sub[data-plan="pro_monthly"]');
+    assert.ok(buyProBtn, 'pro_monthly points button must exist');
+    buyProBtn.click();
+    const confirmBtn = rootEl.querySelector('#wsAcConfirmOkBtn');
+    assert.ok(confirmBtn, 'confirm dialog button must open');
+    confirmBtn.click();
+    await new Promise(r => setTimeout(r, 25));
+
+    const planBadge = rootEl.querySelector('#wsAcHeaderPlanBadge');
+    assert.ok(planBadge && planBadge.classList.contains('is-anim-upgrade'), 'plan badge must get is-anim-upgrade on tier upgrade');
+    const planDelta = planBadge.querySelector('.ws-ac-stat-delta.is-plan-pro');
+    assert.ok(planDelta && planDelta.textContent === '👑 升级销冠 +30 天', 'plan delta pill must show 👑 升级销冠 +30 天');
+
+    const ptsBadge = rootEl.querySelector('#wsAcHeaderPointsBadge');
+    assert.ok(ptsBadge && ptsBadge.classList.contains('is-anim-spend'), 'points badge must show spend animation');
+    assert.ok(ptsBadge.querySelector('.ws-ac-stat-delta.is-points-spend').textContent === '-5,000 积分');
+
+    const poiBadge = rootEl.querySelector('#wsAcHeaderPoiBadge');
+    assert.ok(poiBadge && poiBadge.classList.contains('is-anim-gain'), 'poi badge must animate when pro credits added');
+    assert.ok(poiBadge.querySelector('.ws-ac-stat-delta.is-poi-gain').textContent === '+12 次');
+
+    const planValEl = planBadge.querySelector('.ws-ac-header-stat-v');
+    runBatch(0);
+    assert.ok(planValEl.innerHTML.includes('剩余 0 天'), 'upgrade count-up must start from 0 days');
+    runBatch(410);
+    assert.ok(!planValEl.innerHTML.includes('剩余 0 天') && !planValEl.innerHTML.includes('剩余 30 天'), 'midpoint days must roll between 0 and 30');
+    runBatch(1200);
+    assert.ok(planValEl.innerHTML.includes('剩余 30 天'), 'upgrade count-up must land on 剩余 30 天');
+
+    // 2. 沙箱直付续费销冠：30 天 -> 60 天
+    const directBtn = rootEl.querySelector('.ws-ac-direct-pay[data-pkg="pro_monthly"]');
+    directBtn.click();
+    await new Promise(r => setTimeout(r, 25));
+    const sandboxBtn = rootEl.querySelector('#wsAcSandboxPayBtn');
+    assert.ok(sandboxBtn, 'sandbox pay button must render');
+    sandboxBtn.click();
+    await new Promise(r => setTimeout(r, 25));
+
+    const planBadge2 = rootEl.querySelector('#wsAcHeaderPlanBadge');
+    assert.ok(planBadge2 && planBadge2.classList.contains('is-anim-gain'), 'renewal must trigger is-anim-gain');
+    assert.ok(planBadge2.querySelector('.ws-ac-stat-delta.is-plan-pro').textContent === '+30 天', 'renewal delta pill must show +30 天');
+
+    const planValEl2 = planBadge2.querySelector('.ws-ac-header-stat-v');
+    runBatch(0);
+    assert.ok(planValEl2.innerHTML.includes('剩余 30 天'), 'renewal count-up must start from 30 days');
+    runBatch(1200);
+    assert.ok(planValEl2.innerHTML.includes('剩余 60 天'), 'renewal count-up must land on 剩余 60 天');
+  } finally {
+    AccountCenter.close();
+    global.document = prevDoc;
+    global.window = prevWin;
+    global.WonderSIS = prevWS;
+    global.requestAnimationFrame = prevRaf;
+    global.cancelAnimationFrame = prevCaf;
+  }
+});

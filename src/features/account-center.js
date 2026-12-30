@@ -33,7 +33,13 @@
     strategyDraft: null,
     strategyHallLoading: false,
     upgradeQuotes: {},
-    upgradeQuotesLoading: {}
+    upgradeQuotesLoading: {},
+    pendingHeaderAnim: null,
+    headerAnimActive: false,
+    pendingSilentRerender: false,
+    headerAnimFrames: [],
+    headerAnimTimers: [],
+    headerAnimParticles: []
   };
 
   function getAiClient() {
@@ -122,7 +128,7 @@
       '.ws-ac-title{font-size:18px;font-weight:800;letter-spacing:.3px;}',
       '.ws-ac-badge{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.32);padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;}',
       '.ws-ac-header-stats{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}',
-      '.ws-ac-header-stat{display:inline-flex;align-items:center;gap:9px;padding:6px 14px;border-radius:12px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.32);backdrop-filter:blur(6px);}',
+      '.ws-ac-header-stat{position:relative;overflow:visible;display:inline-flex;align-items:center;gap:9px;padding:6px 14px;border-radius:12px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.32);backdrop-filter:blur(6px);transition:transform .24s cubic-bezier(.22,1,.36,1),box-shadow .28s ease,border-color .28s ease,background .28s ease;}',
       '.ws-ac-header-stat.is-plan.is-pro{background:rgba(254,243,199,.22);border-color:rgba(252,211,77,.62);}',
       '.ws-ac-header-stat.is-plan.is-basic{background:rgba(209,250,229,.20);border-color:rgba(110,231,183,.58);}',
       '.ws-ac-header-stat.is-plan.is-trial{background:rgba(224,242,254,.18);border-color:rgba(125,211,252,.52);}',
@@ -312,7 +318,26 @@
       '.ws-ac-strat-hall-card{border:1px solid #e2e8f0;border-radius:11px;padding:12px 13px;background:#fff;display:flex;flex-direction:column;gap:7px;}',
       '.ws-ac-strat-hall-card.is-official{border-color:#f59e0b;background:linear-gradient(135deg,#fffbeb 0%,#ffffff 100%);}',
       '.ws-ac-strat-code{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;background:#f1f5f9;color:#334155;font-size:11px;font-weight:800;font-family:monospace;}',
-      '.ws-ac-team-notice{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border-radius:11px;border:1.5px solid #bfdbfe;background:linear-gradient(135deg,#eff6ff 0%,#f8fafc 100%);color:#1e3a8a;font-size:12.5px;line-height:1.5;}'
+      '.ws-ac-team-notice{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border-radius:11px;border:1.5px solid #bfdbfe;background:linear-gradient(135deg,#eff6ff 0%,#f8fafc 100%);color:#1e3a8a;font-size:12.5px;line-height:1.5;}',
+      '@keyframes wsAcStatGainPop{0%{transform:scale(1);box-shadow:0 0 0 0 rgba(251,191,36,0);}26%{transform:scale(1.10);box-shadow:0 0 0 6px rgba(251,191,36,.36),0 10px 24px rgba(245,158,11,.35);}55%{transform:scale(.98);box-shadow:0 0 0 3px rgba(251,191,36,.22);}78%{transform:scale(1.03);box-shadow:0 0 0 1px rgba(251,191,36,.12);}100%{transform:scale(1);box-shadow:0 0 0 0 rgba(251,191,36,0);}}',
+      '@keyframes wsAcPlanUpgradePop{0%{transform:scale(1);box-shadow:0 0 0 0 rgba(253,224,71,0);}25%{transform:scale(1.12);box-shadow:0 0 0 8px rgba(253,224,71,.44),0 12px 28px rgba(217,119,6,.42);}55%{transform:scale(.97);box-shadow:0 0 0 4px rgba(253,224,71,.24);}78%{transform:scale(1.04);box-shadow:0 0 0 2px rgba(253,224,71,.14);}100%{transform:scale(1);box-shadow:0 0 0 0 rgba(253,224,71,0);}}',
+      '@keyframes wsAcStatSpendPop{0%{transform:scale(1);}35%{transform:scale(.96);}100%{transform:scale(1);}}',
+      '@keyframes wsAcIconCelebrate{0%{transform:scale(1) rotate(0deg);}30%{transform:scale(1.26) rotate(-10deg);}60%{transform:scale(1.14) rotate(8deg);}100%{transform:scale(1) rotate(0deg);}}',
+      '@keyframes wsAcDeltaFloat{0%{opacity:0;transform:translate(-50%,8px) scale(.75);}18%{opacity:1;transform:translate(-50%,-8px) scale(1.06);}72%{opacity:1;transform:translate(-50%,-22px) scale(1);}100%{opacity:0;transform:translate(-50%,-34px) scale(.92);}}',
+      '@keyframes wsAcNumFlash{0%{color:#fff;}30%{color:#fef08a;text-shadow:0 0 12px rgba(254,240,138,.78);}100%{color:#fff;text-shadow:none;}}',
+      '.ws-ac-header-stat.is-anim-gain{animation:wsAcStatGainPop .82s cubic-bezier(.22,1,.36,1);}',
+      '.ws-ac-header-stat.is-anim-upgrade{animation:wsAcPlanUpgradePop .95s cubic-bezier(.22,1,.36,1);}',
+      '.ws-ac-header-stat.is-anim-spend{animation:wsAcStatSpendPop .45s ease;}',
+      '.ws-ac-header-stat.is-anim-gain .ws-ac-header-stat-ico,.ws-ac-header-stat.is-anim-upgrade .ws-ac-header-stat-ico{animation:wsAcIconCelebrate .78s cubic-bezier(.22,1,.36,1);}',
+      '.ws-ac-header-stat.is-anim-gain .ws-ac-header-stat-v,.ws-ac-header-stat.is-anim-upgrade .ws-ac-header-stat-v{animation:wsAcNumFlash .85s ease;}',
+      '.ws-ac-stat-delta{position:absolute;left:50%;top:-10px;transform:translate(-50%,0);padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:900;white-space:nowrap;pointer-events:none;z-index:20;box-shadow:0 4px 12px rgba(15,23,42,.22);animation:wsAcDeltaFloat 1.5s cubic-bezier(.22,1,.36,1) forwards;}',
+      '.ws-ac-stat-delta.is-points-gain{background:linear-gradient(135deg,#f59e0b 0%,#fbbf24 100%);color:#451a03;border:1px solid #fef3c7;}',
+      '.ws-ac-stat-delta.is-points-spend{background:rgba(15,23,42,.82);color:#e2e8f0;border:1px solid rgba(255,255,255,.24);}',
+      '.ws-ac-stat-delta.is-plan-gain{background:linear-gradient(135deg,#059669 0%,#10b981 100%);color:#fff;border:1px solid #a7f3d0;}',
+      '.ws-ac-stat-delta.is-plan-pro{background:linear-gradient(135deg,#d97706 0%,#fbbf24 100%);color:#451a03;border:1px solid #fef08a;}',
+      '.ws-ac-stat-delta.is-poi-gain{background:linear-gradient(135deg,#0284c7 0%,#38bdf8 100%);color:#fff;border:1px solid #bae6fd;}',
+      '.ws-ac-fly-particle{position:fixed;left:0;top:0;z-index:2147483635;pointer-events:none;font-size:16px;line-height:1;filter:drop-shadow(0 3px 8px rgba(245,158,11,.55));will-change:transform,opacity;}',
+      '@media (prefers-reduced-motion:reduce){.ws-ac-header-stat.is-anim-gain,.ws-ac-header-stat.is-anim-upgrade,.ws-ac-header-stat.is-anim-spend,.ws-ac-header-stat-ico,.ws-ac-header-stat-v,.ws-ac-stat-delta{animation:none !important;}.ws-ac-fly-particle{display:none !important;}}'
     ].join('\n');
     document.head.appendChild(style);
   }
@@ -415,6 +440,7 @@
   }
 
   function close() {
+    cancelHeaderAnimations();
     stopOrderPolling();
     uiState.open = false;
     uiState.pageMode = false;
@@ -703,6 +729,7 @@
         planClass: 'is-pro',
         tierCardClass: 'is-gold',
         tierPillClass: 'is-champion',
+        remainingDays: proDays,
         remainingMain: expiresAt ? ('剩余 ' + proDays + ' 天') : '有效期内',
         remainingSub: expiresAt ? ('有效期至 ' + fmtDate(expiresAt)) : '尊享全量功能与周期检视',
         shortDateSub: expiresAt ? ('至 ' + fmtDate(expiresAt)) : ''
@@ -718,12 +745,14 @@
         planClass: 'is-basic',
         tierCardClass: 'is-emerald',
         tierPillClass: 'is-elite',
+        remainingDays: basicDays,
         remainingMain: expiresAt ? ('剩余 ' + basicDays + ' 天') : '有效期内',
         remainingSub: expiresAt ? ('有效期至 ' + fmtDate(expiresAt)) : '建议书进阶测算已激活',
         shortDateSub: expiresAt ? ('至 ' + fmtDate(expiresAt)) : ''
       };
     }
     if (ent.trialActive) {
+      var trialDays = Number(ent.trialDaysLeft || 0);
       return {
         tier: 'trial',
         icon: '⏳',
@@ -732,7 +761,8 @@
         planClass: 'is-trial',
         tierCardClass: 'is-slate',
         tierPillClass: 'is-trial',
-        remainingMain: '剩余 ' + Number(ent.trialDaysLeft || 0) + ' 天',
+        remainingDays: trialDays,
+        remainingMain: '剩余 ' + trialDays + ' 天',
         remainingSub: '7 天免费试用中',
         shortDateSub: '7 天体验期'
       };
@@ -745,10 +775,325 @@
       planClass: 'is-expired',
       tierCardClass: 'is-slate',
       tierPillClass: 'is-expired',
+      remainingDays: 0,
       remainingMain: '试用已到期',
       remainingSub: '开通精英/销冠会员解锁全部权益',
       shortDateSub: ''
     };
+  }
+
+  function getTierRank(tier) {
+    if (tier === 'pro') return 3;
+    if (tier === 'basic') return 2;
+    if (tier === 'trial') return 1;
+    return 0;
+  }
+
+  function extractHeaderMetrics(snap) {
+    if (!snap || !snap.user) return null;
+    var mem = resolveMembershipSummary(snap);
+    return {
+      pointsBalance: Number(snap.user.pointsBalance || 0),
+      tier: mem.tier,
+      planTitle: mem.planTitle,
+      icon: mem.icon,
+      remainingDays: Number(mem.remainingDays || 0),
+      remainingMain: mem.remainingMain,
+      shortDateSub: mem.shortDateSub,
+      poiTotal: Number((snap.poiQuota && snap.poiQuota.total) || 0)
+    };
+  }
+
+  function computeHeaderAnimationPlan(prev, next) {
+    if (!prev || !next) return null;
+    var pointsPlan = null;
+    if (next.pointsBalance !== prev.pointsBalance) {
+      var ptsDelta = next.pointsBalance - prev.pointsBalance;
+      pointsPlan = {
+        from: prev.pointsBalance,
+        to: next.pointsBalance,
+        delta: ptsDelta,
+        direction: ptsDelta > 0 ? 'gain' : 'spend',
+        badgeText: (ptsDelta > 0 ? '+' : '') + ptsDelta.toLocaleString() + ' 积分'
+      };
+    }
+
+    var membershipPlan = null;
+    var upgraded = getTierRank(next.tier) > getTierRank(prev.tier) && (next.tier === 'basic' || next.tier === 'pro');
+    var fromDays = (prev.tier === 'basic' && next.tier === 'pro') ? 0 : prev.remainingDays;
+    var toDays = next.remainingDays;
+    var daysDelta = toDays - fromDays;
+    if (toDays > 0 && (daysDelta > 0 || upgraded)) {
+      var effectiveDelta = daysDelta > 0 ? daysDelta : toDays;
+      var badgePrefix = '+';
+      if (upgraded) {
+        if (next.tier === 'pro') {
+          badgePrefix = prev.tier === 'basic' ? '👑 升级销冠 +' : '👑 开通销冠 +';
+        } else {
+          badgePrefix = '✦ 开通精英 +';
+        }
+      }
+      membershipPlan = {
+        fromDays: Math.max(0, fromDays),
+        toDays: toDays,
+        deltaDays: effectiveDelta,
+        upgraded: upgraded,
+        tier: next.tier,
+        icon: next.icon,
+        shortDateSub: next.shortDateSub,
+        finalMain: next.remainingMain,
+        badgeText: badgePrefix + effectiveDelta + ' 天'
+      };
+    }
+
+    var poiPlan = null;
+    if (next.poiTotal > prev.poiTotal) {
+      var poiDelta = next.poiTotal - prev.poiTotal;
+      poiPlan = {
+        from: prev.poiTotal,
+        to: next.poiTotal,
+        delta: poiDelta,
+        badgeText: '+' + poiDelta + ' 次'
+      };
+    }
+
+    if (!pointsPlan && !membershipPlan && !poiPlan) return null;
+    return {
+      points: pointsPlan,
+      membership: membershipPlan,
+      poi: poiPlan
+    };
+  }
+
+  function cancelHeaderAnimations() {
+    while (uiState.headerAnimFrames.length) {
+      var fid = uiState.headerAnimFrames.pop();
+      if (typeof cancelAnimationFrame === 'function') {
+        try { cancelAnimationFrame(fid); } catch (e) {}
+      }
+    }
+    while (uiState.headerAnimTimers.length) {
+      var tid = uiState.headerAnimTimers.pop();
+      clearTimeout(tid);
+    }
+    while (uiState.headerAnimParticles.length) {
+      var pNode = uiState.headerAnimParticles.pop();
+      if (pNode && pNode.parentNode) {
+        try { pNode.parentNode.removeChild(pNode); } catch (e) {}
+      }
+    }
+    uiState.headerAnimActive = false;
+    uiState.pendingSilentRerender = false;
+  }
+
+  function captureElementRect(el) {
+    if (!el || typeof el.getBoundingClientRect !== 'function') return null;
+    try {
+      var r = el.getBoundingClientRect();
+      if (!r || (!r.width && !r.height)) return null;
+      return {
+        x: r.left + r.width / 2,
+        y: r.top + r.height / 2
+      };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function prefersReducedMotion() {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+    try {
+      return Boolean(window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function animateCount(fromVal, toVal, durationMs, onFrame, onDone) {
+    if (fromVal === toVal || prefersReducedMotion() || typeof requestAnimationFrame !== 'function') {
+      onFrame(toVal, true);
+      if (typeof onDone === 'function') onDone();
+      return;
+    }
+    var startTs = null;
+    var dur = Math.max(120, Number(durationMs || 650));
+    function step(ts) {
+      var nowTs = typeof ts === 'number' ? ts : Date.now();
+      if (startTs === null) startTs = nowTs;
+      var elapsed = Math.max(0, nowTs - startTs);
+      var t = Math.min(1, elapsed / dur);
+      var eased = 1 - Math.pow(1 - t, 3);
+      var curVal = Math.round(fromVal + (toVal - fromVal) * eased);
+      var isDone = t >= 1;
+      onFrame(isDone ? toVal : curVal, isDone);
+      if (isDone) {
+        if (typeof onDone === 'function') onDone();
+        return;
+      }
+      var nextId = requestAnimationFrame(step);
+      uiState.headerAnimFrames.push(nextId);
+    }
+    var firstId = requestAnimationFrame(step);
+    uiState.headerAnimFrames.push(firstId);
+  }
+
+  function spawnFlyingParticles(origin, targetEl, glyph, count) {
+    if (!origin || !targetEl || typeof document === 'undefined' || !document.body) return;
+    if (typeof targetEl.getBoundingClientRect !== 'function' || typeof requestAnimationFrame !== 'function') return;
+    if (prefersReducedMotion()) return;
+    var targetRect = captureElementRect(targetEl);
+    if (!targetRect) return;
+    var tx = targetRect.x;
+    var ty = Math.max(16, targetRect.y);
+    var total = Math.max(1, Number(count || 5));
+
+    for (var i = 0; i < total; i++) {
+      (function (idx) {
+        var particle = document.createElement('span');
+        particle.className = 'ws-ac-fly-particle';
+        particle.textContent = glyph || '💎';
+        particle.style.opacity = '0';
+        document.body.appendChild(particle);
+        uiState.headerAnimParticles.push(particle);
+
+        var spread = (idx - (total - 1) / 2) * 26;
+        var ctrlX = (origin.x + tx) / 2 + spread * 1.4;
+        var ctrlY = Math.min(origin.y, ty) - 42 - Math.abs(spread) * 0.4;
+        var delay = idx * 45;
+        var flyDur = 440;
+        var startTs = null;
+
+        function stepFly(ts) {
+          var nowTs = typeof ts === 'number' ? ts : Date.now();
+          if (startTs === null) startTs = nowTs;
+          var elapsed = nowTs - startTs;
+          if (elapsed < delay) {
+            var waitId = requestAnimationFrame(stepFly);
+            uiState.headerAnimFrames.push(waitId);
+            return;
+          }
+          var t = Math.min(1, (elapsed - delay) / flyDur);
+          var inv = 1 - t;
+          var x = inv * inv * origin.x + 2 * inv * t * ctrlX + t * t * tx;
+          var y = inv * inv * origin.y + 2 * inv * t * ctrlY + t * t * ty;
+          var scale = t < 0.25 ? (0.7 + t * 1.6) : (1.1 - t * 0.45);
+          var opacity = t < 0.15 ? (t / 0.15) : (t > 0.78 ? Math.max(0, (1 - t) / 0.22) : 1);
+          particle.style.transform = 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0) translate(-50%,-50%) scale(' + scale.toFixed(2) + ')';
+          particle.style.opacity = opacity.toFixed(2);
+          if (t < 1) {
+            var fid = requestAnimationFrame(stepFly);
+            uiState.headerAnimFrames.push(fid);
+          } else {
+            if (particle.parentNode) {
+              try { particle.parentNode.removeChild(particle); } catch (e) {}
+            }
+          }
+        }
+        var initId = requestAnimationFrame(stepFly);
+        uiState.headerAnimFrames.push(initId);
+      })(i);
+    }
+  }
+
+  function playHeaderAnimations(rootEl, animReq) {
+    if (!rootEl || !animReq || !animReq.plan || typeof document === 'undefined') return;
+    var plan = animReq.plan;
+    var origin = animReq.origin || null;
+    uiState.headerAnimActive = true;
+
+    function appendDelta(statEl, text, variantCls, kind) {
+      if (!statEl) return;
+      var span = document.createElement('span');
+      span.className = 'ws-ac-stat-delta ' + variantCls;
+      if (typeof span.setAttribute === 'function') span.setAttribute('data-delta-kind', kind);
+      span.textContent = text;
+      statEl.appendChild(span);
+    }
+
+    var spawnedPrimaryParticles = false;
+
+    if (plan.points) {
+      var ptsBadge = rootEl.querySelector('#wsAcHeaderPointsBadge');
+      var ptsValEl = ptsBadge ? ptsBadge.querySelector('.ws-ac-header-stat-v') : null;
+      if (ptsBadge && ptsValEl) {
+        if (plan.points.direction === 'gain') {
+          if (ptsBadge.classList) ptsBadge.classList.add('is-anim-gain');
+          appendDelta(ptsBadge, plan.points.badgeText, 'is-points-gain', 'points');
+          spawnFlyingParticles(origin, ptsBadge, '💎', 6);
+          spawnedPrimaryParticles = true;
+          animateCount(plan.points.from, plan.points.to, 720, function (val) {
+            ptsValEl.textContent = Number(val || 0).toLocaleString();
+          });
+        } else {
+          if (ptsBadge.classList) ptsBadge.classList.add('is-anim-spend');
+          appendDelta(ptsBadge, plan.points.badgeText, 'is-points-spend', 'points');
+          animateCount(plan.points.from, plan.points.to, 520, function (val) {
+            ptsValEl.textContent = Number(val || 0).toLocaleString();
+          });
+        }
+      }
+    }
+
+    if (plan.membership) {
+      var m = plan.membership;
+      var planBadge = rootEl.querySelector('#wsAcHeaderPlanBadge');
+      var planValEl = planBadge ? planBadge.querySelector('.ws-ac-header-stat-v') : null;
+      if (planBadge && planValEl) {
+        if (planBadge.classList) {
+          planBadge.classList.add(m.upgraded ? 'is-anim-upgrade' : 'is-anim-gain');
+        }
+        appendDelta(planBadge, m.badgeText, m.tier === 'pro' ? 'is-plan-pro' : 'is-plan-gain', 'membership');
+        spawnFlyingParticles(origin, planBadge, m.icon || '👑', 6);
+        spawnedPrimaryParticles = true;
+        animateCount(m.fromDays, m.toDays, 820, function (val, isDone) {
+          var mainText = isDone ? m.finalMain : ('剩余 ' + val + ' 天');
+          planValEl.innerHTML = esc(mainText) + (m.shortDateSub ? '<span class="ws-ac-header-stat-unit">' + esc(m.shortDateSub) + '</span>' : '');
+        });
+      }
+    }
+
+    if (plan.poi) {
+      var poiBadge = rootEl.querySelector('#wsAcHeaderPoiBadge');
+      var poiValEl = poiBadge ? poiBadge.querySelector('.ws-ac-header-stat-v') : null;
+      if (poiBadge && poiValEl) {
+        if (poiBadge.classList) poiBadge.classList.add('is-anim-gain');
+        appendDelta(poiBadge, plan.poi.badgeText, 'is-poi-gain', 'poi');
+        if (!spawnedPrimaryParticles) {
+          spawnFlyingParticles(origin, poiBadge, '🛡️', 5);
+        }
+        animateCount(plan.poi.from, plan.poi.to, 650, function (val) {
+          poiValEl.innerHTML = Number(val || 0) + '<span class="ws-ac-header-stat-unit">次</span>';
+        });
+      }
+    }
+
+    var cleanupTimer = setTimeout(function () {
+      var curRoot = getViewRoot();
+      if (curRoot) {
+        var badges = curRoot.querySelectorAll('.ws-ac-header-stat');
+        for (var i = 0; i < badges.length; i++) {
+          var b = badges[i];
+          if (b && b.classList) {
+            b.classList.remove('is-anim-gain', 'is-anim-upgrade', 'is-anim-spend');
+          }
+          var deltas = b && b.querySelectorAll ? b.querySelectorAll('.ws-ac-stat-delta') : [];
+          for (var j = 0; j < deltas.length; j++) {
+            var d = deltas[j];
+            if (d && d.parentNode) {
+              try { d.parentNode.removeChild(d); } catch (e) {}
+            }
+          }
+        }
+      }
+      uiState.headerAnimActive = false;
+      if (uiState.pendingSilentRerender) {
+        uiState.pendingSilentRerender = false;
+        if (uiState.open && !shouldDeferBackgroundRerender(getViewRoot())) {
+          renderView();
+        }
+      }
+    }, 1650);
+    uiState.headerAnimTimers.push(cleanupTimer);
   }
 
   function renderQuotaSummaryKpis(snap, opts) {
@@ -1271,7 +1616,8 @@
             uiState.upgradeQuotesLoading[key] = false;
             uiState.upgradeQuotes[key] = quote || null;
             if (uiState.open && uiState.activeTab === 'subscription') {
-              renderModal();
+              if (!uiState.headerAnimActive) renderView();
+              else uiState.pendingSilentRerender = true;
             }
           }).catch(function () {
             uiState.upgradeQuotesLoading[key] = false;
@@ -1370,20 +1716,34 @@
     ].join('');
   }
 
-  function renderActivitiesTab(snap) {
+  function renderLedgerCardInnerHtml() {
     var ledgerRows = (uiState.ledger || []).map(function (row) {
       var deltaStr = row.delta > 0 ? ('<span style="color:#059669;font-weight:700;">+' + row.delta + '</span>') : ('<span style="color:#dc2626;font-weight:700;">' + row.delta + '</span>');
       return '<tr><td>' + esc(fmtDateTime(row.createdAt)) + '</td><td>' + esc(row.remark || row.bizType) + '</td><td>' + deltaStr + '</td><td>' + row.balanceAfter.toLocaleString() + '</td></tr>';
     }).join('');
-
     return [
-      renderActivitiesCard(null, snap),
-      renderQuotaOrExpiryBanner(snap),
-      '<div class="ws-ac-card">',
       '<div class="ws-ac-card-title">最近积分流水</div>',
       (ledgerRows
         ? '<table class="ws-ac-table"><thead><tr><th>时间</th><th>事项</th><th>变动</th><th>结余</th></tr></thead><tbody>' + ledgerRows + '</tbody></table>'
-        : '<div class="ws-ac-muted">暂无积分变动记录</div>'),
+        : '<div class="ws-ac-muted">暂无积分变动记录</div>')
+    ].join('');
+  }
+
+  function updateLedgerSectionInPlace() {
+    var rootEl = getViewRoot();
+    if (!rootEl) return;
+    var ledgerCard = rootEl.querySelector('#wsAcLedgerCard');
+    if (ledgerCard) {
+      ledgerCard.innerHTML = renderLedgerCardInnerHtml();
+    }
+  }
+
+  function renderActivitiesTab(snap) {
+    return [
+      renderActivitiesCard(null, snap),
+      renderQuotaOrExpiryBanner(snap),
+      '<div id="wsAcLedgerCard" class="ws-ac-card">',
+      renderLedgerCardInnerHtml(),
       '</div>'
     ].join('');
   }
@@ -1767,6 +2127,7 @@
     if (typeof document === 'undefined' || !uiState.open) return;
     var rootEl = getViewRoot();
     if (!rootEl) return;
+    cancelHeaderAnimations();
     ensureStyles();
     var client = getClient();
     var snap = uiState.snapshot || (client ? client.getCachedSnapshot() : null);
@@ -1824,6 +2185,60 @@
     ].join('');
 
     bindViewEvents(rootEl);
+    if (uiState.pendingHeaderAnim) {
+      var animReq = uiState.pendingHeaderAnim;
+      uiState.pendingHeaderAnim = null;
+      playHeaderAnimations(rootEl, animReq);
+    }
+  }
+
+  function refreshAuxiliaryDataAfterMutation() {
+    var client = getClient();
+    if (!client) return Promise.resolve();
+    var sess = typeof client.getCachedSessionSync === 'function' ? client.getCachedSessionSync() : null;
+    if (!sess || !sess.token) return Promise.resolve();
+    var tasks = [];
+    if (uiState.activeTab === 'activities' && typeof client.getPointsLedger === 'function') {
+      tasks.push(client.getPointsLedger(20).then(function (r) { uiState.ledger = (r && r.items) || []; }).catch(function () {}));
+    } else if (uiState.activeTab === 'profile') {
+      if (typeof client.getMyPacks === 'function') {
+        tasks.push(client.getMyPacks().then(function (r) { uiState.packs = r; }).catch(function () {}));
+      }
+      if (typeof client.getReferralSummary === 'function') {
+        tasks.push(client.getReferralSummary().then(function (r) { uiState.referrals = r; }).catch(function () {}));
+      }
+    } else if (uiState.activeTab === 'subscription' && typeof client.getMyPacks === 'function') {
+      tasks.push(client.getMyPacks().then(function (r) { uiState.packs = r; }).catch(function () {}));
+    }
+    return Promise.all(tasks);
+  }
+
+  function applyMutationAndRefresh(prevMetrics, nextSnapshot, opts) {
+    if (nextSnapshot) {
+      uiState.snapshot = nextSnapshot;
+    }
+    var nextMetrics = extractHeaderMetrics(uiState.snapshot);
+    var animPlan = computeHeaderAnimationPlan(prevMetrics, nextMetrics);
+    if (animPlan && animPlan.membership) {
+      uiState.upgradeQuotes = {};
+      uiState.upgradeQuotesLoading = {};
+    }
+    if (animPlan) {
+      uiState.pendingHeaderAnim = {
+        plan: animPlan,
+        origin: (opts && opts.origin) || null
+      };
+    }
+    renderView();
+    return refreshAuxiliaryDataAfterMutation().then(function () {
+      if (!uiState.open) return;
+      if (uiState.headerAnimActive) {
+        if (uiState.activeTab === 'activities') updateLedgerSectionInPlace();
+        uiState.pendingSilentRerender = true;
+      } else if (!shouldDeferBackgroundRerender(getViewRoot())) {
+        renderView();
+      }
+    });
   }
 
   function bindViewEvents(overlay) {
@@ -2141,19 +2556,20 @@
           });
           return;
         }
+        var prevMetrics = extractHeaderMetrics(uiState.snapshot);
+        var originRect = captureElementRect(confirmOkBtn);
         var reqPromise = pending.kind === 'subscription'
           ? client.purchaseSubscription(pending.code)
           : client.purchasePack(pending.code, '', null);
         reqPromise.then(function (res) {
           uiState.pendingConfirm = null;
-          uiState.snapshot = res.snapshot;
           if (pending.kind === 'subscription') {
             toast('订阅开通成功！', 'success');
           } else {
             toast('补充包购买成功！共享券码：' + (res.pack ? res.pack.shareCode : ''), 'success');
           }
-          return ensureLoadedData();
-        }).then(renderView).catch(function (err) {
+          return applyMutationAndRefresh(prevMetrics, res && res.snapshot, { origin: originRect });
+        }).catch(function (err) {
           confirmOkBtn.disabled = false;
           if (err && err.code === 'INSUFFICIENT_POINTS') {
             uiState.pendingConfirm = null;
@@ -2173,10 +2589,11 @@
     function startWechatOrderFlow(btn, pkg, opts) {
       btn.disabled = true;
       if (isAppleIapMode() && typeof client.purchaseAppleIAP === 'function') {
+        var prevIapMetrics = extractHeaderMetrics(uiState.snapshot);
+        var iapOrigin = captureElementRect(btn);
         client.purchaseAppleIAP(pkg).then(function (res) {
-          if (res && res.snapshot) uiState.snapshot = res.snapshot;
           toast('购买成功，权益已到账！', 'success');
-          return ensureLoadedData().then(renderView);
+          return applyMutationAndRefresh(prevIapMetrics, res && res.snapshot, { origin: iapOrigin });
         }).catch(function (err) {
           btn.disabled = false;
           if (err && err.cancelled) return;
@@ -2198,10 +2615,12 @@
             client.queryWechatOrder(res.outTradeNo).then(function (q) {
               if (q.order && q.order.status === 'paid') {
                 stopOrderPolling();
+                var curRoot = getViewRoot();
+                var qrOrigin = captureElementRect(curRoot ? curRoot.querySelector('#wsAcWechatQrBox') : null);
+                var prevPollMetrics = extractHeaderMetrics(uiState.snapshot);
                 uiState.activeWechatOrder = null;
-                uiState.snapshot = q.snapshot;
                 toast('支付成功，权益已到账！', 'success');
-                ensureLoadedData().then(renderView);
+                applyMutationAndRefresh(prevPollMetrics, q.snapshot, { origin: qrOrigin });
               }
             }).catch(function () {});
           }, 2500);
@@ -2228,13 +2647,14 @@
     var restoreIapBtn = overlay.querySelector('#wsAcRestoreIapBtn');
     if (restoreIapBtn && client && typeof client.restoreAppleIAP === 'function') {
       restoreIapBtn.addEventListener('click', function () {
+        var prevRestoreMetrics = extractHeaderMetrics(uiState.snapshot);
+        var restoreOrigin = captureElementRect(restoreIapBtn);
         restoreIapBtn.disabled = true;
         restoreIapBtn.textContent = '正在恢复...';
         client.restoreAppleIAP().then(function (res) {
-          if (res && res.snapshot) uiState.snapshot = res.snapshot;
           var cnt = Number((res && res.restoredCount) || 0);
           toast(cnt > 0 ? ('已恢复 ' + cnt + ' 笔购买权益！') : '暂无需要恢复的购买记录', cnt > 0 ? 'success' : 'info');
-          return ensureLoadedData().then(renderView);
+          return applyMutationAndRefresh(prevRestoreMetrics, res && res.snapshot, { origin: restoreOrigin });
         }).catch(function (err) {
           restoreIapBtn.disabled = false;
           restoreIapBtn.textContent = '恢复购买';
@@ -2246,13 +2666,14 @@
     var sandboxBtn = overlay.querySelector('#wsAcSandboxPayBtn');
     if (sandboxBtn && client && uiState.activeWechatOrder) {
       sandboxBtn.addEventListener('click', function () {
+        var prevSandboxMetrics = extractHeaderMetrics(uiState.snapshot);
+        var sandboxOrigin = captureElementRect(sandboxBtn);
         sandboxBtn.disabled = true;
         client.confirmSandboxOrder(uiState.activeWechatOrder.outTradeNo).then(function (res) {
           uiState.activeWechatOrder = null;
-          uiState.snapshot = res.snapshot;
           toast('沙箱充值到账！', 'success');
-          return ensureLoadedData();
-        }).then(renderView).catch(function (err) {
+          return applyMutationAndRefresh(prevSandboxMetrics, res && res.snapshot, { origin: sandboxOrigin });
+        }).catch(function (err) {
           sandboxBtn.disabled = false;
           toast(err.message || '模拟失败', 'error');
         });
@@ -2262,13 +2683,14 @@
     var refreshOrderBtn = overlay.querySelector('#wsAcRefreshOrderBtn');
     if (refreshOrderBtn && client && uiState.activeWechatOrder) {
       refreshOrderBtn.addEventListener('click', function () {
+        var prevRefreshMetrics = extractHeaderMetrics(uiState.snapshot);
+        var refreshOrigin = captureElementRect(refreshOrderBtn);
         client.queryWechatOrder(uiState.activeWechatOrder.outTradeNo).then(function (q) {
           if (q.order && q.order.status === 'paid') {
             stopOrderPolling();
             uiState.activeWechatOrder = null;
-            uiState.snapshot = q.snapshot;
             toast('支付成功，积分已到账！', 'success');
-            ensureLoadedData().then(renderView);
+            applyMutationAndRefresh(prevRefreshMetrics, q.snapshot, { origin: refreshOrigin });
           } else {
             toast('订单尚未支付，请扫码后重试', 'info');
           }
@@ -2280,15 +2702,16 @@
       btn.addEventListener('click', function () {
         if (!client || typeof client.claimActivity !== 'function') return;
         var taskCode = btn.getAttribute('data-task');
+        var prevClaimMetrics = extractHeaderMetrics(uiState.snapshot);
+        var claimOrigin = captureElementRect(btn);
         btn.disabled = true;
         client.claimActivity(taskCode).then(function (res) {
-          if (res.snapshot) uiState.snapshot = res.snapshot;
           if (res.activities) uiState.activities = res.activities;
           var msg = res.rewardLabel
             ? ('活动奖励已到账：' + res.rewardLabel + '！')
             : ('活动奖励到账 +' + Number(res.pointsAdded || 0).toLocaleString() + ' 积分！');
           toast(msg, 'success');
-          return ensureLoadedData().then(renderView);
+          return applyMutationAndRefresh(prevClaimMetrics, res && res.snapshot, { origin: claimOrigin });
         }).catch(function (err) {
           btn.disabled = false;
           toast((err && err.message) || '领取失败', 'error');
@@ -2300,12 +2723,13 @@
     if (redeemCardBtn && client) {
       redeemCardBtn.addEventListener('click', function () {
         var code = (overlay.querySelector('#wsAcCardCodeInput') || {}).value || '';
+        var prevCardMetrics = extractHeaderMetrics(uiState.snapshot);
+        var cardOrigin = captureElementRect(redeemCardBtn);
         redeemCardBtn.disabled = true;
         client.redeemCard(code).then(function (res) {
-          uiState.snapshot = res.snapshot;
           toast('兑换成功，入账 +' + res.pointsAdded + ' 积分', 'success');
-          return ensureLoadedData();
-        }).then(renderView).catch(function (err) {
+          return applyMutationAndRefresh(prevCardMetrics, res && res.snapshot, { origin: cardOrigin });
+        }).catch(function (err) {
           redeemCardBtn.disabled = false;
           toast(err.message || '兑换失败', 'error');
         });
@@ -2327,12 +2751,13 @@
     if (redeemShareBtn && client) {
       redeemShareBtn.addEventListener('click', function () {
         var code = (overlay.querySelector('#wsAcShareCodeInput') || {}).value || '';
+        var prevShareMetrics = extractHeaderMetrics(uiState.snapshot);
+        var shareOrigin = captureElementRect(redeemShareBtn);
         redeemShareBtn.disabled = true;
         client.redeemShareCode(code).then(function (res) {
-          uiState.snapshot = res.snapshot;
           toast('团队共享券码登记成功！', 'success');
-          return ensureLoadedData();
-        }).then(renderView).catch(function (err) {
+          return applyMutationAndRefresh(prevShareMetrics, res && res.snapshot, { origin: shareOrigin });
+        }).catch(function (err) {
           redeemShareBtn.disabled = false;
           toast(err.message || '登记失败', 'error');
         });
@@ -2379,16 +2804,17 @@
     if (bindInviteBtn && client) {
       bindInviteBtn.addEventListener('click', function () {
         var code = (overlay.querySelector('#wsAcBindInviteInput') || {}).value || '';
+        var prevBindMetrics = extractHeaderMetrics(uiState.snapshot);
+        var bindOrigin = captureElementRect(bindInviteBtn);
         bindInviteBtn.disabled = true;
         client.bindReferral(code).then(function (res) {
-          uiState.snapshot = res.snapshot;
           if (Number(res.pendingActivationPoints || 0) > 0) {
             toast('绑定成功！双方先得 +' + res.inviteePoints + ' 积分，完成首份建议书或检视再解锁 +' + res.pendingActivationPoints + ' 积分', 'success');
           } else {
             toast('绑定成功，双方各获得 +' + res.inviteePoints + ' 积分！', 'success');
           }
-          return ensureLoadedData();
-        }).then(renderView).catch(function (err) {
+          return applyMutationAndRefresh(prevBindMetrics, res && res.snapshot, { origin: bindOrigin });
+        }).catch(function (err) {
           bindInviteBtn.disabled = false;
           toast(err.message || '绑定失败', 'error');
         });
@@ -3124,7 +3550,9 @@
     buildAccountPageUrl: buildAccountPageUrl,
     _renderHomeMembershipBanner: renderHomeMembershipBanner,
     _refreshLeftRailAccountTab: refreshLeftRailAccountTab,
-    _renderStrategyHallTab: renderStrategyHallTab
+    _renderStrategyHallTab: renderStrategyHallTab,
+    _extractHeaderMetrics: extractHeaderMetrics,
+    _computeHeaderAnimationPlan: computeHeaderAnimationPlan
   };
 
   if (typeof root !== 'undefined') {
