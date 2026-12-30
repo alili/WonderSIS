@@ -121,9 +121,9 @@
     style.id = STYLE_ID;
     style.textContent = [
       '.ws-ac-page{min-height:100vh;background:#f8fafc;color:#1e293b;display:flex;flex-direction:column;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;}',
-      '.ws-ac-page-header-wrap{background:linear-gradient(135deg,#8A0A2E 0%,#D31145 100%);color:#fff;box-shadow:0 4px 20px rgba(138,10,46,.16);}',
+      '.ws-ac-page-header-wrap{position:sticky;top:0;z-index:20;background:linear-gradient(135deg,#8A0A2E 0%,#D31145 100%);color:#fff;box-shadow:0 4px 20px rgba(138,10,46,.16);}',
       '.ws-ac-page-inner{width:min(1040px,100%);margin:0 auto;box-sizing:border-box;}',
-      '.ws-ac-header{display:flex;align-items:center;justify-content:space-between;padding:14px 24px;color:#fff;gap:14px;flex-wrap:wrap;}',
+      '.ws-ac-header{display:flex;align-items:center;justify-content:space-between;padding:12px 24px 10px;color:#fff;gap:12px;flex-wrap:wrap;}',
       '.ws-ac-title-wrap{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}',
       '.ws-ac-title{font-size:18px;font-weight:800;letter-spacing:.3px;}',
       '.ws-ac-badge{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.32);padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;}',
@@ -143,10 +143,11 @@
       '.ws-ac-header-stat-unit{font-size:12px;font-weight:700;color:rgba(255,255,255,.88);margin-left:3px;}',
       '.ws-ac-privacy-wrap{background:#ecfdf5;border-bottom:1px solid #a7f3d0;}',
       '.ws-ac-privacy{display:flex;align-items:center;gap:8px;padding:9px 24px;color:#065f46;font-size:12.5px;font-weight:700;}',
-      '.ws-ac-tabs-wrap{background:#fff;border-bottom:1px solid #e2e8f0;position:sticky;top:0;z-index:10;}',
-      '.ws-ac-tabs{display:flex;align-items:center;gap:6px;padding:10px 24px;overflow-x:auto;}',
-      '.ws-ac-tab{display:inline-flex;align-items:center;justify-content:center;line-height:1.2;box-sizing:border-box;margin:0;border:1px solid #e2e8f0;background:#fff;color:#475569;padding:7px 14px;border-radius:9px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;}',
-      '.ws-ac-tab.active{background:#D31145;border-color:#D31145;color:#fff;}',
+      '.ws-ac-tabs-wrap{background:rgba(0,0,0,.14);border-top:1px solid rgba(255,255,255,.16);border-bottom:none;}',
+      '.ws-ac-tabs{display:flex;align-items:center;gap:6px;padding:8px 24px;overflow-x:auto;-webkit-overflow-scrolling:touch;}',
+      '.ws-ac-tab{display:inline-flex;align-items:center;justify-content:center;line-height:1.2;box-sizing:border-box;margin:0;border:1px solid rgba(255,255,255,.26);background:rgba(255,255,255,.12);color:#fff;padding:7px 14px;border-radius:9px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;transition:background .15s ease,color .15s ease,border-color .15s ease;}',
+      '.ws-ac-tab:hover{background:rgba(255,255,255,.22);border-color:rgba(255,255,255,.45);}',
+      '.ws-ac-tab.active{background:#fff;border-color:#fff;color:#9E001F;box-shadow:0 2px 8px rgba(0,0,0,.12);}',
       '.ws-ac-body{padding:20px 24px 36px;flex:1;display:flex;flex-direction:column;gap:14px;}',
       '.ws-ac-card{border:1px solid #e2e8f0;border-radius:12px;padding:14px 16px;background:#fff;}',
       '.ws-ac-card-title{font-size:14px;font-weight:800;color:#0f172a;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;}',
@@ -2174,11 +2175,12 @@
             '</div>';
         })()
         : ''),
-      '</div></div></div>',
-      '<div class="ws-ac-privacy-wrap"><div class="ws-ac-page-inner"><div class="ws-ac-privacy"><span>🔒</span><span>' + esc(privacyText) + '</span></div></div></div>',
+      '</div></div>',
       '<div class="ws-ac-tabs-wrap"><div class="ws-ac-page-inner"><div class="ws-ac-tabs">' + tabs.map(function (t) {
         return '<button type="button" class="ws-ac-tab' + (t.id === uiState.activeTab ? ' active' : '') + '" data-tab="' + t.id + '">' + t.label + '</button>';
       }).join('') + '</div></div></div>',
+      '</div>',
+      '<div class="ws-ac-privacy-wrap"><div class="ws-ac-page-inner"><div class="ws-ac-privacy"><span>🔒</span><span>' + esc(privacyText) + '</span></div></div></div>',
       '<div class="ws-ac-page-inner"><div class="ws-ac-body">' + bodyHtml + '</div></div>',
       renderPendingConfirmHtml(snap),
       '</div>'
