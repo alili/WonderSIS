@@ -9,6 +9,7 @@ import {
   bindReferralInternal,
   buildMediaUrl,
   buildUserSnapshot,
+  calculateProUpgradeQuote,
   claimUserActivity,
   createReviewPackRecord,
   creditPaymentOrderAtomic,
@@ -657,7 +658,7 @@ export function createApp() {
     if (!packageId) return c.json({ ok: false, error: '请选择充值档位或商品' }, 400);
 
     const pkg = await c.env.DB.prepare(
-      `SELECT code, category, name, amount_fen, points_price, points_grant, bonus_points
+      `SELECT code, category, name, tier, amount_fen, points_price, points_grant, bonus_points
        FROM pricing_catalog
        WHERE code = ? AND category IN ('recharge', 'subscription', 'pack') AND active = 1`
     )
@@ -666,6 +667,7 @@ export function createApp() {
         code: string;
         category: string;
         name: string;
+        tier: string;
         amount_fen: number;
         points_price: number;
         points_grant: number;
@@ -676,8 +678,26 @@ export function createApp() {
       return c.json({ ok: false, error: '无效的商品或充值档位' }, 400);
     }
 
+    const now = Date.now();
     const isRecharge = pkg.category === 'recharge';
-    const amountFen = Number(pkg.amount_fen || 0);
+    let amountFen = Number(pkg.amount_fen || 0);
+    let upgradeQuote: Awaited<ReturnType<typeof calculateProUpgradeQuote>> | null = null;
+    if (pkg.category === 'subscription' && pkg.tier === 'pro' && amountFen > 0) {
+      upgradeQuote = await calculateProUpgradeQuote(
+        c.env.DB,
+        userId,
+        {
+          code: pkg.code,
+          tier: pkg.tier,
+          amount_fen: amountFen,
+          points_price: Number(pkg.points_price || 0),
+        },
+        now
+      );
+      if (upgradeQuote.isCashUpgrade) {
+        amountFen = upgradeQuote.finalAmountFen;
+      }
+    }
     const pointsToGrant = isRecharge ? Number(pkg.points_grant || 0) : 0;
     const bonusPoints = isRecharge ? Number(pkg.bonus_points || 0) : 0;
 
@@ -689,17 +709,24 @@ export function createApp() {
     }
 
     const metaJson =
-      pkg.category === 'pack' && (body.label || body.perMemberLimit !== undefined)
+      upgradeQuote && upgradeQuote.isCashUpgrade
         ? JSON.stringify({
-            label: String(body.label || '').trim().slice(0, 60),
-            perMemberLimit:
-              body.perMemberLimit !== null && body.perMemberLimit !== undefined && Number(body.perMemberLimit) > 0
-                ? Math.floor(Number(body.perMemberLimit))
-                : null,
+            isUpgrade: true,
+            upgradedFromSubIds: upgradeQuote.cashSubIds,
+            discountFen: upgradeQuote.discountFen,
+            originalAmountFen: upgradeQuote.originalAmountFen,
+            remainingDays: upgradeQuote.remainingDays,
           })
-        : '';
+        : pkg.category === 'pack' && (body.label || body.perMemberLimit !== undefined)
+          ? JSON.stringify({
+              label: String(body.label || '').trim().slice(0, 60),
+              perMemberLimit:
+                body.perMemberLimit !== null && body.perMemberLimit !== undefined && Number(body.perMemberLimit) > 0
+                  ? Math.floor(Number(body.perMemberLimit))
+                  : null,
+            })
+          : '';
 
-    const now = Date.now();
     const outTradeNo = `ws_${now}_${randomHex(4)}`;
     const origin = getOrigin(c.req.raw);
 
@@ -1273,6 +1300,35 @@ export function createApp() {
     });
   });
 
+  // 6.9 精英会员升销冠会员折算差价报价
+  app.get('/api/v1/subscriptions/upgrade-quote', async (c) => {
+    const userId = await requireAuth(c);
+    if (!userId) return c.json({ ok: false, error: '未登录或会话已过期' }, 401);
+
+    const planCode = String(c.req.query('planCode') || '').trim();
+    if (!planCode) return c.json({ ok: false, error: '请指定目标订阅方案' }, 400);
+
+    const plan = await c.env.DB.prepare(
+      `SELECT code, tier, amount_fen, points_price
+       FROM pricing_catalog
+       WHERE code = ? AND category = 'subscription' AND active = 1`
+    )
+      .bind(planCode)
+      .first<{
+        code: string;
+        tier: string;
+        amount_fen: number;
+        points_price: number;
+      }>();
+
+    if (!plan) return c.json({ ok: false, error: '无效的订阅方案' }, 400);
+
+    const now = Date.now();
+    await refreshActiveSubscriptionCycle(c.env.DB, userId, now);
+    const quote = await calculateProUpgradeQuote(c.env.DB, userId, plan, now);
+    return c.json({ ok: true, quote });
+  });
+
   // 7. 订阅购买与续费
   app.post('/api/v1/subscriptions/purchase', async (c) => {
     const userId = await requireAuth(c);
@@ -1283,7 +1339,7 @@ export function createApp() {
     if (!planCode) return c.json({ ok: false, error: '请选择订阅方案' }, 400);
 
     const plan = await c.env.DB.prepare(
-      `SELECT code, name, points_price, duration_days, poi_credits, tier
+      `SELECT code, name, amount_fen, points_price, duration_days, poi_credits, tier
        FROM pricing_catalog
        WHERE code = ? AND category = 'subscription' AND active = 1`
     )
@@ -1291,6 +1347,7 @@ export function createApp() {
       .first<{
         code: string;
         name: string;
+        amount_fen: number;
         points_price: number;
         duration_days: number;
         poi_credits: number;
@@ -1302,14 +1359,23 @@ export function createApp() {
     const now = Date.now();
     await refreshActiveSubscriptionCycle(c.env.DB, userId, now);
 
-    const cost = Number(plan.points_price || 0);
+    const quote =
+      plan.tier === 'pro'
+        ? await calculateProUpgradeQuote(c.env.DB, userId, plan, now)
+        : null;
+    const isPointsUpgrade = Boolean(quote && quote.isPointsUpgrade);
+    const cost = isPointsUpgrade && quote ? quote.finalPointsPrice : Number(plan.points_price || 0);
+    const remark =
+      isPointsUpgrade && quote
+        ? `差价升级 ${plan.name}（抵扣精英 ${quote.discountPoints} 积分）`
+        : `开通 ${plan.name}`;
     const subId = generateId('sub');
     const deduct = await deductPointsAtomic(c.env.DB, {
       userId,
       cost,
       bizType: 'sub_purchase',
       refId: subId,
-      remark: `开通 ${plan.name}`,
+      remark,
       now,
     });
 
@@ -1332,11 +1398,12 @@ export function createApp() {
       poiCredits: Number(plan.poi_credits || 0),
       pointsCost: cost,
       subId,
+      upgradedFromSubIds: isPointsUpgrade && quote ? quote.pointsSubIds : undefined,
       now,
     });
 
     const snapshot = await buildUserSnapshot(c.env.DB, userId, getOrigin(c.req.raw), c.env, now);
-    return c.json({ ok: true, subscriptionId: subId, snapshot }, 201);
+    return c.json({ ok: true, subscriptionId: subId, upgraded: isPointsUpgrade, pointsCharged: cost, snapshot }, 201);
   });
 
   // 8. 检视补充包与团队多人共享

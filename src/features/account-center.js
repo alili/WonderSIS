@@ -31,7 +31,9 @@
     strategyHallList: [],
     strategyHallQuery: '',
     strategyDraft: null,
-    strategyHallLoading: false
+    strategyHallLoading: false,
+    upgradeQuotes: {},
+    upgradeQuotesLoading: {}
   };
 
   function getAiClient() {
@@ -1255,17 +1257,54 @@
     if (subs.length === 0) subs = directSubs;
 
     var userPoints = Number((snap && snap.user && snap.user.pointsBalance) || 0);
+    var curTier = String((snap && snap.entitlements && snap.entitlements.subscriptionTier) || '');
+    var canFetchUpgrade = !useIap && curTier === 'basic';
+    if (canFetchUpgrade) {
+      var client = getClient();
+      if (client && typeof client.getUpgradeQuote === 'function') {
+        subs.forEach(function (plan) {
+          if (plan.tier !== 'pro') return;
+          var key = String(plan.code || '');
+          if (!key || uiState.upgradeQuotes[key] !== undefined || uiState.upgradeQuotesLoading[key]) return;
+          uiState.upgradeQuotesLoading[key] = true;
+          client.getUpgradeQuote(key).then(function (quote) {
+            uiState.upgradeQuotesLoading[key] = false;
+            uiState.upgradeQuotes[key] = quote || null;
+            if (uiState.open && uiState.activeTab === 'subscription') {
+              renderModal();
+            }
+          }).catch(function () {
+            uiState.upgradeQuotesLoading[key] = false;
+            uiState.upgradeQuotes[key] = null;
+          });
+        });
+      }
+    }
+
     var plansHtml = subs.map(function (plan) {
       var isChampion = plan.tier === 'pro';
       var cycleUnit = cycle === 'yearly' ? '/年' : '/月';
       var directFen = Number(plan.amountFen || 0);
-      var directYuan = (directFen / 100).toFixed(0);
-      var pointsPrice = Number(plan.pointsPrice || 0);
-      var pointsWorthYuan = Math.round(pointsPrice / 100);
-      var saveYuan = pointsWorthYuan - Number(directYuan);
+      var quote = canFetchUpgrade && isChampion ? (uiState.upgradeQuotes[String(plan.code || '')] || null) : null;
+      var hasCashUpgrade = Boolean(quote && quote.isCashUpgrade && Number(quote.discountFen || 0) > 0);
+      var hasPointsUpgrade = Boolean(quote && quote.isPointsUpgrade && Number(quote.discountPoints || 0) > 0);
+      var displayDirectFen = hasCashUpgrade ? Number(quote.finalAmountFen) : directFen;
+      var directYuan = (displayDirectFen / 100).toFixed(displayDirectFen % 100 === 0 ? 0 : 2);
+      var origYuan = (directFen / 100).toFixed(0);
+      var discountYuan = hasCashUpgrade ? (Number(quote.discountFen) / 100).toFixed(Number(quote.discountFen) % 100 === 0 ? 0 : 2) : '0';
+      var pointsPrice = hasPointsUpgrade ? Number(quote.finalPointsPrice) : Number(plan.pointsPrice || 0);
+      var pointsWorthYuan = Math.round(Number(plan.pointsPrice || 0) / 100);
+      var saveYuan = pointsWorthYuan - Number(origYuan);
       var planCardCls = 'ws-ac-plan ' + (isChampion ? 'is-champion is-featured' : 'is-elite');
       var tierPillHtml = '<span class="ws-ac-tier-pill ' + (isChampion ? 'is-champion' : 'is-elite') + '">' + (isChampion ? '👑 销冠会员' : '✦ 精英会员') + '</span>';
       var priceColor = isChampion ? '#b45309' : '#047857';
+      var directBtnLabel = hasCashUpgrade ? ('补差价升级 ¥' + directYuan) : (payPrefix + directYuan);
+      var priceLineHtml = hasCashUpgrade
+        ? '<div><span style="font-size:17px;font-weight:900;color:' + priceColor + ';">¥' + directYuan + '</span><span class="ws-ac-muted" style="text-decoration:line-through;margin-left:5px;font-size:12px;">¥' + origYuan + cycleUnit + '</span><span style="margin-left:6px;font-size:11px;font-weight:700;color:#047857;">已抵扣剩余' + Number(quote.remainingDays || 0) + '天 ¥' + discountYuan + '</span></div>'
+        : '<div><span style="font-size:17px;font-weight:900;color:' + priceColor + ';">¥' + directYuan + '</span><span class="ws-ac-muted">' + cycleUnit + '</span>' + (saveYuan > 0 ? '<span style="margin-left:6px;font-size:11px;font-weight:700;color:' + priceColor + ';">直付省 ¥' + saveYuan + '</span>' : '') + '</div>';
+      var pointsLineHtml = hasPointsUpgrade
+        ? '<div class="ws-ac-muted" style="font-size:11.5px;">或 ' + pointsPrice.toLocaleString() + ' 积分补差价（已抵扣 ' + Number(quote.discountPoints || 0).toLocaleString() + ' 积分）</div>'
+        : '<div class="ws-ac-muted" style="font-size:11.5px;">或 ' + pointsPrice.toLocaleString() + ' 积分兑换</div>';
       return [
         '<div class="' + planCardCls + '">',
         '<div>',
@@ -1277,12 +1316,12 @@
         '</div>',
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px;flex-wrap:wrap;">',
         '<div>',
-        '<div><span style="font-size:17px;font-weight:900;color:' + priceColor + ';">¥' + directYuan + '</span><span class="ws-ac-muted">' + cycleUnit + '</span>' + (saveYuan > 0 ? '<span style="margin-left:6px;font-size:11px;font-weight:700;color:' + priceColor + ';">直付省 ¥' + saveYuan + '</span>' : '') + '</div>',
-        '<div class="ws-ac-muted" style="font-size:11.5px;">或 ' + pointsPrice.toLocaleString() + ' 积分兑换</div>',
+        priceLineHtml,
+        pointsLineHtml,
         '</div>',
         '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">',
-        '<button type="button" class="ws-ac-btn ws-ac-btn-gold ws-ac-btn-sm ws-ac-direct-pay" data-pkg="' + esc(plan.code) + '">' + payPrefix + directYuan + '</button>',
-        renderPointsRedeemBtn(userPoints, pointsPrice, 'ws-ac-btn-sm', 'ws-ac-buy-sub', 'data-plan="' + esc(plan.code) + '"', '积分开通', plan.name),
+        '<button type="button" class="ws-ac-btn ws-ac-btn-gold ws-ac-btn-sm ws-ac-direct-pay" data-pkg="' + esc(plan.code) + '">' + directBtnLabel + '</button>',
+        renderPointsRedeemBtn(userPoints, pointsPrice, 'ws-ac-btn-sm', 'ws-ac-buy-sub', 'data-plan="' + esc(plan.code) + '"', hasPointsUpgrade ? '补差价兑换' : '积分开通', plan.name),
         '</div>',
         '</div>',
         '</div>'

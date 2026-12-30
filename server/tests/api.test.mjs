@@ -805,29 +805,71 @@ test('10. 阶梯连签第7天+200积分（满周500分） & 订阅计费修复�
   assert.equal(sub2.data.snapshot.poiQuota.subscriptionRemaining, 12);
   assert.ok(sub2.data.snapshot.entitlements.subscriptionExpiresAt > now + 66 * DAY_MS, 'must extend expiration by another 30 days');
 
-  // C. 基础订阅升级进阶订阅：基础残值自动顺延至进阶到期后
+  // C. 基础订阅升级进阶订阅：按剩余天数折算差价（不再顺延），原基础订阅标记为 upgraded
   const upU = await req('POST', '/api/v1/auth/session', { body: { agentCode: 'UPG_U1' } });
   await req('POST', '/api/v1/admin/points/grant', {
     adminKey: env.ADMIN_API_KEY,
-    body: { agentCode: 'UPG_U1', delta: 20000, remark: '测试升级顺延' },
+    body: { agentCode: 'UPG_U1', delta: 20000, remark: '测试升级差价' },
   });
   await req('POST', '/api/v1/subscriptions/purchase', {
     token: upU.data.token,
     body: { planCode: 'basic_monthly' },
   });
+  const quoteRes = await req('GET', '/api/v1/subscriptions/upgrade-quote?planCode=pro_monthly', {
+    token: upU.data.token,
+  });
+  assert.equal(quoteRes.status, 200);
+  assert.equal(quoteRes.data.quote.isCashUpgrade, true);
+  assert.equal(quoteRes.data.quote.isPointsUpgrade, true);
+  assert.ok(quoteRes.data.quote.discountFen > 0);
+  assert.ok(quoteRes.data.quote.finalAmountFen < quoteRes.data.quote.originalAmountFen);
+  assert.ok(quoteRes.data.quote.discountPoints > 0);
+  assert.ok(quoteRes.data.quote.finalPointsPrice < quoteRes.data.quote.originalPointsPrice);
+
   const upgRes = await req('POST', '/api/v1/subscriptions/purchase', {
     token: upU.data.token,
     body: { planCode: 'pro_monthly' },
   });
   assert.equal(upgRes.status, 201);
+  assert.equal(upgRes.data.upgraded, true);
+  assert.ok(upgRes.data.pointsCharged < quoteRes.data.quote.originalPointsPrice);
   assert.equal(upgRes.data.snapshot.entitlements.subscriptionTier, 'pro');
   assert.equal(upgRes.data.snapshot.poiQuota.subscriptionRemaining, 12);
   const subRows = DB._raw
-    .prepare('SELECT tier, started_at, expires_at FROM subscriptions WHERE user_id = ? ORDER BY created_at ASC')
+    .prepare('SELECT tier, status, started_at, expires_at FROM subscriptions WHERE user_id = ? ORDER BY created_at ASC')
     .all('UPG_U1');
   const basicRow = subRows.find((r) => r.tier === 'basic');
-  const proRow = subRows.find((r) => r.tier === 'pro');
-  assert.ok(basicRow.started_at >= proRow.expires_at, 'basic remaining duration must be deferred after pro expires');
+  assert.equal(basicRow.status, 'upgraded', 'upgraded basic subscription must be marked upgraded instead of deferred');
+
+  // D. 微信直付差价升级（沙箱下单 + 确认回调）
+  const wxU = await req('POST', '/api/v1/auth/session', { body: { agentCode: 'UPG_WX1' } });
+  await req('POST', '/api/v1/admin/points/grant', {
+    adminKey: env.ADMIN_API_KEY,
+    body: { agentCode: 'UPG_WX1', delta: 5000, remark: '开通精英测试微信升级' },
+  });
+  await req('POST', '/api/v1/subscriptions/purchase', {
+    token: wxU.data.token,
+    body: { planCode: 'basic_monthly' },
+  });
+  const wxQuote = await req('GET', '/api/v1/subscriptions/upgrade-quote?planCode=pro_monthly', {
+    token: wxU.data.token,
+  });
+  const wxCreate = await req('POST', '/api/v1/pay/wechat/create', {
+    token: wxU.data.token,
+    body: { packageId: 'pro_monthly' },
+  });
+  assert.equal(wxCreate.status, 201);
+  assert.ok(wxCreate.data.amountFen < wxQuote.data.quote.originalAmountFen, 'wechat order must charge prorated upgrade price');
+  const wxConfirm = await req('POST', '/api/v1/pay/wechat/sandbox-confirm', {
+    token: wxU.data.token,
+    body: { outTradeNo: wxCreate.data.outTradeNo },
+  });
+  assert.equal(wxConfirm.status, 200);
+  const wxSubs = DB._raw
+    .prepare('SELECT tier, status FROM subscriptions WHERE user_id = ? ORDER BY created_at ASC')
+    .all('UPG_WX1');
+  assert.equal(wxSubs.find((r) => r.tier === 'basic').status, 'upgraded');
+  assert.equal(wxSubs.find((r) => r.tier === 'pro').status, 'active');
 });
 
 test('11. 积分活动中心（新手任务 200+300+500=1000 分 & 邀请 1/4/20 人加赠会员/补充包，防重领校验）', async () => {

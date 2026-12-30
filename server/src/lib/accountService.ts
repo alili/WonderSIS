@@ -346,6 +346,155 @@ export async function deductPointsAtomic(
   return { ok: true, balanceAfter };
 }
 
+export interface ProUpgradeQuote {
+  planCode: string;
+  tier: string;
+  isCashUpgrade: boolean;
+  isPointsUpgrade: boolean;
+  originalAmountFen: number;
+  finalAmountFen: number;
+  discountFen: number;
+  originalPointsPrice: number;
+  finalPointsPrice: number;
+  discountPoints: number;
+  remainingDays: number;
+  cashSubIds: string[];
+  pointsSubIds: string[];
+}
+
+export async function calculateProUpgradeQuote(
+  db: D1Database,
+  userId: string,
+  targetPlan: {
+    code: string;
+    tier: string;
+    amount_fen: number;
+    points_price: number;
+  },
+  now = Date.now()
+): Promise<ProUpgradeQuote> {
+  const originalAmountFen = Math.max(0, Number(targetPlan.amount_fen || 0));
+  const originalPointsPrice = Math.max(0, Number(targetPlan.points_price || 0));
+  const base: ProUpgradeQuote = {
+    planCode: targetPlan.code,
+    tier: targetPlan.tier,
+    isCashUpgrade: false,
+    isPointsUpgrade: false,
+    originalAmountFen,
+    finalAmountFen: originalAmountFen,
+    discountFen: 0,
+    originalPointsPrice,
+    finalPointsPrice: originalPointsPrice,
+    discountPoints: 0,
+    remainingDays: 0,
+    cashSubIds: [],
+    pointsSubIds: [],
+  };
+  if (targetPlan.tier !== 'pro') return base;
+
+  const { results: activeBasics } = await db
+    .prepare(
+      `SELECT id, plan_code, started_at, expires_at, points_cost
+       FROM subscriptions
+       WHERE user_id = ? AND tier = 'basic' AND status = 'active' AND expires_at > ?
+       ORDER BY started_at ASC`
+    )
+    .bind(userId, now)
+    .all<{
+      id: string;
+      plan_code: string;
+      started_at: number;
+      expires_at: number;
+      points_cost: number;
+    }>();
+
+  if (!activeBasics || activeBasics.length === 0) return base;
+
+  const { results: basicCatalogRows } = await db
+    .prepare(
+      `SELECT code, amount_fen, points_price, duration_days
+       FROM pricing_catalog
+       WHERE category = 'subscription' AND tier = 'basic'`
+    )
+    .all<{
+      code: string;
+      amount_fen: number;
+      points_price: number;
+      duration_days: number;
+    }>();
+
+  const catMap = new Map<string, { amountFen: number; pointsPrice: number; durationDays: number }>();
+  for (const row of basicCatalogRows || []) {
+    catMap.set(String(row.code), {
+      amountFen: Math.max(0, Number(row.amount_fen || 0)),
+      pointsPrice: Math.max(0, Number(row.points_price || 0)),
+      durationDays: Math.max(1, Number(row.duration_days || 30)),
+    });
+  }
+
+  let discountFen = 0;
+  let discountPoints = 0;
+  let totalRemMs = 0;
+  const cashSubIds: string[] = [];
+  const pointsSubIds: string[] = [];
+
+  for (const sub of activeBasics) {
+    const startMs = Math.max(now, Number(sub.started_at || now));
+    const endMs = Number(sub.expires_at || 0);
+    const remMs = endMs - startMs;
+    if (remMs <= 0) continue;
+
+    const cat = catMap.get(String(sub.plan_code));
+    if (!cat) continue;
+    const fullMs = cat.durationDays * DAY_MS;
+    const ratio = Math.min(1, remMs / fullMs);
+
+    // 现金抵扣：仅对有真实直付定价（amountFen > 0，排除免费/积分专享7天体验）的精英订阅按剩余天数折算
+    if (cat.amountFen > 0) {
+      const creditFen = Math.floor(cat.amountFen * ratio);
+      if (creditFen > 0) {
+        discountFen += creditFen;
+        cashSubIds.push(String(sub.id));
+        totalRemMs += remMs;
+      }
+    }
+
+    // 积分抵扣：对有积分价值且实际扣过积分（或有直付定价）的精英订阅按剩余天数折算
+    const hasPaidPoints = Number(sub.points_cost || 0) > 0;
+    const pointsBasis = hasPaidPoints ? Number(sub.points_cost) : (cat.amountFen > 0 ? cat.pointsPrice : 0);
+    if (pointsBasis > 0) {
+      const creditPts = Math.floor(pointsBasis * ratio);
+      if (creditPts > 0) {
+        discountPoints += creditPts;
+        pointsSubIds.push(String(sub.id));
+      }
+    }
+  }
+
+  if (totalRemMs > 0) {
+    base.remainingDays = Math.max(1, Math.ceil(totalRemMs / DAY_MS));
+  } else if (activeBasics.length > 0 && pointsSubIds.length > 0) {
+    const sumMs = activeBasics.reduce((acc, s) => acc + Math.max(0, Number(s.expires_at) - Math.max(now, Number(s.started_at))), 0);
+    base.remainingDays = sumMs > 0 ? Math.max(1, Math.ceil(sumMs / DAY_MS)) : 0;
+  }
+
+  if (discountFen > 0 && originalAmountFen > 0) {
+    base.isCashUpgrade = true;
+    base.discountFen = Math.min(discountFen, Math.max(0, originalAmountFen - 100));
+    base.finalAmountFen = Math.max(100, originalAmountFen - base.discountFen);
+    base.cashSubIds = cashSubIds;
+  }
+
+  if (discountPoints > 0 && originalPointsPrice > 0) {
+    base.isPointsUpgrade = true;
+    base.discountPoints = Math.min(discountPoints, Math.max(0, originalPointsPrice - 100));
+    base.finalPointsPrice = Math.max(100, originalPointsPrice - base.discountPoints);
+    base.pointsSubIds = pointsSubIds;
+  }
+
+  return base;
+}
+
 export async function activateSubscriptionRecord(
   db: D1Database,
   params: {
@@ -356,6 +505,7 @@ export async function activateSubscriptionRecord(
     poiCredits: number;
     pointsCost: number;
     subId?: string;
+    upgradedFromSubIds?: string[];
     now?: number;
   }
 ): Promise<string> {
@@ -414,6 +564,20 @@ export async function activateSubscriptionRecord(
     .run();
 
   if (params.tier === 'pro') {
+    const upgradedSet = new Set(Array.isArray(params.upgradedFromSubIds) ? params.upgradedFromSubIds.map(String) : []);
+    if (upgradedSet.size > 0) {
+      for (const oldId of upgradedSet) {
+        await db
+          .prepare(
+            `UPDATE subscriptions
+             SET status = 'upgraded', expires_at = CASE WHEN expires_at > ? THEN ? ELSE expires_at END
+             WHERE id = ? AND user_id = ? AND tier = 'basic' AND status = 'active'`
+          )
+          .bind(now, now, oldId, params.userId)
+          .run();
+      }
+    }
+
     const { results: activeBasics } = await db
       .prepare(
         `SELECT id, started_at, expires_at
@@ -426,6 +590,7 @@ export async function activateSubscriptionRecord(
 
     let cursor = expiresAt;
     for (const b of activeBasics || []) {
+      if (upgradedSet.has(String(b.id))) continue;
       const remMs = Number(b.expires_at) - Math.max(now, Number(b.started_at));
       if (remMs > 0) {
         const nextStart = cursor;
@@ -534,6 +699,16 @@ export async function creditPaymentOrderAtomic(
       }>();
 
     if (catalogItem && catalogItem.category === 'subscription') {
+      let subMeta: { isUpgrade?: boolean; upgradedFromSubIds?: string[]; discountFen?: number } = {};
+      try {
+        if (order.meta_json) subMeta = JSON.parse(String(order.meta_json));
+      } catch {
+        subMeta = {};
+      }
+      const upgradedFromSubIds =
+        subMeta.isUpgrade && Array.isArray(subMeta.upgradedFromSubIds)
+          ? subMeta.upgradedFromSubIds.map(String)
+          : undefined;
       await activateSubscriptionRecord(db, {
         userId,
         planCode: catalogItem.code,
@@ -541,12 +716,17 @@ export async function creditPaymentOrderAtomic(
         durationDays: Number(catalogItem.duration_days || 30),
         poiCredits: Number(catalogItem.poi_credits || 0),
         pointsCost: 0,
+        upgradedFromSubIds,
         now,
       });
       const userRow = await db
         .prepare('SELECT points_balance FROM users WHERE id = ?')
         .bind(userId)
         .first<{ points_balance: number }>();
+      const remark =
+        subMeta.isUpgrade && Number(subMeta.discountFen || 0) > 0
+          ? `微信直付差价升级 ${catalogItem.name}（抵扣精英 ¥${(Number(subMeta.discountFen) / 100).toFixed(2)}）`
+          : `微信直付开通 ${catalogItem.name}`;
       await db
         .prepare(
           `INSERT INTO points_ledger (id, user_id, delta, balance_after, biz_type, ref_id, amount_fen, remark, created_at)
@@ -558,7 +738,7 @@ export async function creditPaymentOrderAtomic(
           Number(userRow?.points_balance || 0),
           params.outTradeNo,
           Number(order.amount_fen || 0),
-          `微信直付开通 ${catalogItem.name}`,
+          remark,
           now
         )
         .run();

@@ -1194,6 +1194,12 @@
       });
     },
     claimActivity: function (taskCode) { return postAndSync('POST', '/api/v1/activities/claim', { taskCode: taskCode }); },
+    getUpgradeQuote: function (planCode) {
+      return apiRequest('GET', '/api/v1/subscriptions/upgrade-quote?planCode=' + encodeURIComponent(String(planCode || ''))).then(function (res) {
+        if (!res.ok || !res.data || !res.data.ok) return null;
+        return res.data.quote || null;
+      });
+    },
     purchaseSubscription: function (planCode) { return postAndSync('POST', '/api/v1/subscriptions/purchase', { planCode: planCode }); },
     purchasePack: function (packCode, label, perMemberLimit) {
       return postAndSync('POST', '/api/v1/packs/purchase', {
