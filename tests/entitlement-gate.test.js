@@ -2099,3 +2099,12 @@ test('AccountCenter animates #wsAcHeaderPlanBadge days count-up on membership up
     global.cancelAnimationFrame = prevCaf;
   }
 });
+
+test('AccountCenter activities card renders group filter pills and progress bars', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'src/features/account-center.js'), 'utf8');
+  assert.ok(src.includes('ws-ac-act-filters'), 'must render group filter pill bar');
+  assert.ok(src.includes('ws-ac-act-pill'), 'must style activity group pills');
+  assert.ok(src.includes("id: 'weekly', label: '每周任务'"), 'must include weekly task group');
+  assert.ok(src.includes("id: 'ai', label: 'AI 与共创'"), 'must include ai group');
+  assert.ok(src.includes('ws-ac-act-prog-fill'), 'must render progress bar inside multi-step tasks');
+});

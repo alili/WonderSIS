@@ -996,6 +996,55 @@ test('11. 积分活动中心（新手任务 200+300+500=1000 分 & 邀请 1/4/20
   assert.equal(claimInv20.data.rewardLabel, '100次检视补充包');
   const packs = DB._raw.prepare('SELECT pack_code, total_credits, remaining_credits FROM review_packs WHERE owner_user_id = ?').all('ACT_U1');
   assert.ok(packs.some((p) => p.pack_code === 'pack_100' && p.total_credits === 100 && p.remaining_credits === 100));
+
+  // 验证扩展后的活动清单、分组与周常/AI/名片素材/策略共创判定
+  const listRes2 = await req('GET', '/api/v1/activities', { token });
+  assert.equal(listRes2.status, 200);
+  const codes = listRes2.data.tasks.map((t) => t.code);
+  assert.ok(codes.includes('profile_assets'));
+  assert.ok(codes.includes('checkin_7d'));
+  assert.ok(codes.includes('checkin_14d'));
+  assert.ok(codes.includes('checkin_30d'));
+  assert.ok(codes.includes('poi_5'));
+  assert.ok(codes.includes('poi_20'));
+  assert.ok(codes.includes('pack_share_first'));
+  assert.ok(codes.includes('ai_first_use'));
+  assert.ok(codes.includes('ai_use_10'));
+  assert.ok(codes.includes('strategy_publish'));
+  assert.ok(codes.includes('strategy_star_3'));
+  assert.ok(codes.includes('strategy_pr_merged'));
+  assert.ok(codes.includes('weekly_checkin_3d'));
+  assert.ok(codes.includes('weekly_poi_2'));
+  assert.ok(listRes2.data.weekKey);
+
+  // 模拟上传头像 + 1 次 AI 使用 + 1 个共享策略 + 1 次已合并 PR
+  DB._raw.prepare("UPDATE users SET avatar_key = 'advisors/ACT_U1/avatar.png' WHERE id = 'ACT_U1'").run();
+  DB._raw.prepare("INSERT INTO ai_usage_logs (id, user_id, usage_date, mode, created_at) VALUES ('ai1', 'ACT_U1', ?, 'analyze', ?)").run(shanghaiDate(now), now);
+  DB._raw.prepare("INSERT INTO ai_shared_strategies (id, share_code, name, description, author_user_id, author_name, rules_json, created_at, updated_at) VALUES ('st_act', 'WS-ACT1', '测试策略', '', 'ACT_U1', '测试', '[]', ?, ?)").run(now, now);
+  DB._raw.prepare("INSERT INTO ai_strategy_prs (id, target_strategy_id, source_strategy_id, author_user_id, author_name, title, message, proposed_narrative, proposed_rules_json, status, created_at, updated_at) VALUES ('pr_act', 'st_act', 'st_act', 'ACT_U1', '测试', 'PR', '', '', '[]', 'merged', ?, ?)").run(now, now);
+
+  const claimAssets = await req('POST', '/api/v1/activities/claim', { token, body: { taskCode: 'profile_assets' } });
+  assert.equal(claimAssets.status, 200);
+  assert.equal(claimAssets.data.pointsAdded, 150);
+
+  const claimAi = await req('POST', '/api/v1/activities/claim', { token, body: { taskCode: 'ai_first_use' } });
+  assert.equal(claimAi.status, 200);
+  assert.equal(claimAi.data.pointsAdded, 200);
+
+  const claimStrat = await req('POST', '/api/v1/activities/claim', { token, body: { taskCode: 'strategy_publish' } });
+  assert.equal(claimStrat.status, 200);
+  assert.equal(claimStrat.data.pointsAdded, 500);
+
+  const claimPr = await req('POST', '/api/v1/activities/claim', { token, body: { taskCode: 'strategy_pr_merged' } });
+  assert.equal(claimPr.status, 200);
+  assert.equal(claimPr.data.pointsAdded, 800);
+
+  // 周常任务本周可领且防重领（ACT_U1 前面已打过 3 天卡）
+  const wCheckin = await req('POST', '/api/v1/activities/claim', { token, body: { taskCode: 'weekly_checkin_3d' } });
+  assert.equal(wCheckin.status, 200);
+  assert.equal(wCheckin.data.pointsAdded, 200);
+  const wCheckinDup = await req('POST', '/api/v1/activities/claim', { token, body: { taskCode: 'weekly_checkin_3d' } });
+  assert.equal(wCheckinDup.status, 409);
 });
 
 test('12. 同工号不同设备识别为同一人：共享积分、名片资料与活跃设备统计', async () => {

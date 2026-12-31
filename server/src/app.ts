@@ -1272,7 +1272,7 @@ export function createApp() {
     const userId = await requireAuth(c);
     if (!userId) return c.json({ ok: false, error: '未登录或会话已过期' }, 401);
 
-    const summary = await getUserActivities(c.env.DB, userId);
+    const summary = await getUserActivities(c.env.DB, userId, Date.now());
     return c.json({ ok: true, ...summary });
   });
 
@@ -1288,7 +1288,7 @@ export function createApp() {
       return c.json({ ok: false, code: res.code, error: res.error }, status);
     }
 
-    const activities = await getUserActivities(c.env.DB, userId);
+    const activities = await getUserActivities(c.env.DB, userId, now);
     const snapshot = await buildUserSnapshot(c.env.DB, userId, getOrigin(c.req.raw), c.env, now);
     return c.json({
       ok: true,

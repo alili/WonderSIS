@@ -1027,22 +1027,57 @@ export type ActivityRewardGrant =
 
 export interface ActivityTaskDef {
   code: string;
-  group: 'onboarding' | 'referral';
+  group: 'onboarding' | 'growth' | 'ai' | 'weekly' | 'referral';
   title: string;
   description: string;
   points: number;
   target: number;
+  weekly?: boolean;
   rewardBadge?: string;
   rewardGrant?: ActivityRewardGrant;
 }
 
+export function getShanghaiWeekStartInfo(now = Date.now()): { weekKey: string; startDateStr: string; startMs: number } {
+  const tzOffsetMs = 8 * 60 * 60 * 1000;
+  const localMs = now + tzOffsetMs;
+  const d = new Date(localMs);
+  const day = d.getUTCDay(); // 0=Sun..6=Sat
+  const diffToMonday = day === 0 ? -6 : 1 - day;
+  const mondayLocal = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + diffToMonday));
+  const y = mondayLocal.getUTCFullYear();
+  const m = String(mondayLocal.getUTCMonth() + 1).padStart(2, '0');
+  const dt = String(mondayLocal.getUTCDate()).padStart(2, '0');
+  const startDateStr = `${y}-${m}-${dt}`;
+  const startMs = mondayLocal.getTime() - tzOffsetMs;
+
+  // ISO week number for readable key (e.g., 2026W53)
+  const thursday = new Date(mondayLocal.getTime() + 3 * DAY_MS);
+  const isoYear = thursday.getUTCFullYear();
+  const jan4 = new Date(Date.UTC(isoYear, 0, 4));
+  const jan4Day = jan4.getUTCDay() || 7;
+  const week1Monday = new Date(jan4.getTime() - (jan4Day - 1) * DAY_MS);
+  const weekNo = Math.max(1, Math.floor((mondayLocal.getTime() - week1Monday.getTime()) / (7 * DAY_MS)) + 1);
+  const weekKey = `${isoYear}W${String(weekNo).padStart(2, '0')}`;
+
+  return { weekKey, startDateStr, startMs };
+}
+
 export const ACTIVITY_TASKS: ActivityTaskDef[] = [
+  // 新手成长 (onboarding)
   {
     code: 'profile_complete',
     group: 'onboarding',
     title: '完善顾问名片',
     description: '填写姓名、职级头衔与联系方式并保存名片',
     points: 200,
+    target: 1,
+  },
+  {
+    code: 'profile_assets',
+    group: 'onboarding',
+    title: '上传头像或微信二维码',
+    description: '在名片配置中上传个人形象照或微信二维码',
+    points: 150,
     target: 1,
   },
   {
@@ -1061,7 +1096,118 @@ export const ACTIVITY_TASKS: ActivityTaskDef[] = [
     points: 500,
     target: 1,
   },
-  // 保留既有 task_code（invite_3 / invite_10 / invite_30）以兼容历史领取记录防重领
+  // 日常进阶 (growth)
+  {
+    code: 'checkin_7d',
+    group: 'growth',
+    title: '累计 7 天生成建议书',
+    description: '在 NewSIS 累计完成 7 天生成建议书打卡',
+    points: 500,
+    target: 7,
+  },
+  {
+    code: 'checkin_14d',
+    group: 'growth',
+    title: '累计 14 天生成建议书',
+    description: '在 NewSIS 累计完成 14 天生成建议书打卡',
+    points: 800,
+    target: 14,
+  },
+  {
+    code: 'checkin_30d',
+    group: 'growth',
+    title: '累计 30 天生成建议书',
+    description: '在 NewSIS 累计完成 30 天生成建议书打卡',
+    points: 1500,
+    target: 30,
+  },
+  {
+    code: 'poi_5',
+    group: 'growth',
+    title: '累计 5 次保单检视',
+    description: '累计生成 5 份家庭保单体检报告',
+    points: 600,
+    target: 5,
+  },
+  {
+    code: 'poi_20',
+    group: 'growth',
+    title: '累计 20 次保单检视',
+    description: '累计生成 20 份家庭保单体检报告',
+    points: 1200,
+    target: 20,
+  },
+  {
+    code: 'pack_share_first',
+    group: 'growth',
+    title: '团队共享达人',
+    description: '名下检视补充包被至少 1 位团队成员领取使用',
+    points: 300,
+    target: 1,
+  },
+  // AI 与共创 (ai)
+  {
+    code: 'ai_first_use',
+    group: 'ai',
+    title: '体验 AI 智能创建',
+    description: '首次使用 AI 智能创建助手完成需求解析',
+    points: 200,
+    target: 1,
+  },
+  {
+    code: 'ai_use_10',
+    group: 'ai',
+    title: 'AI 配单高频顾问',
+    description: '累计使用 AI 智能创建助手完成 10 次分析',
+    points: 400,
+    target: 10,
+  },
+  {
+    code: 'strategy_publish',
+    group: 'ai',
+    title: '发布 1 个共享策略',
+    description: '在策略大厅公开发布 1 个原创配单策略',
+    points: 500,
+    target: 1,
+  },
+  {
+    code: 'strategy_star_3',
+    group: 'ai',
+    title: '收藏 3 个精选策略',
+    description: '在策略大厅为 3 个喜欢的高赞策略点星收藏',
+    points: 150,
+    target: 3,
+  },
+  {
+    code: 'strategy_pr_merged',
+    group: 'ai',
+    title: '策略 PR 被采纳合并',
+    description: '向他人策略提交改进 PR 并被作者合并采纳',
+    points: 800,
+    target: 1,
+  },
+  // 每周循环任务 (weekly)
+  {
+    code: 'weekly_checkin_3d',
+    group: 'weekly',
+    title: '本周完成 3 天建议书',
+    description: '本周（周一至周日）累计 3 天生成建议书，每周可领',
+    points: 200,
+    target: 3,
+    weekly: true,
+    rewardBadge: '周常 +200 积分',
+  },
+  {
+    code: 'weekly_poi_2',
+    group: 'weekly',
+    title: '本周完成 2 次保单检视',
+    description: '本周（周一至周日）完成 2 次保单检视，每周可领',
+    points: 250,
+    target: 2,
+    weekly: true,
+    rewardBadge: '周常 +250 积分',
+  },
+  // 邀请里程碑 (referral) — 保留既有 task_code（invite_3 / invite_10 / invite_30）以兼容历史领取记录防重领
   {
     code: 'invite_3',
     group: 'referral',
@@ -1114,11 +1260,82 @@ export const ACTIVITY_TASKS: ActivityTaskDef[] = [
   },
 ];
 
-export async function getUserActivities(db: D1Database, userId: string) {
-  const user = await db
-    .prepare('SELECT display_name, title, contact FROM users WHERE id = ?')
-    .bind(userId)
-    .first<{ display_name: string; title: string; contact: string }>();
+export async function getUserActivities(db: D1Database, userId: string, now = Date.now()) {
+  const week = getShanghaiWeekStartInfo(now);
+
+  const [
+    user,
+    checkinRow,
+    weeklyCheckinRow,
+    poiRow,
+    weeklyPoiRow,
+    refRow,
+    aiUseRow,
+    stratPubRow,
+    stratStarRow,
+    stratPrMergedRow,
+    packShareRow,
+    claimRes,
+  ] = await Promise.all([
+    db
+      .prepare('SELECT display_name, title, contact, avatar_key, qrcode_key FROM users WHERE id = ?')
+      .bind(userId)
+      .first<{ display_name: string; title: string; contact: string; avatar_key: string; qrcode_key: string }>(),
+    db
+      .prepare('SELECT COUNT(*) AS cnt FROM daily_checkins WHERE user_id = ?')
+      .bind(userId)
+      .first<{ cnt: number }>(),
+    db
+      .prepare('SELECT COUNT(*) AS cnt FROM daily_checkins WHERE user_id = ? AND checkin_date >= ?')
+      .bind(userId, week.startDateStr)
+      .first<{ cnt: number }>(),
+    db
+      .prepare('SELECT COUNT(*) AS cnt FROM poi_usage_logs WHERE user_id = ?')
+      .bind(userId)
+      .first<{ cnt: number }>(),
+    db
+      .prepare('SELECT COUNT(*) AS cnt FROM poi_usage_logs WHERE user_id = ? AND created_at >= ?')
+      .bind(userId, week.startMs)
+      .first<{ cnt: number }>(),
+    db
+      .prepare(
+        `SELECT COUNT(*) AS cnt
+         FROM referral_rewards
+         WHERE inviter_user_id = ?
+           AND (activated_at IS NOT NULL OR activation_inviter_points = 0)`
+      )
+      .bind(userId)
+      .first<{ cnt: number }>(),
+    db
+      .prepare('SELECT COUNT(*) AS cnt FROM ai_usage_logs WHERE user_id = ?')
+      .bind(userId)
+      .first<{ cnt: number }>(),
+    db
+      .prepare('SELECT COUNT(*) AS cnt FROM ai_shared_strategies WHERE author_user_id = ?')
+      .bind(userId)
+      .first<{ cnt: number }>(),
+    db
+      .prepare('SELECT COUNT(*) AS cnt FROM ai_strategy_stars WHERE user_id = ?')
+      .bind(userId)
+      .first<{ cnt: number }>(),
+    db
+      .prepare("SELECT COUNT(*) AS cnt FROM ai_strategy_prs WHERE author_user_id = ? AND status = 'merged'")
+      .bind(userId)
+      .first<{ cnt: number }>(),
+    db
+      .prepare(
+        `SELECT COUNT(*) AS cnt
+         FROM review_pack_members m
+         INNER JOIN review_packs p ON p.id = m.pack_id
+         WHERE p.owner_user_id = ? AND m.user_id != ?`
+      )
+      .bind(userId, userId)
+      .first<{ cnt: number }>(),
+    db
+      .prepare('SELECT task_code, points_earned, claimed_at FROM user_activity_claims WHERE user_id = ?')
+      .bind(userId)
+      .all<{ task_code: string; points_earned: number; claimed_at: number }>(),
+  ]);
 
   const profileComplete =
     Boolean(String(user?.display_name || '').trim()) &&
@@ -1126,37 +1343,23 @@ export async function getUserActivities(db: D1Database, userId: string) {
     Boolean(String(user?.contact || '').trim())
       ? 1
       : 0;
-
-  const checkinRow = await db
-    .prepare('SELECT COUNT(*) AS cnt FROM daily_checkins WHERE user_id = ?')
-    .bind(userId)
-    .first<{ cnt: number }>();
+  const profileAssets =
+    Boolean(String(user?.avatar_key || '').trim()) || Boolean(String(user?.qrcode_key || '').trim())
+      ? 1
+      : 0;
   const checkinDays = Math.max(0, Number(checkinRow?.cnt || 0));
-
-  const poiRow = await db
-    .prepare('SELECT COUNT(*) AS cnt FROM poi_usage_logs WHERE user_id = ?')
-    .bind(userId)
-    .first<{ cnt: number }>();
+  const weeklyCheckinDays = Math.max(0, Number(weeklyCheckinRow?.cnt || 0));
   const poiCount = Math.max(0, Number(poiRow?.cnt || 0));
-
-  const refRow = await db
-    .prepare(
-      `SELECT COUNT(*) AS cnt
-       FROM referral_rewards
-       WHERE inviter_user_id = ?
-         AND (activated_at IS NOT NULL OR activation_inviter_points = 0)`
-    )
-    .bind(userId)
-    .first<{ cnt: number }>();
+  const weeklyPoiCount = Math.max(0, Number(weeklyPoiRow?.cnt || 0));
   const activatedInvites = Math.max(0, Number(refRow?.cnt || 0));
-
-  const { results: claimRows } = await db
-    .prepare('SELECT task_code, points_earned, claimed_at FROM user_activity_claims WHERE user_id = ?')
-    .bind(userId)
-    .all<{ task_code: string; points_earned: number; claimed_at: number }>();
+  const aiUseCount = Math.max(0, Number(aiUseRow?.cnt || 0));
+  const stratPubCount = Math.max(0, Number(stratPubRow?.cnt || 0));
+  const stratStarCount = Math.max(0, Number(stratStarRow?.cnt || 0));
+  const stratPrMergedCount = Math.max(0, Number(stratPrMergedRow?.cnt || 0));
+  const packShareCount = Math.max(0, Number(packShareRow?.cnt || 0));
 
   const claimMap = new Map<string, number>();
-  for (const r of claimRows || []) {
+  for (const r of claimRes.results || []) {
     claimMap.set(String(r.task_code), Number(r.claimed_at || 0));
   }
 
@@ -1166,13 +1369,22 @@ export async function getUserActivities(db: D1Database, userId: string) {
   const tasks = ACTIVITY_TASKS.map((def) => {
     let rawProgress = 0;
     if (def.code === 'profile_complete') rawProgress = profileComplete;
-    else if (def.code === 'checkin_3d') rawProgress = checkinDays;
-    else if (def.code === 'first_poi') rawProgress = poiCount;
+    else if (def.code === 'profile_assets') rawProgress = profileAssets;
+    else if (def.code === 'checkin_3d' || def.code === 'checkin_7d' || def.code === 'checkin_14d' || def.code === 'checkin_30d') rawProgress = checkinDays;
+    else if (def.code === 'weekly_checkin_3d') rawProgress = weeklyCheckinDays;
+    else if (def.code === 'first_poi' || def.code === 'poi_5' || def.code === 'poi_20') rawProgress = poiCount;
+    else if (def.code === 'weekly_poi_2') rawProgress = weeklyPoiCount;
+    else if (def.code === 'pack_share_first') rawProgress = packShareCount;
+    else if (def.code === 'ai_first_use' || def.code === 'ai_use_10') rawProgress = aiUseCount;
+    else if (def.code === 'strategy_publish') rawProgress = stratPubCount;
+    else if (def.code === 'strategy_star_3') rawProgress = stratStarCount;
+    else if (def.code === 'strategy_pr_merged') rawProgress = stratPrMergedCount;
     else rawProgress = activatedInvites;
 
+    const claimKey = def.weekly ? `${def.code}__${week.weekKey}` : def.code;
     const progress = Math.min(def.target, rawProgress);
     const completed = rawProgress >= def.target;
-    const claimedAt = claimMap.get(def.code) || 0;
+    const claimedAt = claimMap.get(claimKey) || 0;
     const claimed = claimedAt > 0;
     const claimable = completed && !claimed;
     if (claimable) {
@@ -1186,6 +1398,8 @@ export async function getUserActivities(db: D1Database, userId: string) {
       title: def.title,
       description: def.description,
       points: def.points,
+      weekly: Boolean(def.weekly),
+      periodKey: def.weekly ? week.weekKey : '',
       rewardBadge: def.rewardBadge || '',
       rewardLabel: def.rewardGrant ? def.rewardGrant.label : '',
       progress,
@@ -1197,7 +1411,7 @@ export async function getUserActivities(db: D1Database, userId: string) {
     };
   });
 
-  return { tasks, claimableCount, totalClaimablePoints };
+  return { tasks, claimableCount, totalClaimablePoints, weekKey: week.weekKey };
 }
 
 export async function claimUserActivity(
@@ -1219,7 +1433,7 @@ export async function claimUserActivity(
     return { ok: false, code: 'INVALID_TASK', error: '无效的活动任务' };
   }
 
-  const summary = await getUserActivities(db, userId);
+  const summary = await getUserActivities(db, userId, now);
   const task = summary.tasks.find((t) => t.code === cleanCode);
   if (!task || !task.completed) {
     return { ok: false, code: 'TASK_NOT_COMPLETED', error: '尚未达到该活动的领取条件' };
@@ -1228,12 +1442,13 @@ export async function claimUserActivity(
     return { ok: false, code: 'ALREADY_CLAIMED', error: '该活动奖励已领取，不可重复领取' };
   }
 
+  const claimKey = def.weekly && summary.weekKey ? `${def.code}__${summary.weekKey}` : def.code;
   const ins = await db
     .prepare(
       `INSERT OR IGNORE INTO user_activity_claims (user_id, task_code, points_earned, claimed_at)
        VALUES (?, ?, ?, ?)`
     )
-    .bind(userId, def.code, def.points, now)
+    .bind(userId, claimKey, def.points, now)
     .run();
 
   if (!ins.meta || ins.meta.changes !== 1) {

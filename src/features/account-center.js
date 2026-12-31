@@ -34,6 +34,7 @@
     strategyHallLoading: false,
     upgradeQuotes: {},
     upgradeQuotesLoading: {},
+    activityGroup: 'all',
     pendingHeaderAnim: null,
     headerAnimActive: false,
     pendingSilentRerender: false,
@@ -205,6 +206,15 @@
       '.ws-ac-dedup-note{margin-top:6px;padding:6px 8px;border-radius:7px;background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;font-size:11.5px;line-height:1.45;}',
       '.ws-ac-streak-bar{height:4px;border-radius:999px;background:#e2e8f0;overflow:hidden;margin-top:5px;}',
       '.ws-ac-streak-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#f59e0b,#d97706);}',
+      '.ws-ac-act-filters{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px;}',
+      '.ws-ac-act-pill{border:1px solid #e2e8f0;background:#f8fafc;color:#475569;border-radius:999px;padding:4px 11px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:4px;transition:all .15s ease;}',
+      '.ws-ac-act-pill:hover{border-color:#cbd5e1;background:#f1f5f9;}',
+      '.ws-ac-act-pill.active{background:#D31145;border-color:#D31145;color:#fff;}',
+      '.ws-ac-act-pill-dot{display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:#ef4444;color:#fff;font-size:10px;font-weight:800;line-height:1;}',
+      '.ws-ac-act-pill.active .ws-ac-act-pill-dot{background:#fff;color:#D31145;}',
+      '.ws-ac-act-prog{margin-top:6px;height:5px;max-width:220px;border-radius:999px;background:#e2e8f0;overflow:hidden;}',
+      '.ws-ac-act-prog-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#3b82f6,#2563eb);transition:width .25s ease;}',
+      '.ws-ac-act-prog-fill.is-done{background:linear-gradient(90deg,#10b981,#059669);}',
       '.ws-ac-kpi-row.is-compact{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;}',
       '.ws-ac-kpi-row.is-compact .ws-ac-kpi{padding:8px 10px;border-top-width:2.5px;border-radius:9px;}',
       '.ws-ac-kpi-row.is-compact .ws-ac-kpi-k{font-size:10.5px;}',
@@ -1264,15 +1274,28 @@
 
   function renderActivitiesCard(groupFilter, snap) {
     var data = uiState.activities;
-    var rawTasks = (data && Array.isArray(data.tasks) ? data.tasks : []).filter(function (t) {
-      return !groupFilter || t.group === groupFilter;
+    var allTasks = (data && Array.isArray(data.tasks) ? data.tasks : []);
+    var activeGroup = groupFilter ? groupFilter : (uiState.activityGroup || 'all');
+
+    var ACTIVITY_GROUP_META = [
+      { id: 'all', label: '全部' },
+      { id: 'onboarding', label: '新手成长' },
+      { id: 'weekly', label: '每周任务' },
+      { id: 'growth', label: '日常进阶' },
+      { id: 'ai', label: 'AI 与共创' },
+      { id: 'referral', label: '邀请里程碑' }
+    ];
+
+    var rawTasks = allTasks.filter(function (t) {
+      if (groupFilter) return t.group === groupFilter;
+      return activeGroup === 'all' || t.group === activeGroup;
     });
 
     // 非团队过滤时，将“今日建议书任务”融入活动中心
     var items = rawTasks.map(function (t) {
       return { kind: 'activity', task: t };
     });
-    if (!groupFilter && snap && snap.user) {
+    if (!groupFilter && (activeGroup === 'all' || activeGroup === 'weekly') && snap && snap.user) {
       var checkin = snap.checkin || {};
       var checkedToday = Boolean(checkin.checkedInToday);
       var checkinReward = Number(checkin.rewardPoints || 50);
@@ -1293,7 +1316,7 @@
       });
     }
 
-    if (!items.length) return '';
+    if (!allTasks.length && !items.length) return '';
 
     // 排序：可领取/待完成排前面，进行中排中间，已领取排在后面
     function itemRank(entry) {
@@ -1306,6 +1329,23 @@
       return 1;
     }
     items.sort(function (a, b) { return itemRank(a) - itemRank(b); });
+
+    var filtersHtml = '';
+    if (!groupFilter && allTasks.length > 0) {
+      var pillsHtml = ACTIVITY_GROUP_META.map(function (g) {
+        var countClaimable = allTasks.filter(function (t) {
+          return t.claimable && (g.id === 'all' || t.group === g.id);
+        }).length;
+        var hasGroupItems = g.id === 'all' || allTasks.some(function (t) { return t.group === g.id; });
+        if (!hasGroupItems) return '';
+        var isAct = activeGroup === g.id;
+        return '<button type="button" class="ws-ac-act-pill' + (isAct ? ' active' : '') + '" data-act-group="' + g.id + '">' +
+          esc(g.label) +
+          (countClaimable > 0 ? '<span class="ws-ac-act-pill-dot">' + countClaimable + '</span>' : '') +
+          '</button>';
+      }).join('');
+      filtersHtml = '<div class="ws-ac-act-filters">' + pillsHtml + '</div>';
+    }
 
     var rowsHtml = items.map(function (entry) {
       if (entry.kind === 'proposal_daily') {
@@ -1329,6 +1369,12 @@
         : t.rewardLabel
           ? ('赠 ' + String(t.rewardLabel))
           : ('+' + Number(t.points || 0).toLocaleString() + ' 积分');
+      var targetNum = Math.max(1, Number(t.target || 1));
+      var progNum = Math.min(targetNum, Math.max(0, Number(t.progress || 0)));
+      var progPct = Math.round((progNum / targetNum) * 100);
+      var progHtml = (!t.claimed && targetNum > 1)
+        ? '<div class="ws-ac-act-prog"><div class="ws-ac-act-prog-fill' + (t.claimable ? ' is-done' : '') + '" style="width:' + progPct + '%;"></div></div>'
+        : '';
       var tBtnHtml = '';
       if (t.claimed) {
         tBtnHtml = '<button type="button" class="ws-ac-btn ws-ac-btn-ghost ws-ac-btn-xs" disabled>已领取</button>';
@@ -1338,13 +1384,14 @@
           : ('领取 +' + Number(t.points || 0).toLocaleString());
         tBtnHtml = '<button type="button" class="ws-ac-btn ws-ac-btn-green ws-ac-btn-xs ws-ac-claim-activity" data-task="' + esc(t.code) + '">' + esc(claimBtnLabel) + '</button>';
       } else {
-        tBtnHtml = '<button type="button" class="ws-ac-btn ws-ac-btn-ghost ws-ac-btn-xs" disabled>进行中 ' + Number(t.progress || 0) + '/' + Number(t.target || 1) + '</button>';
+        tBtnHtml = '<button type="button" class="ws-ac-btn ws-ac-btn-ghost ws-ac-btn-xs" disabled>进行中 ' + progNum + '/' + targetNum + '</button>';
       }
       return [
         '<div class="ws-ac-sku ' + (t.claimable ? 'is-promo-emerald' : 'is-promo-slate') + '" style="flex-direction:row;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;">',
         '<div style="min-width:0;flex:1;">',
         '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><strong style="font-size:13px;">' + esc(t.title) + '</strong><span class="ws-ac-promo-badge">' + esc(rewardBadgeText) + '</span></div>',
         '<div class="ws-ac-muted" style="font-size:11.5px;margin-top:2px;">' + esc(t.description) + '</div>',
+        progHtml,
         '</div>',
         '<div style="flex-shrink:0;">' + tBtnHtml + '</div>',
         '</div>'
@@ -1360,7 +1407,8 @@
     return [
       '<div id="wsAcActivitiesBlock" class="ws-ac-card">',
       '<div class="ws-ac-card-title"><span>🎯 ' + titleText + '</span><span class="ws-ac-muted">' + subText + '</span></div>',
-      '<div class="ws-ac-grid-2">' + rowsHtml + '</div>',
+      filtersHtml,
+      '<div class="ws-ac-grid-2">' + (rowsHtml || '<div class="ws-ac-muted" style="padding:12px 0;">当前分类暂无活动</div>') + '</div>',
       '</div>'
     ].join('');
   }
@@ -2699,6 +2747,13 @@
         }).catch(function (err) { toast(err.message || '查单失败', 'error'); });
       });
     }
+
+    overlay.querySelectorAll('.ws-ac-act-pill').forEach(function (btn) {
+      btn.onclick = function () {
+        uiState.activityGroup = btn.getAttribute('data-act-group') || 'all';
+        renderModal();
+      };
+    });
 
     overlay.querySelectorAll('.ws-ac-claim-activity').forEach(function (btn) {
       btn.addEventListener('click', function () {
