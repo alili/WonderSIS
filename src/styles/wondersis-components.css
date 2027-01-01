@@ -4291,6 +4291,71 @@ html.ws-enabled .ws-ai-recommended-rider {
   color: #64748b;
 }
 
+/* Fallback sticky benefit table header when modernTheme is off */
+html.ws-enabled.ws-table-on:not(.ws-theme-on)[data-ws-page="proposal-view"] .mytable,
+html.ws-enabled.ws-table-on:not(.ws-theme-on)[data-ws-page="proposal-view"] .ws-benefit-table-scroll {
+  max-height: min(68vh, calc(100vh - 180px)) !important;
+  overflow-x: auto !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+  position: relative !important;
+}
+
+html.ws-enabled.ws-table-on:not(.ws-theme-on)[data-ws-page="proposal-view"] .mytable table,
+html.ws-enabled.ws-table-on:not(.ws-theme-on)[data-ws-page="proposal-view"] .ws-benefit-table-scroll table.ws-benefit-table {
+  display: table !important;
+  border-collapse: separate !important;
+  border-spacing: 0 !important;
+}
+
+html.ws-enabled.ws-table-on:not(.ws-theme-on)[data-ws-page="proposal-view"] .mytable table > thead,
+html.ws-enabled.ws-table-on:not(.ws-theme-on)[data-ws-page="proposal-view"] .ws-benefit-table-scroll table.ws-benefit-table > thead {
+  display: table-header-group !important;
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 24 !important;
+}
+
+html.ws-enabled.ws-table-on:not(.ws-theme-on)[data-ws-page="proposal-view"] .mytable table > tbody,
+html.ws-enabled.ws-table-on:not(.ws-theme-on)[data-ws-page="proposal-view"] .mytable table > tbody.myRedActive,
+html.ws-enabled.ws-table-on:not(.ws-theme-on)[data-ws-page="proposal-view"] .ws-benefit-table-scroll table.ws-benefit-table > tbody {
+  display: table-row-group !important;
+  height: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
+}
+
+html.ws-enabled.ws-table-on:not(.ws-theme-on)[data-ws-page="proposal-view"] .mytable table tr,
+html.ws-enabled.ws-table-on:not(.ws-theme-on)[data-ws-page="proposal-view"] .ws-benefit-table-scroll table.ws-benefit-table tr {
+  display: table-row !important;
+}
+
+html.ws-enabled.ws-table-on:not(.ws-theme-on)[data-ws-page="proposal-view"] .mytable table thead th,
+html.ws-enabled.ws-table-on:not(.ws-theme-on)[data-ws-page="proposal-view"] .mytable table thead td,
+html.ws-enabled.ws-table-on:not(.ws-theme-on)[data-ws-page="proposal-view"] .mytable table .ws-sticky-hdr-cell,
+html.ws-enabled.ws-table-on:not(.ws-theme-on)[data-ws-page="proposal-view"] .ws-benefit-table-scroll table.ws-benefit-table thead th,
+html.ws-enabled.ws-table-on:not(.ws-theme-on)[data-ws-page="proposal-view"] .ws-benefit-table-scroll table.ws-benefit-table thead td,
+html.ws-enabled.ws-table-on:not(.ws-theme-on)[data-ws-page="proposal-view"] .ws-benefit-table-scroll table.ws-benefit-table .ws-sticky-hdr-cell {
+  position: sticky !important;
+  top: var(--ws-hdr-top, 0px) !important;
+  background-color: #F8FAFC !important;
+  z-index: 20 !important;
+}
+
+html.ws-enabled.ws-table-on:not(.ws-theme-on)[data-ws-page="proposal-view"] .mytable.ws-table-scrolled table > thead,
+html.ws-enabled.ws-table-on:not(.ws-theme-on)[data-ws-page="proposal-view"] .ws-benefit-table-scroll.ws-table-scrolled table.ws-benefit-table > thead {
+  box-shadow: 0 3px 8px -2px rgba(20, 24, 33, 0.14) !important;
+}
+
+html.ws-enabled.ws-table-on:not(.ws-theme-on)[data-ws-page="proposal-view"] .mytable table th.ws-col-hidden,
+html.ws-enabled.ws-table-on:not(.ws-theme-on)[data-ws-page="proposal-view"] .mytable table td.ws-col-hidden,
+html.ws-enabled.ws-table-on:not(.ws-theme-on)[data-ws-page="proposal-view"] .mytable table tr.ws-row-hidden,
+html.ws-enabled.ws-table-on:not(.ws-theme-on)[data-ws-page="proposal-view"] .ws-benefit-table-scroll table.ws-benefit-table th.ws-col-hidden,
+html.ws-enabled.ws-table-on:not(.ws-theme-on)[data-ws-page="proposal-view"] .ws-benefit-table-scroll table.ws-benefit-table td.ws-col-hidden,
+html.ws-enabled.ws-table-on:not(.ws-theme-on)[data-ws-page="proposal-view"] .ws-benefit-table-scroll table.ws-benefit-table tr.ws-row-hidden {
+  display: none !important;
+}
+
 
 
 

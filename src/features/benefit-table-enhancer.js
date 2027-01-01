@@ -441,35 +441,209 @@
     return bodyRows.length + '|' + first + '|' + last;
   }
 
+  function getStickyHeaderRows(tableEl) {
+    if (!tableEl) return [];
+    var thead = tableEl.tHead || (tableEl.querySelector ? tableEl.querySelector('thead') : null);
+    var rows = [];
+    if (thead && thead.rows && thead.rows.length > 0) {
+      rows = Array.prototype.slice.call(thead.rows);
+    } else if (tableEl.querySelectorAll) {
+      var theadTrs = tableEl.querySelectorAll('thead tr');
+      if (theadTrs && theadTrs.length > 0) {
+        rows = Array.prototype.slice.call(theadTrs);
+      } else {
+        var allTrs = Array.prototype.slice.call(tableEl.querySelectorAll('tr') || []);
+        for (var i = 0; i < allTrs.length; i++) {
+          var tr = allTrs[i];
+          var ths = tr.querySelectorAll ? tr.querySelectorAll('th') : null;
+          var hasTh = Boolean(ths && ths.length > 0);
+          if (!hasTh && tr.children && tr.children.length > 0) {
+            for (var c = 0; c < tr.children.length; c++) {
+              if (tr.children[c] && tr.children[c].tagName === 'TH') {
+                hasTh = true;
+                break;
+              }
+            }
+          }
+          if (hasTh) rows.push(tr);
+          else break;
+        }
+      }
+    }
+    return rows.filter(function (tr) {
+      return tr && (!tr.classList || !tr.classList.contains('ws-injected-row'));
+    });
+  }
+
+  function ensureBenefitTableScrollContainer(tableEl) {
+    if (!tableEl) return null;
+    var existing = tableEl.closest ? tableEl.closest('.ws-benefit-table-scroll, .mytable') : null;
+    if (existing) {
+      if (existing.classList) existing.classList.add('ws-benefit-table-scroll');
+      return existing;
+    }
+    var parent = tableEl.parentNode || tableEl.parentElement;
+    if (parent && parent.classList && parent.classList.contains('ws-benefit-table-scroll')) {
+      return parent;
+    }
+    var isDocTop = typeof document !== 'undefined' && (parent === document.body || parent === document.documentElement);
+    if (parent && !isDocTop && typeof parent.insertBefore === 'function' &&
+        typeof document !== 'undefined' && typeof document.createElement === 'function') {
+      var prevMutating = isMutatingDom;
+      isMutatingDom = true;
+      try {
+        var wrapper = createEl('div', { className: 'ws-benefit-table-scroll' });
+        if (wrapper && typeof wrapper.appendChild === 'function') {
+          parent.insertBefore(wrapper, tableEl);
+          wrapper.appendChild(tableEl);
+          return wrapper;
+        }
+      } finally {
+        isMutatingDom = prevMutating;
+      }
+    }
+    return parent || null;
+  }
+
+  function measureHeaderRowHeight(tr) {
+    if (!tr) return 0;
+    var children = tr.children ? Array.prototype.slice.call(tr.children) : [];
+    var minSingleSpanHeight = Infinity;
+    for (var i = 0; i < children.length; i++) {
+      var cell = children[i];
+      if (!cell || (cell.classList && cell.classList.contains('ws-col-hidden'))) continue;
+      var rs = Math.max(1, parseInt(cell.rowSpan || (cell.getAttribute && cell.getAttribute('rowspan')) || 1, 10) || 1);
+      if (rs === 1 && typeof cell.getBoundingClientRect === 'function') {
+        var ch = cell.getBoundingClientRect().height;
+        if (ch > 0 && ch < minSingleSpanHeight) {
+          minSingleSpanHeight = ch;
+        }
+      }
+    }
+    if (minSingleSpanHeight < Infinity) return minSingleSpanHeight;
+    if (typeof tr.getBoundingClientRect === 'function') {
+      var trH = tr.getBoundingClientRect().height;
+      return trH > 0 ? trH : 0;
+    }
+    return 0;
+  }
+
+  function cleanupStickyTableSync(tableEl) {
+    if (!tableEl) return;
+    if (typeof tableEl._wsStickyCleanup === 'function') {
+      try { tableEl._wsStickyCleanup(); } catch (e) {}
+      tableEl._wsStickyCleanup = null;
+    }
+  }
+
+  function bindStickyTableSync(tableEl) {
+    if (!tableEl || tableEl._wsStickyCleanup) return;
+    var scrollEl = (tableEl.closest && tableEl.closest('.ws-benefit-table-scroll, .mytable')) || tableEl.parentElement || tableEl.parentNode;
+    if (!scrollEl) return;
+
+    var rafId = 0;
+    var scheduleSync = function () {
+      if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+        if (rafId) return;
+        rafId = window.requestAnimationFrame(function () {
+          rafId = 0;
+          updateStickyOffsets(tableEl);
+        });
+      } else {
+        updateStickyOffsets(tableEl);
+      }
+    };
+
+    var syncScrollClasses = function () {
+      if (scrollEl.classList) {
+        scrollEl.classList.toggle('ws-table-scrolled', (scrollEl.scrollTop || 0) > 0);
+        scrollEl.classList.toggle('ws-table-scrolled-x', (scrollEl.scrollLeft || 0) > 0);
+      }
+      if (!tableEl.dataset || tableEl.dataset.wsStickyMeasured !== '1') {
+        updateStickyOffsets(tableEl);
+      }
+    };
+
+    syncScrollClasses();
+    if (typeof scrollEl.addEventListener === 'function') {
+      scrollEl.addEventListener('scroll', syncScrollClasses, { passive: true });
+    }
+
+    var ro = null;
+    if (typeof ResizeObserver === 'function') {
+      try {
+        ro = new ResizeObserver(scheduleSync);
+        var thead = tableEl.tHead || (tableEl.querySelector ? tableEl.querySelector('thead') : null);
+        if (thead && typeof ro.observe === 'function') ro.observe(thead);
+        else if (typeof ro.observe === 'function') ro.observe(tableEl);
+        if (scrollEl !== tableEl && typeof ro.observe === 'function') ro.observe(scrollEl);
+      } catch (e) {
+        ro = null;
+      }
+    }
+
+    var hasWindowResize = typeof window !== 'undefined' && typeof window.addEventListener === 'function';
+    if (hasWindowResize) {
+      window.addEventListener('resize', scheduleSync, { passive: true });
+    }
+
+    tableEl._wsStickyCleanup = function () {
+      if (rafId && typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      if (typeof scrollEl.removeEventListener === 'function') {
+        scrollEl.removeEventListener('scroll', syncScrollClasses, { passive: true });
+      }
+      if (scrollEl.classList) {
+        scrollEl.classList.remove('ws-table-scrolled');
+        scrollEl.classList.remove('ws-table-scrolled-x');
+      }
+      if (ro && typeof ro.disconnect === 'function') {
+        ro.disconnect();
+        ro = null;
+      }
+      if (hasWindowResize && typeof window.removeEventListener === 'function') {
+        window.removeEventListener('resize', scheduleSync, { passive: true });
+      }
+    };
+  }
+
   /**
    * Annotates header <th>/<td> cells with column span bounds and body cells with
    * exact column indices + sticky column classes, safely without breaking AIA DOM.
    */
   function annotateTableCells(tableEl) {
-    var thead = tableEl.tHead || tableEl.querySelector('thead');
-    var headerRows = thead
-      ? Array.prototype.slice.call(thead.rows).filter(function (tr) { return !tr.classList.contains('ws-injected-row'); })
-      : [];
+    if (!tableEl) return;
+    if (tableEl.classList) tableEl.classList.add('ws-benefit-table');
+    ensureBenefitTableScrollContainer(tableEl);
+
+    var headerRows = getStickyHeaderRows(tableEl);
 
     if (headerRows.length > 0) {
       var grid = [];
       for (var r = 0; r < headerRows.length; r++) grid.push([]);
 
       for (var rIdx = 0; rIdx < headerRows.length; rIdx++) {
-        var cells = Array.prototype.slice.call(headerRows[rIdx].children).filter(function (c) {
-          return !c.classList.contains('ws-injected-col');
+        var hdrTr = headerRows[rIdx];
+        if (hdrTr.classList) hdrTr.classList.add('ws-sticky-hdr-row');
+        var cells = Array.prototype.slice.call(hdrTr.children || []).filter(function (c) {
+          return !c.classList || !c.classList.contains('ws-injected-col');
         });
         var cursor = 0;
         cells.forEach(function (cell) {
           while (grid[rIdx][cursor] !== undefined) cursor++;
-          var rs = Math.max(1, parseInt(cell.rowSpan || cell.getAttribute('rowspan') || 1, 10) || 1);
-          var cs = Math.max(1, parseInt(cell.colSpan || cell.getAttribute('colspan') || 1, 10) || 1);
-          cell.dataset.wsColStart = String(cursor);
-          cell.dataset.wsColEnd = String(cursor + cs - 1);
-          cell.dataset.wsOrigColspan = String(cs);
-          cell.dataset.wsHdrRow = String(rIdx);
-          if (cursor === 0 && cs === 1) cell.classList.add('ws-sticky-col-0');
-          if (cursor === 1 && cs === 1) cell.classList.add('ws-sticky-col-1');
+          var rs = Math.max(1, parseInt(cell.rowSpan || (cell.getAttribute && cell.getAttribute('rowspan')) || 1, 10) || 1);
+          var cs = Math.max(1, parseInt(cell.colSpan || (cell.getAttribute && cell.getAttribute('colspan')) || 1, 10) || 1);
+          if (cell.classList) cell.classList.add('ws-sticky-hdr-cell');
+          if (cell.dataset) {
+            cell.dataset.wsColStart = String(cursor);
+            cell.dataset.wsColEnd = String(cursor + cs - 1);
+            cell.dataset.wsOrigColspan = String(cs);
+            cell.dataset.wsHdrRow = String(rIdx);
+          }
+          if (cursor === 0 && cs === 1 && cell.classList) cell.classList.add('ws-sticky-col-0');
+          if (cursor === 1 && cs === 1 && cell.classList) cell.classList.add('ws-sticky-col-1');
           for (var dr = 0; dr < rs && rIdx + dr < headerRows.length; dr++) {
             for (var dc = 0; dc < cs; dc++) {
               grid[rIdx + dr][cursor + dc] = cell;
@@ -480,18 +654,22 @@
       }
     }
 
-    var bodyRows = tableEl.querySelectorAll('tbody tr:not(.ws-injected-row)');
+    var bodyRows = tableEl.querySelectorAll ? tableEl.querySelectorAll('tbody tr:not(.ws-injected-row)') : [];
     bodyRows.forEach(function (tr) {
-      var cells = Array.prototype.slice.call(tr.children).filter(function (c) {
-        return !c.classList.contains('ws-injected-col');
+      if (tr.classList && tr.classList.contains('ws-sticky-hdr-row')) return;
+      var cells = Array.prototype.slice.call(tr.children || []).filter(function (c) {
+        return !c.classList || !c.classList.contains('ws-injected-col');
       });
       cells.forEach(function (cell, idx) {
-        cell.dataset.wsCol = String(idx);
-        if (idx === 0) cell.classList.add('ws-sticky-col-0');
-        else if (idx === 1) cell.classList.add('ws-sticky-col-1');
+        if (cell.dataset) cell.dataset.wsCol = String(idx);
+        if (cell.classList) {
+          if (idx === 0) cell.classList.add('ws-sticky-col-0');
+          else if (idx === 1) cell.classList.add('ws-sticky-col-1');
+        }
       });
     });
 
+    bindStickyTableSync(tableEl);
     updateStickyOffsets(tableEl);
     if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
       window.requestAnimationFrame(function () {
@@ -502,26 +680,44 @@
 
   function updateStickyOffsets(tableEl) {
     if (!tableEl) return;
-    var thead = tableEl.tHead || tableEl.querySelector('thead');
-    if (thead) {
+    var hRows = getStickyHeaderRows(tableEl);
+    if (hRows.length > 0) {
+      var heights = [];
+      var hasVisibleRow = false;
+      for (var r = 0; r < hRows.length; r++) {
+        var rowH = measureHeaderRowHeight(hRows[r]);
+        heights.push(rowH);
+        if (rowH > 0) hasVisibleRow = true;
+      }
+      var tableH = typeof tableEl.getBoundingClientRect === 'function' ? tableEl.getBoundingClientRect().height : 0;
+      if (!hasVisibleRow && tableH <= 0) {
+        if (tableEl.dataset) tableEl.dataset.wsStickyMeasured = '0';
+        return;
+      }
+
       var topAcc = 0;
-      var hRows = Array.prototype.slice.call(thead.rows);
-      for (var i = 0; i < hRows.length && i < 4; i++) {
+      for (var i = 0; i < hRows.length; i++) {
+        var topVal = Math.max(0, Number(topAcc.toFixed(2))) + 'px';
+        if (hRows[i].style && typeof hRows[i].style.setProperty === 'function' &&
+            hRows[i].style.getPropertyValue('--ws-hdr-top') !== topVal) {
+          hRows[i].style.setProperty('--ws-hdr-top', topVal);
+        }
         var topProp = '--ws-hdr-top-' + i;
-        var topVal = topAcc + 'px';
-        if (tableEl.style.getPropertyValue(topProp) !== topVal) {
+        if (tableEl.style && typeof tableEl.style.setProperty === 'function' &&
+            tableEl.style.getPropertyValue(topProp) !== topVal) {
           tableEl.style.setProperty(topProp, topVal);
         }
-        var h = hRows[i].getBoundingClientRect().height;
-        topAcc += (h > 0 ? Math.round(h) : 34);
+        topAcc += (heights[i] > 0 ? heights[i] : 34);
       }
+      if (tableEl.dataset) tableEl.dataset.wsStickyMeasured = '1';
     }
-    var col0Cell = tableEl.querySelector('.ws-sticky-col-0:not(.ws-col-hidden)');
-    if (col0Cell) {
+    var col0Cell = tableEl.querySelector ? tableEl.querySelector('.ws-sticky-col-0:not(.ws-col-hidden)') : null;
+    if (col0Cell && typeof col0Cell.getBoundingClientRect === 'function') {
       var w0 = col0Cell.getBoundingClientRect().width;
       if (w0 > 0) {
         var colVal = Math.round(w0) + 'px';
-        if (tableEl.style.getPropertyValue('--ws-col0-w') !== colVal) {
+        if (tableEl.style && typeof tableEl.style.setProperty === 'function' &&
+            tableEl.style.getPropertyValue('--ws-col0-w') !== colVal) {
           tableEl.style.setProperty('--ws-col0-w', colVal);
         }
       }
@@ -738,7 +934,7 @@
 
   function createInjectedMetricHeader(c, scenario) {
     var th = createEl('th', {
-      className: 'ws-injected-col ws-metric-th',
+      className: 'ws-injected-col ws-metric-th ws-sticky-hdr-cell',
       textContent: c.label,
       tabindex: '0',
       role: 'button',
@@ -856,7 +1052,7 @@
           var totalInjectedCols = colGroups.reduce(function (acc, g) { return acc + g.cols.length; }, 0);
           if (hRows.length > 1) {
             var rightGroupTh = createEl('th', {
-              className: 'ws-injected-col ws-injected-group-hdr',
+              className: 'ws-injected-col ws-injected-group-hdr ws-sticky-hdr-cell',
               colspan: String(totalInjectedCols),
               rowspan: String(hRows.length - 1),
               textContent: 'WonderSIS 收益率测算'
@@ -904,7 +1100,7 @@
               });
             } else {
               var groupTh = createEl('th', {
-                className: 'ws-injected-col',
+                className: 'ws-injected-col ws-sticky-hdr-cell',
                 colspan: String(group.cols.length),
                 rowspan: String(hRows.length - 1),
                 textContent: 'WonderSIS 收益率测算'
@@ -2147,6 +2343,7 @@
           if (state.chartInstance) state.chartInstance.destroy();
           if (state.suiteEl && state.suiteEl.parentNode) state.suiteEl.parentNode.removeChild(state.suiteEl);
           if (state.toolbarEl && state.toolbarEl.parentNode) state.toolbarEl.parentNode.removeChild(state.toolbarEl);
+          cleanupStickyTableSync(state.tableEl);
           clearInjectedCols(state.tableEl);
           state.tableEl.querySelectorAll('.ws-row-hidden').forEach(function (el) { el.classList.remove('ws-row-hidden'); });
           state.tableEl.querySelectorAll('.ws-col-hidden').forEach(function (el) { el.classList.remove('ws-col-hidden'); });
@@ -2986,6 +3183,15 @@
         activeMultiTableIndex = 0;
         syncTopTabsActiveState();
         syncStickyDisclaimerVisibility(currentSettingsRef);
+        if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+          window.requestAnimationFrame(function () {
+            activeSuiteInstances.forEach(function (inst) {
+              if (inst.state && inst.state.tableEl && inst.state.tableEl.offsetWidth > 0) {
+                updateStickyOffsets(inst.state.tableEl);
+              }
+            });
+          });
+        }
         debouncedScan();
       });
       multiObs.observe(multiTabBar, { attributes: true, subtree: true, attributeFilter: ['class'] });
@@ -3020,6 +3226,7 @@
     _findExceedPremiumNode: findExceedPremiumNode,
     _formatSignedCurrencyDiff: formatSignedCurrencyDiff,
     _annotateTableCells: annotateTableCells,
+    _updateStickyOffsets: updateStickyOffsets,
     _syncInjectedTableColumns: syncInjectedTableColumns,
     _applyTableColumnView: applyTableColumnView,
     _clearInjectedCols: clearInjectedCols,

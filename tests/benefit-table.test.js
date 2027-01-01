@@ -1489,3 +1489,128 @@ test('BenefitTableEnhancer adds hover/click formula popover metadata to IRR and 
     global.document.getElementById = origGetById;
   }
 });
+
+test('wondersis-theme.css and wondersis-components.css enforce sticky thead and cell fallbacks', function () {
+  var themeCss = fs.readFileSync(path.join(ROOT, 'src/styles/wondersis-theme.css'), 'utf8');
+  var compCss = fs.readFileSync(path.join(ROOT, 'src/styles/wondersis-components.css'), 'utf8');
+
+  assert.match(themeCss, /\.mytable\s+table\s*>\s*thead[\s\S]*?position:\s*sticky\s*!important;\s*top:\s*0\s*!important;/);
+  assert.ok(themeCss.includes('.ws-benefit-table-scroll table.ws-benefit-table'), 'theme.css must support .ws-benefit-table-scroll wrapper');
+  assert.ok(themeCss.includes('top: var(--ws-hdr-top, 0px) !important;'), 'theme.css must enforce --ws-hdr-top with !important');
+  assert.ok(themeCss.includes('.mytable.ws-table-scrolled table > thead'), 'theme.css must style scrolled sticky header shadow');
+
+  assert.ok(compCss.includes('html.ws-enabled.ws-table-on:not(.ws-theme-on)[data-ws-page="proposal-view"]'), 'components.css must include non-theme sticky header fallback');
+  assert.ok(compCss.includes('top: var(--ws-hdr-top, 0px) !important;'), 'components.css fallback must stick header cells');
+});
+
+test('updateStickyOffsets measures single-rowspan cells accurately, skips hidden tables, supports 5+ rows, and handles headerless thead', function () {
+  setupMockDocument();
+
+  // 1) 3-row rowspan header with simulated WebKit inflated tr[0] height
+  var tableA = buildDomTable(fixtures.FIXTURE_A_HTML);
+  tableA.getBoundingClientRect = function () { return { width: 1200, height: 800 }; };
+  var rowHeights = [26.75, 26.75, 54.25];
+  Array.prototype.slice.call(tableA.tHead.rows).forEach(function (tr, rIdx) {
+    tr.getBoundingClientRect = function () {
+      return { width: 1200, height: rIdx === 0 ? 120 : rowHeights[rIdx] };
+    };
+    tr.children.forEach(function (cell) {
+      var rs = parseInt(cell.rowSpan || cell.getAttribute('rowspan') || 1, 10) || 1;
+      cell.getBoundingClientRect = function () {
+        return { width: 80, height: rs > 1 ? 107.75 : rowHeights[rIdx] };
+      };
+    });
+  });
+
+  BenefitTableEnhancer._annotateTableCells(tableA);
+  assert.equal(tableA.classList.contains('ws-benefit-table'), true);
+  assert.equal(tableA.dataset.wsStickyMeasured, '1');
+  assert.equal(tableA.style.getPropertyValue('--ws-hdr-top-0'), '0px');
+  assert.equal(tableA.style.getPropertyValue('--ws-hdr-top-1'), '26.75px');
+  assert.equal(tableA.style.getPropertyValue('--ws-hdr-top-2'), '53.5px');
+  assert.equal(tableA.tHead.rows[0].style.getPropertyValue('--ws-hdr-top'), '0px');
+  assert.equal(tableA.tHead.rows[1].style.getPropertyValue('--ws-hdr-top'), '26.75px');
+  assert.equal(tableA.tHead.rows[2].style.getPropertyValue('--ws-hdr-top'), '53.5px');
+  assert.equal(tableA.tHead.rows[0].classList.contains('ws-sticky-hdr-row'), true);
+  assert.equal(tableA.tHead.rows[0].children[0].classList.contains('ws-sticky-hdr-cell'), true);
+
+  // 2) Hidden state (all heights 0) must not write fake 34px/68px offsets; recovers when visible
+  var tableHidden = buildDomTable(fixtures.FIXTURE_A_HTML);
+  var isVisible = false;
+  tableHidden.getBoundingClientRect = function () { return { width: isVisible ? 1000 : 0, height: isVisible ? 600 : 0 }; };
+  Array.prototype.slice.call(tableHidden.tHead.rows).forEach(function (tr) {
+    tr.getBoundingClientRect = function () { return { width: 0, height: isVisible ? 28 : 0 }; };
+    tr.children.forEach(function (cell) {
+      cell.getBoundingClientRect = function () { return { width: 0, height: isVisible ? 28 : 0 }; };
+    });
+  });
+
+  BenefitTableEnhancer._updateStickyOffsets(tableHidden);
+  assert.equal(tableHidden.dataset.wsStickyMeasured, '0');
+  assert.equal(tableHidden.style.getPropertyValue('--ws-hdr-top-1'), '');
+
+  isVisible = true;
+  BenefitTableEnhancer._updateStickyOffsets(tableHidden);
+  assert.equal(tableHidden.dataset.wsStickyMeasured, '1');
+  assert.equal(tableHidden.style.getPropertyValue('--ws-hdr-top-0'), '0px');
+  assert.equal(tableHidden.style.getPropertyValue('--ws-hdr-top-1'), '28px');
+  assert.equal(tableHidden.style.getPropertyValue('--ws-hdr-top-2'), '56px');
+
+  // 3) 5-row thead gets accurate --ws-hdr-top on row 5
+  var fiveRowHtml = [
+    '<table><thead>',
+    '<tr><th>H1</th></tr>',
+    '<tr><th>H2</th></tr>',
+    '<tr><th>H3</th></tr>',
+    '<tr><th>H4</th></tr>',
+    '<tr><th>H5</th></tr>',
+    '</thead><tbody><tr><td>1</td></tr></tbody></table>'
+  ].join('');
+  var table5 = buildDomTable(fiveRowHtml);
+  table5.getBoundingClientRect = function () { return { width: 400, height: 300 }; };
+  Array.prototype.slice.call(table5.tHead.rows).forEach(function (tr) {
+    tr.getBoundingClientRect = function () { return { width: 400, height: 22 }; };
+    tr.children[0].getBoundingClientRect = function () { return { width: 400, height: 22 }; };
+  });
+  BenefitTableEnhancer._updateStickyOffsets(table5);
+  assert.equal(table5.tHead.rows[4].style.getPropertyValue('--ws-hdr-top'), '88px');
+
+  // 4) Table without <thead> (header rows inside <tbody>) + scroll event lazy sync
+  var noTheadTable = buildDomTable(fixtures.FIXTURE_C_HTML);
+  var bodyHdrRow = noTheadTable.tHead.rows[0];
+  noTheadTable.tHead = null;
+  noTheadTable.children = [noTheadTable.tBodies[0]];
+  noTheadTable.tBodies[0].children.unshift(bodyHdrRow);
+  noTheadTable.tBodies[0].rows.unshift(bodyHdrRow);
+
+  var scrollListeners = {};
+  var scrollVisible = false;
+  var scrollWrap = {
+    classList: makeClassList('mytable'),
+    scrollTop: 0,
+    scrollLeft: 0,
+    addEventListener: function (ev, fn) { scrollListeners[ev] = fn; },
+    removeEventListener: function (ev, fn) { if (scrollListeners[ev] === fn) delete scrollListeners[ev]; }
+  };
+  noTheadTable.closest = function (sel) {
+    return sel.indexOf('.mytable') !== -1 ? scrollWrap : null;
+  };
+  noTheadTable.getBoundingClientRect = function () { return { width: 600, height: scrollVisible ? 400 : 0 }; };
+  bodyHdrRow.getBoundingClientRect = function () { return { width: 600, height: scrollVisible ? 30 : 0 }; };
+  bodyHdrRow.children.forEach(function (c) {
+    c.getBoundingClientRect = function () { return { width: 100, height: scrollVisible ? 30 : 0 }; };
+  });
+
+  BenefitTableEnhancer._annotateTableCells(noTheadTable);
+  assert.equal(scrollWrap.classList.contains('ws-benefit-table-scroll'), true);
+  assert.equal(bodyHdrRow.classList.contains('ws-sticky-hdr-row'), true);
+  assert.equal(bodyHdrRow.children[0].classList.contains('ws-sticky-hdr-cell'), true);
+  assert.equal(noTheadTable.dataset.wsStickyMeasured, '0');
+
+  scrollVisible = true;
+  scrollWrap.scrollTop = 120;
+  scrollListeners.scroll();
+  assert.equal(scrollWrap.classList.contains('ws-table-scrolled'), true);
+  assert.equal(noTheadTable.dataset.wsStickyMeasured, '1');
+  assert.equal(bodyHdrRow.style.getPropertyValue('--ws-hdr-top'), '0px');
+});
